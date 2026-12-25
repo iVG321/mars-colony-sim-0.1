@@ -9,12 +9,14 @@ namespace MarsColony.View;
 /// <summary>data/stones.json, read once a colony: the loose stones, and the ground's own grain and colours between them.</summary>
 public sealed class StoneRules
 {
-    public sealed record Size(string Name, float PatchM, float MinM, float MaxM, float Steep, float PerM2, float Bare, int Corners, float ReachM, int Shapes);
-    public sealed record DriftRule(float LongM, float WideM, float ClumpM, float FleckM, float Drift, float Clump, float Fleck, float From, float To);
+    public sealed record Size(string Name, float PatchM, float MinM, float MaxM, float Steep, float PerM2, float Bare, int Corners, float ReachM, int Shapes, SlabRule? Rock);
+    /// <summary>Broken slabs, on open bedrock only.</summary>
+    public sealed record SlabRule(float ClumpM, float Flat, float Steep, float LowM, float HighM, float FaceM, float Along, float Lean, Color Rgb, Color Dust);
+    public sealed record DriftRule(float LongM, float WideM, float BendM, float ClumpM, float FleckM, float Drift, float Clump, float Fleck, float From, float To);
     public sealed record BrokenRule(float EveryM, float Share, float MinM, float MaxM, float Thick, float RoundRocks, float RoundFromM);
     public sealed record LieRule(float LowM, float TallM, float NarrowM, float WideM, float Skew, float Lean, float SunkFrom, float SunkTo);
 
-    public sealed record BedRule(float PerKm2, float MinM, float MaxM, float NarrowFrom, float NarrowTo, float Apron, float SteepestDeg, float Soft, float SlabM, float Whole, float HighM, Vector3 Colour, float Sand, float Grime, float Skirt);
+    public sealed record BedRule(float PerKm2, float MinM, float MaxM, float NarrowFrom, float NarrowTo, float Apron, float SteepestDeg, float Soft, float SlabM, float Whole, float HighM, Vector3 Colour, float Sand, float Skirt);
 
     public readonly Size[] Sizes;
     public readonly BedRule Bed;
@@ -25,7 +27,8 @@ public sealed class StoneRules
     public readonly float Lighter, GonePx, WholePx, SweptFrom, SweptTo, YardFrom, YardTo, Shade, ShadeReach, LiftM, Longest;
     public readonly int Uploads, Workers;
     public readonly (string Name, Vector3 Rgb)[] Regolith;
-    public readonly float GrainTileM, GrainTone, GrainBroad, GrainHighM;
+    /// <summary>The ground's own grit and its small ups and downs, each as ground.gdshader names it.</summary>
+    public readonly (string Name, Variant Value)[] Ground;
 
     public StoneRules(string dataDir)
     {
@@ -33,22 +36,28 @@ public sealed class StoneRules
         static JsonElement Need(JsonElement of, string key) => of.TryGetProperty(key, out var v) ? v : throw new InvalidDataException($"stones.json: {key} is missing");
         static float F(JsonElement of, string key) => Need(of, key).GetSingle();
         static (float A, float B) Two(JsonElement of, string key) { var v = Need(of, key); return (v[0].GetSingle(), v[1].GetSingle()); }
+        static SlabRule Slabs(JsonElement r) { Color C(string key) { var c = Need(r, key); return new(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()); } return new(F(r, "clump_m"), F(r, "flat"), F(r, "steep"), Two(r, "high_m").A, Two(r, "high_m").B, F(r, "face_m"), F(r, "along"), Mathf.DegToRad(F(r, "lean_deg")), C("rgb"), C("dust")); }
         var all = doc.RootElement;
         Sizes = Need(all, "sizes").EnumerateArray().Select(s => new Size(Need(s, "name").GetString()!, F(s, "patch_m"), Two(s, "radius_m").A, Two(s, "radius_m").B, F(s, "steep"), F(s, "per_m2"), F(s, "bare"),
-            Need(s, "corners").GetInt32(), F(s, "reach_m"), Need(s, "shapes").GetInt32())).ToArray();
+            Need(s, "corners").GetInt32(), F(s, "reach_m"), Need(s, "shapes").GetInt32(), s.TryGetProperty("rock", out var r) ? Slabs(r) : null)).ToArray();
         foreach (var s in Sizes)
             if (ViewStyle.TerrainChunkM % s.PatchM != 0) throw new InvalidDataException($"stones.json: patch_m of {s.Name} does not divide {ViewStyle.TerrainChunkM} m");
         JsonElement d = Need(all, "drifts"), b = Need(all, "broken"), l = Need(all, "lie"), k = Need(all, "look");
-        Drifts = new(F(d, "long_m"), F(d, "wide_m"), F(d, "clump_m"), F(d, "fleck_m"), F(d, "drift"), F(d, "clump"), F(d, "fleck"), F(d, "from"), F(d, "to"));
+        Drifts = new(F(d, "long_m"), F(d, "wide_m"), F(d, "bend_m"), F(d, "clump_m"), F(d, "fleck_m"), F(d, "drift"), F(d, "clump"), F(d, "fleck"), F(d, "from"), F(d, "to"));
         Broken = new(F(b, "every_m"), F(b, "share"), Two(b, "radius_m").A, Two(b, "radius_m").B, F(b, "thick"), F(b, "round_rocks"), F(b, "round_from_m"));
         Lie = new(Two(l, "tall").A, Two(l, "tall").B, Two(l, "narrow").A, Two(l, "narrow").B, F(l, "skew"), Mathf.DegToRad(F(l, "lean_deg")), Two(l, "sunk").A, Two(l, "sunk").B);
         var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
         Bed = new(F(bed, "per_km2"), Two(bed, "size_m").A, Two(bed, "size_m").B, Two(bed, "narrow").A, Two(bed, "narrow").B, F(bed, "apron"), F(bed, "steepest_deg"), F(bed, "soft"), F(bed, "slab_m"), F(bed, "whole"), F(bed, "high_m"),
-            new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), F(bed, "grime"), F(bed, "skirt"));
+            new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), F(bed, "skirt"));
         Colours = Need(all, "colours").EnumerateArray().Select(c => { var v = Need(c, "rgb"); return (F(c, "share"), new Color(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Lighter = F(all, "lighter"); Uploads = Need(all, "uploads").GetInt32(); Workers = Need(all, "workers").GetInt32();
         GonePx = F(k, "gone_px"); WholePx = F(k, "whole_px"); SweptFrom = F(k, "swept_from"); SweptTo = F(k, "swept_to"); YardFrom = F(k, "yard_from"); YardTo = F(k, "yard_to");
-        var g = Need(all, "grain"); GrainTileM = F(g, "tile_m"); GrainTone = F(g, "tone"); GrainBroad = F(g, "broad"); GrainHighM = F(g, "high_m");
+        var g = Need(all, "grain"); static Vector3 C3(JsonElement of, string key) { var c = Need(of, key); return new(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()); }
+        var o = Need(all, "from_afar");
+        Vector2 V(JsonElement of, string key) { var (x, y) = Two(of, key); return new Vector2(x, y); }
+        Ground = [("grit_tile_m", new Vector3(Need(g, "tiles_m")[0].GetSingle(), Need(g, "tiles_m")[1].GetSingle(), Need(g, "tiles_m")[2].GetSingle())), ("grit_much", V(g, "much")), ("grit_tone", F(g, "tone")), ("grit_stands", F(g, "stands")), ("grit_shade", F(g, "shade")), ("dip_m", V(g, "dip_m")), ("dip_high_m", V(g, "dip_high_m")),
+            ("fine_ripple_m", F(g, "ripple_m")), ("fine_ripple_high_m", F(g, "ripple_high_m")), ("fine_ripple_from", V(g, "ripple_from")), ("drift_m", new Vector4(Drifts.LongM, Drifts.WideM, Drifts.ClumpM, Drifts.BendM)),
+            ("drift_share", new Vector3(Drifts.Drift, Drifts.Clump, 0.5f * Drifts.Fleck)), ("drift_from", new Vector2(Drifts.From, Drifts.To)), ("stony_from", V(o, "from_m_a_pixel")), ("stony_tone", C3(o, "thick")), ("stony_bare", C3(o, "bare"))];
         Regolith = new[] { "dusty", "sparse", "gravel", "rocky" }.Select(n => { var v = Need(g, n); return ("soil_" + n, new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Shade = F(k, "shade"); ShadeReach = F(k, "shade_reach"); LiftM = F(k, "shade_lift_m"); Longest = F(k, "longest");
     }
@@ -81,7 +90,14 @@ public sealed partial class LooseStones : Node3D
     int _inFlight;
     float _lens = 1;
 
+    const int Numbers = 256;
+    readonly byte[] _numbers = new byte[Numbers * Numbers];
+    /// <summary>The random numbers the drifts are made of, for the ground's shader.</summary>
+    public ImageTexture DriftNumbers { get; }
+
     public ShaderMaterial Stone { get; } = new() { Shader = GD.Load<Shader>("res://art/shaders/stone.gdshader") };
+    /// <summary>The broken slabs of bedrock: the ground's own skin on them.</summary>
+    public ShaderMaterial Slabs { get; } = new() { Shader = GD.Load<Shader>("res://art/shaders/slab.gdshader") };
     public ShaderMaterial Shade { get; } = new() { Shader = GD.Load<Shader>("res://art/shaders/stone_shade.gdshader"), RenderPriority = -2 };
     /// <summary>True when all that is in reach is laid (screenshots wait for it).</summary>
     public bool Settled { get; private set; }
@@ -91,9 +107,13 @@ public sealed partial class LooseStones : Node3D
         Name = "LooseStones";
         _q = rules; _map = map; _under = under;
         _seed = ViewStyle.PebbleSeed ^ (ulong)map.Seed;
-        _shapes = rules.Sizes.Select((s, k) => Enumerable.Range(0, s.Shapes).Select(i => (Mesh)Stones.Chip(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners)).ToArray()).ToArray();
+        for (int k = 0; k < _numbers.Length; k++) _numbers[k] = (byte)(Mix(_seed + 148, k, 0) >> 56);
+        DriftNumbers = ImageTexture.CreateFromImage(Image.CreateFromData(Numbers, Numbers, false, Image.Format.R8, _numbers));
+        _shapes = rules.Sizes.Select((s, k) => Enumerable.Range(0, s.Shapes).Select(i => (Mesh)(s.Rock != null ? Stones.Slab(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners) : Stones.Chip(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners))).ToArray()).ToArray();
         _patches = rules.Sizes.Select(_ => new Dictionary<(int, int), Patch>()).ToArray();
-        foreach (var m in new[] { Stone, Shade })
+        Slabs.SetShaderParameter("tex_grain", GD.Load<Texture2D>("res://art/world/ground_grain.png"));
+        if (rules.Sizes.FirstOrDefault(s => s.Rock != null)?.Rock is { } bed) Slabs.SetShaderParameter("dust_rgb", bed.Dust);
+        foreach (var m in new[] { Stone, Slabs, Shade })
         {
             m.SetShaderParameter("pixels", new Vector2(rules.GonePx, rules.WholePx));
             m.SetShaderParameter("near_share", Near);
@@ -120,7 +140,7 @@ public sealed partial class LooseStones : Node3D
     public void Follow(Vector3 eye, float lens)
     {
         for (int n = 0; n < _q.Uploads && _done.TryDequeue(out var r); n++) Lay(r);
-        if (lens != _lens) { _lens = lens; Stone.SetShaderParameter("lens", lens); Shade.SetShaderParameter("lens", lens); }
+        if (lens != _lens) { _lens = lens; Stone.SetShaderParameter("lens", lens); Slabs.SetShaderParameter("lens", lens); Shade.SetShaderParameter("lens", lens); }
         var under = _under();
         bool all = true;
         for (int k = 0; k < _patches.Length; k++)
@@ -143,7 +163,7 @@ public sealed partial class LooseStones : Node3D
                 float least = (Off(k, at, eye) / reach - Near) / (1 - Near);
                 int first = Array.BinarySearch(p.Own, -least), show = least <= 0 ? p.Own.Length : first < 0 ? ~first : first;
                 if (show == p.Shown) continue;
-                p.Shown = show; p.Stones.Multimesh.VisibleInstanceCount = show; p.Stones.Visible = p.Shades!.Visible = show > 0;
+                p.Shown = show; p.Stones.Multimesh.VisibleInstanceCount = show; p.Stones.Visible = show > 0; if (p.Shades != null) p.Shades.Visible = show > 0;
             }
             foreach (var (_, at) in due.OrderBy(d => d.Off))
             {
@@ -182,14 +202,15 @@ public sealed partial class LooseStones : Node3D
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = _shapes[r.Size][(int)(Mix(_seed, r.At.Item1, r.At.Item2) % (ulong)s.Shapes)], InstanceCount = r.Own.Length };
         multi.Buffer = r.Buffer;
         var box = multi.GetAabb().Grow(s.MaxM * _q.Longest);
-        MultiMeshInstance3D Node(ShaderMaterial look) => new() { Multimesh = multi, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = box, Position = new Vector3(r.At.Item1 * s.PatchM, 0, r.At.Item2 * s.PatchM) };
-        AddChild(p.Stones = Node(Stone));
+        MultiMeshInstance3D Node(ShaderMaterial look) => new() { Multimesh = multi, MaterialOverride = look, CastShadow = look == Slabs ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = box, Position = new Vector3(r.At.Item1 * s.PatchM, 0, r.At.Item2 * s.PatchM) };
+        AddChild(p.Stones = Node(s.Rock != null ? Slabs : Stone));
+        if (s.Rock != null) return;   // they are big enough for the sun's own shadows
         AddChild(p.Shades = Node(Shade));
         p.Shades.VisibilityRangeEnd = _q.ShadeReach * s.ReachM + 0.71f * s.PatchM;   // measured to the patch's middle
     }
 
     /// <summary>For the frame timer: all of them off or on.</summary>
-    public void Show(bool stones, bool shades) { foreach (var of in _patches) foreach (var p in of.Values) if (p.Stones != null) { p.Stones.Visible = stones && p.Shown > 0; p.Shades!.Visible = shades && p.Shown > 0; } }
+    public void Show(bool stones, bool shades) { foreach (var of in _patches) foreach (var p in of.Values) if (p.Stones != null) { p.Stones.Visible = stones && p.Shown > 0; if (p.Shades != null) p.Shades.Visible = shades && p.Shown > 0; } }
 
     // ---- where they lie (workers: nothing below touches the scene) -----------------------------------------------------
 
@@ -204,6 +225,16 @@ public sealed partial class LooseStones : Node3D
         return Mathf.Lerp(Mathf.Lerp(Num(Mix(seed, i, j)), Num(Mix(seed, i + 1, j)), u), Mathf.Lerp(Num(Mix(seed, i, j + 1)), Num(Mix(seed, i + 1, j + 1)), u), v);
     }
 
+    /// <summary>Smooth noise from the random numbers the ground's shader has too (its field()), so that its grit and its tone thicken where the stones do.</summary>
+    float Field(float x, float y)
+    {
+        int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y);
+        float u = x - i, v = y - j;
+        u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+        float At(int a, int b) => _numbers[(b & (Numbers - 1)) * Numbers + (a & (Numbers - 1))] / 255f;
+        return Mathf.Lerp(Mathf.Lerp(At(i, j), At(i + 1, j), u), Mathf.Lerp(At(i, j + 1), At(i + 1, j + 1), u), v);
+    }
+
     /// <summary>How thick the stones lie over a patch, 0 to 1 about a metre apart: the drifts (the flecks come on top, stone by stone), and the skirts of what broke up there.</summary>
     (float[] Drift, float[] Skirt) Thick(Rect2 box, int n, Under under)
     {
@@ -215,8 +246,8 @@ public sealed partial class LooseStones : Node3D
             {
                 float x = box.Position.X + i * step, z = box.Position.Y + j * step;
                 float along = x * _wind.X + z * _wind.Y, across = z * _wind.X - x * _wind.Y;
-                float bend = 9 * Noise(_seed + 5, x / 40, z / 40);
-                t[j * n + i] = d.Drift * Noise(_seed + 1, along / d.LongM, (across + bend) / d.WideM) + d.Clump * Noise(_seed + 2, (x + 0.4f * z) / d.ClumpM, (z - 0.4f * x) / d.ClumpM);
+                float bend = d.BendM * Field(x / 40, z / 40);
+                t[j * n + i] = d.Drift * Field(along / d.LongM, (across + bend) / d.WideM) + d.Clump * Field((x + 0.4f * z) / d.ClumpM, (z - 0.4f * x) / d.ClumpM);
             }
         var skirts = new float[n * n];
         void Skirt(float cx, float cz, float r, float thick)
@@ -271,6 +302,11 @@ public sealed partial class LooseStones : Node3D
         {
             float x = (float)rng.Uniform(0, box.Size.X), z = (float)rng.Uniform(0, box.Size.Y);
             float mx = box.Position.X + x, mz = box.Position.Y + z, chance = (float)rng.Uniform(0, 1);
+            if (s.Rock is { } slab)
+            {
+                if (Slab(s, slab, x, z, mx, mz, chance, rng, under, grid, clear) is { } row) all.Add(row);
+                continue;
+            }
             // the field, read between its points: the drifts with their flecks, or a skirt
             int gi = Math.Min(n - 2, (int)(x / cell)), gj = Math.Min(n - 2, (int)(z / cell));
             float fu = x / cell - gi, fv = z / cell - gj, drift = 0, skirt = 0;
@@ -299,6 +335,29 @@ public sealed partial class LooseStones : Node3D
         }
         all.Sort((a, b) => a.Own.CompareTo(b.Own));
         return (all.SelectMany(a => a.Row).ToArray(), all.Select(a => a.Own).ToArray());
+    }
+
+    /// <summary>One broken slab of bedrock: it lies as the rock was laid down, level and the same way round as its neighbours, whatever the slope under it: on a knob's side its foot stands clear as a ledge.</summary>
+    (float, float[])? Slab(StoneRules.Size s, StoneRules.SlabRule q, float x, float z, float mx, float mz, float chance, SplitMix64 rng, Under under, float grid, Rect2[] clear)
+    {
+        float bed = under.Bed.At(mx, mz); var land = under.Land;
+        if (bed < 0.3f) return null;
+        var (h, sx, sz) = OnMesh(land, mx, mz, grid);
+        float slope = Mathf.Sqrt(sx * sx + sz * sz), clump = Noise(_seed + 9, mx / q.ClumpM, mz / q.ClumpM);
+        if (chance > Mathf.SmoothStep(0.3f, 0.55f, bed) * (q.Flat * Mathf.SmoothStep(0.45f, 0.75f, clump) + q.Steep * Math.Max(0, slope - 0.12f) * (0.4f + 0.6f * clump))) return null;
+        float r = s.MinM + (s.MaxM - s.MinM) * Mathf.Pow((float)rng.Uniform(0, 1), s.Steep), narrow = (float)rng.Uniform(0.55, 1);
+        r = Math.Min(r, q.FaceM / Math.Max(0.01f, slope * (1 - q.Along)) * (float)rng.Uniform(0.6, 1));
+        float up = (float)rng.Uniform(q.LowM, q.HighM) * Mathf.Min(1, 0.45f + 0.4f * r);
+        var here = new Vector2(mx, mz);
+        if (clear.Any(c => c.Grow(r).HasPoint(here)) || land.LevelledShare(_map.SimX(mx), _map.SimY(mz)) > 0.01) return null;
+        // deep enough to stand on the ground at its lowest corner
+        float deep = up + 1.15f * r * slope + 0.05f, own = 0.5f * ((float)rng.Uniform(0, 1) + (r - s.MinM) / (s.MaxM - s.MinM)), light = (float)rng.Uniform(-0.10, 0.10);
+        var turn = new Basis(Vector3.Up, -0.35f + (float)rng.Uniform(-0.22, 0.22) + (rng.Uniform(0, 1) < 0.5 ? 0 : Mathf.Pi)) * new Basis(Vector3.Right, (float)rng.Uniform(-q.Lean, q.Lean)) * new Basis(Vector3.Back, (float)rng.Uniform(-q.Lean, q.Lean));
+        var leans = new Vector3(-sx * q.Along, 1, -sz * q.Along).Normalized();
+        if (leans.Y < 0.9999f) turn = new Basis(new Vector3(leans.Z, 0, -leans.X).Normalized(), Mathf.Acos(leans.Y)) * turn;
+        var m = turn * Basis.FromScale(new Vector3(r, deep, r * narrow));
+        var colour = light > 0 ? q.Rgb.Lightened(light) : q.Rgb.Darkened(-light);
+        return (-own, [m.X.X, m.Y.X, m.Z.X, x, m.X.Y, m.Y.Y, m.Z.Y, h + up, m.X.Z, m.Y.Z, m.Z.Z, z, colour.R, colour.G, colour.B, s.ReachM / 1000, sx, sz, up, own]);
     }
 
     /// <summary>The near ground mesh's height and slope at a point (TerrainLayer.ChunkMesh: squares of step metres, cut from their north-east to their south-west corner).</summary>

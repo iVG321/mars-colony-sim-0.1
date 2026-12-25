@@ -43,3 +43,32 @@ the middle view first. If it is slower: `reach_m` and `per_m2` of chips and ston
 
 ## Checked
 `tools/gate.ps1`: passes; both starts reach sol 300 with 0 deaths, build check and save check fine. `dev_1000crew` opens and draws without errors.
+
+# Second look round (25 Dec, after Ivo saw the pictures: "yeah grit back please!")
+Pictures side by side, before left: `docs/shots/ground-pass-2/look2-*.jpg`.
+
+1. **Grit.** `ground_grain.png` is now a picture of slopes, tone and crumbs (every crumb has a number; the shader shows only those above a level that changes from place to place, so one picture
+   is thick here, bare there and never the same heap twice). Laid at 5, 13 and 34 m a side, each where its crumbs are a few pixels big, so the ground stays rough to about 150 m. Under it shallow
+   dips of two sizes and small wind ripples in smooth dust. Levers: `grain` in `data/stones.json`. The drifts the stones lie in now come from a 256 x 256 table of random numbers the shader
+   reads as well (`LooseStones.Field`, `field()`/`stony()` in the shader; change both together): the grit is thickest where the stones are. So the drifts lie elsewhere than in the first pictures.
+2. **Dust in the cracks** (what Ivo saw in Curiosity's pictures). `lay_rock()` in `ground.gdshader`, the same for open bedrock, the knobs, the haul road and the footpaths: the rock has a height
+   (slabs leaning each its own way, flaked ledges, cracks), the wind's dust has a level, as water would. What lies under it is a smooth floor in the colour of the sand around, what stands out is
+   rough bare rock with a step, and throws a shadow away from the sun. The level wanders, so one crack is full here, half full there. No crack is painted any more. The haul road changed with
+   it, for the better: its slabs have height and shade now, and the footpaths' patches a clean edge. Levers: `bedrock` in `data/stones.json` (`sand`, `high_m`), `crust_sand`, `crust_high_m` in
+   `data/marks.json`.
+3. **Bedrock** no longer reads as concrete: cracks a hairline here and a hand wide there, whole slabs under or half under the dust, ledges flaked off their tops, chips along the broken edges, a
+   tone close to the ground around it. Loose slab meshes on the flat rock were tried: they look like tiles somebody laid there, so there are none (`flat` 0).
+4. **The knob** has a real broken outline: a fifth size of loose stone, `slabs` in `data/stones.json` (`Stones.Slab`, `LooseStones.Slab`, `slab.gdshader`), lies only on open bedrock where it is
+   steep, nearly level and all the same way round, so a slope breaks into ledges with real sides and the sun's own shadows. Height, walking and building know nothing of it. 19 triangles
+   a slab. (In the shadow pass `VIEW_MATRIX` is the sun's: the slabs shrink by the distance to `MAIN_CAM_INV_VIEW_MATRIX`.)
+5. **Middle zoom**: where the stones get too small to draw, the ground takes the tone they have together (`from_afar`): a stony drift darker and greyer, bare dust paler. The grit's third size carries
+   the roughness there. From high up both fade: they read as smudges there.
+6. **Triangles**: reaches about halved, and the stones laid in smaller patches (a patch was drawn whole as soon as its nearest edge was near). Seen at 1600x900, start base, before the stones were
+   meshes / after the first pass / now: close 0.93M / 1.42M / 0.92M, middle 0.87M / 1.92M / 0.84M, default - / 2.04M / 0.99M, 300 m 1.17M / 1.85M / 0.79M, far - / 0.98M / 0.98M. More draws for it: 74 to 149.
+   What it costs per pixel now: 1 to 3 grit sizes at two texture reads each and about 15 noises close in; on open rock close in five times `rock_at`. **Not timed: Ivo was playing.** First levers: the
+   shadow read in `grit()`, `reach_m`.
+
+The numbers in the first part of this file (reaches, `tone`, `broad`, `grime`, triangle counts, "no boxwork") are the first pass's; `data/stones.json` is what counts.
+
+Checked (25 Dec): `tools/gate.ps1` passes, both starts reach sol 300 with 0 deaths, build and save check fine; `dev_1000crew` opens and draws, no shader errors. When a picture run quits early
+`Models.BakeLight` can still crash on the way out: older code, seen on the first pass's build too.

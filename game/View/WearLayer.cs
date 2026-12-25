@@ -43,8 +43,12 @@ public sealed class WearLayer
     ImageTexture _whereMap = null!;
     bool _whereNew;
 
-    public WearLayer(TerrainLayer terrain, WorldMap map, WearRules rules, MarsColony.Data.GameData data, PrintLayer soles)
+    readonly ShaderMaterial _tread;
+
+    /// <param name="tread">The last trips' tread (TyreMarks): it reads the same tiles, to keep off a packed road.</param>
+    public WearLayer(TerrainLayer terrain, WorldMap map, WearRules rules, MarsColony.Data.GameData data, PrintLayer soles, ShaderMaterial tread)
     {
+        _tread = tread;
         _soles = soles; soles.AddChild(_prints);
         _terrain = terrain; _map = map; _q = rules; _bake = new WearBake(rules);
         var vr = data.VehicleRules;
@@ -59,7 +63,7 @@ public sealed class WearLayer
         m.SetShaderParameter("wear_near", _nearTiles); m.SetShaderParameter("wear_boots", _bootTiles);
         m.SetShaderParameter("boot_edge_m", WearBake.BootEdgeM); m.SetShaderParameter("boot_ragged_m", (float)rules.Boots.RaggedM); m.SetShaderParameter("wear_grain", rules.PressedGrain); m.SetShaderParameter("pressed_high_m", rules.PressedHighM);
         var st = rules.Boots.Stages; m.SetShaderParameter("boot_scuff", Enumerable.Range(0, 9).Select(k => (float)st[Math.Clamp(k - 1, 0, st.Length - 1)].Scuff).ToArray());
-        foreach (var of in terrain.Loose.Append(m))
+        foreach (var of in terrain.Loose.Append(m).Append(tread).Append(soles.Look))
         {
             of.SetShaderParameter("wear_where", _whereMap); of.SetShaderParameter("wear_origin", new Vector2((float)map.X0, (float)-map.Y1));
             of.SetShaderParameter("wear_tile_m", (float)rules.TileM); of.SetShaderParameter("wear_pixels", (float)rules.Pixels);
@@ -67,7 +71,7 @@ public sealed class WearLayer
         m.SetShaderParameter("wear_dark", WearBake.DarkMost); m.SetShaderParameter("wear_high_m", WearBake.HighM);
         m.SetShaderParameter("dust_colour", rules.DustColour); m.SetShaderParameter("wear_soft_light", rules.SoftLight); m.SetShaderParameter("wear_relief", rules.WearRelief);
         m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM); m.SetShaderParameter("path_crust_m", rules.PathCrustM); m.SetShaderParameter("path_crust_turn", Mathf.DegToRad(rules.PathCrustTurn)); m.SetShaderParameter("path_whole", rules.PathWhole); m.SetShaderParameter("path_patch_m", new Vector2((float)rules.Boots.RockLongM, (float)rules.Boots.RockWideM)); m.SetShaderParameter("crust_high_m", rules.CrustHighM);
-        m.SetShaderParameter("crust_sand", rules.CrustSand); m.SetShaderParameter("crust_thins", rules.CrustThins);
+        m.SetShaderParameter("crust_sand", rules.CrustSand);
     }
 
     static Texture2DArray Blank(int side, int layers)
@@ -88,7 +92,7 @@ public sealed class WearLayer
         _farFree.Clear();
         for (int k = room - 1; k >= 0; k--) { while (_farHeld.Count <= k) _farHeld.Add(null); if (_farHeld[k] is { } t && _farBytes.TryGetValue(t, out var b)) _farTiles.UpdateLayer(FarImage(b), k); else _farFree.Push(k); }
         _farRoom = room;
-        _terrain.Material.SetShaderParameter("wear_far", _farTiles); foreach (var of in _terrain.Loose) of.SetShaderParameter("wear_far", _farTiles);
+        _terrain.Material.SetShaderParameter("wear_far", _farTiles); foreach (var of in _terrain.Loose) of.SetShaderParameter("wear_far", _farTiles); _tread.SetShaderParameter("wear_far", _farTiles); _soles.Look.SetShaderParameter("wear_far", _farTiles);
     }
     readonly Dictionary<Tile, byte[]> _farBytes = new();
     Image FarImage(byte[] b) { int s = _q.Pixels / 4 + 8; return Image.CreateFromData(s, s, true, Image.Format.Rgba8, b); }

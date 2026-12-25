@@ -14,11 +14,26 @@ uniform vec3 soil_dusty = vec3(0.311, 0.081, 0.029);
 uniform vec3 soil_sparse = vec3(0.312, 0.082, 0.029);
 uniform vec3 soil_gravel = vec3(0.275, 0.074, 0.030);
 uniform vec3 soil_rocky = vec3(0.386, 0.097, 0.034);
-uniform float grain_tone = 0.5;   // how much the grain darkens and lightens
-uniform float grain_broad = 0.4;
-uniform float grain_high_m = 0.02;
+uniform vec3 grit_tile_m = vec3(5.0, 13.0, 34.0);   // the grit is laid three times, each size where it is a few pixels big
+uniform vec2 grit_much = vec2(0.3, 1.0);      // how many of its crumbs lie on bare dust and in a stony drift
+uniform float grit_tone = 1.0;
+uniform float grit_stands = 0.8;
+uniform float grit_shade = 0.5;
+uniform vec2 dip_m = vec2(0.75, 0.23);        // shallow ups and downs of two sizes
+uniform vec2 dip_high_m = vec2(0.045, 0.012);
+uniform float fine_ripple_m = 0.34;
+uniform float fine_ripple_high_m = 0.016;
+uniform vec2 fine_ripple_from = vec2(0.52, 0.74);
+// where the loose stones lie thick (LooseStones, data/stones.json drifts)
+uniform sampler2D drift_numbers : filter_linear, repeat_enable;
+uniform vec2 map_corner = vec2(0.0);          // the map's north-west corner in the scene
+uniform vec4 drift_m = vec4(58.0, 17.0, 6.5, 9.0);
+uniform vec3 drift_share = vec3(0.5, 0.34, 0.08);
+uniform vec2 drift_from = vec2(0.48, 0.80);
+uniform vec2 stony_from = vec2(0.02, 0.08);   // metres a pixel: from where to where the stones' own meshes give way to their tone
+uniform vec3 stony_tone = vec3(0.72, 0.74, 0.80);
+uniform vec3 stony_bare = vec3(1.05, 1.04, 1.02);
 uniform vec3 ground_ref;          // plain ground's vertex colour (ViewStyle.Ground, raw): the features tint the texture by their ratio to it
-uniform float tile_m = 7.0;       // metres a texture repeat covers
 uniform float tex_gain = 1.0;     // brightness of the textured ground
 uniform float tex_on = 1.0;       // 0: the old untextured look
 // the trodden cells round the base: R = the wear level / 3, G = the highest level a few cells round, B = the soft level, read bicubic
@@ -56,14 +71,12 @@ uniform vec2 path_patch_m = vec2(0.9, 0.28);   // how long and how wide the rock
 uniform float path_whole = 0.1;         // how much less of the rock in a path has gone to pieces
 uniform float crust_high_m = 0.012;    // how far one slab lies above the next
 uniform float crust_sand = 0.75;       // how much sand lies in the cracks, and over what way it thins out
-uniform float crust_thins = 0.7;
 // the plain's own open bedrock (View/Bedrock.cs, data/stones.json): the same slabs, bigger
 uniform float bed_slab_m = 1.7;
 uniform float bed_whole = 0.04;
 uniform float bed_high_m = 0.045;
 uniform vec3 bed_colour = vec3(1.16, 1.34, 1.5);
 uniform float bed_sand = 0.62;
-uniform float bed_grime = 0.9;
 global uniform vec3 sky_sun;
 // the ice map (2026-12-10): the survey's ground ice over the whole map (map_origin, map_size), one texel per 10 m: r the water share on a log
 // ramp (1% to 90%), g surveyed, b a deposit. ice_on: the faint frost tint of mapped deposits, always; ice_full: the Ice overlay's heatmap
@@ -161,16 +174,18 @@ vec3 slabs(vec2 q, float px, float seed, float amount) {
     float s0 = hash(vec2(j, k + 7.7)), s1 = hash(vec2(j + 1.0, k + 7.7)), t = up / max(up + down, 0.01);
     float t0 = fract(s0 * 17.0) < 0.5 ? t : 1.0 - t, t1 = fract(s1 * 17.0) < 0.5 ? t : 1.0 - t;
     vec4 there = amount * vec4(runs_on(k, q.x), runs_on(k + 1.0, q.x), 1.0 - smoothstep(s0 * 1.7 - 0.25, s0 * 1.7, t0), 1.0 - smoothstep(s1 * 1.7 - 0.25, s1 * 1.7, t1));
-    vec4 wide = (0.009 + 0.026 * noise(q * 2.3 + 40.0) * noise(q * 6.1)) * there;
-    vec4 cut = (1.0 - smoothstep(wide, wide + 0.010 + px, d)) * there * min(vec4(1.0), wide / max(px, 0.001) + 0.25);
+    float gape = noise(q * 1.3 + 40.0); gape *= gape;
+    vec4 wide = (0.006 + 0.085 * gape * gape + 0.020 * noise(q * 6.1) + 0.012 * noise(q * 17.0)) * there;   // a hairline here, a hand wide there
+    vec4 cut = (1.0 - smoothstep(wide * 0.55, wide + 0.012 + px, d)) * there * min(vec4(1.0), wide / max(px, 0.001) + 0.25);
     vec4 ease = mix(there, vec4(1.0), smoothstep(vec4(0.0), vec4(0.16), d)), edge = (1.0 - smoothstep(vec4(0.05), vec4(0.22), d)) * there;
-    float high = (hash(vec2(j + 0.5, k * 3.0 + seed)) - 0.5) * ease.x * ease.y * ease.z * ease.w;
+    float along = (u - l) / max(h - l, 0.01), leans = hash(vec2(j + 3.5, k * 5.0 + seed)) - 0.5;
+    float high = clamp(hash(vec2(j + 0.5, k * 3.0 + seed)) - 0.5 + 0.9 * leans * (along - 0.5) + 0.7 * (fract(leans * 57.0) - 0.5) * (t - 0.5), -0.6, 0.6) * ease.x * ease.y * ease.z * ease.w;
     return vec3(max(max(cut.x, cut.y), max(cut.z, cut.w)), high, max(max(edge.x, edge.y), max(edge.z, edge.w)));
 }
 // the same again three times smaller where the rock has gone to pieces, mostly along the big slabs' edges
 vec3 bedrock(vec2 q, float px, float whole) {
     vec3 big = slabs(q, px, 0.0, 1.0);
-    float shattered = smoothstep(0.52, 0.66, 0.70 * noise(q * 0.7 + 7.0) + 0.24 * noise(q * 2.1) + 0.22 * big.z - whole) * (1.0 - smoothstep(0.06, 0.15, px));
+    float shattered = smoothstep(0.52, 0.66, 0.70 * noise(q * 0.7 + 7.0) + 0.24 * noise(q * 2.1) + 0.10 * big.z - whole) * (1.0 - smoothstep(0.06, 0.15, px));
     if (shattered <= 0.0) return big;
     vec3 small = slabs(mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * q * 3.3, px * 3.3, 1.0, shattered);
     return vec3(max(big.x, 0.8 * small.x), big.y + 0.7 * small.y * shattered, max(big.z, 0.8 * small.z));
@@ -202,15 +217,39 @@ mat2 turn(float r) {
     return mat2(vec2(co, si), vec2(-si, co));
 }
 
-// the grain without its repeat: a slow noise picks one of eight random turns and offsets of it, and the bands between neighbours blend. v: that noise times 8
-float grain_at(vec2 p, float v) {
-    vec2 uv = p / tile_m;
-    vec2 dx = dFdx(uv), dy = dFdy(uv);   // one gradient for both taps: the offsets jump, and the mip level must not
-    float ia = floor(v), k = smoothstep(0.3, 0.7, v - ia);
-    mat2 ra = turn(hash(vec2(ia, 8.3))), rb = turn(hash(vec2(ia + 1.0, 8.3)));
-    float a = k < 1.0 ? textureGrad(tex_grain, ra * uv + hash2(vec2(ia, 3.7)), ra * dx, ra * dy).r - 0.5 : 0.0;
-    float b = k > 0.0 ? textureGrad(tex_grain, rb * uv + hash2(vec2(ia + 1.0, 3.7)), rb * dx, rb * dy).r - 0.5 : 0.0;
-    return mix(a, b, k) / sqrt(k * k + (1.0 - k) * (1.0 - k));   // the blend keeps its contrast
+// noise with its slope: x the value, yz how it rises
+vec3 noise_up(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+    float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
+    return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x)));
+}
+// smooth noise from the numbers the loose stones are strewn by (LooseStones.Field): the same places come out thick
+float field(vec2 q) { vec2 i = floor(q), f = q - i; return textureLod(drift_numbers, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
+// how thick the stones lie, 0 to 1 (LooseStones.Thick, without the skirts round broken blocks)
+float stony(vec2 p) {
+    vec2 m = p - map_corner, wd = normalize(storm_wind);
+    float d = drift_share.x * field(vec2(dot(m, wd), dot(m, vec2(-wd.y, wd.x)) + drift_m.w * field(m / 40.0)) / drift_m.xy) + drift_share.y * field(vec2(m.x + 0.4 * m.y, m.y - 0.4 * m.x) / drift_m.z);
+    return smoothstep(drift_from.x, drift_from.y, d + drift_share.z);
+}
+// the grit's picture without its repeat: a slow noise (v) cuts the ground into patches, each with a turn and an offset of its own. slope: how it rises there
+vec4 grit_at(vec2 p, float v, float tile, vec2 dx, vec2 dy, out vec2 slope) {
+    float i = floor(v); mat2 r = turn(hash(vec2(i, 8.3)));
+    vec4 t = textureGrad(tex_grain, r * p / tile + hash2(vec2(i, 3.7)), r * dx / tile, r * dy / tile);
+    slope = (t.rg - 0.5) * 3.0 * r;
+    return t;
+}
+// a layer of grit laid on the ground: g its tone, taken on the way. much: how many of its crumbs lie here
+vec2 grit(vec2 p, float v, float tile, float much, vec2 dx, vec2 dy, float vis, inout float tone) {
+    vec2 slope, no; float level = 1.0 - 0.75 * much;
+    vec4 t = grit_at(p, v, tile, dx, dy, slope);
+    float on = smoothstep(level - 0.10, level + 0.02, t.a), dust = 1.0 - smoothstep(0.0, 0.2, t.a), show = max(on, dust);   // a crumb left out leaves flat dust
+    tone *= 1.0 + vis * grit_tone * 2.0 * (t.b - 0.5) * show;
+    float al = length(sky_sun.xz);
+    if (sky_sun.y > 0.05 && al > 1e-3) {   // the shadows of the bigger ones
+        float off = tile * 0.0045 * min(al / sky_sun.y, 2.5);
+        tone *= 1.0 - vis * grit_shade * (1.0 - night) * smoothstep(level - 0.05, level + 0.05, grit_at(p + sky_sun.xz / al * off, v, tile, dx, dy, no).a) * (1.0 - on);
+    }
+    return slope * show * vis * grit_stands;
 }
 
 // noise that is only worth its price while its own size covers a few pixels: past that it is its mean
@@ -239,6 +278,79 @@ vec4 worn(vec2 q, float near, float far_, float lod) {
     return textureLod(wear_far, vec3((q * px + 4.0) / (px + 8.0), far_), clamp(lod - 2.0, 0.0, 2.0));
 }
 
+// the rock's height, in how far slabs stand apart: its slabs, broken down along their edges, and the cracks between them
+float rock_high(vec3 rk) { return rk.y - 0.75 * rk.x - 0.08 * rk.z * rk.z; }
+// thin beds flaked off a slab's top: low ledges with a broken outline
+float flaked(vec2 q, float px) {
+    float t = 3.4 * (0.62 * noise(q * vec2(1.5, 2.6) + 3.0) + 0.28 * fine(q * vec2(4.6, 7.3) + 11.0, px * 6.0) + 0.10 * fine(q * 23.0, px * 23.0)), i = floor(t);
+    return 0.17 * (i + smoothstep(0.90 - px * 2.0, 1.0, t - i) - 1.7);
+}
+vec3 rock_at(vec2 p, mat2 so, float slab_m, float px, float whole) {
+    vec2 q = so * p / slab_m;
+    q += 0.030 * (vec2(noise(q * 5.0), noise(q * 5.0 + 31.0)) - 0.5) + 0.012 * (vec2(noise(q * 19.0), noise(q * 19.0 + 7.0)) - 0.5);   // broken, not cut
+    vec3 rk = bedrock(q, px, whole);
+    rk.y = 1.55 * rk.y + flaked(q, px);
+    return rk;
+}
+// open rock with the wind's dust lying in it, level as water: level is how high it stands, in the same measure as rock_high. What lies lower is a smooth floor of dust, what stands out is
+// rough bare rock with a step and a shadow at its edge. c: the ground there, plain: it without its grit; slope: how the surface rises. Gives how much bare rock is here (x), how smooth
+// the dust (y), the shattered edge (z)
+vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float level, vec3 plain, vec3 tint, float mpx, inout vec3 c, out vec2 slope) {
+    float px = mpx / slab_m; slope = vec2(0.0);
+    vec3 rk = rock_at(p, so, slab_m, px, whole);
+    float h = rock_high(rk), deep = level - h, top = max(h, level);
+    float bare = 1.0 - smoothstep(-0.05 - px * 1.5, 0.05 + px * 1.5, deep);
+    // thin dust on the rock just above the level, less on its edges: they are swept
+    float film = 0.75 * smoothstep(0.55, 0.02, -deep + 0.5 * (fine(p * 7.0, mpx * 7.0) - 0.5) + 0.25 * (fine(p * 31.0, mpx * 31.0) - 0.5) + 0.25 * rk.z);
+    float smooth_ = (1.0 - bare) * (1.0 - smoothstep(0.25, 1.1, deep));
+    vec2 q = so * p / slab_m; float close = 1.0 - smoothstep(0.05, 0.15, mpx);
+    float beds = 0.55 * fine(q * vec2(1.7, 17.0), px * 17.0) + 0.45 * fine(q * vec2(4.7, 51.0) + 9.0, px * 51.0) - 0.5;
+    vec3 rock = plain * tint * (1.0 + 0.24 * rk.y + 0.22 * (noise(p * 0.9 + 3.0) - 0.5) + 0.16 * beds);
+    if (close > 0.0) {
+        // its own rough skin
+        vec2 rs; vec4 t = grit_at(p + 3.3, noise(p * 0.21 + 5.0) * 8.0, slab_m * 4.0 + 2.0, dFdx(p), dFdy(p), rs);
+        rock *= 1.0 + 1.3 * (t.b - 0.5) * close;
+        vec2 bs = noise_up(q * 3.1 + 5.0).yz + 0.9 * noise_up(q * vec2(6.0, 11.0)).yz + 0.7 * noise_up(q * vec2(17.0, 25.0)).yz;
+        slope += (0.45 * rs + 0.17 * bs * so) * bare * (1.0 - 0.7 * film) * close;
+    }
+    c = mix(c, plain * (0.95 + 0.10 * (fine(p * 23.0, mpx * 23.0) - 0.5) + 0.08 * (noise(p * 2.3) - 0.5)), 0.8 * smooth_);
+    c = mix(c, rock, bare * (1.0 - film));
+    c *= 1.0 - 0.50 * bare * smoothstep(0.35, 1.0, rk.x);                     // an empty crack is dark
+    float al = length(sky_sun.xz);
+    if (close > 0.0) {
+        float st = 0.010 + 0.7 * mpx;
+        float hx = max(rock_high(rock_at(p + vec2(st, 0.0), so, slab_m, px, whole)), level), hy = max(rock_high(rock_at(p + vec2(0.0, st), so, slab_m, px, whole)), level);
+        slope += clamp((vec2(hx, hy) - top) * high_m / st, -0.45, 0.45) * close;
+        if (al > 1e-3) {
+            c *= clamp(1.0 - dot(slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.55, 1.08);
+            if (sky_sun.y > 0.05) {
+                // the shadow what stands higher throws, felt for at two distances towards the sun
+                float rise = sky_sun.y / al, reach = min(high_m * 0.9 / rise, 0.45), lit = 1.0;
+                for (int i = 1; i <= 2; i++) {
+                    float off = reach * (i == 1 ? 0.35 : 0.85);
+                    lit = min(lit, 1.0 - smoothstep(0.03, 0.22, rock_high(rock_at(p + sky_sun.xz / al * off, so, slab_m, px, whole)) - top - off * rise / high_m));
+                }
+                c *= 1.0 - 0.55 * (1.0 - lit) * close * (1.0 - night);
+            }
+        }
+    }
+    // chips broken off the edges, lying in the dust and on the rock beside them
+    float chips = 1.0 - smoothstep(0.02, 0.06, mpx);
+    if (chips > 0.0) {
+        float m = 0.16 * slab_m; vec2 g = p / m, gi = floor(g), gf = fract(g) - 0.5, r2 = hash2(gi + 5.0);
+        if (deep < 0.9 && hash(gi + 1.7) < 0.10 + 0.55 * rk.z) {
+            mat2 lies = turn(r2.x); vec2 o = lies * (gf - 0.45 * (r2 - 0.5)); float big = 0.08 + 0.26 * r2.y * r2.y, fuzz = 0.03 + mpx / m;
+            float on = (1.0 - smoothstep(-fuzz, fuzz, max(max(abs(o.x) * 1.25, abs(o.y) * 1.9), abs(o.x * 0.8 + o.y)) - big)) * chips, facet = sign(o.x * 0.6 + o.y);
+            vec2 os = lies * (gf + normalize(sky_sun.xz + 1e-4) * 0.10 - 0.45 * (r2 - 0.5));   // its shadow: the chip again, a little away from the sun
+            float es = max(max(abs(os.x) * 1.25, abs(os.y) * 1.9), abs(os.x * 0.8 + os.y)) - big;
+            c *= 1.0 - 0.5 * (1.0 - smoothstep(-fuzz, fuzz * 2.0, es)) * (1.0 - on) * chips * (1.0 - night);
+            c = mix(c, plain * tint * (0.96 + 0.12 * (r2.x - 0.5) + 0.26 * facet * sign(dot(lies * -sky_sun.xz, vec2(0.6, 1.0)))), on);
+            slope *= 1.0 - 0.8 * on;
+        }
+    }
+    return vec3(bare, smooth_, rk.z);
+}
+
 void vertex() {
     heaped = step(1.5, UV.y);
     if (heaped > 0.5) VERTEX.y -= bank_cut * smoothstep(bank_turns.x, bank_turns.y, dot(UV2, INV_VIEW_MATRIX[2].xz)) * max(0.0, UV.x - bank_cut_m);
@@ -263,12 +375,9 @@ void fragment() {
     vec2 w = p + 45.0 * vec2(noise(p * 0.004 + 3.1), noise(p * 0.004 + 7.7)) - 22.5;
     vec3 up0 = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
     float slope0 = 1.0 - normalize(up0).y;
-    float tex_lum = 0.5, tex_mean = 0.5; vec2 grit_slope = vec2(0.0); float grained = 1.0;   // what the grain did to the tone: bare rock takes it back
+    float tex_lum = 0.5, tex_mean = 0.5; vec2 grit_slope = vec2(0.0); float grained = 1.0, thick = 0.0;   // what the grain did to the tone: bare rock takes it back
     if (tex_on > 0.5) {
-        // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes. The grain lies in drifts a few metres across with smoother
-        // dust between, and is gone before it could shimmer
-        float gritty = 1.0 - smoothstep(0.10, 0.40, mpx);
-        if (gritty > 0.0) gritty *= mix(0.45, 1.0, smoothstep(0.32, 0.60, 0.7 * noise(p * 0.27 + 71.0) + 0.3 * noise(p * 0.9 + 13.0)));
+        // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
         float ws = 0.4, wg = 0.2, wr = 0.15;
         if (far < 1.0) {
             ws = mix(smoothstep(0.42, 0.68, noise(w * 0.017 + 31.0)), 0.4, far);
@@ -277,15 +386,30 @@ void fragment() {
         }
         wr = max(wr * 0.8, smoothstep(0.04, 0.2, slope0));
         vec3 g = mix(mix(mix(soil_dusty, soil_sparse, ws), soil_gravel, wg * 0.85), soil_rocky, wr);
-        if (gritty > 0.0) {
-            float v = noise(p * 0.12) * 8.0, grit = grain_at(p, v), rough = gritty * (1.0 + 0.5 * wg + 0.4 * wr);
-            grained = max(0.3, 1.0 + 2.0 * grain_tone * rough * grit); g *= grained;
-            float stands = 1.0 - smoothstep(0.012, 0.05, mpx);   // it stands up a little close in
-            if (stands > 0.0) { float e = max(0.006, mpx); grit_slope = (vec2(grain_at(p + vec2(e, 0.0), v), grain_at(p + vec2(0.0, e), v)) - grit) * grain_high_m * rough * stands / e; }
+        // the grit: crumbs of all sizes and rough dust between, thick where the stones are, and shallow dips and small wind ripples under it
+        float near = 1.0 - smoothstep(0.15, 0.50, mpx);
+        if (near > 0.0) {
+            vec2 gx = dFdx(p), gy = dFdy(p); thick = stony(p); float lie = noise(p * 0.9 + 13.0);
+            float much = mix(grit_much.x, grit_much.y, clamp(thick + 0.35 * wg + 0.5 * wr + 0.9 * (lie - 0.5) + 0.7 * (noise(p * 2.7 + 41.0) - 0.5), 0.0, 1.0));
+            // small ripples, where the dust lies smooth
+            float r_on = smoothstep(fine_ripple_from.x, fine_ripple_from.y, noise(p * 0.13 + 37.0) + 0.55 * (lie - 0.5) + 0.3 * (noise(p * 2.1 + 5.0) - 0.5) - 0.3 * thick) * (1.0 - smoothstep(0.03, 0.09, mpx));
+            if (r_on > 0.0) {
+                float phase = 6.2832 * dot(wind_p, vec2(1.0, 0.12)) / fine_ripple_m + 13.0 * noise(p * 0.45 + 3.0) + 4.5 * noise(p * 1.7);
+                grit_slope += wd * (cos(phase) - 0.35 * sin(2.0 * phase)) * 3.1416 * fine_ripple_high_m / fine_ripple_m * r_on;
+                grained *= 1.0 + 0.10 * r_on * sin(phase);
+                much *= 1.0 - 0.6 * r_on * (0.5 + 0.5 * sin(phase));   // crumbs gather in the troughs
+            }
+            vec3 d1 = noise_up(p / dip_m.x), d2 = noise_up(p / dip_m.y + 9.0);
+            grit_slope += d1.yz * dip_high_m.x / dip_m.x * (1.0 - smoothstep(0.06, 0.22, mpx)) + d2.yz * dip_high_m.y / dip_m.y * (1.0 - smoothstep(0.03, 0.1, mpx));
+            float f_vis = 1.0 - smoothstep(0.018, 0.05, mpx), v = noise(p * 0.21) * 8.0, m_vis = 0.8 * smoothstep(0.018, 0.055, mpx) * near;
+            float rough = mix(0.4, 1.0, smoothstep(0.30, 0.62, 0.55 * noise(p * 0.19 + 71.0) + 0.45 * lie + 0.25 * thick));   // smoother dust lies in drifts between
+            if (f_vis > 0.0) grit_slope += grit(p, v, grit_tile_m.x, much, gx, gy, f_vis * rough, grained);
+            grit_slope += grit(p, v + 0.5, grit_tile_m.y, much * 0.8, gx, gy, rough * (1.0 - smoothstep(0.04, 0.16, mpx)), grained);
+            if (m_vis > 0.0) grit_slope += grit(p, v * 0.5 + 0.3, grit_tile_m.z, much * 0.75, gx, gy, m_vis * rough, grained);
+            float al = length(sky_sun.xz);   // the sheet's soft light, as on the worn ways: at noon the sun itself shows no relief
+            if (al > 1e-3) grained *= clamp(1.0 - dot(grit_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.5, 1.45);
+            g *= grained;
         }
-        // the same once more, four times as big, for the zooms the fine one is too small for: rough ground, not a smooth sheet
-        float broad = smoothstep(0.012, 0.05, mpx) * (1.0 - smoothstep(0.25, 0.8, mpx));
-        if (broad > 0.0) { float k = 1.0 + 2.0 * grain_broad * broad * (0.6 + 0.8 * wg) * (texture(tex_grain, mat2(vec2(0.87, 0.49), vec2(-0.49, 0.87)) * p / (4.3 * tile_m)).r - 0.5); g *= k; grained *= k; }
         tex_lum = dot(g, vec3(0.3, 0.55, 0.15));
         tex_mean = dot(soil_dusty, vec3(0.3, 0.55, 0.15));
         // crater floors darker, rims lighter, ejecta a shade off the plain (vertex colours are raw sRGB). The vertex colours change only
@@ -360,40 +484,14 @@ void fragment() {
     if (skirt < -0.02) {
         float fray = 0.46 * (noise(p * 0.21 + 91.0) - 0.5) + 0.34 * (noise(p * 0.63 + 17.0) - 0.5) + 0.16 * (fine(p * 2.3 + 5.0, mpx * 2.3) - 0.5);
         float lies = -skirt + fray;
-        if (lies > 0.30) {
+        if (lies > 0.12) {
             mat2 lie_so = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94));
-            vec2 bq = lie_so * p / bed_slab_m; float bpx = mpx / bed_slab_m;
-            vec3 rk = bedrock(bq, bpx, bed_whole);
-            rk.x = mix(smoothstep(0.35, 0.95, rk.x), rk.x, smoothstep(0.01, 0.04, bpx));   // close in only the crack's middle is open: a hairline, not a drawn line
-            // the sand's level against the rock's: near the edge only the high slabs stand out of it
-            float over = (lies - 0.55) * 3.2 + 1.9 * rk.y;
-            float hollow = bed_sand * rk.z * (0.35 + 1.1 * noise(p * 0.8 + 5.0)) + 0.35 * (fine(p * 9.0, mpx * 9.0) - 0.4) + 0.3 * (fine(p * 41.0, mpx * 41.0) - 0.5);
-            bed_open = smoothstep(-0.06, 0.06, min(over, 0.55) - hollow * 0.7);
-            float film = smoothstep(0.45, 0.8, 0.6 * noise(p * 0.37 + 5.0) + 0.4 * noise(p * 1.9));   // dust lying thin over parts of it
-            // thin beds run through it: faint streaks along the long breaks, and a tone of its own to every slab
-            float beds = 0.55 * fine(bq * vec2(1.1, 13.0), bpx * 13.0) + 0.45 * fine(bq * vec2(2.7, 37.0) + 9.0, bpx * 37.0) - 0.5;
-            vec3 rock = c / grained * bed_colour * (1.0 + 0.42 * rk.y + 0.18 * (noise(p * 0.9 + 3.0) - 0.5) + 0.20 * beds + 0.10 * (fine(p * 47.0, mpx * 47.0) - 0.5));
-            vec3 sandy = c;
-            c = mix(c, rock, bed_open * (1.0 - 0.55 * film));
-            c = mix(c, sandy * vec3(0.30, 0.235, 0.205), bed_grime * rk.x * bed_open);
-            c *= 1.0 - 0.28 * rk.x * (1.0 - bed_open) * smoothstep(-0.2, 0.3, over);   // full of sand it is a shallow groove still
-            c *= 1.0 - 1.1 * bed_open * (1.0 - bed_open) * smoothstep(-0.1, 0.3, rk.y);     // the thin shade under a slab that stands clear
-            float close = bed_open * (1.0 - smoothstep(0.05, 0.12, mpx));
-            if (close > 0.0) {
-                float st = 0.012 + mpx;
-                vec3 ax = bedrock(lie_so * (p + vec2(st, 0.0)) / bed_slab_m, bpx, bed_whole), ay = bedrock(lie_so * (p + vec2(0.0, st)) / bed_slab_m, bpx, bed_whole);
-                bed_slope = clamp((vec2(ax.y, ay.y) - rk.y) * bed_high_m / st, -0.2, 0.2) * close * (1.0 - rk.x) * smoothstep(0.10, 0.45, abs(length(vec2(ax.y, ay.y) - rk.y)) * bed_high_m / st);   // only where it snaps, not where two slabs run into one
-                float al = length(sky_sun.xz);
-                if (al > 1e-3) c *= clamp(1.0 - dot(bed_slope, sky_sun.xz / al) * wear_soft_light * (1.0 - night), 0.78, 1.10);
-            }
-            // the shadow a slab throws on what lies lower beside it, sand or rock
-            float al2 = length(sky_sun.xz), crisp = 1.0 - smoothstep(0.04, 0.09, mpx);
-            if (crisp > 0.0 && sky_sun.y > 0.05 && al2 > 1e-3) {
-                float far_ = min(bed_high_m * 1.3 * al2 / sky_sun.y, 0.30);
-                float up_ = bedrock(lie_so * (p + sky_sun.xz / al2 * far_) / bed_slab_m, bpx, bed_whole).y, stands = smoothstep(0.0, 0.12, (lies - 0.55) * 3.2 + 1.9 * up_ - 0.25);
-                c *= 1.0 - 0.30 * crisp * (1.0 - night) * smoothstep(0.10, 0.30, (up_ + 0.35) * stands - (rk.y + 0.35) * bed_open);
-            }
-            grit_slope *= 1.0 - 0.7 * bed_open;
+            // the dust's level: over all of it past the edge, further in it lies in the cracks and over the low and leaning slabs, here more, there less
+            float level = max(bed_sand - 1.0 - (lies - 0.55) * 2.6, bed_sand - 1.0) + 1.1 * (noise(p * 0.37 + 5.0) - 0.5) + 0.5 * (noise(p * 1.3 + 9.0) - 0.5);
+            vec3 l = lay_rock(p, lie_so, bed_slab_m, bed_high_m, bed_whole, level, c / grained, bed_colour, mpx, c, bed_slope);
+            bed_open = l.x;
+            grit_slope *= 1.0 - 0.75 * l.y;
+            grit_slope *= 1.0 - bed_open;
         }
     }
 
@@ -410,8 +508,10 @@ void fragment() {
         bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
         float feet = in_zone && heaped < 0.5 ? texture(wear_zone, zuv).g * 3.0 : 0.0;
         float yard = base.b * 1.15;   // round the buildings the ground was never left alone: crates dragged, legs levelled, boots
+        float swept = 0.0;
         if (max(feet, yard) > 0.01) {
             float lvl = yard;
+            swept = lvl;
             if (feet > 0.01) lvl = max(lvl, min(texture_bicubic(wear_zone, zuv).b * 3.0, 1.5));
             lvl *= 1.0 - 0.75 * smoothstep(0.35, 0.95, wear_dust);
             float wn = 0.6 * noise(p * 0.8 + 3.0) + 0.4 * noise(p * 2.7);
@@ -420,6 +520,13 @@ void fragment() {
             float prints = smoothstep(0.1, 0.8, s) * (1.0 - smoothstep(1.2, 1.8, s));
             c *= 1.0 - 0.025 * prints;   // the prints themselves are where people really stepped: the ways' and PrintLayer's
             track = smoothstep(1.15, 1.45, s);
+        }
+        // further out the stones are too small to draw (LooseStones): what is left of them is the tone they give the ground together, a stony drift darker and greyer, dust bare and pale
+        float together = smoothstep(stony_from.x, stony_from.y, mpx) * (1.0 - 0.85 * smoothstep(0.15, 0.8, mpx));   // from high up they are one with the plain
+        if (together > 0.0) {
+            if (mpx > 0.45) thick = stony(p);   // nearer in the grit has asked already
+            float flecks = clamp(thick * (0.25 + 0.9 * fine(p * 0.6 + 21.0, mpx * 0.6) + 0.6 * fine(p * 2.3, mpx * 2.3)), 0.0, 1.0);
+            c *= mix(vec3(1.0), mix(stony_bare, stony_tone, flecks), together * (1.0 - smoothstep(0.15, 1.1, swept)) * (1.0 - 0.8 * bed_open));
         }
     }
 
@@ -535,38 +642,13 @@ void fragment() {
                         if (where_ > 0.50) {
                             float lie_at = runs + path_crust_turn, torn = in_path ? path_whole : 0.0;
                             mat2 lies_so = in_path ? mat2(vec2(cos(lie_at), -sin(lie_at)), vec2(sin(lie_at), cos(lie_at))) : mat2(vec2(0.88, 0.47), vec2(-0.47, 0.88));
-                            vec2 cq = lies_so * p / crust_m;
-                            vec3 rk = bedrock(cq, cpx, torn);
-                            // the sand's level against the rock's own: a high slab stands clear where its neighbour is under. It thins out by the hollows it lies in: whole
-                            // cover, then drifts along the breaks, then grains in the cracks, and those it keeps on open rock too
-                            float over = (where_ - 0.585) * 5.0 + 1.1 * rk.y;
-                            float hollow = crust_sand * rk.z * (0.55 + 0.9 * noise(p * 2.1 / crust_m + 5.0)) + 0.50 * (fine(p * 11.0, mpx * 11.0) - 0.35) + 0.50 * (fine(p * 70.0, mpx * 70.0) - 0.5);
-                            float bare_ = open * smoothstep(-0.07, 0.07, min(over, 0.62 * crust_thins) - crust_thins * hollow);
-                            float film = (in_path ? 0.25 : 0.55) * smoothstep(0.40, 0.75, 0.6 * noise(p * 1.1 + 5.0) + 0.4 * noise(p * 4.3)) ;
-                            vec3 rock = bare * vec3(1.04, 1.16, 1.29) * (0.98 + 0.46 * rk.y + 0.12 * (fine(p * 17.0, mpx * 17.0) - 0.5) + 0.12 * (fine(p * 53.0, mpx * 53.0) - 0.5));
+                            float level = -(where_ - 0.585) * 4.5 + crust_sand - 0.75 + 0.5 * (noise(p * 0.9 / crust_m + 5.0) - 0.5) + 0.3 * (noise(p * 2.6 / crust_m) - 0.5);
+                            vec3 was = c, plain = bare / grained; vec2 sl;
+                            vec3 l = lay_rock(p, lies_so, crust_m, high_m, torn, level, plain, vec3(1.04, 1.16, 1.29), mpx, c, sl);
+                            float bare_ = open * l.x;
+                            c = mix(was, c, open * max(l.x, l.y) * wear_crust);
                             crumb_slope *= 1.0 - 0.75 * bare_;
-                            c = mix(c, rock, wear_crust * bare_ * (1.0 - 0.7 * film));
-                            c = mix(c, c * vec3(0.42, 0.37, 0.35), rk.x * bare_);
-                            c *= 1.0 - 0.30 * rk.x * (1.0 - bare_) * open * smoothstep(0.05, 0.35, over);   // full of sand it is a shallow groove still
-                            c *= 1.0 - 0.9 * bare_ * (1.0 - bare_) * smoothstep(0.0, 0.3, rk.y);   // the thin shade under a slab that stands clear of the sand
-                            if (mpx < 0.05) {
-                                // one edge catches the light, the next throws a thin shadow
-                                float st = 0.008 + mpx, close = bare_ * (1.0 - smoothstep(0.025, 0.05, mpx));
-                                vec3 ax = bedrock(lies_so * (p + vec2(st, 0.0)) / crust_m, cpx, torn), ay = bedrock(lies_so * (p + vec2(0.0, st)) / crust_m, cpx, torn);
-                                worn_slope += clamp((vec2(ax.y, ay.y) - rk.y) * high_m / st, -0.28, 0.28) * close;
-                                // chips off the broken edges, lying in the sand and on the rock beside them
-                                vec2 g = p / (0.16 * crust_m), gi = floor(g), gf = fract(g) - 0.5; vec2 r2 = hash2(gi + 5.0);
-                                if (hash(gi + 1.7) < 0.45 * rk.z * smoothstep(0.50, 0.56, where_)) {
-                                    vec2 o = turn(r2.x) * (gf - 0.45 * (r2 - 0.5)); float big = 0.10 + 0.26 * r2.y * r2.y;
-                                    float e = max(max(abs(o.x) * 1.25, abs(o.y) * 1.9), abs(o.x * 0.8 + o.y)) - big, fuzz = 0.04 + mpx / (0.16 * crust_m);
-                                    float on = (1.0 - smoothstep(-fuzz, fuzz, e)) * close, facet = sign(o.x * 0.6 + o.y);
-                                    c = mix(c, rock * (1.02 + 0.30 * facet * sign(dot(turn(r2.x) * -sky_sun.xz, vec2(0.6, 1.0)))), on);
-                                    vec2 os = turn(r2.x) * (gf + normalize(sky_sun.xz + 1e-4) * 0.10 - 0.45 * (r2 - 0.5));   // its shadow: the chip again, a little away from the sun
-                                    float es = max(max(abs(os.x) * 1.25, abs(os.y) * 1.9), abs(os.x * 0.8 + os.y)) - big;
-                                    c *= 1.0 - 0.45 * (1.0 - smoothstep(-fuzz, fuzz * 2.0, es)) * (1.0 - on) * close;
-                                    crumb_slope *= 1.0 - on; worn_slope *= 1.0 - 0.8 * on;
-                                }
-                            }
+                            bed_slope = sl * open; grit_slope *= 1.0 - open * max(l.x, 0.85 * l.y);
                         }
                     }
                 }
@@ -624,7 +706,7 @@ void fragment() {
     float h = ripple > 0.0 ? 0.05 * noise(p * 0.9 + 2.0) * ripple : 0.0;
     h += 0.09 * ripples;
     h += (0.04 * smoothstep(0.0, 0.4, poly.x) - 0.05 * trough) * poly_w * (1.0 - smoothstep(0.1, 0.5, mpx));   // polygons mound, troughs sag
-    vec2 dome = worn_slope * wear_relief + (grit_slope + bed_slope) * flat_h * (1.0 - 0.8 * road);   // the stones' own slope, worked out exactly: read from neighbouring pixels it came out in steps
+    vec2 dome = worn_slope * wear_relief + bed_slope + grit_slope * flat_h * (1.0 - 0.8 * road);   // the stones' own slope, worked out exactly: read from neighbouring pixels it came out in steps
     if (pressed > 0.0) h += pressed_high_m * pressed * (crumbs(p, mpx) - 0.5);   // about its mean: no step where it ends
     // the morning frost: thin water ice in the cold traps first (polygon troughs, crater floors, pole-facing slopes, the lee of every pebble),
     // then a patchy rime over the open plain at its fullest; never a white sheet, and the ground's own colour shows through it

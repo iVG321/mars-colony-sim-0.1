@@ -26,9 +26,19 @@ uniform float hold_sols = 1.0;
 uniform float gone_sols = 6.0;
 uniform float sharp_mpx = 0.02;        // metres a pixel: past this it hands over to the ground's own worn tone
 uniform float gone_mpx = 0.14;
+// on a road packed from side to side a tread hardly bites: faint, and gone within packed_gone_sols (Ivo, 24 Dec: no lanes from the road on). Read from WearLayer's coarse
+// tiles in the middle between the wheels, which stays rough until it is a road
+uniform float packed_gone_sols = 1.0;
+uniform float packed_strength = 0.3;
+uniform sampler2D wear_where : filter_nearest, repeat_disable, hint_default_transparent;
+uniform sampler2DArray wear_far : filter_linear_mipmap, repeat_disable;
+uniform vec2 wear_origin = vec2(0.0);
+uniform float wear_tile_m = 16.0;
+uniform float wear_pixels = 128.0;
 
 varying vec3 wpos;
 varying float fresh;
+varying float bites;    // how much of it the ground takes
 varying vec3 flat_n;
 varying vec4 mark;     // rgb how it looks with no sun on it, a how much of the print is here
 
@@ -45,7 +55,15 @@ float noise(vec2 p) {
 
 void vertex() {
     wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-    fresh = 1.0 - smoothstep(hold_sols, gone_sols, now_sol - UV2.x);
+    float packed = 0.0;
+    vec2 t = (wpos.xz - normalize((MODEL_MATRIX * vec4(TANGENT, 0.0)).xz) * UV2.y - wear_origin) / wear_tile_m; ivec2 cell = ivec2(floor(t));
+    if (t.x > 0.0 && t.y > 0.0 && all(lessThan(cell, textureSize(wear_where, 0)))) {
+        vec2 code = floor(texelFetch(wear_where, cell, 0).rg * 255.0 + 0.5);
+        float layer = code.r + mod(code.g, 16.0) * 256.0 - 1.0, px = wear_pixels * 0.25;
+        if (layer >= 0.0) packed = smoothstep(0.35, 0.6, textureLod(wear_far, vec3((fract(t) * px + 4.0) / (px + 8.0), layer), 0.0).r);
+    }
+    fresh = 1.0 - smoothstep(mix(hold_sols, 0.0, packed), mix(gone_sols, packed_gone_sols, packed), now_sol - UV2.x);
+    bites = mix(1.0, packed_strength, packed);
     if (UV2.x < storm_sol) fresh *= max(0.0, 1.0 - dust / 0.9);
 }
 
@@ -60,7 +78,7 @@ void fragment() {
     // the crumbly sides go first
     held -= 0.35 * (1.0 - smoothstep(0.2, 0.9, t.a)) * (0.4 + noise(q * 4.3 + 31.0));
     float here = t.a * smoothstep(0.0, 0.22, held);
-    here *= seen * smoothstep(0.0, 0.35, fresh);
+    here *= seen * smoothstep(0.0, 0.35, fresh) * bites;
     if (here < 0.02) discard;
     vec3 n = normalize(NORMAL), across = normalize(TANGENT), along = normalize(BINORMAL);
     // no bar is like the next: some deep, some half gone, broken by clods

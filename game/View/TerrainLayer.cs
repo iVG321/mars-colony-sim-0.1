@@ -85,7 +85,8 @@ public sealed partial class TerrainLayer : Node3D
         _rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
         _rockLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
-        Loose = [_rockLook, _stones.Stone, _stones.Shade];
+        foreach (var m in new[] { _material, _skirtMaterial }) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
+        Loose = [_rockLook, _stones.Stone, _stones.Slabs, _stones.Shade];
         for (int i = 0; i < _rubbleMeshes.Length; i++) _rubbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3);
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
         for (int i = 0; i < _bigMeshes.Length; i++) _bigMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14);
@@ -164,10 +165,9 @@ public sealed partial class TerrainLayer : Node3D
     {
         m.SetShaderParameter("tex_grain", GD.Load<Texture2D>("res://art/world/ground_grain.png"));
         foreach (var (name, rgb) in q.Regolith) m.SetShaderParameter(name, rgb);
-        m.SetShaderParameter("grain_tone", q.GrainTone); m.SetShaderParameter("grain_broad", q.GrainBroad); m.SetShaderParameter("grain_high_m", q.GrainHighM);
-        m.SetShaderParameter("bed_slab_m", q.Bed.SlabM); m.SetShaderParameter("bed_whole", q.Bed.Whole); m.SetShaderParameter("bed_high_m", q.Bed.HighM); m.SetShaderParameter("bed_colour", q.Bed.Colour); m.SetShaderParameter("bed_sand", q.Bed.Sand); m.SetShaderParameter("bed_grime", q.Bed.Grime);
+        foreach (var (name, value) in q.Ground) m.SetShaderParameter(name, value);
+        m.SetShaderParameter("bed_slab_m", q.Bed.SlabM); m.SetShaderParameter("bed_whole", q.Bed.Whole); m.SetShaderParameter("bed_high_m", q.Bed.HighM); m.SetShaderParameter("bed_colour", q.Bed.Colour); m.SetShaderParameter("bed_sand", q.Bed.Sand);
         m.SetShaderParameter("ground_ref", new Vector3(ViewStyle.Ground.R, ViewStyle.Ground.G, ViewStyle.Ground.B));
-        m.SetShaderParameter("tile_m", q.GrainTileM);
         m.SetShaderParameter("tex_gain", ViewStyle.RegolithGain);
         m.SetShaderParameter("tex_on", ViewStyle.WorldTextures ? 1f : 0f);
         m.SetShaderParameter("frost_colour", ViewStyle.TerrainFrost);

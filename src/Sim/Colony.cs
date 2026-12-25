@@ -459,7 +459,7 @@ public sealed partial class Colony
         // the sky: a dust storm (Storm.cs, data/events.json) is one scalar on the sunlight; the solver does the cutting
         PoseStorm();
         _solarW = Rates.SunW(d0, sols, hour) * _insolation;
-        double windMast = m.GLaw.Length > 0 ? Rates.WindMast(d0, hour) : 0;
+        double windMast = m.GLaw.Length > 0 ? WindMastAt(_time) : 0;
         _genW = 0;
         for (int g = 0; g < m.GBuilding.Length; g++)
         {

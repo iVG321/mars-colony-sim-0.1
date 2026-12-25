@@ -54,10 +54,10 @@ public sealed class WearRules
     public readonly float Relief, Darkest, Brightest, BrokenM, Broken, LaneDark;
     public readonly double Slump, CutLoad, CutMost, TileM, NearM;
     public readonly Vector3 DustColour;
-    public readonly float SoftLight, WearRelief, DustGrain, Crust, CrustM, PathCrustM, PathCrustTurn, PathWhole, CrustHighM, CrustSand, CrustThins, PressedGrain, PressedHighM;
+    public readonly float SoftLight, WearRelief, DustGrain, Crust, CrustM, PathCrustM, PathCrustTurn, PathWhole, CrustHighM, CrustSand, PressedGrain, PressedHighM;
     public readonly int Pixels, NearTiles, BootTiles, MostTiles, Uploads, Batch;
-    public readonly float HoldSols, GoneSols, SeenM, SharpMpx, GoneMpx, Strength;
-    public readonly float PrintDeepM, PrintSharpMpx, PrintGoneMpx, PrintBuried, PrintCrispN, PrintWornN, PrintHoldSols, PrintGoneSols;
+    public readonly float HoldSols, GoneSols, PackedGoneSols, PackedStrength, SeenM, SharpMpx, GoneMpx, Strength;
+    public readonly float PrintDeepM, PrintSharpMpx, PrintGoneMpx, PrintBuried, PrintCrispN, PrintWornN, PrintHoldSols, PrintGoneSols, PrintPackedStrength;
     public readonly int MostBatches, MarksABatch;
     public readonly double PieceM, LiftM;
 
@@ -79,11 +79,11 @@ public sealed class WearRules
         Boots = new(Need(b, "stages").EnumerateArray().Select(s => new BootStage(D(s, "passes"), D(s, "half_m"), D(s, "dark"), D(s, "deep_m"), D(s, "walks"), D(s, "aside_m"), D(s, "scuff"), D(s, "rock"))).ToArray(), D(b, "stance_m"), D(b, "ragged_m"), D(b, "prints_gone"), D(b, "wander_m"), D(b, "stretch_m"), D(b, "rock_half_m"), D(b, "rock_long_m"), D(b, "rock_wide_m"), D(b, "rock_uneven"), D(b, "rock_aside_m"));
         Slump = D(layers, "slump"); CutLoad = D(layers, "cut_load"); CutMost = D(layers, "cut_most");
         var c = Need(layers, "dust_colour").EnumerateArray().Select(x => x.GetSingle()).ToArray(); DustColour = new(c[0], c[1], c[2]);
-        SoftLight = F(layers, "soft_light"); WearRelief = F(layers, "relief"); DustGrain = F(layers, "dust_grain"); PressedGrain = F(layers, "pressed_grain"); PressedHighM = F(layers, "pressed_high_m"); Crust = F(layers, "crust"); CrustM = F(layers, "crust_m"); PathCrustM = F(layers, "path_crust_m"); PathCrustTurn = F(layers, "path_crust_turn_deg"); PathWhole = F(layers, "path_whole"); CrustHighM = F(layers, "crust_high_m"); CrustSand = F(layers, "crust_sand"); CrustThins = F(layers, "crust_thins");
+        SoftLight = F(layers, "soft_light"); WearRelief = F(layers, "relief"); DustGrain = F(layers, "dust_grain"); PressedGrain = F(layers, "pressed_grain"); PressedHighM = F(layers, "pressed_high_m"); Crust = F(layers, "crust"); CrustM = F(layers, "crust_m"); PathCrustM = F(layers, "path_crust_m"); PathCrustTurn = F(layers, "path_crust_turn_deg"); PathWhole = F(layers, "path_whole"); CrustHighM = F(layers, "crust_high_m"); CrustSand = F(layers, "crust_sand");
         TileM = D(tiles, "tile_m"); Pixels = I(tiles, "pixels"); NearTiles = I(tiles, "near_tiles"); BootTiles = I(tiles, "boot_tiles"); NearM = D(tiles, "near_m"); MostTiles = I(tiles, "most_tiles"); Uploads = I(tiles, "uploads"); Batch = I(tiles, "batch");
-        HoldSols = F(fresh, "hold_sols"); GoneSols = F(fresh, "gone_sols"); SeenM = F(fresh, "seen_m"); SharpMpx = F(fresh, "sharp_mpx"); GoneMpx = F(fresh, "gone_mpx"); Strength = F(fresh, "strength");
+        HoldSols = F(fresh, "hold_sols"); GoneSols = F(fresh, "gone_sols"); PackedGoneSols = F(fresh, "packed_gone_sols"); PackedStrength = F(fresh, "packed_strength"); SeenM = F(fresh, "seen_m"); SharpMpx = F(fresh, "sharp_mpx"); GoneMpx = F(fresh, "gone_mpx"); Strength = F(fresh, "strength");
         MostBatches = I(fresh, "most_batches"); MarksABatch = I(fresh, "marks_a_batch"); PieceM = D(fresh, "piece_m"); LiftM = D(fresh, "lift_m");
-        var print = Need(all, "print"); PrintDeepM = F(print, "deep_m"); PrintSharpMpx = F(print, "sharp_mpx"); PrintGoneMpx = F(print, "gone_mpx"); PrintBuried = F(print, "buried"); PrintCrispN = F(print, "crisp_n"); PrintWornN = F(print, "worn_n"); PrintHoldSols = F(print, "hold_sols"); PrintGoneSols = F(print, "gone_sols");
+        var print = Need(all, "print"); PrintDeepM = F(print, "deep_m"); PrintSharpMpx = F(print, "sharp_mpx"); PrintGoneMpx = F(print, "gone_mpx"); PrintBuried = F(print, "buried"); PrintCrispN = F(print, "crisp_n"); PrintWornN = F(print, "worn_n"); PrintHoldSols = F(print, "hold_sols"); PrintGoneSols = F(print, "gone_sols"); PrintPackedStrength = F(print, "packed_strength");
         if (NearTiles > 254 || BootTiles > 254) throw new InvalidDataException("marks.json: at most 254 near_tiles and boot_tiles");
         if (MostTiles > 4000) throw new InvalidDataException("marks.json: at most 4000 most_tiles");
         if (Pixels % 4 != 0) throw new InvalidDataException("marks.json: tiles.pixels must be a multiple of 4");
