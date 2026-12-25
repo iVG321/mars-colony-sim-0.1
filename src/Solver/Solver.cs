@@ -106,6 +106,8 @@ public sealed class BandSolver
     const double Eps = 1e-12;
     /// <summary>Shares this close count as equal when min_load switches converters off: equals go together, whatever their order.</summary>
     const double Tie = 1e-9;
+    /// <summary>The share of all a net can give that is only rounding: a leftover this small is nothing, a shortage this small is none.</summary>
+    const double Dust = 1e-13;
 
     // scratch. A taker is what gets one share: a converter (0..ConvCount), or a demand that stands alone (ConvCount + demand).
     int[] _order = Array.Empty<int>(), _start = Array.Empty<int>(), _cursor = Array.Empty<int>(), _taker = Array.Empty<int>();
@@ -128,7 +130,7 @@ public sealed class BandSolver
     CutReason[] _why = Array.Empty<CutReason>();
     // and while shares rise on them: what those still rising ask, what those stopped took, the share it runs dry at
     int[] _risers = Array.Empty<int>(), _seenOn = Array.Empty<int>();
-    double[] _rising = Array.Empty<double>(), _taken = Array.Empty<double>(), _dryAt = Array.Empty<double>();
+    double[] _rising = Array.Empty<double>(), _counted = Array.Empty<double>(), _taken = Array.Empty<double>(), _dryAt = Array.Empty<double>();
 
     public void Solve(Problem p, Result r)
     {
@@ -141,7 +143,7 @@ public sealed class BandSolver
         Problem.Grow(ref _used, N); Problem.Grow(ref _bandAsk, N);
         Problem.Grow(ref _inputStart, C + 1); Problem.Grow(ref _input, D);
         Problem.Grow(ref _short, N); Problem.Grow(ref _shortOf, N); Problem.Grow(ref _root, N); Problem.Grow(ref _next, N); Problem.Grow(ref _last, N); Problem.Grow(ref _pool, N); Problem.Grow(ref _why, N);
-        Problem.Grow(ref _risers, N); Problem.Grow(ref _rising, N); Problem.Grow(ref _taken, N); Problem.Grow(ref _dryAt, N);
+        Problem.Grow(ref _risers, N); Problem.Grow(ref _rising, N); Problem.Grow(ref _counted, N); Problem.Grow(ref _taken, N); Problem.Grow(ref _dryAt, N);
 
         // Group demands by (band, net): counting sort. Order inside a group never decides who wins.
         int keys = B * N;
@@ -205,7 +207,10 @@ public sealed class BandSolver
             double byLevel = Math.Max(0, (level - p.Floor[n * p.Bands + b] * cap) * effOut - drawn);
             double byRate = Math.Max(0, p.StoreOut[n] - drawn);
             double pool = Math.Max(0, p.Free[n] - _used[n]) + Math.Min(byLevel, byRate);
-            if (pool >= ask) continue;
+            // what a band above drew to the last drop leaves rounding behind, not a supply
+            double dust = Dust * (p.Free[n] + Math.Min(p.StoreOut[n], level * effOut));
+            if (pool >= ask - dust) continue;
+            if (pool <= dust) pool = 0;
 
             int k = _shortCount++;
             _short[k] = n; _shortOf[n] = k; _pool[k] = pool;
@@ -286,16 +291,15 @@ public sealed class BandSolver
         r.Passes++;
         for (int k = first; k >= 0; k = _next[k])
         {
-            _risers[k] = 0; _rising[k] = 0; _taken[k] = 0;
             var (s, e) = On(p, b, k);
             for (int i = s; i < e; i++)
             {
                 int d = _order[i], t = _taker[d];
                 if (_base[d] <= 0) continue;   // an input of nothing ties its converter to no net: it is settled where it does ask
                 _stopped[t] = _off[t]; _share[t] = _off[t] ? 0 : 1;
-                if (!_off[t]) { _risers[k]++; _rising[k] += _base[d]; }
             }
         }
+        for (int k = first; k >= 0; k = _next[k]) Count(p, b, k);
         double level = 0;
         while (true)
         {
@@ -303,7 +307,9 @@ public sealed class BandSolver
             for (int k = first; k >= 0; k = _next[k])
             {
                 if (_risers[k] == 0) continue;
-                _dryAt[k] = Math.Max(level, (_pool[k] - _taken[k]) / _rising[k]);
+                if (_rising[k] < _counted[k] * 1e-3) Count(p, b, k);   // nearly all of a sum taken off again: what is left of it is rounding
+                double rest = _pool[k] - _taken[k];
+                _dryAt[k] = rest <= Dust * _pool[k] ? level : Math.Max(level, rest / _rising[k]);
                 next = Math.Min(next, _dryAt[k]);
             }
             if (next >= 1) return;
@@ -315,6 +321,20 @@ public sealed class BandSolver
                 for (int i = s; i < e; i++) { int d = _order[i]; if (!_stopped[_taker[d]] && _base[d] > 0) Stop(p, d, k, level); }
             }
         }
+    }
+
+    /// <summary>What those still rising on a short net ask, and what those stopped took of it.</summary>
+    void Count(Problem p, int b, int k)
+    {
+        _risers[k] = 0; _rising[k] = 0; _taken[k] = 0;
+        var (s, e) = On(p, b, k);
+        for (int i = s; i < e; i++)
+        {
+            int d = _order[i], t = _taker[d];
+            if (_base[d] <= 0) continue;
+            if (_stopped[t]) _taken[k] += _base[d] * _share[t]; else { _risers[k]++; _rising[k] += _base[d]; }
+        }
+        _counted[k] = _rising[k];
     }
 
     /// <summary>A demand's net ran dry: its taker's share stands, on every input it has.</summary>
