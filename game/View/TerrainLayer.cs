@@ -93,6 +93,7 @@ public sealed partial class TerrainLayer : Node3D
         _ringMaterial.SetShaderParameter("haze_colour", ViewStyle.DaySkyHorizon);
         _rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
         _rockLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
+        foreach (var (name, value) in rules.Skin) _rockLook.SetShaderParameter(name, value);
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
         foreach (var m in Soils.Append(_skirtMaterial)) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
         Loose = [_rockLook, _stones.Stone, _stones.Slabs, _stones.Shade];

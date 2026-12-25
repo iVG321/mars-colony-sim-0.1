@@ -863,7 +863,7 @@ public static partial class Models
         {
             float t = (i * 0.618f) % 1f * 2 * (w + d), off = toe * (0.55f + 0.75f * ((i * 0.377f) % 1f)), s = 0.10f + 0.20f * ((i * 0.731f) % 1f);
             var at = t < w ? new Vector2(t - w / 2, d / 2 + off) : t < w + d ? new Vector2(w / 2 + off, t - w - d / 2) : t < 2 * w + d ? new Vector2(t - w - d - w / 2, -d / 2 - off) : new Vector2(-w / 2 - off, t - 2 * w - d - d / 2);
-            p.Box(s * 1.3f, s, s * 1.1f, at.X, Mathf.Max(0, On(at.X, at.Y)) + s * 0.25f, at.Y, HullLook.Dull(i % 3 == 0 ? new Color(0.36f, 0.26f, 0.21f) : new Color(0.50f, 0.31f, 0.21f)), new Vector3(i * 37, i * 61, i * 23));
+            p.Stone(i, s * 0.8f, new Vector3(at.X, Mathf.Max(0, On(at.X, at.Y)), at.Y), HullLook.Dull(i % 3 == 0 ? new Color(0.44f, 0.34f, 0.28f) : new Color(0.52f, 0.37f, 0.28f)));
         }
         if (!deep)
         {

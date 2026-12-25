@@ -83,6 +83,11 @@ public static partial class Models
 
     private sealed partial class KitParts
     {
+        static readonly ArrayMesh[] s_flakes = Enumerable.Range(0, 5).Select(k => MarsColony.View.Stones.Flake(ViewStyle.PebbleSeed + 700 + (ulong)k, 6)).ToArray();
+        /// <summary>A stone of about radius r lying there, as the loose ones on the plain are; its number turns and shapes it.</summary>
+        public void Stone(int own, float r, Vector3 at, Color c) =>
+            Mesh(s_flakes[own % s_flakes.Length], new Transform3D(new Basis(Vector3.Up, own * 2.4f) * new Basis(Vector3.Right, 0.16f * Mathf.Sin(own * 1.7f)) * Basis.FromScale(new Vector3(r, r * (0.4f + 0.4f * (own * 0.618f % 1f)), r * 0.8f)), at), c);
+
         /// <summary>A thin rod from a to b (guy wires, cables).</summary>
         public void Strut(Vector3 a, Vector3 b, float r, Color c)
         {

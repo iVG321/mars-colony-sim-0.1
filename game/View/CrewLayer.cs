@@ -121,7 +121,8 @@ public sealed partial class CrewLayer : Node3D
         // a figure faces +z in its own frame (visor, hands, helmet lamps; the pack is behind), and the leg runs (dx, -dy) in the scene
         var basis = new Basis(Vector3.Up, yaw);
         basis = Grown(c, basis, t);
-        float h = OnLand.At(x, y) + (c.Outside ? 0 : indoorY);
+        float h = OnLand.At(x, y);
+        h = !c.Outside ? h + indoorY : LockLayer.Current?.PadTop(x, y, h) ?? h;
         double span = c.T1 - c.T0;
         if (span > 0 && t > c.T0 && t < c.T1 && c.Doing is not (CrewDoing.Dead or CrewDoing.Sleeping))
         {
