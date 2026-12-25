@@ -79,7 +79,7 @@ uniform float room_fill;             // what falls in from the side one looks in
 uniform vec2 room_dusty;             // where the dust comes in on people's boots (along x), and how much of it
 varying flat vec4 tag;
 varying flat vec3 look;              // to the camera, in the room's own frame
-varying flat float docked;           // the sides something is docked at: 1 north, 2 east, 4 south, 8 west
+varying flat float docked;           // the sides something is docked at: 1 north, 2 east, 4 south, 8 west; then three bits a side: how wide a room (next_door)
 #endif
 uniform float detail = 1.0;          // panel seams and dust
 uniform vec3 cut_colour : source_color = vec3(1.0, 0.45, 0.15);
@@ -174,6 +174,15 @@ bool in_hatch(vec2 p, float y, bool shut_counts, float wide) {
     if (y - room_floor > 2.06) return false;
     float side = abs(p.x) < wide && abs(p.y) > 1.0 ? (p.y < 0.0 ? 1.0 : 4.0) : abs(p.y) < wide && abs(p.x - room_shape.w) > room_half.x - 1.0 ? (p.x > 0.0 ? 2.0 : 8.0) : 0.0;
     return side > 0.0 && (!shut_counts || mod(floor(docked / side), 2.0) > 0.5);
+}
+// is there another room, right against this one's wall? Its floor is no place for this one's bank of soil
+bool next_door(vec2 p) {
+    vec2 q = from_mid(p), out_ = abs(q) - room_half.xy;
+    if (max(out_.x, out_.y) < -0.02) return false;
+    bool along_x = out_.x < out_.y;
+    float side = along_x ? (q.y < 0.0 ? 0.0 : 2.0) : (q.x > 0.0 ? 1.0 : 3.0);
+    float wide = mod(floor(docked / (16.0 * exp2(3.0 * side))), 8.0);
+    return wide > 0.5 && (wide > 6.5 || abs(along_x ? q.x : q.y) < 1.42 + 0.5 * wide);
 }
 // the room's own light on a spot of it: rgb what falls on it, and what of it glints back to the eye
 vec3 lamplight(vec3 p, vec3 n, vec3 eye, float gloss, out vec3 glint) {
@@ -396,6 +405,7 @@ void fragment() {
         if (wall ? at.y > top : roof_left(at.xz, at.y) < 0.0) discard;
         if (tag.w == LINER && abs(vsurface - 0.40) < 0.015 && room_ways > 0.5 && in_hatch(at.xz, at.y, false, 0.51)) discard;
         if (tag.w == HULL && in_hatch(at.xz, at.y, true, under_soil() && min(deep_.x, deep_.y) < 0.0 ? 1.06 : 0.51)) discard;   // a passage lies in its own way through the bank
+        if (tag.w == HULL && under_soil() && next_door(at.xz)) discard;
         // the way in through a bank of soil goes with the bank, down to its foot
         if (tag.w == HULL && under_soil() && min(deep_.x, deep_.y) < -0.05 && abs(vsurface - 0.25) > 0.05 && top < room_up.x) discard;
         // the rings of the hull have lids of their own, lying across the room: only the skin counts
@@ -430,6 +440,7 @@ void fragment() {
     }
     if (!FRONT_FACING) section = true;
     if (section) own_light = true;
+    if ((tag.w == GEAR || tag.w == YARD) && under_soil() && next_door(at.xz)) discard;   // the stones on that bank
     if (tag.w == GEAR || tag.w == HULL || tag.w == YARD) {
         shines = step(abs(vsurface - 0.36), 0.015);
         pane = step(abs(vsurface - 0.44), 0.015);

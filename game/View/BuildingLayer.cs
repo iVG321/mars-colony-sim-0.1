@@ -40,7 +40,7 @@ public sealed partial class BuildingLayer : Node3D
         public Machines.Running[] Running = Array.Empty<Machines.Running>();   // per building
         /// <summary>Per building: its place, and the level its ground was made to.</summary>
         public Transform3D[] Worlds = Array.Empty<Transform3D>(); public float[] Ground = Array.Empty<float>();
-        /// <summary>A room cut open by the shader: per building the sides something is docked at (1 north, 2 east, 4 south, 8 west); empty for the others.</summary>
+        /// <summary>A room cut open by the shader: per building the sides something is docked at (1 north, 2 east, 4 south, 8 west), and from the fifth bit on, three a side, how wide the room there is (0: a passage or a lock); empty for the others.</summary>
         public int[] Docked = Array.Empty<int>();
         public float ReachM, HighM, SweptM;
     }
@@ -162,16 +162,19 @@ public sealed partial class BuildingLayer : Node3D
     /// Hatches are looked up by the metre, so it stays cheap for a big base.</summary>
     static Dictionary<int, int> OpenSides(ColonySnapshot s, GameData data, Func<BuildingSnap, BuildingDef, bool> asked, bool endsToo)
     {
-        var hatches = new Dictionary<(int, int), List<(double X, double Y, double Nx, double Ny)>>();
+        var hatches = new Dictionary<(int, int), List<(double X, double Y, double Nx, double Ny, int Room)>>();
         foreach (var b in s.Buildings)
         {
             var def = data.Buildings[b.Kind];
             if (b.Work != null || !def.Pressurised) continue;
             foreach (var h in Placement.Docks(def, b.X, b.Y, b.RotDeg))
             {
+                // a room that stands right against another: how far it reaches to either side of the hatch, in half metres from 1.5 (7: 5 m and more)
+                double half = Math.Abs(h.Nx * Math.Cos(b.RotDeg * Math.PI / 180) + h.Ny * Math.Sin(b.RotDeg * Math.PI / 180)) > 0.7 ? def.FootprintD / 2 : def.FootprintW / 2;
+                int room = def.Model.StartsWith("passage", StringComparison.Ordinal) || LockLayer.Shut(def) ? 0 : Math.Clamp((int)Math.Floor((half - 1.5) * 2 + 0.01), 1, 7);
                 var cell = ((int)Math.Floor(h.X), (int)Math.Floor(h.Y));
                 if (!hatches.TryGetValue(cell, out var there)) hatches[cell] = there = new();
-                there.Add(h);
+                there.Add((h.X, h.Y, h.Nx, h.Ny, room));
             }
         }
         var open = new Dictionary<int, int>();
@@ -188,8 +191,14 @@ public sealed partial class BuildingLayer : Node3D
                 double x = b.X + ox, y = b.Y + oy;
                 for (int cx = (int)Math.Floor(x) - 1; cx <= (int)Math.Floor(x) + 1; cx++)
                     for (int cy = (int)Math.Floor(y) - 1; cy <= (int)Math.Floor(y) + 1; cy++)
-                        if (hatches.TryGetValue((cx, cy), out var there) && there.Any(h => Math.Abs(h.X - x) < 0.3 && Math.Abs(h.Y - y) < 0.3 && h.Nx * nx + h.Ny * ny < -0.99))
-                            open[i] = open.GetValueOrDefault(i) | (!endsToo ? side.Ny > 0 ? 1 : 2 : side.Ny > 0 ? 1 : side.Ny < 0 ? 4 : side.Nx > 0 ? 2 : 8);
+                    {
+                        if (!hatches.TryGetValue((cx, cy), out var there)) continue;
+                        int k = there.FindIndex(h => Math.Abs(h.X - x) < 0.3 && Math.Abs(h.Y - y) < 0.3 && h.Nx * nx + h.Ny * ny < -0.99);
+                        if (k < 0) continue;
+                        if (!endsToo) { open[i] = open.GetValueOrDefault(i) | (side.Ny > 0 ? 1 : 2); continue; }
+                        int at = side.Ny > 0 ? 0 : side.Ny < 0 ? 2 : side.Nx > 0 ? 1 : 3;
+                        open[i] = open.GetValueOrDefault(i) | 1 << at | there[k].Room << (4 + 3 * at);
+                    }
             }
         }
         return open;

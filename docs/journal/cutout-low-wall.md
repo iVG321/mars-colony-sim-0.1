@@ -10,6 +10,8 @@ The brief (project Claude, for Ivo): with the roofs off every cut-open room keep
 - Buried rooms show their bank cut level instead (`SoilCut`). Soil shows only where soil is cut: barrels and lockers in there are dark on top like anywhere else.
 - The suit hall and the metal shop have no entry in `inside.json` and keep the walls they had.
 
+- Where a room stands right against a buried one, that one's bank used to lie over its floor. The shader now knows how wide the room at each side is (`BuildingLayer.OpenSides`, three bits a side) and leaves the bank out there (`next_door`).
+
 ## Suitport
 - `Models.LockRoom.cs`: deck, mat, bench with boots, bottles, brushes, helmet shelf, panel, the emergency hatch from inside, dust heaps by the ports. Two lamps from `inside.json` (`suitport_shell`). The wall with the ports stays suit-high, or the hatches would hang in the air. The door to the room is drawn shut.
 - The ports' lids are `LockLayer`'s (one mesh, drawn many times). They swing open for whoever climbs through.
