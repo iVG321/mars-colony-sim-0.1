@@ -237,7 +237,7 @@ public sealed partial class PersonCard : Control
         float x = well.End.X + 11, room = Size.X - x - Rim - 8, y = Rim + 21;
         float mood = MetalPaint.Width(MetalPaint.Face, w.Mood, 13);
         MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), MetalPaint.Fit(MetalPaint.Bold, w.Name, 16, room - mood - 8), 16, MetalPaint.Ink);
-        MetalPaint.Text(this, MetalPaint.Face, new Vector2(Size.X - Rim - 8 - mood, y), w.Mood, 13, _ink);
+        MetalPaint.Text(this, MetalPaint.Face, new Vector2(Size.X - Rim - 8 - mood, y), w.Mood, 13, MetalPaint.InkDim);
         y += 19;
         MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), MetalPaint.Fit(MetalPaint.Face, w.Doing, 14, room), 14, MetalPaint.Ink with { A = 0.9f });
         y += 17;
