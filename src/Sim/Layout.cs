@@ -33,6 +33,7 @@ internal sealed class SitePlan
         var things = new List<SiteBox>(entries.Count + Ground.Length);
         foreach (var e in entries)
         {
+            if (data.Buildings[e.Kind].OwnGrid) continue;   // a dig site out in the field: the map is not levelled for it
             var (hx, hy) = Placement.Half(data.Buildings[e.Kind], e.Rot);
             things.Add(new SiteBox(e.X - hx, e.Y - hy, e.X + hx, e.Y + hy));
             boxes[e.Site] = Grow(boxes[e.Site], e.X - hx, e.Y - hy, e.X + hx, e.Y + hy);
@@ -109,7 +110,7 @@ internal sealed class SitePlan
                 ids.Add(sid); xs.Add(sx); ys.Add(sy);
                 foreach (var g in s.Ground) ground.Add(g with { Id = k == 0 ? g.Id : $"{g.Id}@{k}", X = sx + g.X, Y = sy + g.Y });
                 foreach (var b in s.Buildings)
-                    entries.Add(new LayoutEntry(b.Kind, k == 0 ? b.Id : $"{b.Id}@{k}", site, sx + b.X, sy + b.Y, b.Rot, LayoutEntry.Standing, b.Start));
+                    entries.Add(new LayoutEntry(b.Kind, k == 0 ? b.Id : $"{b.Id}@{k}", site, sx + b.X, sy + b.Y, b.Rot, b.Built != null ? LayoutEntry.UnderWay : LayoutEntry.Standing, b.Start) { Fits = string.Join(';', b.Fits) });
                 if (copies > 1 && scen.Scale != null)
                     for (int e = 0; e < scen.Scale.ExtraPerSite.Length; e++)
                     {

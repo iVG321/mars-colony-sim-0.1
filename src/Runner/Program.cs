@@ -334,7 +334,7 @@ public static class Program
         }
         long total = (long)Math.Ceiling(sols * host.SolS / host.TickS);
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
-        int nextReportSol = 0, evening = int.MinValue; EveningMarks? marks = null;
+        int nextReportSol = (int)(host.TimeS / host.SolS), evening = int.MinValue; EveningMarks? marks = null;
         double lastHour = host.Snapshot().LocalHour;
         LogSnap? lastLine = null;
         var sw = Stopwatch.StartNew();

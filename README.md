@@ -39,7 +39,7 @@ dotnet build MarsColony.sln
 
 Double-click `play.bat` (it builds the view, imports on the first run, and starts Godot 4.7.2 Mono from its WinGet folder).
 It opens on the main menu: **New game** (Normal start or Tight power start), **Continue** (the newest save), **Load**, **Settings**, **Quit**.
-`play-tight.bat` starts the tight-power start straight away (3 panels, a 3 kWe Kilopower, three stand-in loads), and `play-1000.bat` is 1000
+`play-200.bat` opens in the middle of the game: 200 people at sol 1345, with work for everybody. `play-tight.bat` starts the tight-power start straight away (3 panels, a 3 kWe Kilopower, three stand-in loads), and `play-1000.bat` is 1000
 colonists on copied sites, to check the tick budget.
 
 - **Esc** in a game (with nothing selected) is the pause menu: Resume, Save, Load, Settings, Quit to menu.
