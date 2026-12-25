@@ -51,5 +51,5 @@ public static partial class Deck
 
     static string WarmsIn(VolumeSnap v) => v.WarmInH is { } h ? InHours(h) : "too little heat";
 
-    static string InHours(double h) => h < 1 ? "under an hour" : h < 48 ? string.Format(Inv, "about {0:0} h", h) : "days";
+    static string InHours(double h) => h < 1 ? "under an hour" : h < 48 ? string.Format(Inv, "about {0:0} h", h) : "days to go";
 }
