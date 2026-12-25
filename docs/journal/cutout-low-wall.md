@@ -28,3 +28,14 @@ The brief (project Claude, for Ivo): with the roofs off every cut-open room keep
 ## Traps
 - `LockLayer.SetCutaway` has to hear about the roofs every frame, or the lids never show.
 - The hull parts beside the lock that hang over the cut are lifted as a whole, or a black disc of each stays behind.
+
+## Cost
+`dev_1000crew`, roofs off, 1920x1080, no vsync, main and branch in turns with nothing else running: at 60 m 5.13 ms on main, 5.38 here; at 150 m 7.04 and 7.38 (all of it on the graphics card). The models take about half a second longer to build at the start (measured with three games starting at once).
+
+## Pictures
+`docs/shots/cutout-low-wall/`: before on the left, after on the right. `base`, `workshop`, `quarters` and `suitport` at three heights, `others-1..3` every other kind, `suitport-inside` both locks from several sides.
+
+## Left as it is
+- The inflatable's passage stops a little short of its drum, as before.
+- The thin black lines in the cut soil of the buried rooms are their steel skin.
+- 0.1 has no test suite; the checks are the two builds and `tools/gate.ps1`.
