@@ -525,13 +525,15 @@ public static partial class Models
             {
                 try
                 {
+                    if (_closing) return;
                     var (nx, ny, nz, slices) = LightOf(parts, from, size, lamps, cells);
-                    Callable.From(() =>
+                    var hand = Callable.From(() =>
                     {
                         var images = new Godot.Collections.Array<Image>();
                         foreach (var bytes in slices) images.Add(Image.CreateFromData(nx, ny, false, Image.Format.Rgba8, bytes));
                         texture.Create(Image.Format.Rgba8, nx, ny, nz, false, images);
-                    }).CallDeferred();
+                    });
+                    lock (BakeLock) if (!_closing) hand.CallDeferred();
                 }
                 catch (Exception e) { GD.PushError($"the light of a room: {e}"); }
             }, System.Threading.Tasks.TaskScheduler.Default);
@@ -539,6 +541,9 @@ public static partial class Models
     }
 
     private static readonly object BakeLock = new();
+    private static bool _closing;
+    /// <summary>The game is closing: nothing more is handed to the engine.</summary>
+    public static void StopBaking() { lock (BakeLock) _closing = true; }
     private static System.Threading.Tasks.Task _baking = System.Threading.Tasks.Task.CompletedTask;
 
     private static (int X, int Y, int Z, byte[][] Slices) LightOf(List<(Vector3[] V, int[] Index, Transform3D At)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps, float cells)
