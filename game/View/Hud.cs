@@ -193,7 +193,7 @@ public sealed partial class Hud : CanvasLayer
             {
                 var card = Deck.Building(s, b, _data);
                 if (sel.Alike > 1) card = card with { Title = $"{sel.Alike} × {b.Name}", Why = $"The numbers are the first one's. {card.Why}" };
-                body.ShowSelection(card, _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null, cardKeys, sel.Alike > 1 ? "Switch off and priority go to all of them." : "Click a line that names a place to go there.");
+                body.ShowSelection(card, _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null, cardKeys, sel.Alike > 1 ? "Switch off and priority go to all of them." : "");
             }
             else if (sel.Colonist is { } c) body.ShowSelection(Deck.Colonist(s, c), null, cardKeys, "Right click a building, a site or the pad: they do that now.", _faces.Of(c));
             else if (sel.Group is { Count: > 0 } g) body.ShowSelection(Deck.Group(s, g), null, cardKeys, "Right click a building, a site or the pad: they all go.");

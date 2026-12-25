@@ -398,7 +398,7 @@ public static partial class Deck
             needs.Add(res == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
         }
         if (worn > 0) needs.Add(new Need(worn == 1 ? $"{Name(s, firstWorn!)} broken" : $"{worn} buildings broken", "off until repaired", Tone.Warning, "spares", firstWorn));
-        if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you. Switch it on again on its card", offSources == off ? Tone.Notice : Tone.Calm, "power", firstOff) { Of = offSources == off ? "power" : null, Joins = true });
+        if (off > 0) needs.Add(new Need(off == 1 ? $"{Name(s, firstOff!)} switched off" : $"{off} buildings switched off", "by you. Click it and switch it on again", offSources == off ? Tone.Notice : Tone.Calm, "power", firstOff) { Of = offSources == off ? "power" : null, Joins = true });
 
         // the forecast's clocks: after what is cut now
         if (f != null)

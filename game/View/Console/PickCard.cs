@@ -12,6 +12,7 @@ public sealed partial class PickCard : Control
     public event Action<string>? Picked;
 
     const int Most = 3;
+    const float TableWide = 186;
     readonly MetalStrip _keyStrip = new() { Frame = 3 }, _panelStrip = new() { Frame = 3 };
     readonly RubberKey[] _keys = { new() { Latches = false, Even = true }, new() { Latches = false, Even = true } };
     readonly DeckKey?[] _now = new DeckKey?[2];
@@ -72,15 +73,16 @@ public sealed partial class PickCard : Control
         QueueRedraw();
     }
 
-    float Pic => Size.Y - 3;
-    float HeadW => Mathf.Round(Mathf.Clamp(Size.X * 0.262f, Pic + 150, 400));
+    /// <summary>A window with no room for both leaves the picture out: what it says comes first.</summary>
+    float Pic => Size.X < 640 ? 0 : Size.Y - 3;
+    float HeadW => Mathf.Round(Mathf.Clamp(Size.X * 0.262f, Pic > 0 ? Pic + 150 : 176, 400));
     float KeyHigh => Mathf.Round(Mathf.Clamp(Size.Y * 0.40f, 34, 52));
 
     /// <summary>By the size of the console and by how many panels and keys there are, never by what they say.</summary>
     void Lay()
     {
         if (_card is not { } card) return;
-        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => p.Wide))}|{_now[0] != null}|{_now[1] != null}";
+        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}"))}|{_now[0] != null}|{_now[1] != null}";
         if (key == _laid) return;
         _laid = key;
         float x = Pic + 10, w = HeadW - x - 8, h = KeyHigh, cap = _keyStrip.Cap, cell = Mathf.Floor((w - 2 * cap - 1) / 2);
@@ -102,12 +104,17 @@ public sealed partial class PickCard : Control
         _panelStrip.Visible = card.Panels.Count > 0;
         int count = Math.Min(Most, card.Panels.Count);
         float room = pw - 2 * cap2 - count * 7 + 1, at = cap2 + 3;
+        // a table with three columns keeps the width it can be read at; the others share what is left as they ask
+        bool Table(int i) => card.Panels[i].Columns.Any(c => c.Mid.Length > 0);
+        float tables = 0, others = 0;
+        for (int i = 0; i < count; i++) if (Table(i) && room * (float)card.Panels[i].Wide / all < TableWide) tables += TableWide; else others += (float)card.Panels[i].Wide;
+        float Share(int i) => tables > 0 && Table(i) ? TableWide : Mathf.Floor((room - tables) * (float)card.Panels[i].Wide / others);
         wells.Clear();
         for (int i = 0; i < Most; i++)
         {
             _panels[i].Visible = i < count;
             if (i >= count) continue;
-            float wide = i == count - 1 ? pw - cap2 - 3 - at : Mathf.Floor(room * (float)card.Panels[i].Wide / all);
+            float wide = i == count - 1 ? pw - cap2 - 3 - at : Share(i);
             var well = new Rect2(at, 3, wide, Size.Y - 6);
             wells.Add(well);
             (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);
@@ -121,6 +128,36 @@ public sealed partial class PickCard : Control
     {
         if (_card is not { } card) return;
         float pic = Pic;
+        if (pic > 0) Picture(card, pic);
+        float x = pic + 10, room = HeadW - x - 10, y = Small ? 16 : 19, floor = Size.Y - (_keyStrip.Visible ? KeyHigh : 0) - 4;
+        int fs = Small ? 12 : 14;
+        int size = MetalPaint.FitSize(MetalPaint.Bold, card.Title, Small ? 16 : 19, 13, room);
+        string title = MetalPaint.Fit(MetalPaint.Bold, card.Title, size, room);
+        float end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), title, size, MetalPaint.Ink);
+        // the notes stand at the right end of the name's line and the state's, where there is room; all of them are in the hover
+        var notes = new Queue<string>(card.Notes.Where(n => n.Length > 0));
+        void Note(float after, float line)
+        {
+            if (notes.Count == 0) return;
+            float w = MetalPaint.Width(MetalPaint.Face, notes.Peek(), fs - 1);
+            if (after + 12 + w > x + room) return;
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + room - w, line), notes.Dequeue(), fs - 1, MetalPaint.InkDim);
+        }
+        Note(end, y);
+        y += fs + (Small ? 4 : 6);
+        var ink = MetalPaint.ToneInk(card.StatusTone, MetalPaint.InkDim);
+        DrawCircle(new Vector2(x + 4, y - fs * 0.36f), 4, ink, true, -1, true);
+        end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 14, y), MetalPaint.Fit(MetalPaint.Bold, Cap(card.Status), fs, room - 14), fs, card.StatusTone == Tone.Calm ? MetalPaint.Ink : ink.Lightened(0.15f));
+        Note(end, y);
+        // why, as many lines as stand over the keys
+        string why = card.Why.StartsWith(card.Status, StringComparison.OrdinalIgnoreCase) ? Cap(card.Why[card.Status.Length..].TrimStart(' ', '.', ':', ',')) : card.Why;
+        int most = (int)((floor - y) / (fs + 2));
+        if (why.Length > 0 && most > 0)
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, why, fs - 1, room, Math.Min(most, 3))) { y += fs + 2; MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, fs - 1, card.StatusTone >= Tone.Warning ? ink : MetalPaint.InkDim); }
+    }
+
+    void Picture(DeckCard card, float pic)
+    {
         var well = new Rect2(0, 1, pic, pic);
         DrawRect(well, new Color(0.02f, 0.02f, 0.02f));
         WornMetal.Plate(this, MetalPaint.Chamfer(well, 2), new Color(0.62f, 0.605f, 0.585f), new Vector2(420, 60), 0.8f);
@@ -140,31 +177,6 @@ public sealed partial class PickCard : Control
             DrawCircle(c + new Vector2(0, pic * 0.22f), pic * 0.22f, MetalPaint.InkDim);
             DrawRect(new Rect2(inner.Position.X, c.Y + pic * 0.34f, inner.Size.X, inner.End.Y - c.Y - pic * 0.34f), new Color(0.04f, 0.05f, 0.06f));
         }
-        float x = pic + 10, room = HeadW - x - 10, y = Small ? 16 : 19, floor = Size.Y - (_keyStrip.Visible ? KeyHigh : 0) - 4;
-        int fs = Small ? 12 : 14;
-        int size = MetalPaint.FitSize(MetalPaint.Bold, card.Title, Small ? 16 : 19, 13, room);
-        string title = MetalPaint.Fit(MetalPaint.Bold, card.Title, size, room);
-        float end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), title, size, MetalPaint.Ink);
-        // the notes stand at the right end of the name's line and the state's, where there is room; all of them are in the hover
-        var notes = new Queue<string>(card.Notes.Where(n => n.Length > 0));
-        void Note(float after, float line)
-        {
-            if (notes.Count == 0) return;
-            float w = MetalPaint.Width(MetalPaint.Face, notes.Peek(), fs - 1);
-            if (after + 12 + w > x + room) return;
-            MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + room - w, line), notes.Dequeue(), fs - 1, MetalPaint.InkDim);
-        }
-        Note(end, y);
-        y += fs + (Small ? 4 : 6);
-        var ink = MetalPaint.ToneInk(card.StatusTone, MetalPaint.InkDim);
-        DrawCircle(new Vector2(x + 4, y - fs * 0.36f), 4, ink, true, -1, true);
-        end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 14, y), MetalPaint.Fit(MetalPaint.Bold, card.Status, fs, room - 14), fs, card.StatusTone == Tone.Calm ? MetalPaint.Ink : ink.Lightened(0.15f));
-        Note(end, y);
-        // why, as many lines as stand over the keys
-        string why = card.Why.StartsWith(card.Status, StringComparison.OrdinalIgnoreCase) ? Cap(card.Why[card.Status.Length..].TrimStart(' ', '.', ':', ',')) : card.Why;
-        int most = (int)((floor - y) / (fs + 2));
-        if (why.Length > 0 && most > 0)
-            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, why, fs - 1, room, Math.Min(most, 3))) { y += fs + 2; MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, fs - 1, card.StatusTone >= Tone.Warning ? ink : MetalPaint.InkDim); }
     }
 
     static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];

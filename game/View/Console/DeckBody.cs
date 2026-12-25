@@ -393,7 +393,19 @@ public sealed partial class DeckColumns : Control
     }
 
     /// <summary>The height that shows every row of these columns at a width.</summary>
-    public float WantFor(IReadOnlyList<DeckColumn> cols, float width)
+    public float WantFor(IReadOnlyList<DeckColumn> cols, float width) => Shelves(cols, width).Sum(shelf => High(shelf, width));
+
+    /// <summary>The columns side by side; in a window so narrow that no word would fit in them, a few to a shelf, one shelf under the other.</summary>
+    static IEnumerable<IReadOnlyList<DeckColumn>> Shelves(IReadOnlyList<DeckColumn> cols, float width)
+    {
+        int most = Math.Max(1, (int)((width + Gap) / (LeastWide + Gap)));
+        if (cols.Count <= most) return new[] { cols };
+        int shelves = (cols.Count + most - 1) / most, each = (cols.Count + shelves - 1) / shelves;
+        return cols.Chunk(each);
+    }
+    const float LeastWide = 104;
+
+    float High(IReadOnlyList<DeckColumn> cols, float width)
     {
         var strips = Strips(cols, width);
         if (strips.Count == 0) return 0;
@@ -406,17 +418,37 @@ public sealed partial class DeckColumns : Control
         _tips.Clear();
         _picks.Clear();
         _keys.Clear();
-        var strips = Strips(_cols, Size.X);
+        var shelves = Shelves(_cols, Size.X).ToList();
+        if (shelves.Count == 1) { DrawShelf(_cols, Size.Y, _mouse); return; }
+        float top = 0;
+        foreach (var shelf in shelves)
+        {
+            float high = High(shelf, Size.X);
+            int tips = _tips.Count, picks = _picks.Count, keys = _keys.Count;
+            DrawSetTransform(new Vector2(0, top));
+            DrawShelf(shelf, high, _mouse - new Vector2(0, top));
+            Rect2 Down(Rect2 r) => new(r.Position + new Vector2(0, top), r.Size);
+            for (int i = tips; i < _tips.Count; i++) _tips[i] = _tips[i] with { Rect = Down(_tips[i].Rect) };
+            for (int i = picks; i < _picks.Count; i++) _picks[i] = _picks[i] with { Rect = Down(_picks[i].Rect) };
+            for (int i = keys; i < _keys.Count; i++) _keys[i] = _keys[i] with { Rect = Down(_keys[i].Rect) };
+            top += high;
+        }
+        DrawSetTransform(Vector2.Zero);
+    }
+
+    void DrawShelf(IReadOnlyList<DeckColumn> cols, float high, Vector2 mouse)
+    {
+        var strips = Strips(cols, Size.X);
         int size = FontSize;
         float line = Line, x = 0;
         var ws = Widths(strips, Size.X);
-        int fit = (int)Math.Max(1, Math.Floor((Size.Y - HeadH) / line));
+        int fit = (int)Math.Max(1, Math.Floor((high - HeadH) / line));
         for (int i = 0; i < strips.Count; i++)
         {
             if (i > 0) x += ws[i - 1] + Gap;
             float w = ws[i];
             var (col, from, to, next) = strips[i];
-            if (i > 0 && !next) DrawLine(new Vector2(x - Gap / 2, 2), new Vector2(x - Gap / 2, Size.Y - 2), new Color(1, 1, 1, 0.09f), 1f);
+            if (i > 0 && !next) DrawLine(new Vector2(x - Gap / 2, 2), new Vector2(x - Gap / 2, high - 2), new Color(1, 1, 1, 0.09f), 1f);
             if (!next) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, 12), MetalPaint.Fit(MetalPaint.Caps, col.Head, 11, LinesOf(strips[i], w) > fit && to - from > fit ? w - 52 : w), 11, MetalPaint.InkFaint);
             // the note at the head's right end; over the second half when the column stands in two
             if (col.Note.Length > 0 && (i + 1 >= strips.Count || !strips[i + 1].Next))
@@ -442,7 +474,7 @@ public sealed partial class DeckColumns : Control
                     if (above && used + 2 > fit) break;   // never keys without their name
                     if (above) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, w), size, MetalPaint.InkDim); used++; y += line; }
                     if (left > 40) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, left), size, MetalPaint.InkDim);
-                    RowKeys.Draw(this, row.Keys, left > 40 ? x + w : x + RowKeys.Width, y - line + 1, line - 1, _mouse, _keys);
+                    RowKeys.Draw(this, row.Keys, left > 40 ? x + w : x + RowKeys.Width, y - line + 1, line - 1, mouse, _keys);
                     if (row.Tip.Length > 0) _tips.Add((new Rect2(x, y - line, w, line), row.Tip));
                     used++;
                     continue;

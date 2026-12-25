@@ -22,7 +22,7 @@
     { "id": "needs", "title": "What needs you", "done": "view:tab_needs",
       "text": "I keep a list of what matters now, the worst first. The worst of it, or the next thing to do, is always on this card with a button that does it. Press N for the rest of the list." },
     { "id": "air", "title": "The air you can't see", "done": "view:overlay_air",
-      "text": "People breathe oxygen in and CO₂ out, every hour, asleep or not. The top strip shows both, and when each would run out. Press O to see the air in every room." },
+      "text": "People breathe oxygen in and CO₂ out, every hour, asleep or not. The top strip shows both; hold the mouse there and it says when each would run out. Press O to see the air in every room." },
     { "id": "power", "title": "Day and night", "done": "view:overlay_power",
       "text": "Panels work by day; the battery carries the night. When it runs low I switch things off from the bottom of the list, life support last. Press P to see who makes power and who draws it." },
     { "id": "goals", "title": "What Earth hopes for", "done": "view:tab_goals",

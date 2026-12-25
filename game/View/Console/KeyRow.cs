@@ -193,7 +193,7 @@ public sealed partial class KeyRow : MetalStrip
         bool tight = shrink && Over(5);
         if (tight) inner = Fit(look.Font, 0);
         for (int font = look.Font - 1; tight && font >= 9 && Over(3); font--) inner = Fit(font, 0);
-        float pad = Mathf.Clamp(Mathf.Floor((most - metal - inner) / (2 * Math.Max(1, _faces.Count))), tight ? 3 : 5, look.Pad), x = Cap;
+        float pad = Mathf.Clamp(Mathf.Floor((most - metal - inner) / (2 * Math.Max(1, _faces.Count))), Mathf.Min(tight ? 3 : 5, look.Pad), look.Pad), x = Cap;
         float Fit(int font, float sign)
         {
             float sum = 0;
