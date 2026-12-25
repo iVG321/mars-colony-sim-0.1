@@ -1198,9 +1198,18 @@ public partial class GameSession : Node3D
             return;
         }
         string mode = _args["frame-times"];
-        var t = new FrameTimes { Rounds = mode is "fair" or "machines" ? 8 : 1 };
+        var t = new FrameTimes { Rounds = mode is "fair" or "machines" or "crew" ? 8 : 1 };
         var view = GetViewport();
         t.Step("everything on");
+        if (mode == "crew")   // what the Crew tab's drawers cost beside another tab, at 1x and with everybody changing places at the top speed
+        {
+            _hud.SetTab("log");
+            t.Step("the crew page", () => _hud.SetTab(CrewPage.People), () => _hud.SetTab("log"));
+            t.Step("log, top speed", () => SetSpeed(Ladder.Length - 1), () => SetSpeed(1));
+            t.Step("crew page, top speed", () => { SetSpeed(Ladder.Length - 1); _hud.SetTab(CrewPage.People); }, () => { SetSpeed(1); _hud.SetTab("log"); });
+            AddChild(t);
+            return;
+        }
         if (mode == "machines")
         {
             t.Step("machines standing still", () => _buildings.Still = true, () => _buildings.Still = false);
