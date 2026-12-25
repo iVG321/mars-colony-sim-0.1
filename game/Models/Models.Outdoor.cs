@@ -57,7 +57,7 @@ public static partial class Models
         // the roof: the big grating, the instrument box and its whip, a stub or two, the vent
         float top = deck + high + 0.06f;
         p.Skylight(0.20f, top, mid - 0.18f, 0.84f, 0.62f);
-        p.Box(0.30f, 0.16f, 0.30f, -hw + 0.36f, top + 0.08f, mid + 0.30f, white.Darkened(0.05f)); p.Box(0.32f, 0.04f, 0.32f, -hw + 0.36f, top + 0.14f, mid + 0.30f, f);
+        p.Box(0.30f, 0.16f, 0.30f, -hw + 0.36f, top + 0.08f, mid + 0.30f, white.Darkened(0.05f)); p.Box(0.32f, 0.04f, 0.32f, -hw + 0.36f, top + 0.165f, mid + 0.30f, f);   // the lid lies over the box: level with it they fought
         p.Cyl(0.015f, 0.62f, -hw + 0.62f, top + 0.31f, mid + 0.42f, steel, seg: 6); p.Lamp(0.04f, -hw + 0.62f, top + 0.64f, mid + 0.42f, ViewStyle.Command.Beacon);
         p.Cyl(0.09f, 0.10f, hw - 0.36f, top + 0.05f, mid + 0.44f, f, seg: 12); p.Cyl(0.06f, 0.14f, hw - 0.36f, top + 0.08f, mid + 0.44f, clip, seg: 12);
         p.Cyl(0.07f, 0.62f, -hw + 0.34f, top + 0.30f, back + 0.32f, steel, seg: 12); p.Cyl(0.078f, 0.10f, -hw + 0.34f, top + 0.42f, back + 0.32f, s.CoBand, seg: 12); p.Cyl(0.13f, 0.09f, -hw + 0.34f, top + 0.66f, back + 0.32f, f, topR: 0.04f, seg: 12);

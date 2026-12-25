@@ -35,6 +35,8 @@ public partial class Main : Node3D
     Vector2 _held;
     double _worstFrameMs;
 
+    public override void _ExitTree() => View.Models.Models.StopBaking();
+
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
