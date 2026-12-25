@@ -54,7 +54,7 @@ public sealed class StoneRules
         Lie = new(Two(l, "tall").A, Two(l, "tall").B, F(l, "tall_steep"), Two(l, "narrow").A, Two(l, "narrow").B, F(l, "skew"), Mathf.DegToRad(F(l, "lean_deg")), Two(l, "sunk").A, Two(l, "sunk").B);
         var w = Need(all, "crumbs"); Crumbs = new(F(w, "every_m"), F(w, "share"), F(w, "bare"), Two(w, "radius_m").A, Two(w, "radius_m").B, F(w, "steep"), F(w, "reach"), F(w, "thick"));
         var skin = Need(all, "skin"); Vector3 Dust = new(Need(skin, "dust")[0].GetSingle(), Need(skin, "dust")[1].GetSingle(), Need(skin, "dust")[2].GetSingle());
-        Skin = [("rock_dust", new Color(Dust.X, Dust.Y, Dust.Z)), ("rock_dusty", F(skin, "dusty")), ("rock_beds", F(skin, "beds")), ("rock_faces", new Vector2(Two(skin, "faces").A, Two(skin, "faces").B)), ("rock_cracks", F(skin, "cracks")), ("rock_grit", F(skin, "grain")), ("sand", new Vector2(Two(skin, "sand").A, Two(skin, "sand").B))];
+        Skin = [("rock_dust", new Color(Dust.X, Dust.Y, Dust.Z)), ("rock_dusty", F(skin, "dusty")), ("rock_beds", F(skin, "beds")), ("rock_faces", new Vector2(Two(skin, "faces").A, Two(skin, "faces").B)), ("rock_cracks", F(skin, "cracks")), ("rock_grit", F(skin, "grain")), ("rock_most_m", F(skin, "most_m")), ("sand", new Vector2(Two(skin, "sand").A, Two(skin, "sand").B))];
         var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
         Bed = new(F(bed, "per_km2"), Two(bed, "size_m").A, Two(bed, "size_m").B, Two(bed, "narrow").A, Two(bed, "narrow").B, F(bed, "apron"), F(bed, "steepest_deg"), F(bed, "soft"), F(bed, "slab_m"), F(bed, "whole"), F(bed, "high_m"),
             new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), F(bed, "skirt"), new Vector2(Two(bed, "seen_m_a_pixel").A, Two(bed, "seen_m_a_pixel").B));
@@ -121,8 +121,8 @@ public sealed partial class LooseStones : Node3D
         _shapes = rules.Sizes.Select((s, k) => Enumerable.Range(0, s.Shapes).Select(i => (Mesh)(s.Rock != null ? Stones.Slab(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners) : Stones.Flake(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners))).ToArray()).ToArray();
         _patches = rules.Sizes.Select(_ => new Dictionary<(int, int), Patch>()).ToArray();
         foreach (var (name, value) in rules.Skin) Stone.SetShaderParameter(name, value);
-        Slabs.SetShaderParameter("tex_grain", GD.Load<Texture2D>("res://art/world/ground_grain.png"));
-        if (rules.Sizes.FirstOrDefault(s => s.Rock != null)?.Rock is { } bed) Slabs.SetShaderParameter("dust_rgb", bed.Dust);
+        foreach (var (name, value) in rules.Skin) Slabs.SetShaderParameter(name, value);
+        if (rules.Sizes.FirstOrDefault(s => s.Rock != null)?.Rock is { } bed) Slabs.SetShaderParameter("rock_dust", bed.Dust);
         foreach (var m in new[] { Stone, Slabs, Shade })
         {
             m.SetShaderParameter("pixels", new Vector2(rules.GonePx, rules.WholePx));

@@ -5,6 +5,7 @@ uniform float rock_dusty = 0.7;      // how much of the dust lies on a face that
 uniform float rock_beds = 2.6;       // how much finer it breaks across its beds than along them
 uniform vec2 rock_faces = vec2(0.55, 0.4);   // how far its broken faces lean, the big ones and the chips on them
 uniform float rock_cracks = 0.3;     // how dark the edges between them are
+uniform float rock_most_m = 0.35;     // a bigger rock's broken faces are no bigger than on one of this radius
 uniform float rock_grit = 0.25;      // and how rough the grain on it
 
 float skin_hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
@@ -34,6 +35,8 @@ vec4 skin_faces(vec3 x, out float near) {
 
 // c: its colour, n: the way its face looks; p: metres from its middle; beds: across its layers (unit); r: its radius; px: metres a pixel; own: its number, 0 to 1.
 void rock_skin(inout vec3 c, inout vec3 n, vec3 p, vec3 beds, float r, float px, float own) {
+    float calm = mix(1.0, 0.5, smoothstep(0.9, 2.6, r / rock_most_m));   // many small faces on a big rock: no chequers
+    r = min(r, rock_most_m);
     float seen = 1.0 - smoothstep(0.06, 0.25, px / r);
     if (seen <= 0.0) { c = mix(c, rock_dust, rock_dusty * 0.55 * smoothstep(0.3, 0.9, n.y)); return; }
     vec3 v = p + beds * dot(p, beds) * (rock_beds - 1.0) + own * vec3(37.0, 91.0, 53.0) * r;
@@ -44,10 +47,10 @@ void rock_skin(inout vec3 c, inout vec3 n, vec3 p, vec3 beds, float r, float px,
     if (small > 0.0) little = skin_faces(v * 5.5 / r + 11.0, chip);
     float fine = 1.0 - smoothstep(0.0025, 0.009, px);
     vec4 grit = fine > 0.0 ? skin_noise(p * 95.0 + own * 71.0) : vec4(0.5, 0.0, 0.0, 0.0);
-    vec3 g = rock_faces.x * big.xyz + rock_faces.y * small * little.xyz + rock_grit * fine * grit.yzw, was = n;
+    vec3 g = calm * (rock_faces.x * big.xyz + rock_faces.y * small * little.xyz) + rock_grit * fine * grit.yzw, was = n;
     n = normalize(n + seen * (g - n * dot(g, n)));
     float dark = 1.0 - rock_cracks * (1.0 - smoothstep(0.0, 0.10, gap)) - 0.6 * rock_cracks * small * (1.0 - smoothstep(0.0, 0.12, chip));
-    c *= mix(1.0, (0.86 + 0.28 * big.w) * (0.92 + 0.16 * little.w) * (0.88 + 0.24 * grit.x) * dark, seen);
+    c *= mix(1.0, (1.0 + 0.28 * calm * (big.w - 0.5)) * (0.92 + 0.16 * little.w) * (0.88 + 0.24 * grit.x) * dark, seen);
     // dust, on what looks up and in patches
     float up = smoothstep(0.5, 0.95, mix(was.y, n.y, 0.6)) * smoothstep(0.35, 0.62, wave.x);
     c = mix(c, rock_dust * (0.92 + 0.16 * grit.x), rock_dusty * mix(0.55, up, seen));
