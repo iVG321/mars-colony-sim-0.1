@@ -470,6 +470,7 @@ public static class Program
         var end = host.Snapshot();
         if (SaveTo != null) { host.Save(SaveTo); Console.WriteLine($"saved to {SaveTo}"); }
         Console.WriteLine(end.Crew.Dead == 0 ? "DONE: 0 deaths, ledgers balanced every tick, no negative stock" : $"FAILED: {end.Crew.Dead} deaths");
+        if (host.OddAmounts > 0) Console.WriteLine($"FAILED: the solver was handed {host.OddAmounts} numbers that are no amounts");
         if (driveBot != null)
         {
             Console.WriteLine(string.Format(Inv, "drive bot: worst tick {0:0.0} ms over {1} paced ticks after routes were sent; {2:0.0} ms worst elsewhere", worstPaced, pacedTicks, worstUnpaced));
@@ -479,7 +480,7 @@ public static class Program
         outpostBot?.Total(end.Sol);
         if (outpostBot != null) Console.WriteLine($"outpost bot: saves {(outpostBot.SavesOk ? "load back equal" : "FAILED")}");
         if (haulBot != null) Console.WriteLine($"haul bot: {haulBot.Hauls} loads tipped; mid-haul saves {(haulBot.SavesOk ? "load back equal" : "FAILED")}");
-        return end.Crew.Dead == 0 && driveOk && (haulBot?.SavesOk ?? true) && (outpostBot?.SavesOk ?? true) ? 0 : 1;
+        return end.Crew.Dead == 0 && host.OddAmounts == 0 && driveOk && (haulBot?.SavesOk ?? true) && (outpostBot?.SavesOk ?? true) ? 0 : 1;
     }
 
     static void Report(ColonyHost host, double horizon, bool whyAll)

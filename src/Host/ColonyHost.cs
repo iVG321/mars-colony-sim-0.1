@@ -279,6 +279,7 @@ public sealed class ColonyHost
     public double SolS => _colony.SolS;
     public double LocalHour => _colony.LocalHour;
     public int CrewCount => _colony.CrewCount;
+    public long OddAmounts => _colony.OddAmounts;
     public int BuildingCount => _colony.BuildingCount;
 
     // ---- saves (generic: the Sim writes its own arrays, see src/Sim/Save.cs)

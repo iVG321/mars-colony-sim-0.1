@@ -351,6 +351,8 @@ public sealed partial class Colony
     public int CrewCount => _alive.Length;
     public int Dead => _dead;
     public int BuildingCount => M.BuildingCount;
+    /// <summary>How many numbers this colony handed the solver that were no amounts. Always 0, or something in Pose is broken.</summary>
+    public long OddAmounts => _solver.OddAmounts;
 
     public void Step()
     {
@@ -888,29 +890,29 @@ public sealed partial class Colony
             double v = _level[i];
             if (v >= 0) continue;
             double scale = Math.Max(1, double.IsInfinity(m.SCap[i]) ? Math.Abs(_netLevel[m.SNet[i]]) : m.SCap[i]);
-            if (v < -1e-9 * scale)
+            if (!(v >= -1e-9 * scale))   // written so that a NaN fails, here and in every ledger below
                 throw new LedgerException($"negative stock: {m.BId[m.SBuilding[i]]} {m.ResId[m.SRes[i]]} = {v} at tick {_tick}");
             // float rounding only: book it so the ledger stays exact
             if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _energyRounding -= v; else if (m.ResKind[m.SRes[i]] == ResourceKind.Points) _msIn -= v; else if (m.ResKind[m.SRes[i]] != ResourceKind.Data) _massRounding -= v;
             _level[i] = 0;
         }
         double massErr = MassNow() + _vented.Sum() - _mass0 - _massRounding - _landedKg;
-        if (Math.Abs(massErr) > 1e-9 * Math.Max(1, _mass0 + _landedKg))
+        if (!(Math.Abs(massErr) <= 1e-9 * Math.Max(1, _mass0 + _landedKg)))
             throw new LedgerException($"mass ledger off by {massErr} kg at tick {_tick}");
         double msErr = MsError();
-        if (Math.Abs(msErr) > 1e-9 * Math.Max(1, _msIn))
+        if (!(Math.Abs(msErr) <= 1e-9 * Math.Max(1, _msIn)))
             throw new LedgerException($"Mission Support ledger off by {msErr} MS at tick {_tick}");
         double energyErr = EnergyError();
-        if (Math.Abs(energyErr) > 1e-9 * Math.Max(1, Math.Max(_eGen, _stored0)))
+        if (!(Math.Abs(energyErr) <= 1e-9 * Math.Max(1, Math.Max(_eGen, _stored0))))
             throw new LedgerException($"energy ledger off by {energyErr} J at tick {_tick}");
         double vErr = VehicleEnergyError();
-        if (Math.Abs(vErr) > 1e-9 * Math.Max(1, Math.Max(_vEIn, _vE0)))
+        if (!(Math.Abs(vErr) <= 1e-9 * Math.Max(1, Math.Max(_vEIn, _vE0))))
             throw new LedgerException($"vehicle energy ledger off by {vErr} J at tick {_tick}");
         double haulErr = AllCargoKg() - (_haulLoadedKg - _haulTippedKg);
-        if (Math.Abs(haulErr) > 1e-9 * Math.Max(1, _haulLoadedKg))
+        if (!(Math.Abs(haulErr) <= 1e-9 * Math.Max(1, _haulLoadedKg)))
             throw new LedgerException($"haul ledger off by {haulErr} kg at tick {_tick}");
         double heatErr = HeatError();
-        if (Math.Abs(heatErr) > 1e-9 * Math.Max(1, Math.Max(Math.Max(_heatIn, _heatOut), Math.Abs(_heat0))))
+        if (!(Math.Abs(heatErr) <= 1e-9 * Math.Max(1, Math.Max(Math.Max(_heatIn, _heatOut), Math.Abs(_heat0)))))
             throw new LedgerException($"heat ledger off by {heatErr} J at tick {_tick}");
     }
 
