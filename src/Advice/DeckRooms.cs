@@ -15,8 +15,7 @@ public static partial class Deck
         RoomStage.Pumping => string.Format(Inv, "{0} closing up: its air goes back to the tanks, {1:0.0} kg to go", b.Name, r.LeftKg),
         RoomStage.Closed when r.TanksFull => $"{b.Name} closed up: cold, and it draws nothing. Some of its air stays in, the gas tanks are full",
         RoomStage.Closed => $"{b.Name} closed up: cold, and it draws nothing. Its air is in the tanks",
-        RoomStage.Opening when r is { New: true, Fill: { } air } => string.Format(Inv, air.RoomKpa < air.SiteKpa * 0.97 ? "{0} is built and fills with air, {1:0}%. {2}" : "{0} is full of air and warms up, then its hatches open", b.Name, FillShare(air) * 100, RefillCost(air)),
-        RoomStage.Opening => string.Format(Inv, "{0} opening: filling with air and warming up, {1:0}% of the pressure next door. Its hatches open when both are right", b.Name, Math.Min(1, r.AirShare) * 100),
+        RoomStage.Opening => $"{b.Name} {(r.New ? "is built" : "opening")}: {OpensWhen(b)}" + (r is { New: true, Fill: { AirDone: < 1 } air } ? ". " + RefillCost(air) : ""),
         _ => null,
     };
 

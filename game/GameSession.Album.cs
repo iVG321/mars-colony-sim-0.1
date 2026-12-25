@@ -320,7 +320,7 @@ public partial class GameSession
 
         _eye.Aim(f.Pose, (float)shot.Blur);
         (cam.GlobalTransform, cam.Fov) = (_eye.Camera.GlobalTransform, f.Pose.FovDeg);   // the layers ask it who is near
-        if (cut) { _buildings.SetCutaway(false); _banks.Cut(false); }
+        if (cut) { _buildings.SetCutaway(false); _banks.Cut(false); _locks.SetCutaway(false); }
         SceneFor(_eye.Camera, f.Pose.Focus, seenFrom, null);
         if (f.Posed is { } line) { _cast.Stand(line, s.Colonists); _crew.Visible = false; }
 
@@ -333,7 +333,7 @@ public partial class GameSession
 
         _cast.Visible = false; _crew.Visible = true;
         (cam.GlobalTransform, cam.Fov) = (stood, lens);
-        if (cut) { _buildings.SetCutaway(true); _banks.Cut(true); }
+        if (cut) { _buildings.SetCutaway(true); _banks.Cut(true); _locks.SetCutaway(true); }
         SceneFor(cam, _rig.Focus, _rig.ViewDistance, PickedVehicle);
         foreach (var n in away) n.Visible = true;
         AlbumSays(string.Format(Inv, "{0}: taken at sol {1:0.000}, {2:00.0} h, score {3:0.00}, sun {4:0}, {5} in it, {6:0.0} ms and {9:0.0} drawing it; {7} looks, the slowest {8:0.0} ms", w.M.Id, s.Sol, s.LocalHour, f.Score, s.SunElevationDeg, print.People.Count,

@@ -104,6 +104,7 @@ public sealed partial class CrewLayer : Node3D
     public static Transform3D Place(CrewMemberSnap c, double t, float indoorY)
     {
         if (LockLayer.Current?.Suited(c, t, out var suited, out _, out _, out _) == true) return suited;
+        if (LockLayer.Current?.Within(c, t, out var within, out _, out _) == true) return within;
         if (Rooms.Of(c.Index) is { } place) return Settled(c, place, t);
         s_indoorY = indoorY;
         if (Stands.Of(c.Index, indoorY) is { } mine)
@@ -424,12 +425,18 @@ public sealed partial class CrewLayer : Node3D
         for (int i = 0; i < n; i++)
         {
             var c = crew[i];
-            bool onRing = false, strolls = false; float awake = 1, phase = 0; bool walking = false;
+            bool onRing = false, strolls = false, within = false; float awake = 1, phase = 0; bool walking = false;
             Transform3D xf;
             if (LockLayer.Current is { } locks && locks.Suited(c, t, out xf, out phase, out walking, out awake))
             {
                 onRing = true;
                 if ((uint)c.Index < (uint)s_yaw.Length) s_yaw[c.Index] = Mathf.Atan2(xf.Basis.Z.X, xf.Basis.Z.Z);
+            }
+            else if (LockLayer.Current is { } inner && inner.Within(c, t, out xf, out phase, out walking))
+            {
+                within = true;   // in the lock, on the way to their suit or out of it
+                if ((uint)c.Index < (uint)s_yaw.Length) s_yaw[c.Index] = Mathf.Atan2(xf.Basis.Z.X, xf.Basis.Z.Z);
+                if ((uint)c.Index < (uint)s_slide.Length) s_slide[c.Index] = Vector3.Zero;
             }
             else
             {
@@ -444,7 +451,7 @@ public sealed partial class CrewLayer : Node3D
                 if (!walking && (uint)c.Index < (uint)s_slide.Length && c.Alive && (_along[c.Index] || s_slide[c.Index].LengthSquared() > ThereM * ThereM)) (phase, walking) = ((float)(_strollM[c.Index] / Motions.Book.Stroll.StepM * Math.PI % (2 * Math.PI)), strolls = true);
             }
             if ((uint)c.Index < (uint)_onRing.Length) _onRing[c.Index] = onRing;
-            bool outside = c.Outside || onRing, inCycle = !onRing && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving || Rooms.OtherDeck(c));   // aboard a vehicle, or on another deck: not drawn
+            bool outside = !within && (c.Outside || onRing), inCycle = !onRing && !within && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving || Rooms.OtherDeck(c));   // aboard a vehicle, or on another deck: not drawn
             Drawn[i] = _feet[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = outside;
             if ((uint)c.Index >= (uint)_bed.Length) continue;
             _acting.Step(c, walking ? onRing ? Motions.Book.Careful : strolls && c.CarryKg <= 0 ? Motions.Book.Stroll : Acting.Style(outside, c.CarryKg > 0) : null, phase / Mathf.Tau, walking ? null : Rooms.Of(c.Index)?.Spot, goes, onRing ? Motions.Book.Stand : null);

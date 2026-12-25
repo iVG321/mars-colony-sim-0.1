@@ -431,7 +431,7 @@ public sealed partial class Colony
             queued |= fresh && m.SRes[m.RfStore[k]] == m.ResN2 && WaitsItsTurn(k);
             if (m.SRes[m.RfStore[k]] == m.ResO2) { o2 += lacks; o2Tank += held; } else { n2 += lacks; n2Tank += held; }
         }
-        return new RefillSnap(RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000, o2, o2Tank, n2, n2Tank, FillKgS(b) * 3600, NetPa(o2Net, m.ResO2) / 1000, (fresh ? m.Data.People.Num("new_room_o2_floor_kpa") : (m.Data.Events.Strikes?.RefillFloorPa ?? 0) / 1000)) { New = fresh, Queued = queued };
+        return new RefillSnap(RoomPa(b) / 1000, SitePa(m.BSite[b]) / 1000, o2, o2Tank, n2, n2Tank, FillKgS(b) * 3600, NetPa(o2Net, m.ResO2) / 1000, (fresh ? m.Data.People.Num("new_room_o2_floor_kpa") : (m.Data.Events.Strikes?.RefillFloorPa ?? 0) / 1000)) { New = fresh, Queued = queued, OpenShare = m.Data.Events.Strikes?.OpenShare ?? 1 };
     }
 
     /// <summary>The air that went into room b last tick (kg/s).</summary>

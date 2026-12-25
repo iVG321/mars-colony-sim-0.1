@@ -35,7 +35,7 @@ public static partial class Models
         m.Add(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 0.05f, RadialSegments = 16 }, s.Dark, new Vector3(-half - 0.08f, y + 0.55f, 0), alongX, roof: true, surface: HullLook.Glass);
         // with the roof off the tube goes with it, or its end hangs in the air like a wheel: the way through shows as a low-walled landing instead
         float deck = y - r + 0.12f, from = -half + 0.05f, tube = shellStart - from;
-        float rim = View.Inside.Book.Rooms.ContainsKey("habitat_h1") ? 0.24f : ViewStyle.CutRimM;   // as low as the sill of the room it leads into
+        float rim = View.Inside.Book.Rooms.ContainsKey("habitat_h1") ? View.Inside.Book.SillM - 0.03f : ViewStyle.CutRimM;   // as low as the sill of the room it leads into
         void Low(float sx, float sy, float sz, float x, float up, float z, Color c) => m.AddCutShell(new BoxMesh { Size = new Vector3(sx, sy, sz) }, c, new Vector3(x, up, z));
         Low(tube, 0.12f, 2.2f, from + tube / 2, deck - 0.06f, 0, ViewStyle.CutDeck);
         foreach (float side in Sides)

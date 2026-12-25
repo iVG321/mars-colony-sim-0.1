@@ -21,8 +21,10 @@ public static partial class Models
         public bool Soil { get; init; }
         /// <summary>There are more decks over it: they are no part of the cut room.</summary>
         public bool OneDeck { get; init; }
-        /// <summary>How far the soil over it slides out past its walls (m).</summary>
-        public float Toe { get; init; }
+        /// <summary>The soil heaped over it, if there is any: how high it lies at (x, z), out past its walls too.</summary>
+        public Func<float, float, float>? Bank { get; init; }
+        /// <summary>Where the channel its walls stand in lies (m).</summary>
+        public float FootY { get; init; }
         /// <summary>Nothing in it is cut where a wall sinks: beds and racks with plants on them, which another layer draws.</summary>
         public bool AllWhole { get; init; }
         public Color Deck { get; init; } = new(0.50f, 0.53f, 0.56f); public Color Wall { get; init; } = RoomWall;
@@ -59,7 +61,7 @@ public static partial class Models
                 var box = list[i].Item2 * list[i].Item1.GetAabb();
                 var mid = box.GetCenter() - new Vector3(s.MidX, 0, 0);
                 float outX = Mathf.Abs(mid.X) - box.Size.X / 2 - s.HalfX, outZ = Mathf.Abs(mid.Z) - box.Size.Z / 2 - s.HalfZ;
-                if (Mathf.Max(outX, outZ) > 0.03f && box.End.Y < (s.Toe > 0 ? 0.8f : 1.8f))   // on a bank of soil stand the posts of its way in: those go with the bank
+                if (Mathf.Max(outX, outZ) > 0.03f && box.End.Y < (s.Bank != null ? 0.8f : 1.8f))   // on a bank of soil stand the posts of its way in: those go with the bank
                     beside.Add(((list, i), box.Grow(0.02f)));
                 else if (box.Position.Y > s.Top - 0.14f || box.End.Y > s.Top + 0.25f && box.Position.Y > s.Knee + 0.02f) up.Add(((list, i), box.Grow(0.02f)));
             }
@@ -135,18 +137,105 @@ public static partial class Models
         foreach (float e in Sides) Hoop(e * (end - 0.03f), 0.09f, 0.08f);
         int bays = Math.Max(2, (int)Mathf.Round(2 * end / 1.5f));
         for (int i = 1; i < bays; i++) { float x = -end + 2 * end * i / bays; if (Mathf.Abs(x + s.MidX) > 0.72f) Hoop(x, 0.06f, 0.05f); }
-        const float sill = 0.245f;
-        foreach (float e in Sides)
-        {
-            Low(new Vector3(2 * along - 0.08f, sill, s.Into - 0.05f), new Vector3(0, s.FloorY - KitFloorM + sill / 2, e * (half - s.Into / 2 - 0.015f)));   // clear of the wall plates outside it
-            Low(new Vector3(s.Into - 0.06f, sill, 2 * (half - s.Into) + 0.02f), new Vector3(e * (along - s.Into / 2 - 0.015f), s.FloorY - KitFloorM + sill / 2, 0));
-        }
-        void Low(Vector3 size, Vector3 at) => liner.Add((new BoxMesh { Size = size }, turn * new Transform3D(Basis.Identity, at), RoomFrame));
     }
 
-    /// <summary>The inside of a round room: its wall up to the shoulder, the shoulder, a post every so often, the sill.</summary>
-    private static void DrumLining(List<(Mesh, Transform3D, Color)> liner, CutSpec s)
+    /// <summary>How high the solid part between the two skins of a wall reaches: just under where a sunk wall is cut (data/inside.json, sill_m).</summary>
+    private static float FillTop => View.Inside.Book.SillM - 0.004f;
+    /// <summary>Half the way through a hatch and its posts (m), and how high its doorstep is: as a passage's floor.</summary>
+    private const float WayHalfM = 0.61f, DoorstepM = 0.205f;
+
+    /// <summary>What lies between the two skins of a room's walls, up to where they are cut when they sink: so one looks at a wall cut through and not
+    /// into a trough. A gap at each hatch, with a doorstep; it is shut while nothing is docked there.</summary>
+    private static void LowWall(RoomParts r, float hw, float hd, float cut, float into, int hatches = 15, float midX = 0, float up = 0, bool diagonal = true)
     {
+        var liner = r.Of(RoleLiner);
+        float top = FillTop, thick = into - (diagonal ? 0.02f : 0.05f), shy = diagonal ? 0 : 0.021f;   // a barrel's wall plates lie a little inside its line
+        for (int side = 0; side < 4; side++)
+        {
+            bool alongX = side % 2 == 0;
+            float half = alongX ? hw - (diagonal ? cut : 0.04f) : hd - (diagonal ? cut : into - 0.01f), away = (alongX ? hd : hw) - into / 2 - shy;
+            var way = side switch { 0 => new Vector3(0, 0, -1), 1 => new Vector3(1, 0, 0), 2 => new Vector3(0, 0, 1), _ => new Vector3(-1, 0, 0) };
+            void Fill(List<(Mesh, Transform3D, Color)> to, float from, float upTo, float high, Color c, float slim = 0)
+            {
+                var at = way * away + (alongX ? new Vector3((from + upTo) / 2, 0, 0) : new Vector3(0, 0, (from + upTo) / 2));
+                Bar(to, alongX ? upTo - from : thick - slim, high, alongX ? thick - slim : upTo - from, midX + at.X, up + high / 2, at.Z, c);
+            }
+            if ((hatches >> side & 1) == 0) { Fill(liner, -half, half, top, RoomFrame); continue; }
+            Fill(liner, -half, -WayHalfM, top, RoomFrame); Fill(liner, WayHalfM, half, top, RoomFrame);
+            Fill(liner, -WayHalfM, WayHalfM, DoorstepM, RoomSteel);
+            Fill(r.Of(RoleLeaf, new Vector3(side, 0, 0)), -WayHalfM, WayHalfM, top, RoomFrame, 0.004f);
+        }
+        if (!diagonal) return;
+        foreach (float a in Sides) foreach (float b in Sides)
+            Bar(liner, cut * 1.38f, top, into - 0.03f, midX + a * (hw - cut / 2 - 0.064f), up + top / 2, b * (hd - cut / 2 - 0.064f), RoomFrame, a * b > 0 ? 45 : -45);
+    }
+
+    /// <summary>The steel channel a room's walls stand in (data/inside.json, foot), bolted down every so often. It lies in the yard's light and stays, however the walls sink.</summary>
+    private static void WallFoot(RoomParts r, float hw, float hd, float cut, float midX = 0, float up = 0)
+    {
+        for (int side = 0; side < 4; side++)
+            FootRun(r, new Vector3(midX, up, 0) + Radial(side * 90f) * (side % 2 == 0 ? hd : hw), side * 90f, 2 * ((side % 2 == 0 ? hw : hd) - cut) + 0.05f);
+        if (cut < 0.1f) return;
+        foreach (float a in Sides) foreach (float b in Sides)
+            FootRun(r, new Vector3(midX + a * (hw - cut / 2), up, b * (hd - cut / 2)), Mathf.RadToDeg(Mathf.Atan2(a, b)), cut * 1.414f + 0.05f, bolts: false);
+    }
+
+    /// <summary>A length of it along a wall: at the wall's outer skin, looking out by yaw.</summary>
+    private static void FootRun(RoomParts r, Vector3 at, float yaw, float len, bool bolts = true)
+    {
+        const float plinth = 0.05f;   // how far the hulls' own plinths stand out: it goes round them
+        var foot = View.Inside.Book.Foot;
+        var f = new Fit(r.Of(RoleYard), at, yaw);
+        float deep = plinth + foot.Out + 0.02f, mid = deep / 2 - 0.02f, face = plinth + foot.Out;
+        f.Box(len, foot.High, deep, 0, foot.High / 2, mid, FootSteel);
+        f.Box(len + 0.01f, foot.Lip, deep + 0.03f, 0, foot.High + foot.Lip / 2, mid + 0.005f, FootSteel.Darkened(0.35f));
+        if (!bolts) return;
+        int n = Math.Max(1, (int)(len / foot.BoltEvery));
+        for (int i = 0; i < n; i++)
+        {
+            float x = ((i + 0.5f) / n - 0.5f) * len;
+            f.Box(0.16f, 0.02f, 0.13f, x, 0.03f, face + 0.05f, FootSteel.Darkened(0.35f));
+            f.Box(0.03f, foot.High - 0.02f, 0.10f, x, foot.High / 2, face + 0.04f, FootSteel);
+            foreach (float s in Sides) f.Cyl(0.018f, 0.04f, x + s * 0.052f, 0.05f, face + 0.07f, RoomFrame, seg: 6);
+        }
+    }
+    private static readonly Color FootSteel = new(0.46f, 0.47f, 0.48f, 0.8f);
+
+    /// <summary>The soil against a buried room, cut level with its walls: from the wall out to where the bank comes down to that height.</summary>
+    private static ArrayMesh SoilCut(CutSpec s, Func<float, float, float> bank)
+    {
+        const float stepM = 0.5f;
+        var v = new List<Vector3>(); var ix = new List<int>();
+        float hx = s.HalfX - 0.06f, hz = s.HalfZ - 0.06f;
+        void Ray(float x, float z, Vector2 way)
+        {
+            float t = 0;
+            while (t < 4f && bank(x + way.X * t, z + way.Y * t) > FillTop) t += 0.03f;
+            v.Add(new(x, FillTop, z)); v.Add(new(x + way.X * t, FillTop, z + way.Y * t));
+        }
+        for (int side = 0; side < 4; side++)
+        {
+            float yaw = side * 90f; Vector3 o = Radial(yaw), along = Radial(yaw + 90f);
+            float away = side % 2 == 0 ? hz : hx, half = side % 2 == 0 ? hx : hz;
+            int n = (int)Mathf.Ceil(2 * half / stepM);
+            for (int i = 0; i <= n; i++) { var p = o * away + along * Mathf.Lerp(-half, half, i / (float)n); Ray(p.X, p.Z, new Vector2(o.X, o.Z)); }
+            var corner = o * away + along * half;
+            for (int i = 1; i < 6; i++) { var w = Radial(yaw + i * 15f); Ray(corner.X, corner.Z, new Vector2(w.X, w.Z)); }
+        }
+        int rays = v.Count / 2;
+        for (int i = 0; i < rays; i++)
+        {
+            int a = 2 * i, b = 2 * ((i + 1) % rays);
+            foreach (var (p, q, t) in new[] { (a, a + 1, b + 1), (a, b + 1, b) }) { if ((v[q] - v[p]).Cross(v[t] - v[p]).Y > 0) ix.AddRange([p, t, q]); else ix.AddRange([p, q, t]); }
+        }
+        var none = v.Select(_ => Vector2.Zero).ToList();
+        return Baked(v, v.Select(_ => Vector3.Up).ToList(), none, none, ix);
+    }
+
+    /// <summary>The inside of a round room: its wall up to the shoulder, the shoulder, a post every so often, the low wall.</summary>
+    private static void DrumLining(RoomParts parts, CutSpec s)
+    {
+        var liner = parts.Of(RoleLiner);
         float r = s.HalfX - s.Into, cap = s.HalfX - s.LieM, rise = s.Top - s.Knee - s.IntoTop;
         var line = new List<(float R, float Y)> { (r, s.FloorY - 0.04f), (r, s.Knee) };
         for (int k = 1; k <= 6; k++) { float t = k / 6f * Mathf.Pi / 2; line.Add((cap + (r - cap) * Mathf.Cos(t), s.Knee + rise * Mathf.Sin(t))); }
@@ -156,7 +245,11 @@ public static partial class Models
         for (int i = 0; i < around; i++)
         {
             float yaw = (i + 0.5f) * 360f / around; var o = Radial(yaw);
-            Bar(liner, Mathf.Tau * s.HalfX / around + 0.02f, 0.245f, s.Into - 0.02f, o.X * (s.HalfX - s.Into / 2), 0.1225f, o.Z * (s.HalfX - s.Into / 2), RoomFrame, yaw);
+            void Low(List<(Mesh, Transform3D, Color)> to, float high, Color c) => Bar(to, Mathf.Tau * s.HalfX / around + 0.02f, high, s.Into - 0.02f, o.X * (s.HalfX - s.Into / 2 + 0.02f), high / 2, o.Z * (s.HalfX - s.Into / 2 + 0.02f), c, yaw);
+            int side = (int)Mathf.Round(yaw / 90f) % 4; bool door = Mathf.Abs(yaw - Mathf.Round(yaw / 90f) * 90f) < 5f;
+            if (door) { Low(liner, DoorstepM, RoomSteel); Low(parts.Of(RoleLeaf, new Vector3(new[] { 2, 1, 0, 3 }[side], 0, 0)), FillTop, RoomFrame); }
+            else Low(liner, FillTop, RoomFrame);
+            FootRun(parts, o * s.HalfX, yaw, Mathf.Tau * (s.HalfX + 0.11f) / around + 0.01f, bolts: i % 2 == 0);
             foreach (float y in new[] { 2.72f, s.Knee - 0.03f }) Bar(liner, Mathf.Tau * r / around + 0.01f, 0.09f, 0.06f, o.X * (r - 0.03f), y, o.Z * (r - 0.03f), RoomFrame, yaw);   // the ring its second deck hung on
         }
         for (int i = 0; i < 8; i++) { float yaw = 22.5f + i * 45f; var o = Radial(yaw); Bar(liner, 0.09f, s.Knee, 0.09f, o.X * (r - 0.035f), s.Knee / 2, o.Z * (r - 0.035f), RoomFrame, yaw); }
@@ -179,13 +272,13 @@ public static partial class Models
         var liner = r.Of(RoleLiner);
         if (s.Shape == CutShape.Box) BoxLining(liner, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Knee, s.Knee - 0.04f, s.LieM * 0.8f, 0.8f, s.Top - s.IntoTop);
         else if (s.Shape == CutShape.Barrel) BarrelLining(liner, s);
-        else DrumLining(liner, s);
-        if (s.Toe > 0)   // the bank round it, cut as low as the walls
-            foreach (float e in Sides)
-            {
-                Bar(r.Of(RoleHull), 2 * (s.HalfX + s.Toe), 0.14f, s.Toe, 0, 0.07f, e * (s.HalfZ + s.Toe / 2), HullLook.Earthy(SoilCap));
-                Bar(r.Of(RoleHull), s.Toe, 0.14f, 2 * s.HalfZ, e * (s.HalfX + s.Toe / 2), 0.07f, 0, HullLook.Earthy(SoilCap));
-            }
+        else DrumLining(r, s);
+        if (s.Shape != CutShape.Drum)
+        {
+            LowWall(r, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Hatches | s.AlwaysOpen, s.MidX, y - KitFloorM, diagonal: s.Shape == CutShape.Box);
+            if (s.Bank == null) WallFoot(r, s.HalfX, s.HalfZ, s.Shape == CutShape.Box ? s.Chamfer : 0, s.MidX, s.FootY);
+        }
+        if (s.Bank is { } bank) r.Of(RoleHull).Add((SoilCut(s, bank), Transform3D.Identity, HullLook.Earthy(SoilCap)));
         float leans = s.Curve(y - KitFloorM + 2.18f);
         Hatches(r, ix, iz, s.Into, s.Hatches, s.MidX, y - KitFloorM, s.AlongZ ? new Vector2(leans, 0) : new Vector2(0, leans));
         var things = r.Of(RoleThings);
@@ -222,6 +315,8 @@ public static partial class Models
         });
     }
 
+    private const float UnderM = 0.30f;   // how far the plates round the quarters reach down past their deck
+
     /// <summary>The crew quarters are not built like the others (Models.Habitat.cs, part by part): their hull and furniture gathered, and cut open the same way.</summary>
     private static (ArrayMesh Mesh, CutRoom Room) CutQuarters(View.Inside.RoomLook look, Color accent, IEnumerable<ModelPart> hull, KitParts kit, IReadOnlyList<(Mesh, Transform3D, Color)> furniture, int beds, float floorY, float midX, float halfX, float r, float axisY)
     {
@@ -229,10 +324,18 @@ public static partial class Models
         foreach (var part in hull) p.Roof.Add((part.Mesh, part.At, part.Colour!.Value with { A = part.Surface }));
         p.Roof.AddRange(kit.Roof); p.Windows.AddRange(kit.Windows); p.Lamps.AddRange(kit.Lamps); p.Inside.AddRange(furniture);
         for (int i = 0; i < beds; i++) p.Beds.Add(i);
-        CutOpen(p, new CutSpec(halfX, r, 0.05f, axisY, axisY + r, r, CutShape.Barrel) { MidX = midX, FloorY = floorY, Hatches = 7, AlwaysOpen = 8, Deck = new Color(0.50f, 0.50f, 0.49f) }, (on, parts) =>
+        CutOpen(p, new CutSpec(halfX, r, 0.05f, axisY, axisY + r, r, CutShape.Barrel) { MidX = midX, FloorY = floorY, Hatches = 7, AlwaysOpen = 8, FootY = floorY - UnderM, Deck = new Color(0.50f, 0.50f, 0.49f) }, (on, parts) =>
         {
-            // under the deck the hull curves away: a skirt of its own colour
-            foreach (float s in Sides) Bar(parts.Of(RoleLiner), 2 * halfX - 0.1f, 0.22f, 0.05f, midX, floorY - 0.13f, s * (r - 0.05f), ViewStyle.CrewWall(accent) with { A = HullLook.Matte });
+            // from its waist down the hull curves in under the deck: what stays of a cut wall is plates of its own sheet, ribs over their joints, down to the channel
+            float low = floorY - UnderM, high = floorY - KitFloorM + View.Inside.Book.SillM - low;
+            for (int side = 0; side < 4; side++)
+            {
+                bool longSide = side % 2 == 0;
+                var on1 = new Fit(parts.Of(RoleHull), new Vector3(midX, low, 0) + Radial(side * 90f) * (longSide ? r : halfX), side * 90f);
+                float len = 2 * (longSide ? halfX : r); int n = longSide ? 6 : 4;
+                on1.Box(len, high + 0.2f, 0.03f, 0, high / 2 + 0.1f, 0.0f, ViewStyle.CrewRoof(accent) with { A = 1 });
+                for (int i = 0; i <= n; i++) if (longSide || Mathf.Abs(i - n / 2f) > 0.6f) on1.Box(0.09f, high + 0.2f, 0.04f, (i / (float)n - 0.5f) * (len - 0.08f), high / 2 + 0.1f, 0.025f, ViewStyle.HullFrame);
+            }
             return QuartersDress(on, midX, halfX, r);
         });
         return p.Cut!.Value;

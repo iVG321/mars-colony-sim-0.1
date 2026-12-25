@@ -127,8 +127,8 @@ public static partial class Models
         "greenhouse" or "grow_bay" or "farm_hall" => KitModel("grow_room", w, d, GreenHeight(model), accent, model),   // the food ladder (Models.Food.cs)
         "stack_skid" or "amine_scrubber" or "gas_tanks" or "algae_tanks" => KitModel(model, w, d, h, accent),   // Models.Painted.cs
         "wash_booth" or "gym_room" or "common_room" or "science_lab" => KitModel(model, w, d, h, accent, variant),   // rooms people use in their own time (Models.Kit.cs)
-        "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 1),
-        "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, null, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
+        "airlock" => KitModel("suitport_shell", w, d, 3.3f, accent, variant, 1),
+        "airlock_mars" => KitModel("suitport_shell", w, d, 3.3f, accent, variant, 3),   // the Mars-built lock: the vessel's T3 look (brick berm, Mars steel)
         "suit_hall" => KitModel(model, w, d, h, accent, variant),   // Models.SuitHall.cs
         "composter" => KitModel(model, w, d, h, accent),   // Models.Soil.cs
         "solar_tile" => SolarModel(w, d),
