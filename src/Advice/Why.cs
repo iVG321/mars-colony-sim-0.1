@@ -236,8 +236,8 @@ public static partial class Why
     /// <summary>A finished home warming up for its first crew, with the power to get there: progress, not a problem.</summary>
     public static bool WarmingUp(BuildingSnap b) => NewHomeCold(b) && b.Heat!.WarmInH != null;
 
-    /// <summary>A room's temperature as a why line when it is off its setpoints: "T1 base 9 °C: heater cut, battery under life support floor",
-    /// "T1 base 31 °C: radiator undersized". Null while it sits between its comfort floor and its cooling line.</summary>
+    /// <summary>A room's temperature as a why line when it is off its setpoints: "Main Hab 9 °C: heater cut, battery under life support floor",
+    /// "Main Hab 31 °C: radiator undersized". Null while it sits between its comfort floor and its cooling line.</summary>
     public static string? Heat(BuildingSnap b, VolumeSnap v, IReadOnlyList<CutSnap>? cuts)
     {
         const double slack = 0.5; // the heater lands on its floor each tick; half a kelvin under it is a real shortfall

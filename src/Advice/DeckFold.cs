@@ -105,7 +105,7 @@ public static partial class Deck
         return words;
     }
 
-    /// <summary>A name inside a sentence: small letters, but for its codes ("T1 base" stays "T1 base", "Crew quarters" is "crew quarters").</summary>
+    /// <summary>A name inside a sentence: small letters, but for its codes ("O2 generator" stays "O2 generator", "Main Hab" is "main hab").</summary>
     internal static string Low(string name) => string.Join(' ', name.Split(' ').Select(x => x.Length > 1 && (char.IsDigit(x[1]) || char.IsUpper(x[1])) ? x : x.ToLowerInvariant()));
 
     /// <summary>"homes, industry and research".</summary>

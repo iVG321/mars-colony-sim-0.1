@@ -8,12 +8,12 @@
   "_things": "The sign in the middle (game/art/signs) and the colour of each thing a room can wait for. Never a flame for heat: a fire in a base means something else. A dial takes four at the most.",
 
   "dial": {
-    "near_px": 66,
-    "far_px": 46,
+    "near_px": 60,
+    "far_px": 24,
     "_px": "Its size on the screen, from close by to far out.",
-    "near_m": 60,
-    "far_m": 600,
-    "_m": "The camera distances those go with.",
+    "near_m": 45,
+    "far_m": 220,
+    "_m": "The camera distances those go with (Ivo, 25 Dec 2026: far out about half of what it was, and shrinking much sooner).",
     "stem": 0.32,
     "_stem": "The line down to the room, against the dial's size.",
     "merge": 0.9,

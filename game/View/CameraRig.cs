@@ -36,13 +36,16 @@ public sealed partial class CameraRig : Node3D
     public Func<Vector3?>? Follow;
     /// <summary>The map in scene metres (x, z): the spot looked at stays on it (data/camera.json). Empty: no limit.</summary>
     Rect2 _map;
-    float _margin, _give, _return, _insetFrom, _inset;
+    float _margin, _give, _return, _insetFrom, _inset, _panSpeed = 0.9f, _ramp, _glide;
+    /// <summary>How fast the held keys carry the camera, screen right and down, 1 at full speed: it takes a moment to get there and to let go.</summary>
+    Vector2 _pan;
     public void Keep(Rect2 map, string dataDir)
     {
         using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dataDir, "camera.json")));
         float F(string key) => doc.RootElement.GetProperty(key).GetProperty("value").GetSingle();
         (_margin, _give, _return) = (F("pan_margin_m"), F("pan_give_m"), F("pan_return_per_s"));
         (_insetFrom, _inset) = (F("pan_inset_from_m"), F("pan_inset_per_m"));
+        (_panSpeed, _ramp, _glide) = (F("pan_speed_per_s"), F("pan_ramp_s"), F("pan_glide_s"));
         _map = map;
     }
 
@@ -131,13 +134,17 @@ public sealed partial class CameraRig : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (Frozen) { Place(); return; }
+        if (Frozen) { _pan = Vector2.Zero; Place(); return; }
         var move = Vector2.Zero;
         if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) move.Y -= 1;
         if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) move.Y += 1;
         if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
         if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
-        if (move != Vector2.Zero) { Follow = null; Pan(move.Normalized() * Distance * 0.9f * dt); }
+        if (move != Vector2.Zero) Follow = null;
+        else if (Follow != null) _pan = Vector2.Zero;
+        float over = move != Vector2.Zero ? _ramp : _glide;
+        _pan = over > 0 ? _pan.MoveToward(move.Normalized(), dt / over) : move.Normalized();
+        if (_pan != Vector2.Zero) Pan(_pan * Distance * _panSpeed * dt);
         if (Preset != 0 && !OnGhost)   // the isometric view turns a quarter at a tap (_UnhandledInput); any other view turns smoothly while held
         {
             if (Input.IsKeyPressed(Key.Q)) { Yaw += 1.4f * dt; Preset = -1; }
@@ -194,7 +201,7 @@ public sealed partial class CameraRig : Node3D
         if (e is InputEventMouseMotion mm)
         {
             // the right button is the order button only (the old game's rule): it never turns or tilts the camera
-            if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f); }
+            if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; _pan = Vector2.Zero; Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f); }
         }
     }
 

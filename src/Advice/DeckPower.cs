@@ -45,7 +45,7 @@ public static partial class Deck
         return string.Join(", ", names);
     }
 
-    /// <summary>The forecast's floor hits within the next sol, for Needs you: "Battery at the homes floor 02:10: cuts Crew quarters, T1 base".
+    /// <summary>The forecast's floor hits within the next sol, for Needs you: "Battery at the homes floor 02:10: cuts Crew quarters, Main Hab".
     /// A hit that is already happening is left out (the cut rows say it). The row opens the first building it cuts: Band up / down is on its card.</summary>
     static IEnumerable<Need> FloorNeeds(ColonySnapshot s, ForecastSnapshot f)
     {

@@ -54,7 +54,7 @@
     { "id": "first_upgrade", "label": "Fit an upgrade to a building", "fitted": 1, "pays": 10, "note": "Upgrades (12-23): the way into them, after the first steel boom. Pay is Claude's suggestion" },
     { "id": "alive_150", "label": "Everyone alive at sol 150", "alive_at_sol": 150, "pays": 12 },
     { "id": "alive_200", "label": "Everyone alive at sol 200", "alive_at_sol": 200, "pays": 12 },
-    { "id": "base_t2", "label": "Raise a second deck on the base", "built": "base_t2", "count": 1, "pays": 12,
+    { "id": "base_t2", "label": "Raise the second deck on the Main Hab", "built": "base_t2", "count": 1, "pays": 12,
       "note": "Moving day part 2: the base's own next step, from Mars-made parts" },
     { "id": "three_upgrades", "label": "Three upgrades at work", "fitted": 3, "pays": 15, "note": "Met at sols 134-240 in the bot runs; one for a whole kind counts once. Pay is Claude's suggestion" },
     { "id": "soil_half", "label": "Greenhouse soil half as good as black soil", "soil": 0.5, "pays": 12, "note": "About 2.2 kg of compost a m2" },

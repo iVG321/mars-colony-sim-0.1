@@ -47,7 +47,7 @@
       "words": "Big light rotors for thin air: strongest at night and in dust storms, when solar is down." },
     "lab": { "label": "Science lab", "row": 5, "slot": 5, "chain": "lab", "parents": ["sol"],
       "words": "Where research happens: one job at a time, for a box on this map or an experiment that Earth pays for" },
-    "ws": { "label": "Workshop", "row": 5, "slot": 4, "chain": "ind", "parents": ["sol", "ww"], "research": { "name": "Storage yard and the T2 base", "lab_hours": 4, "samples": 0 },
+    "ws": { "label": "Workshop", "row": 5, "slot": 4, "chain": "ind", "parents": ["sol", "ww"], "research": { "name": "Storage yard and the Second deck", "lab_hours": 4, "samples": 0 },
       "words": "Spares and building parts from steel" },
     "reg": { "label": "Regolith", "row": 5, "slot": 3, "chain": "ind", "parents": ["ws"], "research": { "name": "Blocks from slag", "lab_hours": 6, "samples": 1 },
       "words": "The digger, the brick press and regolith solar panels." },
