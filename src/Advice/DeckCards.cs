@@ -109,7 +109,9 @@ public static partial class Deck
                 "Each colonist has a bunk in one home: they sleep there and eat at its galley. A newcomer takes the first free bunk") { Bar = b.BedsTaken / (double)b.Beds });
         if (b.Heat is { } v)
         {
-            rows.Add(new DeckRow("Temperature", string.Format(Inv, "{0:0} °C", v.TempK - 273.15), Why.WarmingUp(b) ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)));
+            rows.Add(new DeckRow("Temperature", Why.C(v.TempK), Why.WarmingUp(b) || IsOpening(b) ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)));
+            if (IsOpening(b) && b.Hole == null && v.TempK < v.LifeSupportFloorK)
+                rows.Add(new DeckRow("Opens at", $"{Why.C(v.LifeSupportFloorK)}, {WarmsIn(v)}", v.WarmInH == null ? Tone.Warning : Tone.Calm, "Its hatches open once it is this warm and its air is in. At the heat it gets now"));
             double got = v.HeaterLsW + v.HeaterComfortW, ask = v.HeaterLsAskW + v.HeaterComfortAskW;
             if (ask > 1) rows.Add(new DeckRow("Heater", got < ask * 0.999 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", got / 1000, ask / 1000) : string.Format(Inv, "{0:0.0} kW", got / 1000), got < ask * 0.999 ? Tone.Warning : Tone.Calm, HeatTip(v)));
         }

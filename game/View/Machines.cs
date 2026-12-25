@@ -60,7 +60,7 @@ public sealed class Machines
     public Keys RoomDoor = null!, PortCover = null!;
     /// <summary>A trip through a suitport, as shares of its cycle: stepping down from the ring going out; the turn and the steps back to it coming in. PortSpread:
     /// how much later than the first the last of those who start together may start.</summary>
-    public (float From, float To) StepOut, TurnRound, StepBack;
+    public (float From, float To) StepOut, TurnRound, StepBack, WalkIn, ClimbIn, Wake;
     public float PortSpread;
     public float CoverUpDeg, VentFrom, VentTo, VentPerS, BlinkS;
 
@@ -205,7 +205,7 @@ public sealed class Machines
         var lk = root.GetProperty("airlock");
         RoomDoor = KeysOf(lk.GetProperty("room_door")) ?? throw new InvalidDataException("machines.json airlock: room_door needs keys at rising shares");
         (float, float) Span(string key) => (lk.GetProperty(key)[0].GetSingle(), lk.GetProperty(key)[1].GetSingle());
-        StepOut = Span("step_out"); TurnRound = Span("turn_round"); StepBack = Span("step_back"); PortSpread = lk.GetProperty("spread").GetSingle();
+        StepOut = Span("step_out"); WalkIn = Span("walk_in"); ClimbIn = Span("climb_in"); Wake = Span("wake"); TurnRound = Span("turn_round"); StepBack = Span("step_back"); PortSpread = lk.GetProperty("spread").GetSingle();
         PortCover = KeysOf(lk.GetProperty("port_cover")) ?? throw new InvalidDataException("machines.json airlock: port_cover needs keys at rising shares");
         CoverUpDeg = Num(lk, "cover_up_deg", 165); VentFrom = Num(lk, "vent_from", 0.5f); VentTo = Num(lk, "vent_to", 0.6f); VentPerS = Num(lk, "vent_per_s", 20); BlinkS = Num(lk, "blink_s", 0.8f);
         var ve = root.GetProperty("vehicles");

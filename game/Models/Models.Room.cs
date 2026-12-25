@@ -25,6 +25,10 @@ public sealed class CutRoom
     public Vector4 Lane = new(0.18f, 5.0f, 2.2f, 1); public Vector2 Dusty = new(-5.1f, 1);
     /// <summary>Sides with a way through whatever is docked there (1 north, 2 east, 4 south, 8 west).</summary>
     public int AlwaysOpen;
+    /// <summary>Sides whose hatch is a hole in the inner skin; how high its west wall stays when it is cut (0: as the others).</summary>
+    public int Ways = 15; public float WestTop;
+    /// <summary>A round vessel lying on its side (w 1): from x on it is narrower by y, its axis at z.</summary>
+    public Vector4 Neck = new(1e3f, 1, 0, 0);
     /// <summary>How much higher than the first base's its deck lies (m).</summary>
     public float FloorUp;
     /// <summary>A low room may lose less of its back wall behind what is left of its roof than the first base does.</summary>
@@ -82,7 +86,7 @@ public static partial class Models
         // ---- the hull as it is with the roof on, and what stands on it
         HullOf(p, r);
 
-        // ---- its inner skin, the posts where two walls meet, the sill between the skins, the roof's frame
+        // ---- its inner skin, the posts where two walls meet, the roof's frame
         var liner = r.Of(RoleLiner);
         BoxLining(liner, hw, hd, cut, into, knee, knee - 0.10f, 0.44f, 0.7f, ceiling);
         float fw = hw - 0.60f, fd = hd - 0.60f, fc = 0.32f, fy = top - 0.14f;
@@ -98,6 +102,8 @@ public static partial class Models
 
         // ---- the four hatches: a frame in the wall, and a shut leaf where nothing is docked (north, east, south, west)
         Hatches(r, iw, id, into);
+        LowWall(r, hw, hd, cut, into);
+        WallFoot(r, hw, hd, cut);
 
         // ---- the deck
         var things = r.Of(RoleThings);
@@ -299,14 +305,10 @@ public static partial class Models
     {
         float iw = hw - into, id = hd - into, ic = cut - into * 0.586f;
         liner.Add((Flipped(CutBox((iw, id, ic, 0.02f), (iw, id, ic, up), (iw - lean, id - lean, ic * pinch, ceiling))), Transform3D.Identity, RoomWall));
-        const float sill = 0.245f;
         foreach (float a in Sides)
         {
-            Bar(liner, 2 * (hw - cut), sill, into - 0.02f, 0, sill / 2, a * (hd - into / 2), RoomFrame);
-            Bar(liner, into - 0.02f, sill, 2 * (hd - cut), a * (hw - into / 2), sill / 2, 0, RoomFrame);
             foreach (float b in Sides)
             {
-                Bar(liner, cut * 1.38f, sill, into - 0.03f, a * (hw - cut / 2 - 0.064f), sill / 2, b * (hd - cut / 2 - 0.064f), RoomFrame, a * b > 0 ? 45 : -45);
                 Bar(liner, 0.10f, knee - 0.04f, into + 0.03f, a * (hw - cut), (knee - 0.04f) / 2, b * (hd - into / 2 - 0.035f), RoomFrame, a * b * 20);
                 Bar(liner, into + 0.03f, knee - 0.04f, 0.10f, a * (hw - into / 2 - 0.035f), (knee - 0.04f) / 2, b * (hd - cut), RoomFrame, a * b * -20);
             }
@@ -523,13 +525,15 @@ public static partial class Models
             {
                 try
                 {
+                    if (_closing) return;
                     var (nx, ny, nz, slices) = LightOf(parts, from, size, lamps, cells);
-                    Callable.From(() =>
+                    var hand = Callable.From(() =>
                     {
                         var images = new Godot.Collections.Array<Image>();
                         foreach (var bytes in slices) images.Add(Image.CreateFromData(nx, ny, false, Image.Format.Rgba8, bytes));
                         texture.Create(Image.Format.Rgba8, nx, ny, nz, false, images);
-                    }).CallDeferred();
+                    });
+                    lock (BakeLock) if (!_closing) hand.CallDeferred();
                 }
                 catch (Exception e) { GD.PushError($"the light of a room: {e}"); }
             }, System.Threading.Tasks.TaskScheduler.Default);
@@ -537,6 +541,9 @@ public static partial class Models
     }
 
     private static readonly object BakeLock = new();
+    private static bool _closing;
+    /// <summary>The game is closing: nothing more is handed to the engine.</summary>
+    public static void StopBaking() { lock (BakeLock) _closing = true; }
     private static System.Threading.Tasks.Task _baking = System.Threading.Tasks.Task.CompletedTask;
 
     private static (int X, int Y, int Z, byte[][] Slices) LightOf(List<(Vector3[] V, int[] Index, Transform3D At)> solid, Vector3 from, Vector3 size, (Vector3 A, Vector3 B)[] lamps, float cells)

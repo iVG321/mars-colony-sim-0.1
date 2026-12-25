@@ -1,0 +1,54 @@
+{
+  "_about": "A room on its way to open (view only: no rule reads this, nothing is saved). Ivo, 24 Dec 2026, picked A and C of three: a round hatch dial over the room, one slice of its ring for each thing it still waits for, and the building itself: frost on its windows and the edge of its roof that melts as it warms, then its windows light up. Which things and how far each is: src/Advice/DeckDial.cs. Drawn by game/View/HatchDials.cs and, for the frost, art/shaders/parts.gdshader. docs/journal/room-opening-dial.md.",
+
+  "things": {
+    "air": { "sign": "air", "colour": [0.37, 0.82, 0.85] },
+    "heat": { "sign": "heat", "colour": [0.95, 0.55, 0.24] }
+  },
+  "_things": "The sign in the middle (game/art/signs) and the colour of each thing a room can wait for. Never a flame for heat: a fire in a base means something else. A dial takes four at the most.",
+
+  "dial": {
+    "near_px": 66,
+    "far_px": 46,
+    "_px": "Its size on the screen, from close by to far out.",
+    "near_m": 60,
+    "far_m": 600,
+    "_m": "The camera distances those go with.",
+    "stem": 0.32,
+    "_stem": "The line down to the room, against the dial's size.",
+    "merge": 0.9,
+    "_merge": "Two dials nearer to each other than this share of their size become one with a number.",
+    "gap_deg": 11,
+    "_gap_deg": "The dark between two slices.",
+    "ring": [0.54, 0.52, 0.48],
+    "bolt": [0.23, 0.215, 0.20],
+    "face": [0.085, 0.095, 0.105],
+    "empty": 0.17,
+    "_empty": "How much of its colour the part of a slice that is still empty has."
+  },
+
+  "still": {
+    "beat_s": 2.8,
+    "low": 0.30,
+    "high": 0.70,
+    "_about": "A slice that stands still (no power, the tanks are short) is dimmed and beats slowly between these shares of its colour."
+  },
+
+  "iris": {
+    "open_s": 0.9,
+    "hold_s": 2.0,
+    "gone_s": 0.5,
+    "blade": [0.62, 0.60, 0.56],
+    "light": [1.0, 0.82, 0.50],
+    "_about": "When the hatches open the dial's middle opens like an iris, stands open, and is gone. Seconds on the wall, whatever the game's speed."
+  },
+
+  "frost": {
+    "full_c": -45,
+    "clear_c": 10,
+    "_about": "A room at the first temperature is white with it, at the second it is all gone: just before the hatches open."
+  },
+
+  "windows_s": 25,
+  "_windows_s": "A room that has just opened shows its lights in its windows by day too, for this many seconds, and then as every other room does."
+}

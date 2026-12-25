@@ -53,6 +53,7 @@ public static partial class Deck
     /// <summary>A building's tag and its tone, or null when there is nothing the player needs to see from afar.</summary>
     public static (string Text, Tone Tone)? Tag(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot s)
     {
+        if (IsOpening(b)) return null;   // its dial says it (DeckDial.cs)
         if (b.Work is { } w)
         {
             string site = Why.Site(b, s);
@@ -66,9 +67,7 @@ public static partial class Deck
             return ($"{done}, waiting for {(what.StartsWith("crew", StringComparison.Ordinal) ? "crew" : what)}", Tone.Notice);
         }
         if (b.Hole is HolePhase.Curing) return ("Patch curing", Tone.Calm);
-        if (b.Hole is HolePhase.Filling) return (FillPct(HoleIn(s, b.Id)?.Fill), Tone.Calm);
         if (b.Hole != null) return ("Hull holed", Tone.Critical);
-        if (b.Room is { Fill: { } fill } && fill.RoomKpa < fill.SiteKpa * 0.97) return (FillPct(fill), Tone.Calm);
         if (b.Room is { Stage: not RoomStage.InUse } room) return (RoomWord(room.Stage), Tone.Calm);
         if (b.Off) return ("Switched off", Tone.Notice);
         if (b.WornOut) return ("Broken", Tone.Critical);
