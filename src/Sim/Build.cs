@@ -87,8 +87,7 @@ public sealed partial class Colony
                 var ground = TerrainCheck(data, LandOf(layout), p.Kind, p.X, p.Y, rot, stand, DepositKnown);
                 if (!ground.Ok) return;
                 if (KindLock(p.Kind) != null) return;   // the tech map: its node not open, or a Mars-made kind not researched (Tech.cs)
-                string id;
-                do id = $"{p.Kind}-{++_placed}"; while (layout.Any(e => e.Id == id));
+                string id = NewId(p.Kind, layout);
                 // a marked spot is only marked: nothing to carry, level or build
                 layout.Add(new LayoutEntry(p.Kind, id, _sites.Nearest(p.X, p.Y), p.X, p.Y, rot, def.Marked ? LayoutEntry.Standing : LayoutEntry.UnderWay, null) { Z = ground.Level.Z, LevelS = def.Marked ? 0 : ground.Level.WorkS, Field = ground.Field ?? "" });
                 return;
@@ -117,6 +116,14 @@ public sealed partial class Colony
                 return;
             }
         }
+    }
+
+    /// <summary>An id no building ever had: a count that only goes up, past the names the start gave its own. So ids tell age (Model.CAge).</summary>
+    string NewId(string what, List<LayoutEntry> layout)
+    {
+        string id;
+        do id = $"{what}-{++_placed}"; while (layout.Any(e => e.Id == id) || Array.IndexOf(_sites.StartIds, id) >= 0);
+        return id;
     }
 
     MarsColony.World.Land LandOf(IReadOnlyList<LayoutEntry> layout) => Model.LandOf(M.Data, M.World, layout, _oldPads);
@@ -359,8 +366,7 @@ public sealed partial class Colony
                         layout.RemoveAt(was);
                         foreach (var (up, old) in off)
                         {
-                            string id;
-                            do id = $"{up}-{++_placed}"; while (layout.Any(e => e.Id == id));
+                            string id = NewId(up, layout);
                             layout.Add(new LayoutEntry(m.Data.Upgrades[up].JobKind(grown.Kind), id, grown.Site, grown.X, grown.Y, grown.Rot, LayoutEntry.UnderWay, null) { Z = grown.Z, Field = grown.Field });
                             (again ??= new()).Add((id, m.Data.Upgrades[up], old));
                         }
@@ -584,7 +590,7 @@ public sealed partial class Colony
     void Preview()
     {
         Pose();
-        _solver.Solve(_p, _r);
+        _solver.Solve(_p, _r, M.CAge);
         _loadW = 0;
         for (int n = 0; n < M.NetCount; n++)
             if (M.ResKind[M.NetRes[n]] == ResourceKind.Energy) _loadW += (_r.FromFree[n] + _r.FromStore[n]) / M.Dt;

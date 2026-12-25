@@ -357,7 +357,7 @@ public sealed partial class Colony
     public void Step()
     {
         Inputs();
-        _solver.Solve(_p, _r);
+        _solver.Solve(_p, _r, M.CAge);
         _posed = true;
         Apply();
         Observe();

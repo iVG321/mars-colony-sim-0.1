@@ -147,6 +147,8 @@ internal sealed class Model
     public readonly int[] CBuilding;
     public readonly string[] CName;
     public readonly double[] CMinLoad;
+    /// <summary>Per converter: its place by age, 0 the oldest (Ages).</summary>
+    public readonly int[] CAge;
     public readonly int[] CGround; public readonly double[] CGroundRate; // per converter: the ground patch its intake digs (-1 none), kg/s dug at full run
     public readonly double[] GroundCapKg;                                 // per ground patch: the soil it holds at the start (area x depth_m x soil_density_kg_m3); past GroundPatchCount, per map deposit
     public readonly int GroundPatchCount;
@@ -279,6 +281,20 @@ internal sealed class Model
     public readonly double CrewO2, CrewWater, CrewFood, CrewCo2FromFood, CrewMetabolicWater, CrewSolids;
 
     /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
+    /// <summary>The converters' order by age, read off their buildings' ids, so it is the same after a load and in any layout order. What the
+    /// colony started with is oldest (all of one age: the scenario's order decides), then as the player placed them: an id ends in a count
+    /// that only goes up (Colony.NewId), and a building made bigger keeps its own. Inside one building, its parts as data/ lists them.</summary>
+    int[] Ages()
+    {
+        var start = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in Sites.StartIds) start.TryAdd(id, start.Count);
+        long Age(string id) => start.TryGetValue(id, out int k) ? k : long.TryParse(id.AsSpan(id.LastIndexOf('-') + 1), out long n) ? start.Count + n : long.MaxValue;
+        var age = new int[ConvCount];
+        int place = 0;
+        foreach (int c in Enumerable.Range(0, ConvCount).OrderBy(c => Age(BId[CBuilding[c]])).ThenBy(c => BId[CBuilding[c]], StringComparer.Ordinal).ThenBy(c => c)) age[c] = place++;
+        return age;
+    }
+
     public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null, IReadOnlyList<string>? upgrades = null, int joined = int.MaxValue)
     {
         UpgradesAll = upgrades ?? Array.Empty<string>();
@@ -828,6 +844,7 @@ internal sealed class Model
         SArrives = new double[sN.Count]; foreach (var (si, share) in sArr) SArrives[si] = share;
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
         CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
+        CAge = Ages();
         CGround = cGround.ToArray(); CGroundRate = cGroundRate.ToArray();
         // the finite ground: the scenario's patches, then the map's deposits: icy regolith counts in soil (its water / its water fraction), dug by
         // dig sites; a buried glacier in ice, melted by an ice well (its dust stays down the hole)

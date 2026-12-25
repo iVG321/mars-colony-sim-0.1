@@ -24,7 +24,7 @@ public static class SolverCheck
 
     sealed record Net(double Free, double Level, double Cap, double Out, double In, double EffIn, double EffOut, double[] Floor);
     sealed record Ask(int Net, int Band, int Conv, double Full, double Min);
-    sealed record Case(int Bands, Net[] Nets, Ask[] Asks, double[] Want);
+    sealed record Case(int Bands, Net[] Nets, Ask[] Asks, double[] Want, int[] Age);
 
     /// <summary>Runs `count` cases from `seed` on; says what broke, if anything. True: every rule held in every case.</summary>
     public static bool Run(ulong seed, int count, Action<string> say)
@@ -68,6 +68,14 @@ public static class SolverCheck
         public int Next(int below) => (int)(Next() * below);
         public bool One(int inSo) => Next(inSo) == 0;
         public double Of(params double[] some) => some[Next(some.Length)];
+    }
+
+    /// <summary>0 to n - 1 in some order.</summary>
+    static int[] Order(int n, Dice r)
+    {
+        var o = Enumerable.Range(0, n).ToArray();
+        for (int i = n - 1; i > 0; i--) { int j = r.Next(i + 1); (o[i], o[j]) = (o[j], o[i]); }
+        return o;
     }
 
     static Case Make(Dice r)
@@ -117,7 +125,7 @@ public static class SolverCheck
         if (r.One(20))   // every band asks a grain more, on a net that has nothing left for it
             for (int n = 0; n < nets; n++)
                 for (int b = 0; b < bands; b++) asks.Add(new(n, b, -1, (made[n].Free + Math.Min(made[n].Out, made[n].Level * made[n].EffOut)) * r.Of(0.9e-13, 3.3e-13, 1e-15), 0));
-        var made1 = new Case(bands, made, asks.ToArray(), want);
+        var made1 = new Case(bands, made, asks.ToArray(), want, Order(convs, r));
         return r.One(20) ? Spoiled(made1, r) : made1;
     }
 
@@ -153,7 +161,7 @@ public static class SolverCheck
         var p = Pose(c, null, null, null); var r = new Result();
         cuts = shared = 0;
         Volatile.Write(ref _at, seed); Volatile.Write(ref _since, Environment.TickCount64);
-        try { solver.Solve(p, r); } catch (Exception e) { return "it threw: " + e.Message; }
+        try { solver.Solve(p, r, c.Age); } catch (Exception e) { return "it threw: " + e.Message; }
         cuts = r.CutCount; shared = r.Passes;
         var given = c; c = Amounts(c);
         int D = c.Asks.Length, N = c.Nets.Length, C = c.Want.Length;
@@ -219,15 +227,19 @@ public static class SolverCheck
                 }
                 else
                 {
-                    // Off for min_load, though what is left would run it: only right when it has twins (the same want and min_load, and as large a part of some net) and there is not enough for all of them.
+                    // off for min_load: then what is left would not run it
                     double least = Math.Min(1, a.Min / c.Want[a.Conv]);
-                    if (!mine.All(x => Usable(x, least))) continue;
-                    var equals = Enumerable.Range(0, C).Where(k => r.ConvRun[k] == 0 && Math.Abs(c.Want[k] - c.Want[a.Conv]) < Tol && c.Asks.Any(x => x.Conv == k && x.Band == b && x.Min == a.Min && x.Full > 0 && mine.Any(y => Math.Abs(x.Full * c.Want[k] / pool[x.Net] - Asked(y) / pool[c.Asks[y].Net]) <= ShareTol * Asked(y) / pool[c.Asks[y].Net]))).ToArray();
-                    if (equals.Length < 2 || Enumerable.Range(0, N).All(n => c.Asks.Where(x => x.Net == n && equals.Contains(x.Conv)).Sum(x => x.Full * c.Want[x.Conv]) * least <= left[n] - Tol * size[n]))
-                        return $"converter {a.Conv} is off for min_load, and what is left would run it";
+                    if (mine.All(x => Usable(x, least))) return $"converter {a.Conv} is off for min_load, and what is left would run it";
                 }
             }
         }
+
+        // twins, machines alike in everything but their age: the older one runs, and as well as the younger one at least
+        string Alike(int k) => string.Join(" ", c.Asks.Where(x => x.Conv == k).Select(x => $"{x.Net}/{x.Band}/{x.Full:R}/{x.Min:R}").Order(StringComparer.Ordinal).Prepend(c.Want[k].ToString("R", CultureInfo.InvariantCulture)));
+        if (cuts > 0)
+            foreach (var twins in Enumerable.Range(0, C).GroupBy(Alike))
+                foreach (var (older, younger) in twins.OrderBy(k => c.Age[k]).Zip(twins.OrderBy(k => c.Age[k]).Skip(1)))
+                    if (r.ConvRun[older] < r.ConvRun[younger] - ShareTol) return $"converter {older} runs at {r.ConvRun[older]}, and its younger twin {younger} at {r.ConvRun[younger]}";
 
         // the books of each net
         for (int n = 0; n < N; n++)
@@ -242,9 +254,8 @@ public static class SolverCheck
 
         // the same question in another order: asks, nets and converters
         var dice = new Dice(seed ^ 0xD1CE);
-        int[] Mix(int n) { var o = Enumerable.Range(0, n).ToArray(); for (int i = n - 1; i > 0; i--) { int j = dice.Next(i + 1); (o[i], o[j]) = (o[j], o[i]); } return o; }
-        int[] asks = Mix(D), nets = Mix(N), convs = Mix(C); var r2 = new Result();
-        try { solver.Solve(Pose(given, asks, nets, convs), r2); } catch (Exception e) { return "in another order it threw: " + e.Message; }
+        int[] asks = Order(D, dice), nets = Order(N, dice), convs = Order(C, dice); var r2 = new Result();
+        try { solver.Solve(Pose(given, asks, nets, convs), r2, convs.Select(k => c.Age[k]).ToArray()); } catch (Exception e) { return "in another order it threw: " + e.Message; }
         // a machine that needs a little of a very large net feels the last digits of that net's sums on all its inputs
         double Rounding(int d) => Enumerable.Range(0, D).Where(x => x == d || c.Asks[d].Conv >= 0 && c.Asks[x].Conv == c.Asks[d].Conv).Where(x => Asked(x) > 0).Select(x => 1e-14 * size[c.Asks[x].Net] / Asked(x)).DefaultIfEmpty(0).Max();
         for (int i = 0; i < D; i++)
@@ -286,7 +297,7 @@ public static class SolverCheck
         {
             again = false;
             for (int k = c.Want.Length - 1; k >= 0; k--)
-                again |= Try(c with { Asks = c.Asks.Where(a => a.Conv != k).Select(a => a.Conv > k ? a with { Conv = a.Conv - 1 } : a).ToArray(), Want = c.Want.Where((_, i) => i != k).ToArray() });
+                again |= Try(c with { Asks = c.Asks.Where(a => a.Conv != k).Select(a => a.Conv > k ? a with { Conv = a.Conv - 1 } : a).ToArray(), Want = c.Want.Where((_, i) => i != k).ToArray(), Age = c.Age.Where((_, i) => i != k).ToArray() });
             for (int d = c.Asks.Length - 1; d >= 0; d--) again |= Try(c with { Asks = c.Asks.Where((_, i) => i != d).ToArray() });
             for (int n = c.Nets.Length - 1; n >= 0; n--)
                 if (c.Asks.All(a => a.Net != n)) again |= Try(c with { Nets = c.Nets.Where((_, i) => i != n).ToArray(), Asks = c.Asks.Select(a => a.Net > n ? a with { Net = a.Net - 1 } : a).ToArray() });
@@ -313,7 +324,7 @@ public static class SolverCheck
         for (int d = 0; d < c.Asks.Length; d++)
         {
             var a = c.Asks[d];
-            s.Append(inv, $"          ask {d}: {a.Full:R} of net {a.Net}, band {a.Band}{(a.Conv >= 0 ? string.Create(inv, $", converter {a.Conv} (wants {c.Want[a.Conv]:R}, min_load {a.Min:R})") : "")}\n");
+            s.Append(inv, $"          ask {d}: {a.Full:R} of net {a.Net}, band {a.Band}{(a.Conv >= 0 ? string.Create(inv, $", converter {a.Conv} (wants {c.Want[a.Conv]:R}, min_load {a.Min:R}, age {c.Age[a.Conv]})") : "")}\n");
         }
         return s.ToString().TrimEnd('\n');
     }

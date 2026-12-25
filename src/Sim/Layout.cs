@@ -13,6 +13,8 @@ internal sealed class SitePlan
     public required double[] X, Y;
     public required List<LinkDef> Links;
     public required int CrewCount;
+    /// <summary>The buildings the colony started with, by id, in the scenario's order: older than any placed since.</summary>
+    public required string[] StartIds;
     /// <summary>Ground patches (icy fields) in world metres: every copy of a site brings its own.</summary>
     public required GroundPatch[] Ground;
     /// <summary>The scenario's goal_counts.</summary>
@@ -122,6 +124,7 @@ internal sealed class SitePlan
         {
             Id = ids.ToArray(), X = xs.ToArray(), Y = ys.ToArray(), Links = links,
             CrewCount = crewTarget > 0 ? crewTarget : scen.CrewPerSite * scen.Sites.Count,
+            StartIds = entries.Select(e => e.Id).ToArray(),
             Ground = ground.ToArray(), GoalCounts = scen.GoalCounts,
         };
         return (plan, entries);
