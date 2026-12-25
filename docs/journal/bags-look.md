@@ -52,3 +52,5 @@ Frame times, 1,000 people, 1920x1080, ms (Ivo was not playing; middle of the run
 Different from the target: no column of sacks turned crosswise at each end (ours are half sacks); no tufts at the corners; the wall's sacks a little slimmer. The fan on the workshop sits level with the
 sacks round it. `turned-quarters.jpg` and `base_t3.jpg` still show the old sacks.
 While a roof is being covered a sack fills out where it lies; let down from above it came through the solar panel (`stage-1` to `stage-3`: a real job at sol 6, 8 and 10).
+
+Checked: `tools/gate.ps1`, all four ok, both starts to sol 300 with nobody dead. No file under `src` changed, save format 37.
