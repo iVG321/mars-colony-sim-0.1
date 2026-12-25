@@ -32,6 +32,7 @@ public sealed partial class LockLayer : Node3D
         public double PadX, PadY;      // the pad's middle (sim metres), and its across axis
         public double PadAx, PadAy;
         public double PadNx, PadNy;    // the pad's step away from the hull (the way out)
+        public float PadZ, PadRunM;    // how high its foot lies (scene metres), and how far out its steps go down
         public int Ports, PortStart, Drawn, BIndex;   // BIndex: its place in the snapshot's buildings (fixed until the layout moves)   // ports, the first of its suits, how many rings the model has for them
         public int Cycling = -1;
         public double CycleS;
@@ -139,7 +140,7 @@ public sealed partial class LockLayer : Node3D
         return (new SeenMesh(mm, Transform3D.Identity), node);
     }
 
-    /// <summary>The platform before a bank of ports so wide (x across, z out): a frame of angle steel on short feet, a striped lip where one steps down, open grating in it.</summary>
+    /// <summary>The platform before a bank of ports so wide (x across, z out): a frame of angle steel, a striped lip where one steps down, open grating in it. What it stands on: PadFooting.cs.</summary>
     (SeenMesh Frame, SeenMesh Grate) Platform(float wide)
     {
         var lk = ViewStyle.Lock;
@@ -153,12 +154,6 @@ public sealed partial class LockLayer : Node3D
         }
         int bays = Math.Max(1, (int)Mathf.Round(wide / 1.5f));
         for (int i = 1; i < bays; i++) Box(0.04f, top - 0.004f, deep - 2 * rail, (i / (float)bays - 0.5f) * wide, top / 2, 0, ViewStyle.HullFrame);
-        for (int i = 0; i <= bays; i++)
-            foreach (float s in new[] { -1f, 1f })
-            {
-                float x = (i / (float)bays - 0.5f) * (wide - 0.10f), z = s * (deep / 2 + 0.05f);
-                Box(0.16f, 0.025f, 0.14f, x, 0.013f, z, ViewStyle.Kit.Steel); Box(0.05f, PadLiftM + top - 0.01f, 0.05f, x, (top - PadLiftM) / 2, z - s * 0.035f, ViewStyle.Kit.Steel);
-            }
         int stripes = (int)(wide / 0.19f); float each = (wide - 0.06f) / stripes;
         for (int i = 0; i < stripes; i++) Box(each * 0.94f, 0.012f, rail - 0.006f, (i + 0.5f - stripes / 2f) * each, top + 0.006f, (deep - rail) / 2, i % 2 == 0 ? lk.Hazard : ViewStyle.HullFrame);
         var sheet = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/grate.gdshader") };
@@ -182,6 +177,7 @@ public sealed partial class LockLayer : Node3D
         _locks = new(); _byId.Clear();
         var suits = new List<Transform3D>();
         var pads = new Dictionary<int, List<Transform3D>>();
+        var stood = new List<(string, Transform3D, float)>();
         var lids = new List<int>();   // per port the size of its lid, 0 for none
         var rings = new List<Transform3D>();
         _cells.Clear();
@@ -247,7 +243,8 @@ public sealed partial class LockLayer : Node3D
             int cm = (int)Mathf.Round(padW * 100);
             if (!pads.TryGetValue(cm, out var wide)) pads[cm] = wide = new();
             wide.Add(new Transform3D(padBasis, padMid));
-            L.PadX = padMid.X; L.PadY = -padMid.Z;
+            L.PadX = padMid.X; L.PadY = -padMid.Z; L.PadZ = padMid.Y; L.PadRunM = 2 * Inside.Book.Footing.StepRunM;
+            stood.Add((b.Id, new Transform3D(padBasis, padMid), padW));
             L.PadAx = -L.OutY; L.PadAy = L.OutX;
             L.PadNx = L.OutX; L.PadNy = L.OutY;
             // its zone (shell, pad and the step beyond) in the cell index
@@ -264,6 +261,7 @@ public sealed partial class LockLayer : Node3D
         _portSuit = suits.ToArray();
         _suits.Resize(_portSuit.Length);
         _hangs = new bool?[_portSuit.Length];
+        Foot(stood);
         foreach (int cm in pads.Keys) if (!_pads.ContainsKey(cm)) _pads[cm] = Platform(cm / 100f);
         foreach (var (cm, (frame, grate)) in _pads) { var at = pads.GetValueOrDefault(cm) ?? new(); Fill(frame, at); Fill(grate, at); }
         _lidOf = new (SeenMesh?, int)[lids.Count]; _lidAt = Enumerable.Repeat(-1f, lids.Count).ToArray();
@@ -453,7 +451,7 @@ public sealed partial class LockLayer : Node3D
         var hung = _portSuit[L.PortStart + trip.Ring];
         var book = Machines.Book;
         var pad = trip.Out ? hung.Origin + hung.Basis.Z * StepOutM : trip.From;
-        pad.Y = OnLand.At(pad.X, -pad.Z) + 0.06f;
+        pad.Y = PadTop(pad.X, -pad.Z, OnLand.At(pad.X, -pad.Z));
         var (from, to) = trip.Out ? book.StepOut : book.StepBack;
         float part = Mathf.SmoothStep(from, to, (float)gone), off = trip.Out ? part : 1 - part;   // 0 on the ring, 1 at the pad
         walking = part > 0 && part < 1;

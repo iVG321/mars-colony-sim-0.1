@@ -70,7 +70,7 @@ static class Stones
             float a = (k + (float)rng.Uniform(-0.36, 0.36)) * Mathf.Tau / corners, r = (float)(corners > 4 && k % 2 == 1 ? rng.Uniform(0.55, 0.95) : rng.Uniform(0.8, 1.15));
             var p = new Vector3(r * Mathf.Cos(a), 0, r * Mathf.Sin(a));
             foot[k] = p * (float)rng.Uniform(1.0, 1.15) + Vector3.Down * 0.6f;
-            var t = p * (float)rng.Uniform(0.68, 0.98);
+            var t = p * (float)rng.Uniform(0.5, 0.95);
             top[k] = t with { Y = 0.9f + steep * (t.X * Mathf.Cos(slant) + t.Z * Mathf.Sin(slant)) + (float)rng.Uniform(-0.12, 0.10) - (k == low ? (float)rng.Uniform(0.1, 0.4) : 0) };
         }
         var faces = new List<(Vector3 A, Vector3 B, Vector3 C, Vector3 N)>();

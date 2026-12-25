@@ -45,7 +45,10 @@
     "grow_bay": { "lamps": [ { "x": -1.8, "z": -0.6, "len": 3.0, "power": 6.5 }, { "x": 1.8, "z": -0.6, "len": 3.0, "power": 6.5 } ], "wall": 2.0, "colour": [1.0, 0.86, 0.74], "dust_from_x": -4.0, "dust": 0.35 },
     "farm_hall": { "lamps": [ { "x": -6.0, "z": 0, "len": 10.0, "power": 16.0 }, { "x": 6.0, "z": 0, "len": 10.0, "power": 16.0 } ], "wall": 4.0, "colour": [1.0, 0.86, 0.74], "dust_from_x": -12.0, "dust": 0.35 }
   },
-  "suitport_pad": { "dust": 0.42, "prints": 0.45 },
+  "suitport_pad": { "dust": 0.42, "prints": 0.45,
+    "footing": { "leg_m": 0.055, "plate_m": 0.19, "sink_m": 0.06, "brace_from_m": 0.24, "step_from_m": 0.32, "step_rise_m": 0.21, "step_run_m": 0.27, "step_wide_m": 1.1,
+      "sand_m": 0.11, "sand_out_m": 0.28, "sand_patch_m": 0.7, "sand_share": 0.62, "mound_m": 0.04, "mound_wide_m": 0.10, "shade": 0.72, "shade_out_m": 0.22, "shade_high_m": 0.5, "seen_m": 130 } },
+  "_footing": "What the platform stands on (Ivo 12-25: it floated; game/View/PadFooting.cs): a leg at each corner and joint down to the ground really there. leg_m thick on plates of plate_m, sunk by sink_m; braced where they are longer than brace_from_m; steps where the way down is over step_from_m: rise, run, width. Sand against it: how high at most, how far out, how long its patches are and on how much of the edge it lies; mound: a low ring of it round each foot plate, how wide. shade: how dark the ground is under it, how far past the edge, and gone mostly where the deck is shade_high_m up. seen_m: from further off none of it is drawn.",
   "_suitport_pad": "The grating before the suitports (its ground is LockLayer's): how much of the plain lies on it, 0 to 1, and on how many of its places somebody left a print.",
   "bounce": 0.33,
   "_bounce": "The light that has been round the room: what is in the lamps' shadow gets this, less in corners and under furniture.",
