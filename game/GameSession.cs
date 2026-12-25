@@ -1065,7 +1065,7 @@ public partial class GameSession : Node3D
         _crew.Prints.Fill(_world.Fill); _world.Terrain.Fill(_world.Fill);
         _crew.Prints.Age((float)s.Sol);
         if (s.Worn is { } worn) _crew.Prints.DustFalls(worn.Dust);
-        (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data, _crew.Prints)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
+        (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data, _crew.Prints, _tyres.Look)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
         _tyres.Draw(s, now, _world.Fill, _rig.Focus, _rig.ViewDistance);

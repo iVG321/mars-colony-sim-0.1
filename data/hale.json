@@ -22,7 +22,8 @@
     "then": "After that: {goal}", "goal_is": "Then back to: {goal}", "to_spend": "{ms} {unit} to spend",
     "smaller_one": "1 smaller thing", "smaller_many": "{n} smaller things", "more_one": "1 more thing", "more_many": "{n} more things", "close": "Close the list", "whole": "The whole of it", "go": "Show me", "nothing": "Nothing else needs you.",
     "left": "{sols} left", "built": "{pct}% built", "by": "by sol {sol}", "today": "today", "battery": "Battery at {pct}%", "lands": "lands sol {sol}",
-    "power_first": "The nights cannot carry another home yet, so power comes first."
+    "power_first": "The nights cannot carry another home yet, so power comes first.",
+    "storm_wind": "A storm takes the sun and brings the wind. The turbines have waited for this. The panels have not."
   }, "unit": "", "status": "lever", "note": "The card's own words" },
 
   "calm": { "value": [

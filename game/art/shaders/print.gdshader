@@ -21,6 +21,14 @@ uniform int ring = 6000;
 uniform float crisp_n = 60.0;
 uniform float worn_n = 1500.0;
 
+uniform float packed_strength = 0.15;  // on ground trodden or driven hard a sole hardly bites (WearLayer's coarse tiles say how worn it is)
+uniform sampler2D wear_where : filter_nearest, repeat_disable, hint_default_transparent;
+uniform sampler2DArray wear_far : filter_linear_mipmap, repeat_disable;
+uniform vec2 wear_origin = vec2(0.0);
+uniform float wear_tile_m = 16.0;
+uniform float wear_pixels = 128.0;
+
+varying float bites;
 varying float crisp;                   // 1 just made: sharp and empty; 0 slumped and nearly full of dust
 varying vec3 odd;                      // this one's own: how deep, how it leans fore and aft and sideways
 varying vec3 wpos;
@@ -58,6 +66,13 @@ void vertex() {
     int age = newest - INSTANCE_ID; if (age < 0) age += ring;
     crisp = COLOR.b > 0.5 ? 1.0 - 0.9 * smoothstep(crisp_n, worn_n, float(age)) : COLOR.g;
     vec2 own = MODEL_MATRIX[3].xz;
+    bites = 1.0;
+    vec2 t = (own - wear_origin) / wear_tile_m; ivec2 cell = ivec2(floor(t));
+    if (t.x > 0.0 && t.y > 0.0 && all(lessThan(cell, textureSize(wear_where, 0)))) {
+        vec2 code = floor(texelFetch(wear_where, cell, 0).rg * 255.0 + 0.5);
+        float layer = code.r + mod(code.g, 16.0) * 256.0 - 1.0, px = wear_pixels * 0.25;
+        if (layer >= 0.0) bites = mix(1.0, packed_strength, smoothstep(0.40, 0.52, textureLod(wear_far, vec3((fract(t) * px + 4.0) / (px + 8.0), layer), 0.0).r));
+    }
     odd = vec3(0.70 + 0.45 * hash(own * 7.0), 0.9 * (hash(own * 7.0 + 3.0) - 0.5), 0.8 * (hash(own * 7.0 + 8.0) - 0.5));
 }
 
@@ -65,7 +80,7 @@ void fragment() {
     vec2 p = vec2(UV.x - 0.5, 1.0 - UV.y);
     float seen = 1.0 - smoothstep(sharp_mpx, gone_mpx, length(fwidth(wpos.xz)));
     vec2 at = wpos.xz;
-    float d = inside(p), here = smoothstep(-0.20, -0.05, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * (1.0 - wear_dust * (1.0 - COLOR.r)) * seen;
+    float d = inside(p), here = smoothstep(-0.20, -0.05, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * bites * (1.0 - wear_dust * (1.0 - COLOR.r)) * seen;
     if (here < 0.04) discard;
     const float e = 0.012;
     vec3 rx = (INV_VIEW_MATRIX * vec4(normalize(TANGENT), 0.0)).xyz, ry = (INV_VIEW_MATRIX * vec4(cross(normalize(NORMAL), normalize(TANGENT)), 0.0)).xyz;

@@ -580,9 +580,10 @@ public sealed class ExpeditionsDef
 public sealed record CatalogueItem(string Label, double Price, bool Seat, string? Resource, double Kg);
 
 /// <summary>A dust storm from the event table: its start is drawn uniform in [StartMinS, StartMaxS]; then it ramps, holds and decays.
-/// Insolation is the share of clear-sky sunlight that reaches the ground (the one scalar the sim multiplies into sunlight). SI: seconds.</summary>
+/// Insolation is the share of clear-sky sunlight that reaches the ground (the one scalar the sim multiplies into sunlight);
+/// PeakWind is the wind at the peak against the same hour in clear air. SI: seconds.</summary>
 public sealed record StormDef(string Id, string Label, double StartMinS, double StartMaxS, double WarnS, double RampS, double HoldS, double DecayS,
-    double PeakInsolation, double OutsideHoldBelow, double PanelDustGain);
+    double PeakInsolation, double OutsideHoldBelow, double PanelDustGain, double PeakWind);
 
 /// <summary>HALE-9's voice (data/hale.json). Words by key, with {} filled in; and the levers of when something is worth his card.</summary>
 public sealed class HaleDef

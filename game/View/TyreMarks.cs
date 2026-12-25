@@ -17,6 +17,8 @@ public sealed partial class TyreMarks : Node3D
     readonly GameData _data;
     readonly WearRules _rules;
     readonly ShaderMaterial _look;
+    /// <summary>How the tread is drawn; WearLayer gives it the worn ground's tiles.</summary>
+    public ShaderMaterial Look => _look;
 
     /// <summary>A stretch of one vehicle's way: its marks (the first one ends the stretch before), and its mesh once somebody is near.</summary>
     sealed class Stretch { public int Veh; public List<TrackMark> At = new(); public Vector2 Lo, Hi; public MeshInstance3D? Node; public int Laid; public bool Wanted; public Land? On; }
@@ -39,6 +41,7 @@ public sealed partial class TyreMarks : Node3D
         _look.SetShaderParameter("relief", _rules.Relief); _look.SetShaderParameter("darkest", _rules.Darkest); _look.SetShaderParameter("brightest", _rules.Brightest);
         _look.SetShaderParameter("broken_m", _rules.BrokenM); _look.SetShaderParameter("broken", _rules.Broken);
         _look.SetShaderParameter("hold_sols", _rules.HoldSols); _look.SetShaderParameter("gone_sols", _rules.GoneSols);
+        _look.SetShaderParameter("packed_gone_sols", _rules.PackedGoneSols); _look.SetShaderParameter("packed_strength", _rules.PackedStrength);
         _look.SetShaderParameter("sharp_mpx", _rules.SharpMpx); _look.SetShaderParameter("gone_mpx", _rules.GoneMpx);
     }
 
@@ -217,7 +220,7 @@ public sealed partial class TyreMarks : Node3D
                         across.Add((float)sx); across.Add(0); across.Add((float)-sy); across.Add(1);
                         // whole repeats a piece, or the tread would jump where two meet
                         uv.Add(new Vector2((tread + (edge + 1) / 2f) / Treads, (float)(t * Math.Max(1, Math.Round(len / repeat * q.Tread.Lugs)) / q.Tread.Lugs)));
-                        when.Add(new Vector2(Mathf.Lerp(a.Sol, b.Sol, (float)t), 0));
+                        when.Add(new Vector2(Mathf.Lerp(a.Sol, b.Sol, (float)t), (float)(side * half + edge * wide / 2)));   // and how far beside the middle of the way
                         ink.Add(new Color((b.Veh * 0.37f + side * 0.21f + 1) % 1, 0, 0, q.Strength));
                     }
                     if (i > 0) { int c = first + 2 * i; corners.AddRange(new[] { c - 2, c, c - 1, c - 1, c, c + 1 }); }
