@@ -59,7 +59,7 @@ public static class SolverCheck
 
     static Case Make(Dice r)
     {
-        int bands = 1 + r.Next(6);
+        int bands = r.One(100) ? 40 : 1 + r.Next(6);
         int kind = r.Next(6); // 0-2 mixed, 3 a chain, 4 numbers from tiny to huge side by side, 5 many small sites on one shared net
         int nets = kind == 5 ? 4 + r.Next(30) : 1 + r.Next(kind == 3 ? 12 : 6);
         int convs = r.One(25) ? 0 : kind == 3 ? nets : 1 + r.Next(r.One(500) ? 400 : r.One(10) ? 60 : 12);
@@ -101,7 +101,35 @@ public static class SolverCheck
             double level = cap * (r.One(5) ? 0 : r.One(5) ? 1 : r.One(4) ? floor[r.Next(bands)] : r.Next());
             made[n] = new(free, level, r.One(8) ? 0 : cap, battery ? asked * r.Of(0, 0.3, 1, 5) : double.PositiveInfinity, battery ? asked * r.Next() : 0, eff, eff, floor);
         }
-        return new(bands, made, asks.ToArray(), want);
+        if (r.One(20))   // every band asks a grain more, on a net that has nothing left for it
+            for (int n = 0; n < nets; n++)
+                for (int b = 0; b < bands; b++) asks.Add(new(n, b, -1, (made[n].Free + Math.Min(made[n].Out, made[n].Level * made[n].EffOut)) * r.Of(0.9e-13, 3.3e-13, 1e-15), 0));
+        var made1 = new Case(bands, made, asks.ToArray(), want);
+        return r.One(20) ? Spoiled(made1, r) : made1;
+    }
+
+    /// <summary>The case with some numbers that are no amounts: none, under nothing, without end.</summary>
+    static Case Spoiled(Case c, Dice r)
+    {
+        double Odd(double v) => r.One(12) ? r.Of(double.NaN, -1, -1e-30, -1e300, double.PositiveInfinity, double.NegativeInfinity) : v;
+        var min = c.Want.Select((_, k) => Odd(c.Asks.FirstOrDefault(a => a.Conv == k)?.Min ?? 0)).ToArray();   // a converter has one min_load
+        return c with
+        {
+            Nets = c.Nets.Select(t => new Net(Odd(t.Free), Odd(t.Level), Odd(t.Cap), Odd(t.Out), Odd(t.In), Odd(t.EffIn), Odd(t.EffOut), t.Floor.Select(Odd).ToArray())).ToArray(),
+            Asks = c.Asks.Select(a => a with { Full = Odd(a.Full), Min = a.Conv < 0 ? 0 : min[a.Conv] }).ToArray(), Want = c.Want.Select(Odd).ToArray(),
+        };
+    }
+
+    /// <summary>The case as its answer is judged: what is no amount is nothing.</summary>
+    static Case Amounts(Case c)
+    {
+        static double Of(double v) => v >= 0 && double.IsFinite(v) ? v : 0;
+        static double Rate(double v) => v >= 0 ? v : 0;
+        return c with
+        {
+            Nets = c.Nets.Select(t => new Net(Of(t.Free), Of(t.Level), Of(t.Cap), Rate(t.Out), Rate(t.In), Of(t.EffIn), Of(t.EffOut), t.Floor.Select(Of).ToArray())).ToArray(),
+            Asks = c.Asks.Select(a => a with { Full = Of(a.Full), Min = Of(a.Min) }).ToArray(), Want = c.Want.Select(w => Math.Min(1, Of(w))).ToArray(),
+        };
     }
 
     // ---- the rules
@@ -113,6 +141,7 @@ public static class SolverCheck
         cuts = shared = 0;
         try { solver.Solve(p, r); } catch (Exception e) { return "it threw: " + e.Message; }
         cuts = r.CutCount; shared = r.Passes;
+        var given = c; c = Amounts(c);
         int D = c.Asks.Length, N = c.Nets.Length, C = c.Want.Length;
 
         for (int d = 0; d < D; d++) if (!(r.Grant[d] >= 0 && double.IsFinite(r.Grant[d]))) return $"ask {d} got {r.Grant[d]}";
@@ -201,9 +230,11 @@ public static class SolverCheck
         var dice = new Dice(seed ^ 0xD1CE);
         int[] Mix(int n) { var o = Enumerable.Range(0, n).ToArray(); for (int i = n - 1; i > 0; i--) { int j = dice.Next(i + 1); (o[i], o[j]) = (o[j], o[i]); } return o; }
         int[] asks = Mix(D), nets = Mix(N), convs = Mix(C); var r2 = new Result();
-        try { solver.Solve(Pose(c, asks, nets, convs), r2); } catch (Exception e) { return "in another order it threw: " + e.Message; }
+        try { solver.Solve(Pose(given, asks, nets, convs), r2); } catch (Exception e) { return "in another order it threw: " + e.Message; }
+        // a machine that needs a little of a very large net feels the last digits of that net's sums on all its inputs
+        double Rounding(int d) => Enumerable.Range(0, D).Where(x => x == d || c.Asks[d].Conv >= 0 && c.Asks[x].Conv == c.Asks[d].Conv).Where(x => Asked(x) > 0).Select(x => 1e-14 * size[c.Asks[x].Net] / Asked(x)).DefaultIfEmpty(0).Max();
         for (int i = 0; i < D; i++)
-            if (Math.Abs(r2.Grant[i] - r.Grant[asks[i]]) > ShareTol * Asked(asks[i]) + Tol * size[c.Asks[asks[i]].Net]) return $"ask {asks[i]} got {r.Grant[asks[i]]}, and {r2.Grant[i]} with the asks in another order";
+            if (Math.Abs(r2.Grant[i] - r.Grant[asks[i]]) > ShareTol * Asked(asks[i]) + Tol * size[c.Asks[asks[i]].Net] && Math.Abs(r2.Grant[i] - r.Grant[asks[i]]) > Rounding(asks[i]) * Asked(asks[i])) return $"ask {asks[i]} got {r.Grant[asks[i]]}, and {r2.Grant[i]} with the asks in another order";
         return null;
     }
 

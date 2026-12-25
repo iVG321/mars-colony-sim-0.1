@@ -134,8 +134,27 @@ public sealed class BandSolver
     int[] _open = Array.Empty<int>(), _seenOn = Array.Empty<int>();
     double[] _rising = Array.Empty<double>(), _counted = Array.Empty<double>(), _taken = Array.Empty<double>(), _dryAt = Array.Empty<double>(), _joinsAt = Array.Empty<double>();
 
+    /// <summary>How many numbers so far were no amounts (NaN, under nothing, without end): each counted as nothing. Not 0: a fault in what fills the question.</summary>
+    public long OddAmounts { get; private set; }
+
+    /// <summary>What is no amount is nothing: one broken number must not spread to a whole net, nor keep the shares going round.</summary>
+    void OnlyAmounts(Problem p)
+    {
+        Clean(p.Free, p.NetCount); Clean(p.StoreLevel, p.NetCount); Clean(p.StoreCap, p.NetCount);
+        Clean(p.StoreOut, p.NetCount, endless: true); Clean(p.StoreIn, p.NetCount, endless: true);
+        Clean(p.EffIn, p.NetCount); Clean(p.EffOut, p.NetCount); Clean(p.Floor, p.NetCount * p.Bands);
+        Clean(p.DFull, p.DemandCount); Clean(p.DMin, p.DemandCount); Clean(p.ConvWant, p.ConvCount);
+
+        void Clean(double[] a, int n, bool endless = false)
+        {
+            double most = endless ? double.PositiveInfinity : double.MaxValue;
+            for (int i = 0; i < n; i++) if (!(a[i] >= 0 && a[i] <= most)) { a[i] = 0; OddAmounts++; }   // NaN is neither
+        }
+    }
+
     public void Solve(Problem p, Result r)
     {
+        OnlyAmounts(p);
         int D = p.DemandCount, N = p.NetCount, C = p.ConvCount, B = p.Bands, T = C + D;
         Problem.Grow(ref r.Grant, D); Problem.Grow(ref r.Reason, D); Problem.Grow(ref r.LimitNet, D);
         Problem.Grow(ref r.ConvRun, C);
