@@ -30,6 +30,9 @@ uniform vec2 map_corner = vec2(0.0);          // the map's north-west corner in 
 uniform vec4 drift_m = vec4(58.0, 17.0, 6.5, 9.0);
 uniform vec3 drift_share = vec3(0.5, 0.34, 0.08);
 uniform vec2 drift_from = vec2(0.48, 0.80);
+uniform vec2 stony_from = vec2(0.02, 0.08);   // metres a pixel: from where to where the stones' own meshes give way to their tone
+uniform vec3 stony_tone = vec3(0.72, 0.74, 0.80);
+uniform vec3 stony_bare = vec3(1.05, 1.04, 1.02);
 uniform vec3 ground_ref;          // plain ground's vertex colour (ViewStyle.Ground, raw): the features tint the texture by their ratio to it
 uniform float tex_gain = 1.0;     // brightness of the textured ground
 uniform float tex_on = 1.0;       // 0: the old untextured look
@@ -294,7 +297,7 @@ vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float le
     // thin dust on the rock just above the level, less on its edges: they are swept
     float film = 0.75 * smoothstep(0.55, 0.02, -deep + 0.5 * (fine(p * 7.0, mpx * 7.0) - 0.5) + 0.25 * (fine(p * 31.0, mpx * 31.0) - 0.5) + 0.25 * rk.z);
     float smooth_ = (1.0 - bare) * (1.0 - smoothstep(0.25, 1.1, deep));
-    vec2 q = so * p / slab_m; float close = 1.0 - smoothstep(0.03, 0.10, mpx);
+    vec2 q = so * p / slab_m; float close = 1.0 - smoothstep(0.05, 0.15, mpx);
     float beds = 0.55 * fine(q * vec2(1.7, 17.0), px * 17.0) + 0.45 * fine(q * vec2(4.7, 51.0) + 9.0, px * 51.0) - 0.5;
     vec3 rock = plain * tint * (1.0 + 0.24 * rk.y + 0.22 * (noise(p * 0.9 + 3.0) - 0.5) + 0.16 * beds);
     if (close > 0.0) {
@@ -362,7 +365,7 @@ void fragment() {
     vec2 w = p + 45.0 * vec2(noise(p * 0.004 + 3.1), noise(p * 0.004 + 7.7)) - 22.5;
     vec3 up0 = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
     float slope0 = 1.0 - normalize(up0).y;
-    float tex_lum = 0.5, tex_mean = 0.5; vec2 grit_slope = vec2(0.0); float grained = 1.0;   // what the grain did to the tone: bare rock takes it back
+    float tex_lum = 0.5, tex_mean = 0.5; vec2 grit_slope = vec2(0.0); float grained = 1.0, thick = 0.0;   // what the grain did to the tone: bare rock takes it back
     if (tex_on > 0.5) {
         // regolith: dusty everywhere, sparse and gravel in patches tens of metres across, rocky on rock, rims and slopes
         float ws = 0.4, wg = 0.2, wr = 0.15;
@@ -376,7 +379,7 @@ void fragment() {
         // the grit: crumbs of all sizes and rough dust between, thick where the stones are, and shallow dips and small wind ripples under it
         float near = 1.0 - smoothstep(0.15, 0.50, mpx);
         if (near > 0.0) {
-            vec2 gx = dFdx(p), gy = dFdy(p); float thick = stony(p), lie = noise(p * 0.9 + 13.0);
+            vec2 gx = dFdx(p), gy = dFdy(p); thick = stony(p); float lie = noise(p * 0.9 + 13.0);
             float much = mix(grit_much.x, grit_much.y, clamp(thick + 0.35 * wg + 0.5 * wr + 0.9 * (lie - 0.5) + 0.7 * (noise(p * 2.7 + 41.0) - 0.5), 0.0, 1.0));
             // small ripples, where the dust lies smooth
             float r_on = smoothstep(fine_ripple_from.x, fine_ripple_from.y, noise(p * 0.13 + 37.0) + 0.55 * (lie - 0.5) + 0.3 * (noise(p * 2.1 + 5.0) - 0.5) - 0.3 * thick) * (1.0 - smoothstep(0.03, 0.09, mpx));
@@ -494,8 +497,10 @@ void fragment() {
         bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
         float feet = in_zone ? texture(wear_zone, zuv).g * 3.0 : 0.0;
         float yard = base.b * 1.15;   // round the buildings the ground was never left alone: crates dragged, legs levelled, boots
+        float swept = 0.0;
         if (max(feet, yard) > 0.01) {
             float lvl = yard;
+            swept = lvl;
             if (feet > 0.01) lvl = max(lvl, min(texture_bicubic(wear_zone, zuv).b * 3.0, 1.5));
             lvl *= 1.0 - 0.75 * smoothstep(0.35, 0.95, wear_dust);
             float wn = 0.6 * noise(p * 0.8 + 3.0) + 0.4 * noise(p * 2.7);
@@ -504,6 +509,13 @@ void fragment() {
             float prints = smoothstep(0.1, 0.8, s) * (1.0 - smoothstep(1.2, 1.8, s));
             c *= 1.0 - 0.025 * prints;   // the prints themselves are where people really stepped: the ways' and PrintLayer's
             track = smoothstep(1.15, 1.45, s);
+        }
+        // further out the stones are too small to draw (LooseStones): what is left of them is the tone they give the ground together, a stony drift darker and greyer, dust bare and pale
+        float together = smoothstep(stony_from.x, stony_from.y, mpx) * (1.0 - 0.85 * smoothstep(0.15, 0.8, mpx));   // from high up they are one with the plain
+        if (together > 0.0) {
+            if (mpx > 0.45) thick = stony(p);   // nearer in the grit has asked already
+            float flecks = clamp(thick * (0.25 + 0.9 * fine(p * 0.6 + 21.0, mpx * 0.6) + 0.6 * fine(p * 2.3, mpx * 2.3)), 0.0, 1.0);
+            c *= mix(vec3(1.0), mix(stony_bare, stony_tone, flecks), together * (1.0 - smoothstep(0.15, 1.1, swept)) * (1.0 - 0.8 * bed_open));
         }
     }
 

@@ -61,3 +61,11 @@ Pictures side by side, before left: `docs/shots/ground-pass-2/look2-*.jpg`.
 4. **The knob** has a real broken outline: a fifth size of loose stone, `slabs` in `data/stones.json` (`Stones.Slab`, `LooseStones.Slab`, `slab.gdshader`), lies only on open bedrock where it is
    steep, nearly level and all the same way round, so a slope breaks into ledges with real sides and the sun's own shadows. Height, walking and building know nothing of it. 19 triangles
    a slab. (In the shadow pass `VIEW_MATRIX` is the sun's: the slabs shrink by the distance to `MAIN_CAM_INV_VIEW_MATRIX`.)
+5. **Middle zoom**: where the stones get too small to draw, the ground takes the tone they have together (`from_afar`): a stony drift darker and greyer, bare dust paler. The grit's third size carries
+   the roughness there. From high up both fade: they read as smudges there.
+6. **Triangles**: reaches about halved, and the stones laid in smaller patches (a patch was drawn whole as soon as its nearest edge was near). Seen at 1600x900, start base, before the stones were
+   meshes / after the first pass / now: close 0.93M / 1.42M / 0.92M, middle 0.87M / 1.92M / 0.84M, default - / 2.04M / 0.99M, 300 m 1.17M / 1.85M / 0.79M, far - / 0.98M / 0.98M. More draws for it: 74 to 149.
+   What it costs per pixel now: 1 to 3 grit sizes at two texture reads each and about 15 noises close in; on open rock close in five times `rock_at`. **Not timed: Ivo was playing.** First levers: the
+   shadow read in `grit()`, `reach_m`.
+
+The numbers in the first part of this file (reaches, `tone`, `broad`, `grime`, triangle counts, "no boxwork") are the first pass's; `data/stones.json` is what counts.

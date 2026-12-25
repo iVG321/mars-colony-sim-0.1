@@ -52,10 +52,12 @@ public sealed class StoneRules
         Colours = Need(all, "colours").EnumerateArray().Select(c => { var v = Need(c, "rgb"); return (F(c, "share"), new Color(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Lighter = F(all, "lighter"); Uploads = Need(all, "uploads").GetInt32(); Workers = Need(all, "workers").GetInt32();
         GonePx = F(k, "gone_px"); WholePx = F(k, "whole_px"); SweptFrom = F(k, "swept_from"); SweptTo = F(k, "swept_to"); YardFrom = F(k, "yard_from"); YardTo = F(k, "yard_to");
-        var g = Need(all, "grain"); Vector2 V(JsonElement of, string key) { var (x, y) = Two(of, key); return new Vector2(x, y); }
+        var g = Need(all, "grain"); static Vector3 C3(JsonElement of, string key) { var c = Need(of, key); return new(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()); }
+        var o = Need(all, "from_afar");
+        Vector2 V(JsonElement of, string key) { var (x, y) = Two(of, key); return new Vector2(x, y); }
         Ground = [("grit_tile_m", new Vector3(Need(g, "tiles_m")[0].GetSingle(), Need(g, "tiles_m")[1].GetSingle(), Need(g, "tiles_m")[2].GetSingle())), ("grit_much", V(g, "much")), ("grit_tone", F(g, "tone")), ("grit_stands", F(g, "stands")), ("grit_shade", F(g, "shade")), ("dip_m", V(g, "dip_m")), ("dip_high_m", V(g, "dip_high_m")),
             ("fine_ripple_m", F(g, "ripple_m")), ("fine_ripple_high_m", F(g, "ripple_high_m")), ("fine_ripple_from", V(g, "ripple_from")), ("drift_m", new Vector4(Drifts.LongM, Drifts.WideM, Drifts.ClumpM, Drifts.BendM)),
-            ("drift_share", new Vector3(Drifts.Drift, Drifts.Clump, 0.5f * Drifts.Fleck)), ("drift_from", new Vector2(Drifts.From, Drifts.To))];
+            ("drift_share", new Vector3(Drifts.Drift, Drifts.Clump, 0.5f * Drifts.Fleck)), ("drift_from", new Vector2(Drifts.From, Drifts.To)), ("stony_from", V(o, "from_m_a_pixel")), ("stony_tone", C3(o, "thick")), ("stony_bare", C3(o, "bare"))];
         Regolith = new[] { "dusty", "sparse", "gravel", "rocky" }.Select(n => { var v = Need(g, n); return ("soil_" + n, new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Shade = F(k, "shade"); ShadeReach = F(k, "shade_reach"); LiftM = F(k, "shade_lift_m"); Longest = F(k, "longest");
     }
