@@ -270,6 +270,13 @@
      }
     },
     {
+     "kind": "suit_hall",
+     "id": "suit-hall-3",
+     "x": 19.4105,
+     "y": -23.0085,
+     "rot": 225.0
+    },
+    {
      "kind": "common_room",
      "id": "common-1",
      "x": 7.7274,
@@ -790,23 +797,23 @@
     {
      "kind": "water_recycler",
      "id": "recycler-1",
-     "x": 18.0,
-     "y": -34.0,
+     "x": 18.1,
+     "y": -34.8,
      "rot": 15
     },
     {
      "kind": "water_recycler",
      "id": "recycler-2",
-     "x": 14.0,
-     "y": -39.0,
+     "x": 14.1,
+     "y": -39.8,
      "rot": 15,
      "condition": 0.2
     },
     {
      "kind": "water_recycler",
      "id": "recycler-3",
-     "x": 21.0,
-     "y": -40.0,
+     "x": 21.1,
+     "y": -40.8,
      "rot": 15
     },
     {
