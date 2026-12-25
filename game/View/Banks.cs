@@ -10,7 +10,7 @@ namespace MarsColony.View;
 /// out at the foot, with stones in it and a few sacks lying there. View only: the game knows nothing of it. It reaches out over the footprint, so it is worked out for each building from what
 /// stands round it: it runs out before docked rooms, passages, doors, cables and the ground a rover turns on, and leaves a way between two buildings (everything keeps 3 m from the
 /// next, Data/Placement.cs). The sim's walkers pass closer to a wall than that, so whoever would wade through it is drawn walking round its foot (Aside).
-/// Drawn with the ground's own material, so it is the same soil in every light and weather.
+/// Drawn with the ground's own shader (TerrainLayer.BankMaterial), so it is the same soil in every light and weather.
 /// </summary>
 public sealed partial class Banks : Node3D
 {
@@ -51,7 +51,7 @@ public sealed partial class Banks : Node3D
             var a = Stones.Chip(ViewStyle.PebbleSeed + 900 + (ulong)i, 3 + i % 3).SurfaceGetArrays(0);
             return (a[(int)Mesh.ArrayType.Vertex].AsVector3Array(), a[(int)Mesh.ArrayType.Normal].AsVector3Array(), a[(int)Mesh.ArrayType.Color].AsColorArray());
         }).ToArray();
-        foreach (var m in new[] { _stone, terrain.Material })
+        foreach (var m in new[] { _stone, terrain.BankMaterial })
         {
             m.SetShaderParameter("bank_cut_m", _q.CutM);
             m.SetShaderParameter("bank_turns", new Vector2(Inside.Book.TurnsFrom, Inside.Book.TurnsTo));
@@ -59,7 +59,7 @@ public sealed partial class Banks : Node3D
     }
 
     /// <summary>Roofs on or off: before the walls that are cut open it is cut down with them.</summary>
-    public void Cut(bool cut) { foreach (var m in new[] { _stone, _terrain.Material }) m.SetShaderParameter("bank_cut", cut ? 1f : 0f); }
+    public void Cut(bool cut) { foreach (var m in new[] { _stone, _terrain.BankMaterial }) m.SetShaderParameter("bank_cut", cut ? 1f : 0f); }
 
     // ---------------------------------------------------------------- who walks there
 
@@ -274,8 +274,8 @@ public sealed partial class Banks : Node3D
         b.Nodes.Clear();
         if (grown <= 0 || b.Out.Max() < 0.2f) return;
         var origin = b.World.Origin;
-        Add(Soil(b, grown, origin, 1, Rows), _terrain.Material, true, 0, _q.NearToM);
-        Add(Soil(b, grown, origin, 3, 4), _terrain.Material, false, _q.NearToM, _q.SeenToM);
+        Add(Soil(b, grown, origin, 1, Rows), _terrain.BankMaterial, true, 0, _q.NearToM);
+        Add(Soil(b, grown, origin, 3, 4), _terrain.BankMaterial, false, _q.NearToM, _q.SeenToM);
         if (grown < 1) return;
         Add(Strew(b, origin), _stone, false, 0, _q.StonesToM);
         Add(Left(b, origin), BuildingLayer.BagsMaterial(false), true, 0, _q.NearToM);
@@ -298,7 +298,7 @@ public sealed partial class Banks : Node3D
 
     Vector2 Side(Bank b, int i) { var w = b.World.Basis * new Vector3(b.N[i].X, 0, b.N[i].Y); return new Vector2(w.X, w.Z).Normalized(); }
 
-    /// <summary>The soil. UV: how high over the ground, and 2, which tells ground.gdshader what it is; UV2: the side of the building it lies on.</summary>
+    /// <summary>The soil. UV.x: how high over the ground; UV2: the side of the building it lies on.</summary>
     ArrayMesh Soil(Bank b, float grown, Vector3 origin, int every, int rows)
     {
         int cols = b.P.Length / every, wide = rows + 2, count = cols * wide;
@@ -314,7 +314,7 @@ public sealed partial class Banks : Node3D
                 if (r == 0) { at -= new Vector3(side.X, 0, side.Y) * InsideM; at.Y -= high + 0.05f; high = 0; }
                 else if (r == wide - 1) { at.Y -= high + 0.05f; high = 0; }
                 int q = k * wide + r;
-                v[q] = at - origin; c[q] = ground; uv[q] = new Vector2(high, 2); uv2[q] = side;
+                v[q] = at - origin; c[q] = ground; uv[q] = new Vector2(high, 0); uv2[q] = side;
             }
         }
         void Tri(int x, int y, int z)

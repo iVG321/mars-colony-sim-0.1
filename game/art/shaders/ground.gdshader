@@ -104,16 +104,18 @@ uniform vec2 storm_wind = vec2(9.0, 4.0);
 // or rocky to build on (COLOR.a = 0, from the same rules as the sim's check)
 uniform float plan_on = 0.0;
 
-// soil banked up against a building (View/Banks.cs): UV.y 2 on its mesh, UV.x how high over the ground, UV2 the side of the building. Cut down where a wall is cut open
+// soil banked up against a building (View/Banks.cs) is this shader with BANK defined (TerrainLayer.BankMaterial), so the plain pays nothing for it. UV.x: how high over the ground, UV2 the side
+// of the building. Cut down where a wall is cut open
+#ifdef BANK
 uniform float bank_cut = 0.0;
 uniform float bank_cut_m = 0.24;
 uniform vec2 bank_turns = vec2(0.05, 0.30);
+#endif
 
 varying vec3 world_pos;
 varying vec2 pattern;
 varying float skirt;    // past the map's edge above 0; below 0 how far inside open bedrock: -0.5 its edge
 varying float graded;   // ground levelled for a building: 1 on its pad, less on its banks
-varying float heaped;   // 1 on soil banked up against a building
 
 // hashes without sin(): sin() of kilometre coordinates loses its precision and repeats in stripes
 float hash(vec2 p) {
@@ -352,14 +354,18 @@ vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float le
 }
 
 void vertex() {
-    heaped = step(1.5, UV.y);
-    if (heaped > 0.5) VERTEX.y -= bank_cut * smoothstep(bank_turns.x, bank_turns.y, dot(UV2, INV_VIEW_MATRIX[2].xz)) * max(0.0, UV.x - bank_cut_m);
+#ifdef BANK
+    VERTEX.y -= bank_cut * smoothstep(bank_turns.x, bank_turns.y, dot(UV2, INV_VIEW_MATRIX[2].xz)) * max(0.0, UV.x - bank_cut_m);
+#endif
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef BANK
+    world_pos.xz -= 0.5 * UV2 * UV.x;   // laid out down its face, or the grain would run down it in streaks
+    pattern = vec2(0.0, 10.0); skirt = 0.0; graded = 0.42;   // loose
+#else
     pattern = UV2;
     skirt = UV.x;   // the skirt past the map's edge (AddSkirt); 0 on the terrain itself
     graded = UV.y;
-    if (heaped > 0.5) world_pos.xz -= 0.5 * UV2 * UV.x;   // laid out down its face, or the grain would run down it in streaks
-    if (heaped > 0.5) { pattern = vec2(0.0, 10.0); skirt = 0.0; graded = 0.42; }   // loose
+#endif
 }
 
 void fragment() {
@@ -440,13 +446,15 @@ void fragment() {
     if (bare > 0.0) c = mix(c, rock_colour * (0.85 + 0.3 * (0.5 * noise(w * 0.02) + 0.3 * noise(p * 0.15) + 0.2 * noise(p * 0.9))), bare);
     // terrain slice 3: relief. A scarp's face (past ~15 deg) shows layered bedrock under the dust, darker and banded by height like the
     // scalloped-depression walls in HiRISE; the lows hold pale wind-blown fines, the crests are scoured a shade darker
-    float face = smoothstep(0.03, 0.12, slope) * (1.0 - heaped);
+#ifndef BANK
+    float face = smoothstep(0.03, 0.12, slope);
     if (face > 0.01) {
         // the bands break up along the face (a broken phase and a patchy strength), so they never read as contour lines
         float strata = 0.5 + 0.5 * sin(world_pos.y * 3.1 + 9.0 * noise(p * 0.11 + 13.0) + 3.0 * noise(p * 0.7));
         float show = smoothstep(0.35, 0.75, noise(p * 0.05 + 29.0));
         c = mix(c, c * vec3(0.76, 0.70, 0.67) * (0.9 + 0.2 * strata * show), face * 0.8);
     }
+#endif
     float low = smoothstep(1.5, -6.0, world_pos.y), crest = smoothstep(3.0, 10.0, world_pos.y);
     c *= mix(vec3(1.0), vec3(1.07, 1.05, 1.02), low * 0.6) * (1.0 - 0.08 * crest);
     if (far > 0.0) {
@@ -500,13 +508,18 @@ void fragment() {
     float road = 0.0, track = 0.0, frost_cover = 0.0;
     vec2 buv = (p - base_origin) / base_size;
     vec4 base = buv.x > 0.0 && buv.y > 0.0 && buv.x < 1.0 && buv.y < 1.0 ? texture(base_map, buv) : vec4(0.0);
-    base.rb *= 1.0 - vec2(0.75, 1.0) * heaped;   // nobody walks on a bank, and it stands out of the shade under the hull
+#ifdef BANK
+    base.rb *= vec2(0.25, 0.0);   // nobody walks on a bank, and it stands out of the shade under the hull
+    float feet = 0.0;
+#endif
     {
         vec2 fq = p;
         if (mpx < 1.2) fq += (vec2(noise(p * 0.31 + 2.0), noise(p * 0.31 + 8.3)) - 0.5) * 1.1 * (1.0 - smoothstep(0.6, 1.2, mpx));
         vec2 zuv = (fq - zone_origin) / zone_size;
         bool in_zone = zuv.x >= 0.0 && zuv.y >= 0.0 && zuv.x <= 1.0 && zuv.y <= 1.0;
-        float feet = in_zone && heaped < 0.5 ? texture(wear_zone, zuv).g * 3.0 : 0.0;
+#ifndef BANK
+        float feet = in_zone ? texture(wear_zone, zuv).g * 3.0 : 0.0;
+#endif
         float yard = base.b * 1.15;   // round the buildings the ground was never left alone: crates dragged, legs levelled, boots
         float swept = 0.0;
         if (max(feet, yard) > 0.01) {
@@ -548,9 +561,10 @@ void fragment() {
     vec2 worn_slope = vec2(0.0);
     vec2 crumb_slope = vec2(0.0);
     float pressed = 0.0;   // ground pressed flat close in: it has its own fine grain
+#ifndef BANK
     vec2 wt = (p - wear_origin) / wear_tile_m;
     ivec2 wcell = ivec2(floor(wt));
-    if (wear_on > 0.5 && heaped < 0.5 && wt.x > 0.0 && wt.y > 0.0 && all(lessThan(wcell, textureSize(wear_where, 0)))) {
+    if (wear_on > 0.5 && wt.x > 0.0 && wt.y > 0.0 && all(lessThan(wcell, textureSize(wear_where, 0)))) {
         vec4 code = floor(texelFetch(wear_where, wcell, 0) * 255.0 + 0.5);
         float wfar = code.r + mod(code.g, 16.0) * 256.0 - 1.0, wnear = code.b - 1.0, wboot = code.a - 1.0;
         if (wfar >= 0.0) {
@@ -660,6 +674,7 @@ void fragment() {
         }
     }
 
+#endif
     // patterned ground (polygon troughs over ground ice): wobbly, soft, broken troughs with a little mound in each polygon, never a paving of
     // straight lines. The patch's edge is frayed by noise so it melts into the plain instead of stopping on a circle
     float trough = 0.0, poly_w = 0.0;
@@ -800,13 +815,15 @@ void fragment() {
         frost_cover = max(frost_cover, isle * (1.3 - dusty));
         h += (-0.07 * isle + 0.02 * isle * chip) * (1.0 - smoothstep(0.1, 0.4, mpx));
     }
-    if (heaped > 0.5) {
+#ifdef BANK
+    {
         // dug soil: lumps and crumbs, the hollows between them darker
         vec2 q = p;
         float lumps = 0.55 * fine(q * 5.5, mpx * 5.5) + 0.30 * fine(q * 13.0 + 4.0, mpx * 13.0) + 0.15 * fine(q * 31.0 + 9.0, mpx * 31.0);
         h += 0.075 * lumps * (1.0 - smoothstep(0.03, 0.10, mpx));
         c *= vec3(1.10, 0.98, 0.88) * (0.66 + 0.68 * lumps);
     }
+#endif
     // against a building the ground is in its shade
     c *= 1.0 - 0.55 * base.r;
 

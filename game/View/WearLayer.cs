@@ -69,7 +69,7 @@ public sealed class WearLayer
             of.SetShaderParameter("wear_tile_m", (float)rules.TileM); of.SetShaderParameter("wear_pixels", (float)rules.Pixels);
         }
         m.SetShaderParameter("wear_dark", WearBake.DarkMost); m.SetShaderParameter("wear_high_m", WearBake.HighM);
-        m.SetShaderParameter("dust_colour", rules.DustColour); m.SetShaderParameter("wear_soft_light", rules.SoftLight); m.SetShaderParameter("wear_relief", rules.WearRelief);
+        m.SetShaderParameter("dust_colour", rules.DustColour); foreach (var of in terrain.Soils) of.SetShaderParameter("wear_soft_light", rules.SoftLight); m.SetShaderParameter("wear_relief", rules.WearRelief);
         m.SetShaderParameter("dust_grain", rules.DustGrain); m.SetShaderParameter("wear_crust", rules.Crust); m.SetShaderParameter("wear_crust_m", rules.CrustM); m.SetShaderParameter("path_crust_m", rules.PathCrustM); m.SetShaderParameter("path_crust_turn", Mathf.DegToRad(rules.PathCrustTurn)); m.SetShaderParameter("path_whole", rules.PathWhole); m.SetShaderParameter("path_patch_m", new Vector2((float)rules.Boots.RockLongM, (float)rules.Boots.RockWideM)); m.SetShaderParameter("crust_high_m", rules.CrustHighM);
         m.SetShaderParameter("crust_sand", rules.CrustSand);
     }
@@ -113,7 +113,7 @@ public sealed class WearLayer
         }
         for (int k = 0; k < _q.Uploads && _send.TryDequeue(out var r); k++) Send(r, focus);
         if (_whereNew && _send.Count == 0) { _whereMap.Update(Image.CreateFromData(_across, _down, false, Image.Format.Rgba8, _where)); _whereNew = false; }
-        if (Math.Abs(s.Dust - _dust) > 0.002f) { _dust = s.Dust; _terrain.Material.SetShaderParameter("wear_dust", _dust); }
+        if (Math.Abs(s.Dust - _dust) > 0.002f) { _dust = s.Dust; foreach (var of in _terrain.Soils) of.SetShaderParameter("wear_dust", _dust); }
         if (_job != null || _send.Count > 0) return;
         var at = new Vector2((float)(focus.X - _map.X0), (float)(focus.Z + _map.Y1));
         bool near = viewM < _q.NearM, moved = (near || _crowded) && at.DistanceTo(_bakedAt) > _q.TileM;

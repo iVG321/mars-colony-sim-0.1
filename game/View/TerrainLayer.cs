@@ -43,7 +43,7 @@ public sealed partial class TerrainLayer : Node3D
     Terrain _terrain = null!;
     Chunk[] _chunks = Array.Empty<Chunk>();
     int _chunksX, _chunksY;
-    ShaderMaterial _material = null!, _skirtMaterial = null!, _ringMaterial = null!;
+    ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _ringMaterial = null!;
     StandardMaterial3D _rockMaterial = null!;
     ShaderMaterial _rockLook = null!;
     /// <summary>What lies loose on the ground: it leaves the ways wheels and boots wear (WearLayer and BaseSheet set their maps on these).</summary>
@@ -60,6 +60,10 @@ public sealed partial class TerrainLayer : Node3D
 
     /// <summary>The material the ground draws with (the fog and the ice map set their uniforms on it).</summary>
     public ShaderMaterial Material => _material;
+    /// <summary>The same ground heaped up (Banks): its own shader, as the plain would pay for the banks' few lines on every pixel, with no bank about.</summary>
+    public ShaderMaterial BankMaterial => _bankMaterial;
+    /// <summary>Both of them: what the light, the weather and the overlays do to the ground they do to a bank too.</summary>
+    public ShaderMaterial[] Soils { get; private set; } = Array.Empty<ShaderMaterial>();
 
     public void Build(WorldMap map, Land land, IEnumerable<Rect2> footprintsSim)
     {
@@ -73,7 +77,9 @@ public sealed partial class TerrainLayer : Node3D
         var rules = StoneBook = new StoneRules(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")));
         _material = new ShaderMaterial { Shader = GD.Load<Shader>(GroundShaderPath) };
         _skirtMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled, shadows_disabled;") } };
-        foreach (var m in new[] { _material, _skirtMaterial })
+        _bankMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define BANK") } };
+        Soils = [_material, _bankMaterial];
+        foreach (var m in new[] { _material, _skirtMaterial, _bankMaterial })
         {
             m.SetShaderParameter("rock_colour", ViewStyle.TerrainRock);
             m.SetShaderParameter("haze_colour", ViewStyle.DaySkyHorizon);
@@ -85,7 +91,7 @@ public sealed partial class TerrainLayer : Node3D
         _rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
         _rockLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
-        foreach (var m in new[] { _material, _skirtMaterial }) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
+        foreach (var m in new[] { _material, _skirtMaterial, _bankMaterial }) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
         Loose = [_rockLook, _stones.Stone, _stones.Slabs, _stones.Shade];
         for (int i = 0; i < _rubbleMeshes.Length; i++) _rubbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3);
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
@@ -182,8 +188,7 @@ public sealed partial class TerrainLayer : Node3D
     {
         if (Mathf.Abs(storm - _storm) < 0.002f) return;
         _storm = storm;
-        _material.SetShaderParameter("storm", storm);
-        _skirtMaterial.SetShaderParameter("storm", storm);
+        foreach (var m in new[] { _material, _skirtMaterial, _bankMaterial }) m.SetShaderParameter("storm", storm);
     }
 
     /// <summary>True when every chunk near the camera has its near level (screenshots wait for it).</summary>
@@ -265,7 +270,7 @@ public sealed partial class TerrainLayer : Node3D
     {
         if (on == _plan) return;
         _plan = on;
-        _material.SetShaderParameter("plan_on", on ? 1f : 0f);
+        foreach (var m in Soils) m.SetShaderParameter("plan_on", on ? 1f : 0f);
     }
     bool _plan;
 

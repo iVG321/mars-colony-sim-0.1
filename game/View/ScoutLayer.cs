@@ -142,18 +142,19 @@ public sealed partial class ScoutLayer : Node3D
         _iceSurveyed = new ulong[(_sc.SurveyedBits + 63) / 64];
         _iceImage = Image.CreateFromData(_sc.SvCols, _sc.SvRows, false, Image.Format.Rgba8, _icePixels);
         _iceTexture = ImageTexture.CreateFromImage(_iceImage);
-        var m = _terrain.Material;
-        m.SetShaderParameter("ice_map", _iceTexture);
-        m.SetShaderParameter("ice_origin", new Vector2((float)_map.X0, -(float)_map.Y1));
-        m.SetShaderParameter("ice_size", new Vector2((float)(_sc.SvCols * _sc.SurveyedCellM), (float)(_sc.SvRows * _sc.SurveyedCellM)));
+        foreach (var m in _terrain.Soils)
+        {
+            m.SetShaderParameter("ice_map", _iceTexture);
+            m.SetShaderParameter("ice_origin", new Vector2((float)_map.X0, -(float)_map.Y1));
+            m.SetShaderParameter("ice_size", new Vector2((float)(_sc.SvCols * _sc.SurveyedCellM), (float)(_sc.SvRows * _sc.SurveyedCellM)));
+        }
         SetIceView(false);
     }
 
     public void SetIceView(bool full)
     {
         _iceFull = full;
-        _terrain.Material.SetShaderParameter("ice_on", 1f);
-        _terrain.Material.SetShaderParameter("ice_full", full ? 1f : 0f);
+        foreach (var m in _terrain.Soils) { m.SetShaderParameter("ice_on", 1f); m.SetShaderParameter("ice_full", full ? 1f : 0f); }
     }
 
     /// <summary>The newly surveyed cells get their water share (the map's own ice field and deposits); a new find marks its cells.</summary>

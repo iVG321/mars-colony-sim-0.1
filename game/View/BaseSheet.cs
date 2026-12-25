@@ -37,7 +37,7 @@ public sealed class BaseSheet
             _job = null;
             var (image, area) = done.Result;
             if (_texture == null || _texture.GetWidth() != image.GetWidth() || _texture.GetHeight() != image.GetHeight()) _texture = ImageTexture.CreateFromImage(image); else _texture.Update(image);
-            foreach (var m in _terrain.Loose.Append(_terrain.Material))
+            foreach (var m in _terrain.Loose.Concat(_terrain.Soils))
             {
                 m.SetShaderParameter("base_map", _texture);
                 m.SetShaderParameter("base_origin", area.Position);
