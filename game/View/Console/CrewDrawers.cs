@@ -139,6 +139,11 @@ public sealed partial class CrewDrawers : Control
         Lay();
     }
 
+    int CellPx => Mathf.RoundToInt((Mathf.Floor(Mathf.Clamp(High / CrewRules.Rows, CrewRules.RowLeast, CrewRules.RowMost)) - 3) * GameSettings.ShownScale);
+
+    /// <summary>While another tab is open: the faces are taken in the background, so the page opens with all of them.</summary>
+    public void Prepare(ColonySnapshot s, Portraits faces) { if (High > 40) faces.Sheet.Want(CellPx, s.Colonists); }
+
     // ---- who stands where ------------------------------------------------------------------------------------------
 
     int[] _in = Array.Empty<int>();              // the drawer and row everybody is in, drawer * 100 + row; -1 nowhere
@@ -243,7 +248,7 @@ public sealed partial class CrewDrawers : Control
         _wide = Size.X - (scrolls ? DeckBar.Wide + 3 : 0);
         _bar.Set(new Rect2(0, CrewRules.Header, Size.X, high), _scroll, high, _rowH * rows);
         _face = Mathf.Floor(_rowH) - 3;
-        _faces?.Want(Mathf.RoundToInt(_face * GameSettings.ShownScale), _s.Colonists);
+        _faces?.Want(CellPx, _s.Colonists);
         // names beside the faces while the crew is small enough: by their number alone, so it does not change through the day
         int alive = _souls.Count, tier = alive * CrewRules.DoingWide <= _wide * CrewRules.Spread / 2 ? 2 : alive * CrewRules.NameWide <= _wide * CrewRules.Spread ? 1 : 0;
         if (tier != _tier) { _tier = tier; _fresh = true; }

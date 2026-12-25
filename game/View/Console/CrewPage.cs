@@ -101,6 +101,9 @@ public sealed partial class CrewPage : Control
         if (_drawers.Visible && _over >= 0) Hover(_over, _overAt);
     }
 
+    /// <summary>Another tab is open: only the faces are made ready.</summary>
+    public void Prepare(ColonySnapshot s, Portraits faces) => _drawers.Prepare(s, faces);
+
     int _over = -1;
     Rect2 _overAt;
     void Hover(int who, Rect2 at)

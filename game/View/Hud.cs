@@ -220,6 +220,7 @@ public sealed partial class Hud : CanvasLayer
             Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
 
         if (CrewPage.Is(Tab) && (sel.None || tabOver)) _deck.Body.Crew.Show(s, _data, _faces, sel.Colonist?.Index ?? -1, _pace);
+        else _deck.Body.Crew.Prepare(s, _faces);
 
         _deck.ShowKeys(Enumerable.Range(0, KeyPad.Fixed).Select(i => i < padKeys.Length ? padKeys[i] : null).Concat(LookKeys(roofsOff, iceView)).ToList());
         _deck.ShowOverlay(overlay);

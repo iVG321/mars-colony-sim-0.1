@@ -14,7 +14,7 @@ public sealed partial class FaceSheet : Node
     readonly List<(int At, SubViewport View)> _seats = new();
     readonly List<(int Seat, int Who)> _sitting = new();
     readonly Queue<int> _waiting = new();
-    readonly Painter _painter = new();
+    Painter? _painter;
     SubViewport? _sheet;
     bool[] _have = Array.Empty<bool>();
     int _px, _across, _room4;
@@ -44,11 +44,9 @@ public sealed partial class FaceSheet : Node
             _waiting.Clear(); _sitting.Clear(); _taken = false;
             _sheet?.QueueFree();
             foreach (var (_, v) in _seats) v.Size = new Vector2I(px, px) * Fine;
-            _painter.GetParent()?.RemoveChild(_painter);
             int side = _across * (_px + Edge) + Edge;
             _sheet = new SubViewport { Size = new Vector2I(side, side), Disable3D = true, TransparentBg = true, RenderTargetClearMode = SubViewport.ClearMode.Once, RenderTargetUpdateMode = SubViewport.UpdateMode.Once, HandleInputLocally = false, GuiDisableInput = true };
-            _painter.Size = _sheet.Size;
-            _sheet.AddChild(_painter);
+            _sheet.AddChild(_painter = new Painter { Size = _sheet.Size });
             AddChild(_sheet);
         }
         for (int i = 0; i < all.Count; i++) if (all[i].Alive && !_asked[i]) { _asked[i] = true; _waiting.Enqueue(i); }
@@ -65,7 +63,7 @@ public sealed partial class FaceSheet : Node
         {
             // taken in the last frame: now onto the sheet
             _taken = false;
-            _painter.Put(_sitting.Select(x => ((Texture2D)_seats[x.Seat].View.GetTexture(), Cell(x.Who))).ToList());
+            _painter!.Put(_sitting.Select(x => ((Texture2D)_seats[x.Seat].View.GetTexture(), Cell(x.Who))).ToList());
             _sheet.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
             foreach (var (_, who) in _sitting) _have[who] = true;
             _sitting.Clear();
