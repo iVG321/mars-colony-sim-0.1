@@ -85,6 +85,9 @@ answers: 19,805 of them broke a rule. The new one has no limit. Every share-out 
 and none comes back twice, so it ends. Worst made: 655 share-outs. 1,000 machines all short in one band on 40 nets: 214, about 10 ms (rough,
 a game was open). A chain over 1,000 *separate* nets with 1,000 different min_loads took 1 s; no colony is like that. In play: 8 at most.
 
+About 9 million random problems in all, the last 3.3 million of them on the final solver with seeds not used before: nothing more found.
+No timings of part 2: Ivo's game was open the whole time.
+
 ## What the sim hands it
 
 Orders and layout changes are taken before the question is posed, or after the answer is used up, never between. A site's last room cannot be
@@ -118,3 +121,6 @@ The Scrap crucible's other ticks (57,314 and 51,811 on main) are right: some scr
 
 The 222 are two identical crew quarters with power for only one: both stay dark. Choosing one needs a rule, "the older one first" say.
 Until then nothing but the order of the list could choose, and the order may not decide.
+
+`--check-saves` on the tight start ends with one FAIL ("refused when a building's parts change"): that check edits the 8 kW reactor, and the
+tight start has the small one. The saves themselves pass there, saved at sol 90 in a storm. The gate uses the normal start.
