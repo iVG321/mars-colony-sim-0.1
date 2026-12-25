@@ -476,7 +476,7 @@ void fragment() {
     if (section) { c = room_section * (0.8 + 0.4 * noise(vec2(mpos.x + mpos.z, mpos.y) * 5.0));
         if (room_section.r > 0.05) {        // soil: clods and small stones in it, whichever way it is cut
             vec2 q = mpos.xz * 1.7 + mpos.y * vec2(2.3, 1.1);
-            c = room_section * (0.62 + 0.45 * noise(q) + 0.40 * noise(q * 4.3 + 9.0) + 0.9 * smoothstep(0.74, 0.86, noise(q * 6.1 + 30.0)) * (1.0 - smoothstep(0.02, 0.10, mpp)));
+            c = room_section * (0.74 + 0.30 * noise(q) + 0.24 * noise(q * 4.3 + 9.0) + 0.45 * smoothstep(0.78, 0.88, noise(q * 6.1 + 30.0)) * (1.0 - smoothstep(0.02, 0.10, mpp)));
         } display = false; }
     else if (own_light && !display) c = room_paint(c, vsurface, n, mpp, gloss);
     if (own_light && !display) {}

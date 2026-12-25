@@ -17,6 +17,8 @@ public sealed class Inside
     public readonly float RoofHidesM, CeilingFittings, OpenFrom, OpenAt, SillM, SillLineM, FrameM, TurnsFrom, TurnsTo, TallM, Bounce, Glow, Daylight, Nightlight, Crew;
     /// <summary>The channel the walls of a cut room stand in.</summary>
     public readonly (float High, float Out, float Lip, float BoltEvery) Foot;
+    /// <summary>The grating before the suitports: how much dust lies on it, how many prints.</summary>
+    public readonly Vector2 PadDust;
     public readonly Color Lamp;
     /// <summary>By lamp: over the table, over the couch, along the back wall.</summary>
     public readonly float[] Lamps;
@@ -50,6 +52,7 @@ public sealed class Inside
         Lamp = new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
         Lamps = [F(lamps, "table"), F(lamps, "lounge"), F(lamps, "wall")];
         RoomFill = F(root, "room_fill");
+        var pad = Need(root, "suitport_pad"); PadDust = new Vector2(F(pad, "dust"), F(pad, "prints"));
         foreach (var room in Need(root, "rooms").EnumerateObject())
         {
             if (room.Name.StartsWith('_')) continue;

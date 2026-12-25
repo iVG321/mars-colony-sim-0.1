@@ -45,6 +45,8 @@
     "grow_bay": { "lamps": [ { "x": -1.8, "z": -0.6, "len": 3.0, "power": 6.5 }, { "x": 1.8, "z": -0.6, "len": 3.0, "power": 6.5 } ], "wall": 2.0, "colour": [1.0, 0.86, 0.74], "dust_from_x": -4.0, "dust": 0.35 },
     "farm_hall": { "lamps": [ { "x": -6.0, "z": 0, "len": 10.0, "power": 16.0 }, { "x": 6.0, "z": 0, "len": 10.0, "power": 16.0 } ], "wall": 4.0, "colour": [1.0, 0.86, 0.74], "dust_from_x": -12.0, "dust": 0.35 }
   },
+  "suitport_pad": { "dust": 0.42, "prints": 0.45 },
+  "_suitport_pad": "The grating before the suitports (its ground is LockLayer's): how much of the plain lies on it, 0 to 1, and on how many of its places somebody left a print.",
   "bounce": 0.33,
   "_bounce": "The light that has been round the room: what is in the lamps' shadow gets this, less in corners and under furniture.",
   "glow": 1.0,

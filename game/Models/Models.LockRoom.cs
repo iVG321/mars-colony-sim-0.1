@@ -69,8 +69,8 @@ public static partial class Models
             foreach (var (mesh, at, c) in from)
             {
                 var box = at * mesh.GetAabb();
-                bool beside = Mathf.Min(Mathf.Abs(box.Position.Z), Mathf.Abs(box.End.Z)) > LockR - 0.12f && box.Position.Y > 1.0f && box.Position.Y < low + 0.02f && box.GetCenter().Y > low;
-                to.Add((mesh, beside ? at.Translated(new Vector3(0, low + 0.02f - box.Position.Y, 0)) : at, c));
+                bool beside = Mathf.Min(Mathf.Abs(box.Position.Z), Mathf.Abs(box.End.Z)) > LockR - 0.12f && box.Position.Y > 1.15f && box.GetCenter().X < LockJointX - 0.1f;
+                to.Add((mesh, beside ? at.Translated(new Vector3(0, 0.19f, 0)) : at, c));
             }
         HullOf(hull, r, null, new CutSpec(1.93f, LockR, 0.05f, LockAxisY, LockAxisY + LockR, LockR, CutShape.Barrel));
 
@@ -109,6 +109,7 @@ public static partial class Models
             Bar(liner, 0.05f, 0.05f, 0.42f, LockEastX + 0.04f, cutNeck - 0.025f, s * 0.72f, RoomFrame);
         }
         Bar(liner, 0.15f, 0.05f, 2 * r1 - 0.02f, LockWestX - 0.10f, LockPortWallTop - 0.029f, 0, RoomFrame);
+        Bar(r.Of(RoleYard), 0.10f, 0.02f, 2 * r1 - 0.10f, LockWestX - 0.10f, LockPortWallTop - 0.006f, 0, FootSteel);   // a strip of steel along it: so wide a cut would read as a kerb
 
         // the deck, narrow where the vessel is round
         var things = r.Of(RoleThings);

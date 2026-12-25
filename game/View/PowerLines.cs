@@ -44,6 +44,7 @@ public sealed partial class PowerLines : Node3D
         foreach (var site in s.Buildings.Where(b => b.Work == null && b.FieldOf == null && !b.OwnGrid).GroupBy(b => b.Site))
         {
             var rooms = site.Where(b => b.Indoor).ToList();
+            if (rooms.Exists(b => !LockLayer.Shut(data.Buildings[b.Kind]))) rooms.RemoveAll(b => LockLayer.Shut(data.Buildings[b.Kind]));   // its box would stand before the suitports
             var left = site.Where(b => data.Buildings[b.Kind].IsPowerSource && !b.Indoor).ToList();
             if (rooms.Count == 0) continue;
             // each source in turn, nearest first, to the nearest of what is wired already: one run home from a yard, short hops inside it
