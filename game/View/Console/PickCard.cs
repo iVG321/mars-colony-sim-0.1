@@ -1,0 +1,208 @@
+using MarsColony.Advice;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// The card of whatever is picked, the same for a building, a person, a rover and a site: its picture, its name and state, two keys, and up to three panels
+/// sunk into the metal. A panel longer than the console is high scrolls. The words and the panels come from Advice (DeckCard).
+/// </summary>
+public sealed partial class PickCard : Control
+{
+    public event Action<string>? KeyPressed;
+    public event Action<string>? Picked;
+
+    const int Most = 3;
+    readonly MetalStrip _keyStrip = new() { Frame = 3 }, _panelStrip = new() { Frame = 3 };
+    readonly RubberKey[] _keys = { new() { Latches = false, Even = true }, new() { Latches = false, Even = true } };
+    readonly DeckKey?[] _now = new DeckKey?[2];
+    readonly Panel[] _panels = new Panel[Most];
+    DeckCard? _card;
+    Texture2D? _thumb, _face;
+    string? _thumbPath;
+    string _laid = "", _of = "";
+    bool Small => Size.X < 1100;
+
+    public PickCard()
+    {
+        MouseFilter = MouseFilterEnum.Pass;
+        AddChild(_keyStrip);
+        AddChild(_panelStrip);
+        for (int i = 0; i < _keys.Length; i++)
+        {
+            int at = i;
+            _keys[i].Pressed += () => { if (_now[at] is { Enabled: true } k) KeyPressed?.Invoke(k.Id); };
+            _keyStrip.AddKey(_keys[i]);
+        }
+        for (int i = 0; i < Most; i++)
+        {
+            var p = _panels[i] = new Panel { Visible = false };
+            p.Columns.Picked += id => Picked?.Invoke(id);
+            p.Columns.KeyPressed += id => KeyPressed?.Invoke(id);
+            AddChild(p);
+        }
+        Resized += () => { _laid = ""; Lay(); };
+    }
+
+    public void Show(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> keys, Texture2D? face = null)
+    {
+        _card = card;
+        _face = face;
+        if (thumb != _thumbPath)
+        {
+            _thumbPath = thumb;
+            _thumb = thumb != null && ResourceLoader.Exists(thumb) ? GD.Load<Texture2D>(thumb) : null;
+        }
+        for (int i = 0; i < _keys.Length; i++) _now[i] = i < keys.Count ? keys[i] : null;
+        Lay();
+        for (int i = 0; i < _keys.Length; i++)
+        {
+            var k = _keys[i];
+            if (_now[i] is not { } key) continue;
+            k.Disabled = !key.Enabled;
+            string word = key.Label.ToUpperInvariant(); string? under = null;
+            int px = Small ? 11 : 13;
+            if (MetalPaint.Width(MetalPaint.Bold, word, px) > k.Size.X - 12 && word.IndexOf(' ') > 0) { var two = MetalPaint.Wrap(MetalPaint.Bold, word, px, k.Size.X - 10, 2); (word, under) = (two[0], two.Count > 1 ? two[1] : null); }
+            k.FontPx = MetalPaint.FitSize(MetalPaint.Bold, word, px, 9, k.Size.X - 12);
+            k.Letter = key.Letter;
+            k.Show(word, null, null, MetalPaint.Amber, null, MetalPaint.Tip(key.Tip), under);
+            k.Lit = key.Lit;
+            k.QueueRedraw();
+        }
+        string of = card.Kind + ":" + card.Title;
+        for (int i = 0; i < Most; i++) if (i < card.Panels.Count) _panels[i].Show(card.Panels[i].Columns, Small, of != _of);
+        _of = of;
+        TooltipText = MetalPaint.Tip(string.Join("\n", new[] { card.Title + ": " + card.Status, card.Why, card.Sub }.Where(t => t.Length > 0)));
+        QueueRedraw();
+    }
+
+    float Pic => Size.Y - 3;
+    float HeadW => Mathf.Round(Mathf.Clamp(Size.X * 0.262f, Pic + 150, 400));
+    float KeyHigh => Mathf.Round(Mathf.Clamp(Size.Y * 0.40f, 34, 52));
+
+    /// <summary>By the size of the console and by how many panels and keys there are, never by what they say.</summary>
+    void Lay()
+    {
+        if (_card is not { } card) return;
+        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => p.Wide))}|{_now[0] != null}|{_now[1] != null}";
+        if (key == _laid) return;
+        _laid = key;
+        float x = Pic + 10, w = HeadW - x - 8, h = KeyHigh, cap = _keyStrip.Cap, cell = Mathf.Floor((w - 2 * cap - 1) / 2);
+        int n = _now.Count(k => k != null);
+        _keyStrip.Visible = n > 0;
+        (_keyStrip.Position, _keyStrip.Size) = (new Vector2(x, Size.Y - h), new Vector2(w, h));
+        var wells = new List<Rect2>();
+        for (int i = 0; i < _keys.Length; i++)
+        {
+            _keys[i].Visible = _now[i] != null;
+            var well = new Rect2(cap + i * (cell + 1) + 3, 3, cell - 6, h - 6);
+            (_keys[i].Position, _keys[i].Size) = (well.Position, well.Size);
+            if (_now[i] != null) wells.Add(well);
+        }
+        _keyStrip.Wells(wells);
+        _keyStrip.QueueRedraw();
+        float px = HeadW, pw = Size.X - px, all = card.Panels.Take(Most).Sum(p => (float)p.Wide), cap2 = _panelStrip.Cap;
+        (_panelStrip.Position, _panelStrip.Size) = (new Vector2(px, 0), new Vector2(pw, Size.Y));
+        _panelStrip.Visible = card.Panels.Count > 0;
+        int count = Math.Min(Most, card.Panels.Count);
+        float room = pw - 2 * cap2 - count * 7 + 1, at = cap2 + 3;
+        wells.Clear();
+        for (int i = 0; i < Most; i++)
+        {
+            _panels[i].Visible = i < count;
+            if (i >= count) continue;
+            float wide = i == count - 1 ? pw - cap2 - 3 - at : Mathf.Floor(room * (float)card.Panels[i].Wide / all);
+            var well = new Rect2(at, 3, wide, Size.Y - 6);
+            wells.Add(well);
+            (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);
+            at += wide + 7;
+        }
+        _panelStrip.Wells(wells);
+        _panelStrip.QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (_card is not { } card) return;
+        float pic = Pic;
+        var well = new Rect2(0, 1, pic, pic);
+        DrawRect(well, new Color(0.02f, 0.02f, 0.02f));
+        WornMetal.Plate(this, MetalPaint.Chamfer(well, 2), new Color(0.62f, 0.605f, 0.585f), new Vector2(420, 60), 0.8f);
+        var inner = well.Grow(-4);
+        DrawRect(inner, new Color(0.04f, 0.05f, 0.06f));
+        if (_face != null) DrawTextureRect(_face, inner, false);
+        else if (_thumb != null)
+        {
+            var ts = _thumb.GetSize();
+            var sz = ts * Mathf.Min(inner.Size.X / ts.X, inner.Size.Y / ts.Y);
+            DrawTextureRect(_thumb, new Rect2(inner.GetCenter() - sz / 2, sz), false);
+        }
+        else if (card.Kind == "crew")
+        {
+            var c = inner.GetCenter();
+            DrawCircle(c + new Vector2(0, -pic * 0.12f), pic * 0.13f, MetalPaint.InkDim);
+            DrawCircle(c + new Vector2(0, pic * 0.22f), pic * 0.22f, MetalPaint.InkDim);
+            DrawRect(new Rect2(inner.Position.X, c.Y + pic * 0.34f, inner.Size.X, inner.End.Y - c.Y - pic * 0.34f), new Color(0.04f, 0.05f, 0.06f));
+        }
+        float x = pic + 10, room = HeadW - x - 10, y = Small ? 16 : 19, floor = Size.Y - (_keyStrip.Visible ? KeyHigh : 0) - 4;
+        int fs = Small ? 12 : 14;
+        int size = MetalPaint.FitSize(MetalPaint.Bold, card.Title, Small ? 16 : 19, 13, room);
+        string title = MetalPaint.Fit(MetalPaint.Bold, card.Title, size, room);
+        float end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), title, size, MetalPaint.Ink);
+        // the notes stand at the right end of the name's line and the state's, where there is room; all of them are in the hover
+        var notes = new Queue<string>(card.Notes.Where(n => n.Length > 0));
+        void Note(float after, float line)
+        {
+            if (notes.Count == 0) return;
+            float w = MetalPaint.Width(MetalPaint.Face, notes.Peek(), fs - 1);
+            if (after + 12 + w > x + room) return;
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + room - w, line), notes.Dequeue(), fs - 1, MetalPaint.InkDim);
+        }
+        Note(end, y);
+        y += fs + (Small ? 4 : 6);
+        var ink = MetalPaint.ToneInk(card.StatusTone, MetalPaint.InkDim);
+        DrawCircle(new Vector2(x + 4, y - fs * 0.36f), 4, ink, true, -1, true);
+        end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 14, y), MetalPaint.Fit(MetalPaint.Bold, card.Status, fs, room - 14), fs, card.StatusTone == Tone.Calm ? MetalPaint.Ink : ink.Lightened(0.15f));
+        Note(end, y);
+        // why, as many lines as stand over the keys
+        string why = card.Why.StartsWith(card.Status, StringComparison.OrdinalIgnoreCase) ? Cap(card.Why[card.Status.Length..].TrimStart(' ', '.', ':', ',')) : card.Why;
+        int most = (int)((floor - y) / (fs + 2));
+        if (why.Length > 0 && most > 0)
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, why, fs - 1, room, Math.Min(most, 3))) { y += fs + 2; MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, fs - 1, card.StatusTone >= Tone.Warning ? ink : MetalPaint.InkDim); }
+    }
+
+    static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    /// <summary>One sunk panel: its glass, and its columns in a window that scrolls.</summary>
+    sealed partial class Panel : Control
+    {
+        public readonly DeckColumns Columns = new() { SplitOver = 4, SplitWide = 150 };
+        readonly ScrollBox _box;
+        IReadOnlyList<DeckColumn> _cols = Array.Empty<DeckColumn>();
+
+        public Panel()
+        {
+            MouseFilter = MouseFilterEnum.Pass;
+            AddChild(_box = new ScrollBox(Columns));
+            Resized += Fit;
+        }
+
+        public void Show(IReadOnlyList<DeckColumn> cols, bool small, bool fresh)
+        {
+            _cols = cols;
+            Columns.Small = small;
+            Columns.Show(cols);
+            Fit();
+            if (fresh) _box.ToTop();
+        }
+
+        void Fit()
+        {
+            const float rim = 8;
+            (_box.Position, _box.Size) = (new Vector2(rim, 3), new Vector2(Mathf.Max(0, Size.X - 2 * rim + 2), Mathf.Max(0, Size.Y - 5)));
+            _box.Fit(w => Columns.WantFor(_cols, w));
+            QueueRedraw();
+        }
+
+        public override void _Draw() => SunkDisplay.Glass(this, new Rect2(Vector2.Zero, Size));
+    }
+}

@@ -22,4 +22,13 @@ public static partial class Deck
             return (to, cost, $"No {to.KitWord} for it on the pad: the depot or a ship brings one (Earth tab)");
         return (to, cost, null);
     }
+
+    /// <summary>The kind to place for one more of these: itself, the straight piece of a bent one, the lowest tier of one that was built up. Null: it is not in the build menu.</summary>
+    public static BuildingDef? CopyOf(GameData data, BuildingSnap b)
+    {
+        var def = data.Buildings.GetValueOrDefault(b.Kind);
+        if (def?.BendOf is { } straight) def = data.Buildings[straight];
+        while (def?.Upgrades is { } under && data.Buildings.TryGetValue(under, out var lower)) def = lower;
+        return def is { Menu: not null, Buildable: true } ? def : null;
+    }
 }

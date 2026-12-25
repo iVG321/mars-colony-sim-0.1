@@ -226,4 +226,21 @@ public sealed partial class SelectionMarks : Node3D
         if (key != _bandKey) { _bandKey = key; _band.Mesh = OnLand.Frame(b.Box.Grow(0.35), 0.45f, 0.1f); }
         _band.Visible = true;
     }
+
+    readonly List<MeshInstance3D> _alike = new();
+    IReadOnlyList<BuildingSnap>? _alikeNow;
+
+    /// <summary>A band round each of the buildings picked with it (null: none). Built once for a list.</summary>
+    public void Alike(IReadOnlyList<BuildingSnap>? all)
+    {
+        if (ReferenceEquals(all, _alikeNow)) return;
+        _alikeNow = all;
+        int n = all?.Count ?? 0;
+        for (int i = 0; i < Math.Max(n, _alike.Count); i++)
+        {
+            if (i >= _alike.Count) { _alike.Add(new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _band.MaterialOverride }); AddChild(_alike[i]); }
+            _alike[i].Visible = i < n;
+            _alike[i].Mesh = i < n ? OnLand.Frame(all![i].Box.Grow(0.35), 0.45f, 0.1f) : null;
+        }
+    }
 }

@@ -14,13 +14,36 @@ public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, s
     public double? Bar { get; init; }
     /// <summary>Small keys at the row's right end, in place of its number (the worker number: − 3 of 8 + Auto). Null: none.</summary>
     public IReadOnlyList<RowKey>? Keys { get; init; }
+    /// <summary>In a column with a middle one (what it takes and what it makes): the amount there.</summary>
+    public string Mid { get; init; } = "";
 }
 
 /// <summary>One column of the console's centre card: a small-caps head and its lines.</summary>
-public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows);
+public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows)
+{
+    /// <summary>A few words at the right end of the head.</summary>
+    public string Note { get; init; } = "";
+    /// <summary>The head of a middle column of amounts (DeckRow.Mid); empty: there is none.</summary>
+    public string Mid { get; init; } = "";
+}
+
+/// <summary>One of a card's three sunk panels: its columns side by side, and how wide it is against the others.</summary>
+public sealed record DeckPanel(IReadOnlyList<DeckColumn> Columns, double Wide = 1);
 
 /// <summary>The selection card: the name, what it is, its state in a pill, the why line, and its columns. Kind picks the picture.</summary>
-public sealed record DeckCard(string Title, string Sub, string Status, Tone StatusTone, string Why, string Kind, IReadOnlyList<DeckColumn> Columns);
+public sealed record DeckCard(string Title, string Sub, string Status, Tone StatusTone, string Why, string Kind, IReadOnlyList<DeckColumn> Columns)
+{
+    /// <summary>Up to three panels. A card that does not say how gets a column in each, the rest beside each other in the last.</summary>
+    public IReadOnlyList<DeckPanel> Panels
+    {
+        get => _panels ?? (Columns.Count <= 3 ? Columns.Select(c => new DeckPanel(new[] { c })).ToList()
+            : Columns.Take(2).Select(c => new DeckPanel(new[] { c })).Append(new DeckPanel(Columns.Skip(2).ToList(), Math.Min(2, Columns.Count - 2))).ToList());
+        init => _panels = value;
+    }
+    readonly IReadOnlyList<DeckPanel>? _panels;
+    /// <summary>Small words at the right of its name and of its state (its place in the queue, its upgrade slots).</summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>
 /// One thing that needs the player, most urgent first. Cell: the top strip cell it lights (power, battery, o2, co2, water, food, crew).

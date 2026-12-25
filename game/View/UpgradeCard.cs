@@ -5,7 +5,7 @@ using MarsColony.Snapshot;
 namespace MarsColony.View;
 
 /// <summary>
-/// The upgrades card (the Upgrades key on a building's card): its slots, and every upgrade that goes on it with what it gives in green, what it costs in amber, what it is
+/// The upgrades card (the Upgrades key on a building's card): the next tier first, then its slots, and every upgrade that goes on it with what it gives in green, what it costs in amber, what it is
 /// made of, and the one button: fit it, or take it out. Words and buttons from Deck.UpgradeRows; the rows are built again only when they say something new.
 /// </summary>
 public sealed partial class UpgradeCard : ConsoleWindow
@@ -31,12 +31,14 @@ public sealed partial class UpgradeCard : ConsoleWindow
     {
         var rows = Deck.UpgradeRows(s, data, b);
         string slots = Deck.SlotWords(data, b);
-        string now = b.Id + slots + string.Join("|", rows.Select(r => $"{r.Def.Id}{r.Fitted}{r.Job}{r.No}{r.Verb}"));
+        var next = Deck.Upgrade(s, data, b);
+        string now = b.Id + slots + next?.To.Id + next?.No + next?.Cost + string.Join("|", rows.Select(r => $"{r.Def.Id}{r.Fitted}{r.Job}{r.No}{r.Verb}"));
         Title = b.Name + (slots.Length > 0 ? $": slots {slots}" : "");
         if (now != _shown)
         {
             _shown = now;
             foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }
+            if (next is { } up) Next(b, up.To, up.Cost, up.No);
             foreach (var r in rows) Row(r);
         }
         _roomH = roomH;
@@ -51,6 +53,22 @@ public sealed partial class UpgradeCard : ConsoleWindow
         _scroll.CustomMinimumSize = new Vector2(W + 12, Mathf.Min(_rows.GetCombinedMinimumSize().Y, _roomH));
         Size = Vector2.Zero;
         OffsetRight = -14;
+    }
+
+    /// <summary>The next tier, before anything that is fitted: the whole building made better where it stands.</summary>
+    void Next(BuildingSnap b, BuildingDef to, string cost, string? no)
+    {
+        var head = new HBoxContainer();
+        var name = Line($"Next tier: {to.Name}", 15, MetalPaint.Amber);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(name);
+        var key = new Button { Text = "Build it", Disabled = no != null, TooltipText = no ?? "The crew build it over this one, which runs on meanwhile", FocusMode = FocusModeEnum.None };
+        key.Pressed += () => Pressed?.Invoke("upgrade:" + b.Id);
+        head.AddChild(key);
+        _rows.AddChild(head);
+        _rows.AddChild(Wrap(to.Blurb, MetalPaint.InkDim));
+        _rows.AddChild(Wrap("Takes  " + cost, MetalPaint.InkDim));
+        if (no != null) _rows.AddChild(Wrap(no, MetalPaint.InkFaint));
     }
 
     void Row(UpgradeRow r)

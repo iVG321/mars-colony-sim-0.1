@@ -136,16 +136,20 @@ public sealed partial class CameraRig : Node3D
         float dt = (float)delta;
         if (Frozen) { _pan = Vector2.Zero; Place(); return; }
         var move = Vector2.Zero;
-        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) move.Y -= 1;
-        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) move.Y += 1;
-        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
-        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
+        bool typing = GetViewport().GuiGetFocusOwner() is LineEdit;   // the build menu's search: its letters are no steering
+        if (!typing)
+        {
+            if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) move.Y -= 1;
+            if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) move.Y += 1;
+            if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) move.X -= 1;
+            if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) move.X += 1;
+        }
         if (move != Vector2.Zero) Follow = null;
         else if (Follow != null) _pan = Vector2.Zero;
         float over = move != Vector2.Zero ? _ramp : _glide;
         _pan = over > 0 ? _pan.MoveToward(move.Normalized(), dt / over) : move.Normalized();
         if (_pan != Vector2.Zero) Pan(_pan * Distance * _panSpeed * dt);
-        if (Preset != 0 && !OnGhost)   // the isometric view turns a quarter at a tap (_UnhandledInput); any other view turns smoothly while held
+        if (Preset != 0 && !OnGhost && !typing)   // the isometric view turns a quarter at a tap (_UnhandledInput); any other view turns smoothly while held
         {
             if (Input.IsKeyPressed(Key.Q)) { Yaw += 1.4f * dt; Preset = -1; }
             if (Input.IsKeyPressed(Key.E)) { Yaw -= 1.4f * dt; Preset = -1; }

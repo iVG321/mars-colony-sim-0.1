@@ -51,8 +51,6 @@ public static partial class Deck
         var cols = new List<DeckColumn>();
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
         if (WorkersAt(s, b) is { } who) cols.Add(who);
-        if (FlowColumn("USES IN A DAY", b, -1) is { } uses) cols.Add(uses);
-        if (FlowColumn("MAKES IN A DAY", b, +1) is { } makes) cols.Add(makes);
         if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
         if (b.Soil is { } soil) cols.Add(new DeckColumn("SOIL", SoilRows(s, soil)));
         if (b.Lock is { } lk)
@@ -67,8 +65,16 @@ public static partial class Deck
         if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
-        if (state.Count > 0) cols.Add(new DeckColumn("CONDITION", state));
-        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(b.BumpedBand, b.Bump), status, tone, Noted(why), b.Kind, cols);
+        var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
+        // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next
+        var panels = new List<DeckPanel>();
+        if (FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
+        else if (cols.Count > 1) { panels.Add(new DeckPanel(new[] { cols[0] })); cols.RemoveAt(0); }
+        if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
+        if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));
+        var notes = new List<string> { marked ? "A spot on the ground" : PriorityShort(b.BumpedBand, b.Bump) };
+        if (data != null && SlotWords(data, b) is { Length: > 0 } slots) notes.Add($"Slots {slots}");
+        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(b.BumpedBand, b.Bump), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes };
     }
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
@@ -82,24 +88,22 @@ public static partial class Deck
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && !Why.Makes(b) ? "Stopped" : "Running short", Tone.Warning)
             : b.Parts.Count > 0 && !Why.Makes(b) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
 
-    /// <summary>What goes in (sign -1) or comes out (+1), summed per resource, power first; gas let out to Mars goes in the hover. Null when nothing does.</summary>
-    static DeckColumn? FlowColumn(string head, BuildingSnap b, int sign)
+    /// <summary>What goes in and what comes out in a day, a resource a row, power first; what it makes is green. Gas let out to Mars goes in the hover. Null when nothing does.</summary>
+    static DeckColumn? FlowTable(BuildingSnap b)
     {
-        const int most = 5;
         var rows = new List<DeckRow>();
-        foreach (var g in b.Flows.Where(x => !x.Vent && x.PerS * sign > 0 && x.Part is not ("Loading" or "Refill")).GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => Math.Abs(g.Sum(x => x.PerS))))
+        foreach (var g in b.Flows.Where(x => !x.Vent && Math.Abs(x.PerS) > 0 && x.Part is not ("Loading" or "Refill")).GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => g.Any(x => x.PerS > 0)).ThenByDescending(g => g.Sum(x => Math.Abs(x.PerS))))
         {
-            string tip = string.Join("\n", g.Select(x => $"{x.Part}: {Flow(g.Key, Math.Abs(x.PerS))}"));
-            if (sign > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";
-            rows.Add(new DeckRow(Cap(Why.Res(b.Labels, g.Key)), Flow(g.Key, Math.Abs(g.Sum(x => x.PerS))), Tone.Calm, tip));
+            double takes = -g.Where(x => x.PerS < 0).Sum(x => x.PerS), makes = g.Where(x => x.PerS > 0).Sum(x => x.PerS);
+            string tip = string.Join("\n", g.Select(x => $"{x.Part}: {(x.PerS < 0 ? "takes" : "makes")} {Flow(g.Key, Math.Abs(x.PerS))}"));
+            if (makes > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";
+            rows.Add(new DeckRow(Cap(Why.Res(b.Labels, g.Key)), makes > 0 ? Flow(g.Key, makes) : "", makes > 0 ? Tone.Good : Tone.Calm, tip) { Mid = takes > 0 ? Flow(g.Key, takes) : "" });
         }
-        if (rows.Count > most)
-        {
-            var rest = rows.Skip(most - 1).ToList();
-            rows = rows.Take(most - 1).Append(new DeckRow($"{rest.Count} more", "", Tone.Calm, string.Join("\n", rest.Select(r => $"{r.Left}: {r.Right}")))).ToList();
-        }
-        return rows.Count == 0 ? null : new DeckColumn(head, rows);
+        return rows.Count == 0 ? null : new DeckColumn("IN A DAY", rows) { Mid = "takes", Note = "makes" };
     }
+
+    /// <summary>The same, short enough to stand beside the name.</summary>
+    static string PriorityShort(string? band, int bump) => band == null ? "Always first" : $"Priority: {Why.Band(band)}" + (bump < 0 ? " ▴" : bump > 0 ? " ▾" : "");
 
     static List<DeckRow> RoomRows(ColonySnapshot s, BuildingSnap b, GameData? data)
     {
@@ -270,15 +274,16 @@ public static partial class Deck
             int level = c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal;
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), LevelWord(level), level == WorkKind.Never ? Tone.Notice : level == 1 ? Tone.Good : Tone.Calm, "How soon they take this work. Set it in the Jobs tab (J)"));
         }
-        var cols = new List<DeckColumn>();
-        if (OrderRows(s, c) is { Count: > 0 } order) cols.Add(new DeckColumn("YOUR ORDER", order));
-        cols.Add(new("NOW AND NEXT", now));
-        cols.Add(new("BODY", body));
-        if (c.Alive) { cols.Add(MoodColumn(s, c)); cols.Add(new("LIFE", life)); }
-        if (work.Count > 0) cols.Add(new("WORK", work));
+        if (OrderRows(s, c) is { Count: > 0 } order) now.InsertRange(0, order);
+        var mood = c.Alive ? MoodColumn(s, c) : null;
+        if (mood != null) mood = mood with { Rows = mood.Rows.Take(1).Select(r => r with { Left = "Mood" }).Concat(life.Where(r => r.Left is "Company" or "Comfort")).Concat(mood.Rows.Skip(1)).ToList(), Note = mood.Rows[0].Left };
+        body.AddRange(life.Where(r => r.Left is not ("Company" or "Comfort")));
+        if (work.Count > 0) body.Add(new DeckRow("Work", $"{work.Count(r => r.Right != "never")} of {work.Count} kinds", Tone.Calm, string.Join("\n", work.Select(r => $"{r.Left}: {r.Right}")) + "\nSet it in the Job order (J)"));
+        var panels = new List<DeckPanel> { new(new[] { new DeckColumn("NOW AND NEXT", now) }), new(new[] { new DeckColumn("BODY", body) }, 1.45) };
+        if (mood != null) panels.Add(new DeckPanel(new[] { mood }, 1.45));
         string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
         if (c.Child) who = string.Format(Inv, "Child, {0} old · {1}", Sols(s.Sol - c.BornSol), who); else if (!double.IsNaN(c.BornSol)) who = "Mars-born · " + who;
-        return new DeckCard(c.Name, c.Outside ? who + " · in a suit outside" : who, Sentence(Status(c, s.TimeS)), tone, card.Why, "crew", cols);
+        return new DeckCard(c.Name, c.Outside ? who + " · in a suit outside" : who, Sentence(Status(c, s.TimeS)), tone, card.Why, "crew", panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = new[] { who } };
     }
 
     /// <summary>A work level as a word: a bare 2 says nothing to somebody who has not read the key.</summary>

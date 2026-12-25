@@ -273,6 +273,12 @@ public partial class Main : Node3D
             GD.Print($"press: {step}");
             return;
         }
+        if (step.StartsWith("type:", StringComparison.Ordinal))   // type:WORDS letter by letter, as from the keyboard (a text field has to be open)
+        {
+            foreach (char ch in step[5..]) Input.ParseInputEvent(new InputEventKey { Unicode = ch, Keycode = (Key)char.ToUpperInvariant(ch), Pressed = true });
+            GD.Print($"press: {step}");
+            return;
+        }
         if (step.StartsWith("move:", StringComparison.Ordinal))   // move:X,Y the mouse to that spot (the ghost follows)
         {
             var xy = step[5..].Split(',');
