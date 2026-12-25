@@ -1,6 +1,6 @@
 # Solver leftovers (12-25)
 
-Branch `task/solver-leftovers`, from main 7ba7882. One file changed: `src/Solver/Solver.cs`. No open steps.
+Branch `task/solver-leftovers`, from main 7ba7882. Part 1 below, part 2 (trying to break it) at the end. One open question, at the very end.
 
 **The bug.** A converter's run could only fall from pass to pass. What a converter held back by another input gave back never reached
 those already cut in the first pass, so power stood unused beside machines short of it.
@@ -10,9 +10,9 @@ stop there and the others rise on. That is the same as offering the leftovers ag
 ARCHITECTURE.md section 4 stand as they were: bands, floors, discharge limits, equal share, min_load, no lookahead. The recorded cuts are
 read off the final shares. No save format change.
 
-**min_load.** Who ends furthest under its min_load goes off first, equals together, and the rest share again; before, all who were under
-went off at once. At the end those switched off are asked once more. Still so: two *equal* machines that cannot both run and could not run
-on half stay off both. Choosing one would make the answer depend on their order. What they leave goes to the next band.
+**min_load.** Who ends furthest under its min_load goes off first, and the rest share again; before, all who were under went off at once.
+Then those switched off are asked once more, and come back when what is left would run them. Among machines as far under, the one that
+throttles least goes first, then the one that wants most, then the largest. Only true twins go off together (see "For Ivo" below).
 
 ## The cases (throwaway program, not in the repo)
 
@@ -56,3 +56,65 @@ Nobody died, ledgers balanced every tick, 16 of 16 people in all of them.
 
 Read steel, bricks and parts with care: a change in the last decimal alone moves the bot to press other buttons. Two builds of this branch
 that differ only in rounding ended seed 3 with 3,052 and 1,282 kg of steel (and the same normal, seed 7 and tight numbers).
+
+# Part 2: trying to break it (12-25)
+
+`--check-solver [N] [--seed S]` in the runner (`src/Sim/SolverCheck.cs`) throws random problems at the solver and checks only its rules. A
+failure prints its seed and the smallest case that still does it; a solver that never answers is stopped after 20 s and its seed named. It
+is one line in `tools/gate.ps1` (100,000 problems, fixed seeds, 10 s). Today's gate line fails on main's solver and on every step between.
+
+## What broke, and the fix
+
+The check grew on the way: the first three seeds need `SolverCheck.cs` as of 7151969.
+
+| Found with | What happened | Fixed |
+|---|---|---|
+| seeds 660, 957 | A machine with an input of 0 lost its cut on another net. The net gave more than it held and `Settle` threw, which closes the game. Part 1's fault | 13d4fdf |
+| seeds 1190, 2898, 3271 | Rounding left on a drained net counted as a supply and decided who ran: the answer hung on the order of the asks | 665fde1 |
+| seed 131023 | A machine stayed off for min_load though what was left would run it | 477c097 |
+| reading | Each band could take a grain of rounding too much, and grains add up over bands | 64ad7e6 |
+| seeds 21, 22 | A NaN min_load hung part 1's solver; a NaN ask spread to its net; an ask under 0 was "granted", power out of nothing (main too). Such a number now counts as nothing and is counted, and the runner fails a run that had one | c7b0453 |
+| reading | A NaN passed every ledger check as balanced (each asked "is the error too large?", which is false for NaN) | 252a071 |
+| the colonies, seed 1202 | A 50 W dish, a wash station and a gym counted as equals because all are all-or-nothing: when they could not all run, none did | 79c2544 |
+
+**Can `Settle`'s exception still be reached?** Not that I can find, and there is a reason: all bands of a net together may overdraw it by one
+part in 10^13, summing even thousands of asks loses less than that again, and the exception starts at one part in 10^12. The exception stays.
+
+**Are 8 passes enough?** On main the old solver never hit the limit in 100,000 problems (3 at most without it), but it settled on wrong
+answers: 19,805 of them broke a rule. The new one has no limit. Every share-out after the first follows a machine going off or coming back,
+and none comes back twice, so it ends. Worst made: 655 share-outs. 1,000 machines all short in one band on 40 nets: 214, about 10 ms (rough,
+a game was open). A chain over 1,000 *separate* nets with 1,000 different min_loads took 1 s; no colony is like that. In play: 8 at most.
+
+## What the sim hands it
+
+Orders and layout changes are taken before the question is posed, or after the answer is used up, never between. A site's last room cannot be
+closed, holed or taken down, so its air volume cannot reach 0. The second call (`Preview` in Build.cs) poses and solves afresh.
+In the runs below no number that is no amount ever reached the solver.
+
+## Nasty colonies (throwaway bot, not in the repo)
+
+A bot that switches all power or water off and on, closes, strips, places and cancels buildings, sends storms, flares and holes, moves
+people, and saves and loads all the time. Beside it: storms back to back on an empty battery, a lost reactor, no water, 1,000 people with no
+reactors and empty batteries (896 died). 4 to 1,000 people, 31 runs. The colony's own question was put through the same rule check every
+40 to 500 ticks: every rule held, ledgers balanced, and every save made in a shortage loaded back equal and ran on equal.
+
+## Ticks with a machine cut though 5% of its ask was left on all its nets
+
+Hint bot, 300 sols, 443,877 ticks. "Left" is after everybody's final share, for its band; not counted when it is less than its min_load needs.
+
+| | Normal, main | Normal, branch | Tight, main | Tight, branch |
+|---|---|---|---|---|
+| **Any machine** | **3,726** | **0** | **11,247** | **222** |
+| Keep-alive | 3,495 | 0 | 8,131 | 0 |
+| Compressor and cold box | 3,452 | 0 | 8,058 | 0 |
+| Bench | 2,245 | 0 | 1,788 | 0 |
+| Drag bucket | 469 | 0 | 3,605 | 0 |
+| Scrap crucible | 2,327 | 0 | 3,241 | 0 |
+| Crew quarters | 28 | 0 | 726 | 222 |
+
+The Scrap crucible's other ticks (57,314 and 51,811 on main) are right: some scrap was left, less than its min_load needs.
+
+## For Ivo
+
+The 222 are two identical crew quarters with power for only one: both stay dark. Choosing one needs a rule, "the older one first" say.
+Until then nothing but the order of the list could choose, and the order may not decide.

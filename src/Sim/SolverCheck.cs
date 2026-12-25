@@ -17,6 +17,11 @@ public static class SolverCheck
     /// <summary>Shares closer than this count as equal, and a leftover smaller than this share of an ask as nothing.</summary>
     const double ShareTol = 1e-6;
 
+    /// <summary>A question the solver has not answered in this time (s) it never will; the longest take milliseconds.</summary>
+    const int StuckS = 20;
+    static long _since;
+    static ulong _at;
+
     sealed record Net(double Free, double Level, double Cap, double Out, double In, double EffIn, double EffOut, double[] Floor);
     sealed record Ask(int Net, int Band, int Conv, double Full, double Min);
     sealed record Case(int Bands, Net[] Nets, Ask[] Asks, double[] Want);
@@ -25,6 +30,14 @@ public static class SolverCheck
     public static bool Run(ulong seed, int count, Action<string> say)
     {
         var solver = new BandSolver();
+        // a solver that goes round for ever would keep the gate waiting without a word: name the case and stop
+        Volatile.Write(ref _since, Environment.TickCount64);
+        using var watch = new Timer(_ =>
+        {
+            if (Environment.TickCount64 - Volatile.Read(ref _since) < StuckS * 1000) return;
+            say($"  FAIL  seed {Volatile.Read(ref _at)}: no answer in {StuckS} s, it goes round for ever");
+            Environment.Exit(1);
+        }, null, 1000, 1000);
         int cut = 0, passes = 0, bad = 0;
         for (int i = 0; i < count; i++)
         {
@@ -139,6 +152,7 @@ public static class SolverCheck
     {
         var p = Pose(c, null, null, null); var r = new Result();
         cuts = shared = 0;
+        Volatile.Write(ref _at, seed); Volatile.Write(ref _since, Environment.TickCount64);
         try { solver.Solve(p, r); } catch (Exception e) { return "it threw: " + e.Message; }
         cuts = r.CutCount; shared = r.Passes;
         var given = c; c = Amounts(c);
