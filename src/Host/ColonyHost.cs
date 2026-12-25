@@ -55,6 +55,9 @@ public sealed class ColonyHost
     /// walk cut where they stood at that moment. Left out, an order waits for the colonist's think at the tick's end.</summary>
     public void ApplyOrders(double atS = double.NaN) => _colony.TakeOrdersNow(atS);
 
+    /// <summary>The solver's own rules on `count` random problems from a seed on (Sim/SolverCheck.cs): the runner's --check-solver.</summary>
+    public static bool CheckSolver(ulong seed, int count, Action<string> say) => SolverCheck.Run(seed, count, say);
+
     /// <summary>Would a building of this kind fit here? The same clearance rule the sim applies to a PlaceOrder (data/ HEADER rings and ports).</summary>
     public PlaceCheck CheckPlace(string kind, double x, double y, double rot) => CheckPlace(Data, Snapshot(), kind, x, y, rot, World);
 

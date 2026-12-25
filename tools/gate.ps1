@@ -1,7 +1,7 @@
 # The check before a merge (ARCHITECTURE.md section 7): builds the runner and the game (either failing fails), then runs side by side
 #   - the hint-following bot to sol 300 on the normal start: nobody may die
 #   - the same on the tight start, which only pushes the systems (Ivo, 2026-12-21): deaths are reported, a crash or a broken ledger fails
-#   - the build check and the save check
+#   - the build check, the save check, and the solver's rules on random problems
 # Usage: powershell -File tools/gate.ps1 [-Sols 300]      Logs: .gate/   Exit code 1 if anything failed.
 param([int]$Sols = 300)
 $ErrorActionPreference = 'Stop'
@@ -20,6 +20,7 @@ try {
         'hints-tight'  = "--scenario data/scenarios/start_tight.json --sols $Sols --every 30 --horizon 5 --follow-hints"
         'build-check'  = '--check-build'
         'save-check'   = '--check-saves 20 --sols 60'
+        'solver-check' = '--check-solver 100000'
     }
     $runs = foreach ($name in $checks.Keys) {
         $p = Start-Process dotnet -ArgumentList "$dll $($checks[$name])" -NoNewWindow -PassThru -RedirectStandardOutput "$logs/$name.txt" -RedirectStandardError "$logs/$name.err.txt"
