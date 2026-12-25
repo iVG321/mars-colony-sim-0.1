@@ -149,7 +149,7 @@ public static partial class Models
     private static void LowWall(RoomParts r, float hw, float hd, float cut, float into, int hatches = 15, float midX = 0, float up = 0, bool diagonal = true)
     {
         var liner = r.Of(RoleLiner);
-        float top = FillTop, thick = into - (diagonal ? 0.02f : 0.05f), shy = diagonal ? 0 : 0.015f;   // a barrel's wall plates lie a little inside its line
+        float top = FillTop, thick = into - (diagonal ? 0.02f : 0.05f), shy = diagonal ? 0 : 0.021f;   // a barrel's wall plates lie a little inside its line
         for (int side = 0; side < 4; side++)
         {
             bool alongX = side % 2 == 0;
@@ -334,7 +334,7 @@ public static partial class Models
                 var on1 = new Fit(parts.Of(RoleHull), new Vector3(midX, low, 0) + Radial(side * 90f) * (longSide ? r : halfX), side * 90f);
                 float len = 2 * (longSide ? halfX : r); int n = longSide ? 6 : 4;
                 on1.Box(len, high + 0.2f, 0.03f, 0, high / 2 + 0.1f, 0.0f, ViewStyle.CrewRoof(accent) with { A = 1 });
-                for (int i = 0; i <= n; i++) if (longSide || Mathf.Abs(i - n / 2f) > 0.6f) on1.Box(0.09f, high + 0.2f, 0.04f, (i / (float)n - 0.5f) * (len - 0.09f), high / 2 + 0.1f, 0.025f, ViewStyle.HullFrame);
+                for (int i = 0; i <= n; i++) if (longSide || Mathf.Abs(i - n / 2f) > 0.6f) on1.Box(0.09f, high + 0.2f, 0.04f, (i / (float)n - 0.5f) * (len - 0.08f), high / 2 + 0.1f, 0.025f, ViewStyle.HullFrame);
             }
             return QuartersDress(on, midX, halfX, r);
         });

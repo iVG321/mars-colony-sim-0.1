@@ -11,7 +11,7 @@
   "_sill_m": "What stays of a wall that is cut: a low strip of the real outer wall, from the ground (passages too). Low enough to look over at beds and tables.",
   "sill_line_m": 0.025,
   "_sill_line_m": "How far the dark of a low wall's cut comes down its two faces: a thin line. What lies between the faces is dark anyway.",
-  "foot": { "high_m": 0.11, "out_m": 0.06, "lip_m": 0.03, "bolt_every_m": 0.9 },
+  "foot": { "high_m": 0.11, "out_m": 0.065, "lip_m": 0.03, "bolt_every_m": 0.9 },
   "_foot": "The steel channel a cut room's walls stand in: how high, how far it stands out, the lip along its top, a bolt plate every so often.",
   "frame_m": 0.17,
   "_frame_m": "The dark band along the cut of the roof.",

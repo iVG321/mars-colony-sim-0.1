@@ -473,8 +473,11 @@ void fragment() {
     bool display = abs(vsurface - 0.12) < 0.03;
 #ifdef ROOM
     float gloss = 0.05 + 0.5 * metal + 0.9 * glass;
-    if (section) { c = room_section * (0.8 + 0.4 * noise(vec2(mpos.x + mpos.z, mpos.y) * 5.0));
-        if (room_section.r > 0.05) {        // soil: clods and small stones in it, whichever way it is cut
+    if (section) {
+        // soil shows where a bank of it is cut, or the roof under it: a barrel or a thin wall in such a room is dark inside like any other
+        bool earth = room_section.r > 0.05 && (tag.w == HULL || tag.w == LINER || tag.w == LEAF) && (under_soil() || at.y > room_up.x - 0.02);
+        c = (room_section.r > 0.05 && !earth ? vec3(0.034, 0.031, 0.029) : room_section) * (0.8 + 0.4 * noise(vec2(mpos.x + mpos.z, mpos.y) * 5.0));
+        if (earth) {        // clods and small stones in it, whichever way it is cut
             vec2 q = mpos.xz * 1.7 + mpos.y * vec2(2.3, 1.1);
             c = room_section * (0.74 + 0.30 * noise(q) + 0.24 * noise(q * 4.3 + 9.0) + 0.45 * smoothstep(0.78, 0.88, noise(q * 6.1 + 30.0)) * (1.0 - smoothstep(0.02, 0.10, mpp)));
         } display = false; }
