@@ -18,7 +18,7 @@ float noise(vec2 p) {
 
 void vertex() {
     float up_ = site > 0.5 ? clamp((INSTANCE_CUSTOM.b - mix(bank_first, 0.98, CUSTOM0.w)) * 60.0, 0.0, 1.0) : 1.0;
-    VERTEX = mix(CUSTOM0.xyz, VERTEX, step(0.001, up_)) + vec3(0.0, 0.35 * (1.0 - up_), 0.0);
+    VERTEX = mix(CUSTOM0.xyz, VERTEX, up_);   // it fills out where it lies: let down from above it would come through a solar panel
     cloth = to_linear(COLOR.rgb);
     lit = COLOR.a;
     spot = VERTEX;

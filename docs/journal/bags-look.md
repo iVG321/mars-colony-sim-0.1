@@ -4,8 +4,8 @@ View only: no rule, number, cost or save format changed. Target: `cli-mailbox/re
 
 ## What it is
 
-- **Sacks on the roof only** (`Models.Bags.cs`, `bags.gdshader`): three courses round the edge, rows over the rest. They stay off whatever stands on the roof; under a pipe or a panel's edge one goes in pressed flat. Off with the roof.
-- **A bank of dug soil against the walls** (`View/Banks.cs`), drawn with the ground's own material (`ground.gdshader`, UV.y = 2), stones in it, a few sacks at its foot.
+- **Sacks on the roof only** (`Models.Bags.cs`, `bags.gdshader`), how they lie: last section. They stay off whatever stands on the roof; under a pipe or a panel's edge one goes in pressed flat. Off with the roof.
+- **A bank of dug soil against the walls** (`View/Banks.cs`), drawn with the ground's own shader (last section), stones in it, a few sacks at its foot.
 - All sizes and colours are in `data/bags.json`; how high the soil gets per kind in `upgrades.json`, look `bags`.
 
 ## The hard part: it reaches outside the footprint
@@ -24,7 +24,31 @@ The bank comes up in ten steps in the first half of the work (`bank_first`), the
 
 ## Open
 
-- **Frame times: not measured** (Ivo was playing). To do: all upgrades at 1,200 m with 1,000 people, about 1 ms was the old figure.
 - Nobody was seen walking along a bank in a picture; crew at work stand at its foot as they should.
 - Quitting within a few seconds of a start sometimes crashes in `Models.BakeLight` (its background task calls back into an engine that is gone). Older code, not touched here.
 - `--upgrades ID` now draws one upgrade everywhere, for pictures.
+
+## Sacks stacked neatly (25 Dec)
+
+Ivo: "pretty close but they don't stack as neatly as on the reference".
+
+- **Laid like bricks.** Every sack 0.80 x 0.60 x 0.26 m, 5% uneven, 1.5 degrees askew (`data/bags.json`). Each row half a sack over from the one under it, half sacks at the ends, so both ends and the
+  bottom are straight lines. Barrel roof: three flat courses up each side (`side`), then an odd number of rows over the top in one shallow arch, the first of them the wall's coping. Flat roofs: two
+  courses over the whole roof (`edge`); of the lower one only what shows is made. Drum: rings as before, with the new sack.
+- **The sack** is a sewn pillow now: flat on top, upright where it is pressed against the next, ends thin and hanging a little. Gathers at the seams and creases out of the corners in `bags.gdshader`.
+- The workshop's sacks lay 10 cm deep in its roof: its model is 2.6 m high, its header says 2.5. `top` 2.6 in `upgrades.json`. The quarters' lowest course is 8 cm higher, clear of the windows.
+- **The banks have a shader of their own** (`TerrainLayer.BankMaterial`): the same `ground.gdshader` with `BANK` defined, so the plain is not asked on every pixel whether it is a bank. What sets
+  something on the ground's material for light, weather or an overlay goes through `TerrainLayer.Soils`, or the banks miss it. Same seed, before and after: under 30 of 1.4 million pixels differ by more than 6 of 255, scattered over the plain.
+
+Frame times, 1,000 people, 1920x1080, ms (Ivo was not playing; middle of the runs):
+
+| camera | before (bcbdbbb) | now | now, bags on every building |
+|---|---|---|---|
+| 40 m | not taken | 5.5 | 5.8 (the old sacks: 5.8) |
+| 150 m | 8.4 | 8.3 | 8.3 |
+| 500 m | 8.6 | 8.5 | 8.5 |
+| 1,200 m | 11.5 | 10.9 | 10.9 |
+
+Different from the target: no column of sacks turned crosswise at each end (ours are half sacks); no tufts at the corners; the wall's sacks a little slimmer. The fan on the workshop sits level with the
+sacks round it. `turned-quarters.jpg` and `base_t3.jpg` still show the old sacks.
+While a roof is being covered a sack fills out where it lies; let down from above it came through the solar panel (`stage-1` to `stage-3`: a real job at sol 6, 8 and 10).
