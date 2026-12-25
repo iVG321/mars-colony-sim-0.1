@@ -79,3 +79,7 @@ Checked (25 Dec): `tools/gate.ps1` passes, both starts reach sol 300 with 0 deat
   slower than with the lines cut out: the card sets every pixel of the plain up for the longest path. Leaving out single parts of the rock (its shade, its chips, its shattered bits) won nothing.
 - **What was done:** the triangles with open rock are a surface of their own in each ground chunk (`TerrainLayer.Parted`), drawn with the same `ground.gdshader` and `BEDROCK` defined. Whatever is set on
   the ground's material goes to all of `TerrainLayer.Soils`. The pictures are the same pixel for pixel.
+- **Default zoom:** the rock's height and shade faded where a pixel is 5 to 15 cm, which is just where the default camera stands, so only pale flat patches were left. Open rock keeps them to 18 to 50 cm now
+  (`bedrock.seen_m_a_pixel` in `data/stones.json`); only rock pixels pay. Close up nothing changed. Roads and paths keep the old fade: their rock is in the plain's shader.
+- **Rock in roads and paths** stands higher (`crust_high_m` 0.03 to 0.05 m, a look only): shaded breaks and ledges, clean edges, no pixel steps.
+- Pictures, before left: `docs/shots/ground-pass-2/cheap-*.jpg`.
