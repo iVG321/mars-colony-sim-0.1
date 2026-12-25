@@ -1,6 +1,7 @@
 // The model parts (M1 view): one material per part of a kind, drawn as a MultiMesh (BuildingLayer, CrewLayer).
 // Colour: the part's own colour, or its mesh's vertex colours (sRGB; alpha = surface: 0 matte, 0.12 a screen, 0.25 soil, 0.5 glass, 1 painted metal).
-// The instance's custom data carries the building's state: r its lights (power, and people awake inside), g the body's brightness (off, worn),
+// The instance's custom data carries the building's state: r its lights (power, and people awake inside; plus twice its frost in twentieths, or past
+// 20 of those how bright the first lights of a room that has just opened are: BuildingLayer.ColdOf), g the body's brightness (off, worn),
 // (plus twice its number among its kind, stencilled on its hull), b warms it toward the cut colour (a part of it got less than it asked), a the level its ground was made to (m).
 // Free pass 12-22: panel seams, dust, streaks and soil are worked out here from the model's own metres, so every building gets them for no
 // mesh and no texture; the night's light (windows, lit rooms, the glow up the walls) is emission, so 1000 colonists' homes cost no lights.
@@ -25,6 +26,7 @@ uniform float glow_energy = 5.0;
 uniform float floodlit = 1.0;        // with no building behind it (stateful 0): how far the lamps round it burn (the crates on a pad: YardLights)
 uniform float body = 0.0;            // 1: tints with the building's state
 uniform vec4 stencil = vec4(0.0);    // a hull's number: half its width, half its depth, its wall's middle height, the wall number's height (0: none)
+uniform vec3 hull = vec3(0.0);       // half a room's hull across and along, and its top: where its frost hangs from (0: it takes none)
 #ifdef SITE
 // A building going up (or coming down): BuildingLayer swaps this in for the kinds of it that stand on a site, so what is finished never pays
 // for it. Nothing is stretched: the model stands at its real size from the first bolt, and this decides which of it is there yet. The first
@@ -88,7 +90,10 @@ uniform vec3 dust_colour : source_color = vec3(0.66, 0.47, 0.36);
 varying vec3 tint;
 varying float vsurface;
 varying vec3 vcol;
-varying float lit;
+varying flat vec3 life;              // x its lights; y how thick a cold room's frost is; z its hatches have just opened: its lights show by day too. In one, for ROOM has no varying to spare
+#define lit life.x
+#define frost life.y
+#define opened life.z
 varying float running;
 varying vec3 mpos;
 varying vec3 mnrm;
@@ -124,6 +129,23 @@ float digit(vec2 q, int n) {
 float two_digits(vec2 q, float n) {   // q: 0..1 over both, right and down
     int v = int(n + 0.5) % 100;
     return max(digit(vec2(q.x / 0.44, q.y), v / 10), digit(vec2((q.x - 0.56) / 0.44, q.y), v % 10));
+}
+
+// how much of a pane the ice covers: it lies thickest in the corners and melts from the middle outward
+float iced_pane() {
+    vec2 size = max(abs(fhalf), vec2(0.001));
+    float corner = fhalf.x + fhalf.y > 0.0005 ? length(fuv / size) * 0.7071 : 0.6;
+    float feather = noise(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * fuv * vec2(34.0, 9.0) + seed * 40.0);
+    return smoothstep(-0.10, 0.10, frost * 1.35 - 0.12 - (1.0 - corner) * 0.75 - 0.30 * feather) * step(0.001, frost);
+}
+// and of a hull: a white brim along the edge of its roof that hangs down over it in tongues, and patches further in
+float iced_hull(vec3 half_, float up) {
+    float a = noise(mpos.xz * 1.3 + seed * 30.0), b = noise(mpos.xz * 4.7 + mpos.y * 2.0 + seed * 11.0);
+    float ragged = a * 0.65 + b * 0.35;
+    vec2 in_ = half_.xy - abs(mpos.xz);
+    float side = frost * (0.30 + 1.10 * ragged) - (half_.z - mpos.y);
+    float top = max(frost * (0.45 + 1.70 * ragged) - min(in_.x, in_.y), (frost * 0.80 - ragged) * 1.5);
+    return smoothstep(-0.07, 0.07, mix(side, top, smoothstep(0.30, 0.65, up))) * step(0.001, frost);
 }
 
 #ifdef ROOM
@@ -287,7 +309,10 @@ vec3 room_paint(vec3 c, float kind_, vec3 n, float mpp, inout float gloss) {
 void vertex() {
     number = floor(INSTANCE_CUSTOM.g * 0.5) * stateful;
     float bright = INSTANCE_CUSTOM.g - 2.0 * number;
-    lit = mix(floodlit, INSTANCE_CUSTOM.r, stateful);
+    float steps = floor(INSTANCE_CUSTOM.r * 0.5 + 0.001) * stateful * (1.0 - hot);
+    frost = steps > 20.5 ? 0.0 : steps / 20.0;
+    opened = max(0.0, steps - 20.0) / 20.0;
+    lit = mix(floodlit, INSTANCE_CUSTOM.r - 2.0 * steps, stateful);
     running = mix(1.0, step(0.9, bright), stateful);
     vcol = vertex_colour > 0.5 ? to_linear(COLOR.rgb) : base_colour.rgb;
     vsurface = vertex_colour > 0.5 ? COLOR.a : surface;
@@ -624,6 +649,31 @@ void fragment() {
     if (!section)
 #endif
     if (!display) c *= tint;
+    float rime = 0.0;
+#ifndef SITE
+    if (frost > 0.0) {
+        bool small = max(abs(fhalf.x), abs(fhalf.y)) < 1.0;           // a porthole; a sheet of glass bigger than that is a solar panel
+        if (pane > 0.5 || glass > 0.5 && small && hull.z > 0.0) rime = iced_pane();
+        else if (hull.z > 0.0) rime = iced_hull(hull, up) * (1.0 - 0.6 * soil) * (1.0 - glass);
+#ifdef ROOM
+        if (abs(vsurface - 0.56) < 0.015 && own_light && !section) rime = iced_pane();
+        else if (tag.w == HULL && !section) rime = max(rime, iced_hull(vec3(room_half.xy, room_up.y), up) * (1.0 - 0.6 * soil));
+        else if (own_light || section) {
+            // inside, seen with the roof off: the cut edge white all along, the walls furred over, the deck white from the walls inward, a crust on what stands about
+            float ragged = noise(mpos.xz * 2.1 + mpos.y * 1.7) * 0.6 + noise(mpos.xz * 7.0 + mpos.y * 5.0) * 0.4;
+            vec2 in_ = deep_in(mpos.xz, 0.0);
+            float off = room_shape.x > 1.5 ? in_.x : min(in_.x, in_.y);
+            float want = section ? frost * 1.6 - ragged * 0.7 : abs(vsurface - 0.30) < 0.015 ? frost * (0.5 + 2.2 * ragged) - off : frost * (tag.w == LINER ? 1.15 : 0.6 + 0.5 * up) - ragged;
+            rime = smoothstep(-0.10, 0.14, want);
+        }
+#endif
+        vec2 grain = vec2(mpos.x + mpos.z, mpos.y + mpos.z * 0.6);
+        float feather = mix(0.55, noise(grain * vec2(9.0, 26.0) + noise(grain * 7.0) * 3.0), 1.0 - smoothstep(0.03, 0.12, mpp)) * 0.65 + noise(grain * 1.9 + 7.0) * 0.35;
+        c *= 1.0 - 0.45 * smoothstep(0.0, 0.35, rime) * (1.0 - smoothstep(0.35, 0.8, rime));   // wet, right at its edge
+        c = mix(c, mix(vec3(0.24, 0.50, 0.76), vec3(0.58, 0.79, 0.95), smoothstep(0.15, 0.75, feather)), smoothstep(0.25, 0.8, rime) * 0.94);
+        rough = mix(rough, 0.75, rime); metal *= 1.0 - rime; glass *= 1.0 - rime;
+    }
+#endif
     float heat = 0.0;
     if (hot > 0.5) {                 // melt: a crust forms, drifts and breaks on it; without heat it is slag
         float skin = noise(mpos.xz * 9.0 + mpos.y * 7.0 + vec2(clock * 0.25, seed * 30.0)) * 0.6 + noise(mpos.xz * 23.0 - vec2(0.0, clock * 0.4)) * 0.4;
@@ -639,7 +689,7 @@ void fragment() {
     // ---- the light it makes
     vec3 warm = glow_colour;
     float on = lit * night;
-    vec3 glow = warm * glow_energy * pane * on * (0.75 + 0.5 * hash(floor(mpos.xz * 1.3) + seed));   // no two windows quite the same
+    vec3 glow = warm * pane * max(glow_energy * on, opened * 2.0) * mix(vec3(1.0), vec3(1.0, 0.80, 0.55), opened * (1.0 - night)) * (0.75 + 0.5 * hash(floor(mpos.xz * 1.3) + seed));   // no two windows quite the same
     // a lamp shines in its own colour: a red beacon flashes, an amber one pulses, the rest burn steady
     float red = step(0.6, vcol.r) * step(vcol.g, 0.25), amber = step(0.6, vcol.r) * step(0.2, vcol.g) * step(vcol.g, 0.55) * step(vcol.b, 0.2);
     float t = clock + seed * 7.0;
@@ -662,7 +712,7 @@ void fragment() {
             // the plain through a window: haze over a dark line of hills; at night the dark, and the room in the glass
             float up_ = fuv.y / max(abs(fhalf.y), 0.1);
             vec3 day_ = mix(mix(vec3(0.62, 0.34, 0.18), vec3(0.80, 0.55, 0.36), smoothstep(0.0, 1.0, up_)), vec3(0.36, 0.15, 0.07), smoothstep(0.02, -0.03, up_ - 0.10 * noise(vec2(mpos.x + mpos.z, 1.0) * 5.0) + 0.02));
-            EMISSION = day_ * (1.0 - night) + vec3(0.012, 0.014, 0.022) * night + vec3(0.05, 0.035, 0.02) * lit * night;
+            EMISSION = mix(day_, vec3(0.62, 0.72, 0.80), rime * 0.9) * (1.0 - night) + vec3(0.012, 0.014, 0.022) * night + vec3(0.05, 0.035, 0.02) * lit * night;
         } else if (display) EMISSION = c * 1.5 * step(0.05, lit);
         else {
             vec3 glint, eye = normalize(look);

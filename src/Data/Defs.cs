@@ -684,6 +684,9 @@ public sealed class HintsDef
     public double SparesPlanSols { get; init; }
     /// <summary>From this many buildings with the same trouble on, one tag over the base speaks for all of them.</summary>
     public int TagCrowd { get; init; } = 3;
+    /// <summary>The dial over a room that is opening: the cold its heat slice starts to count from, and from how many hours to go a slice stands still.</summary>
+    public double DialFromK { get; init; }
+    public double DialStillH { get; init; }
     public IReadOnlyDictionary<string, string> TagWords { get; init; } = new Dictionary<string, string>();
     /// <summary>Forecast harms further ahead than this are notices, inside it warnings; inside the critical lead, critical (sols).</summary>
     public double AlarmWarningWithinSols { get; init; } = 20;

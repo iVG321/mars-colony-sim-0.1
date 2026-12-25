@@ -299,7 +299,7 @@ public static partial class Why
             : j.StormHeld ? "cleaning holds until outside work goes on" : "cleaning waits for crew";
 
     /// <summary>A temperature in Celsius: "21 °C".</summary>
-    public static string C(double k) => string.Format(Inv, "{0:0} °C", k - 273.15);
+    public static string C(double k) => string.Format(Inv, "{0:0} °C", Math.Round(k - 273.15) + 0.0);   // + 0.0: no "-0"
 
     /// <summary>What a site (or a building coming down) waits on, or how far it is: "waiting: crew busy", "waiting: power, industry band".</summary>
     public static string Site(BuildingSnap b, ColonySnapshot s)

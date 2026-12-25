@@ -17,7 +17,7 @@ public sealed partial class BuildingLayer : Node3D
     static Shader? _siteShader;
     static Shader? _roomShader;
     static readonly Dictionary<CutRoom, ShaderMaterial> RoomMaterials = new();
-    static readonly Dictionary<(Color?, PartLayer, float, int, bool, Vector4, SiteOf?, Transform3D, int), ShaderMaterial> Materials = new();
+    static readonly Dictionary<(Color?, PartLayer, float, int, bool, Vector4, SiteOf?, Transform3D, int, Vector3), ShaderMaterial> Materials = new();
 
     sealed class KindSet
     {
@@ -27,6 +27,7 @@ public sealed partial class BuildingLayer : Node3D
         public readonly List<int> Buildings = new();       // snapshot indices
         public readonly List<(SeenMesh Mesh, MultiMeshInstance3D Node, ModelPart Part)> Parts = new();
         public float[] State = Array.Empty<float>();       // per building: r g b, and how far it has risen (1 = standing)
+        public int[] Cold = Array.Empty<int>();            // per building: its frost, or its first lights (ColdOf)
         public bool Dirty = true;
         /// <summary>Stays closed with the roofs off: an airlock is a small sealed vessel and nobody stands in it (LockLayer), so its
         /// open lower hull only read as a tub.</summary>
@@ -122,7 +123,7 @@ public sealed partial class BuildingLayer : Node3D
         foreach (var set in _kinds.Values)
         {
             int n = set.Buildings.Count;
-            set.State = new float[n * 4];
+            set.State = new float[n * 4]; set.Cold = new int[n];
             set.Worlds = set.Buildings.Select(i => WorldOf(s.Buildings[i])).ToArray(); set.Ground = set.Buildings.Select(i => (float)s.Buildings[i].Z).ToArray();
             for (int k = 0; k < n; k++) { set.State[k * 4 + 1] = 1; set.State[k * 4 + 3] = Rise(s.Buildings[set.Buildings[k]]); }
             if (set.Model.Parts.Any(p => p.Room != null))
@@ -133,11 +134,13 @@ public sealed partial class BuildingLayer : Node3D
             }
             var old = OldOf(data.Buildings[set.Kind], data);
             SiteOf? going = set.Site ? SiteOf.Of(set.Model, old) : null;
+            var hull = !set.Site && data.Buildings[set.Kind].Pressurised ? HullOf(set.Model) : Vector3.Zero;
             foreach (var part in set.Site && old == Vector3.Zero ? set.Model.Parts.Concat(Pad(data.Buildings[set.Kind])) : set.Model.Parts)
             {
                 if (part.OpenSite && !set.Site) continue;
                 var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = part.Mesh };
-                var look = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof && part.Moves == null ? set.Stencil : Vector4.Zero, site: going);
+                var look = Material(part, stencil: part.Layer is PartLayer.Body or PartLayer.Roof && part.Moves == null ? set.Stencil : Vector4.Zero, site: going,
+                    hull: part.Layer is PartLayer.Body or PartLayer.Roof or PartLayer.RoofTrim or PartLayer.Trim && part.Moves == null ? hull : default);
                 if (!set.Site && set.Docked.Length > 0 && part.Moves != null && part.Layer == PartLayer.Floor) look = InLitRoom(look);
                 var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = look };
                 if (part.Layer is PartLayer.Window or PartLayer.Lamp or PartLayer.Floor || part.Pad == 1) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -155,6 +158,41 @@ public sealed partial class BuildingLayer : Node3D
             foreach (int i in set.Buildings)
                 foreach (var (at, r) in set.Model.Vents) Vents.Add((WorldOf(s.Buildings[i]) * at, r, i));
         SetCutaway(_cutaway);
+    }
+
+    /// <summary>Half a room's hull across and along, and its top (m): where the frost hangs from.</summary>
+    static Vector3 HullOf(Model model)
+    {
+        Vector3 most = default;
+        foreach (var p in model.Parts)
+        {
+            if (p.Layer is not (PartLayer.Body or PartLayer.Roof) || p.CutWall || p.Room != null) continue;
+            var box = p.At * p.Mesh.GetAabb();
+            most = new Vector3(Mathf.Max(most.X, Mathf.Max(box.End.X, -box.Position.X)), Mathf.Max(most.Y, box.End.Y), Mathf.Max(most.Z, Mathf.Max(box.End.Z, -box.Position.Z)));
+        }
+        return new Vector3(most.X, most.Z, most.Y);
+    }
+
+    /// <summary>data/room_opening.json: how cold a room is white with frost, and how long its first lights show.</summary>
+    public OpeningRules? Rules;
+    readonly Dictionary<string, ulong> _litUp = new(StringComparer.Ordinal);   // rooms whose hatches have just opened, and when (ms)
+
+    /// <summary>This room has just opened: its windows show its lights for a while, by day too.</summary>
+    public void LightUp(string id) => _litUp[id] = Time.GetTicksMsec();
+
+    const int ColdSteps = 20;
+
+    /// <summary>What the shader has to know beside a room's lights: 0 nothing, up to ColdSteps how thick its frost is, above that how bright its first lights are.</summary>
+    int ColdOf(BuildingSnap b)
+    {
+        if (Rules is not { } rules) return 0;
+        if (_litUp.Count > 0 && _litUp.TryGetValue(b.Id, out ulong at))
+        {
+            float left = 1 - (Time.GetTicksMsec() - at) / 1000f / rules.WindowsS;
+            if (left > 0) return ColdSteps + Mathf.CeilToInt(Mathf.Min(1, left * 2) * ColdSteps);   // full for the first half, then down
+            _litUp.Remove(b.Id);
+        }
+        return Mathf.RoundToInt(rules.FrostOn(b) * ColdSteps);
     }
 
     /// <summary>Of the buildings asked for, those with a room or tube on a hatch, by snapshot index, and which sides: a straight passage's long sides
@@ -314,14 +352,17 @@ public sealed partial class BuildingLayer : Node3D
                     cut = Mathf.Round(cut * 20) / 20; // quantised, so small swings do not rewrite the buffers
                 }
                 bool powered = !stopped && b.PowerW > 1;
+                bool shutIn = b.Room is { Stage: RoomStage.Pumping or RoomStage.Closed or RoomStage.Opening } || b.Hole is HolePhase.Shut or HolePhase.Curing or HolePhase.Filling;   // nobody in there: it lights up when it opens
                 // its lights: none without power, a third while nobody is up inside, all of them with people about (the shader dims them by day)
-                float r = stopped ? 0f : !powered ? 0.12f : _awake.Contains(b.Id) ? 1f : GrowLight(b) is { } grow ? 0.12f + 0.88f * grow : !b.Indoor ? 1f : 0.32f;
+                float r = stopped || shutIn ? 0f : !powered ? 0.12f : _awake.Contains(b.Id) ? 1f : GrowLight(b) is { } grow ? 0.12f + 0.88f * grow : !b.Indoor ? 1f : 0.32f;
                 if (set.Docked.Length > 0) s_roomLight[b.Id] = 1 + Mathf.RoundToInt(r * 15);
                 int o = k * 4;
                 float rise = Rise(b);
+                int cold = set.Site ? 0 : ColdOf(b);
                 if (set.Site) Stands.Work(b.Id, rise);
-                if (set.State[o] != r || set.State[o + 1] != g || set.State[o + 2] != cut || set.State[o + 3] != rise)
+                if (set.State[o] != r || set.State[o + 1] != g || set.State[o + 2] != cut || set.State[o + 3] != rise || set.Cold[k] != cold)
                 {
+                    set.Cold[k] = cold;
                     set.State[o] = r; set.State[o + 1] = g; set.State[o + 2] = cut; set.State[o + 3] = rise;
                     set.Dirty = true;
                 }
@@ -462,7 +503,7 @@ public sealed partial class BuildingLayer : Node3D
                 var xf = world * part.At;
                 int o = k * 16;
                 PutAt(buf, o, xf);
-                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = part.Room is { } cutOpen && set.Site ? cutOpen.AlwaysOpen : set.Site ? rise : part.Room != null ? set.Docked[k] + Mathf.Min(0.99f, set.State[k * 4 + 2]) : set.State[k * 4 + 2]; buf[o + 15] = set.Ground[k];
+                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4] + 2 * set.Cold[k]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = part.Room is { } cutOpen && set.Site ? cutOpen.AlwaysOpen : set.Site ? rise : part.Room != null ? set.Docked[k] + Mathf.Min(0.99f, set.State[k * 4 + 2]) : set.State[k * 4 + 2]; buf[o + 15] = set.Ground[k];
             }
             mm.Changed();
         }
@@ -572,11 +613,11 @@ public sealed partial class BuildingLayer : Node3D
     }
 
     /// <param name="stateful">False for models drawn with no building state behind them (crates, ships, hanging suits).</param>
-    static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default, SiteOf? site = null)
+    static ShaderMaterial Material(ModelPart part, bool stateful = true, Vector4 stencil = default, SiteOf? site = null, Vector3 hull = default)
     {
         if (part.Room is { } room) return RoomMaterial(room);
         bool hot = part.Moves is { Hot: true }, rotor = part.Moves?.Name == "rotor";
-        var key = (part.Colour, part.Layer, part.Surface, part.Moves == null ? 0 : hot ? 2 : rotor ? 3 : 1, stateful, stencil, site, site == null ? default : part.At, part.Pad);
+        var key = (part.Colour, part.Layer, part.Surface, part.Moves == null ? 0 : hot ? 2 : rotor ? 3 : 1, stateful, stencil, site, site == null ? default : part.At, part.Pad, hull);
         if (Materials.TryGetValue(key, out var m)) return m;
         if (part.Pad == 1) return Materials[key] = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pad.gdshader"), RenderPriority = -2 };
         _shader ??= GD.Load<Shader>("res://art/shaders/parts.gdshader");
@@ -600,6 +641,7 @@ public sealed partial class BuildingLayer : Node3D
         m.SetShaderParameter("hot", hot ? 1f : 0f);
         m.SetShaderParameter("hoisted", rotor ? 1f : 0f);
         m.SetShaderParameter("stencil", stencil);
+        m.SetShaderParameter("hull", hull);
         Materials[key] = m;
         return m;
     }
