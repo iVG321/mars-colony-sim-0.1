@@ -29,7 +29,7 @@ ago and now it just sticks out". View and words only: no rule changed, the save 
   goes, so at 1280x720 with 150 % scale water and food do; at 1280x720 with 100 % everything now fits.
 - A flare lights the crew display, as before; the weather has its own colour and no alarm frame.
 
-## The page for many people: not built, waits for a pick
+## The page for many people: since built another way, see `ui-2b-crew-page.md`
 
 Three layouts were tried in the real game at 12, 200 and 1,000 people: a lamp board, the line, the open base. The code is in commit 430b43b
 (`CrewBoard.cs`, `--crew-layout A|B|C`, `--crew-mix N`) and was taken out after. **In those pictures what people do, where and how they feel is made
