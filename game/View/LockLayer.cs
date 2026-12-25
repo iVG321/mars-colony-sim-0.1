@@ -170,7 +170,7 @@ public sealed partial class LockLayer : Node3D
     const float PadTopM = 0.06f, PadLiftM = 0.3f;
 
     /// <summary>With the roofs off one sees the lids of the ports from inside.</summary>
-    public void SetCutaway(bool on) { _cut = on; foreach (var (_, node) in _lids.Values) node.Visible = on; }
+    public void SetCutaway(bool on) { if (_cut == on) return; _cut = on; foreach (var (_, node) in _lids.Values) node.Visible = on; }
 
     /// <summary>Where a walk outside begins and ends at each airlock: before its outer door (sim metres).</summary>
     public IEnumerable<(double X, double Y)> Doors() => _locks.Select(l => (l.Cx + l.OutX * (l.Reach + 1.2), l.Cy + l.OutY * (l.Reach + 1.2)));

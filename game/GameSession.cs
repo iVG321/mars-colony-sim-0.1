@@ -1067,7 +1067,8 @@ public partial class GameSession : Node3D
         FrameTimes.Mark("tracks and ground");
         // the roofs are on until the player takes them off (R), for this game only
         bool roofsOff = _roofsOff && _opening is not { RoofsOn: true };
-        if (roofsOff != _buildings.Cutaway) { _buildings.SetCutaway(roofsOff); _locks.SetCutaway(roofsOff); }
+        if (roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
+        _locks.SetCutaway(roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);

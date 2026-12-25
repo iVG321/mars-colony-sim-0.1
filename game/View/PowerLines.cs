@@ -54,7 +54,7 @@ public sealed partial class PowerLines : Node3D
                 int k = 0;
                 for (int i = 1; i < left.Count; i++) if (best[i].Gap < best[k].Gap) k = i;
                 var b = left[k];
-                var (x, y) = Lay(st, b, best[k].Room);
+                var (x, y) = Lay(st, b, best[k].Room, site);
                 if (best[k].Room is { Indoor: true } r) homes.Add(AtWall(r, x, y));
                 any = true;
                 left.RemoveAt(k); best.RemoveAt(k);
@@ -83,10 +83,27 @@ public sealed partial class PowerLines : Node3D
         return new Transform3D(new Basis(Vector3.Up, (float)Math.Atan2(nx, -ny)), new Vector3((float)x, OnLand.At(x, y), (float)-y));
     }
 
+    const double BoxRoomM = 0.5;
+
+    /// <summary>Where a cable from (ax, ay) ends on a room's wall: at (x, y), or if something is docked there on the nearest free piece of wall it reaches without crossing anything.</summary>
+    static (double X, double Y) FreeWall(BuildingSnap room, List<TurnedBox> others, double ax, double ay, double x, double y)
+    {
+        if (!others.Exists(o => o.Holds(x, y))) return (x, y);
+        var (best, at) = (double.MaxValue, (x, y));
+        var inner = room.Box.Grow(-0.1);
+        foreach (var (px, py, _, _) in Round(room.Box, 0.01, 0.7))
+        {
+            if (inner.Crosses(ax, ay, px, py) || others.Exists(o => o.Holds(px, py))) continue;
+            double far = Math.Sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay)) + (others.Exists(o => o.Crosses(ax, ay, px, py)) ? 100 : 0);
+            if (far < best) (best, at) = (far, (px, py));
+        }
+        return at;
+    }
+
     static double Gap(BuildingSnap a, BuildingSnap b) => a.Box.GapTo(b.Box).Gap;
 
     /// <summary>One cable between the walls that face each other, a little slack in it. Where it ends.</summary>
-    (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b)
+    (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b, IEnumerable<BuildingSnap> others)
     {
         // where the two overlap along an axis it runs straight across; else from the near corners
         static (double, double) Ends(double a, double ha, double b, double hb)
@@ -105,6 +122,7 @@ public sealed partial class PowerLines : Node3D
             double from = Math.Min(far / 2, a.Box.Wall(mx, my)), to = Math.Max(far / 2, far - b.Box.Wall(mx, my));
             (ax, ay, bx, by) = (a.X + mx * from, a.Y + my * from, a.X + mx * to, a.Y + my * to);
         }
+        if (b.Indoor) (bx, by) = FreeWall(b, others.Where(o => o != a && o != b).Select(o => o.Box.Grow(BoxRoomM)).ToList(), ax, ay, bx, by);
         double dx = bx - ax, dy = by - ay, len = Math.Sqrt(dx * dx + dy * dy);
         if (len < 0.1) return (bx, by);
         double nx = -dy / len, ny = dx / len, slack = Math.Min(1.2, len * 0.03);
