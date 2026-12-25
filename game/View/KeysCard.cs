@@ -12,10 +12,10 @@ public sealed partial class KeysCard : Control
     ];
     static readonly (string Head, (string Key, string Does)[] Rows)[] Right =
     [
-        ("BUILDINGS", [("Click", "Its card"), ("PgUp PgDn", "Priority up or down"), ("X", "Switch it off or on"), ("Del", "Dismantle it"), ("M", "Full details")]),
-        ("COLONISTS", [("Click", "Pick one; drag a box for more"), ("Right click", "Do this now: build, carry, work here, go there"), ("I", "Go inside and rest"), ("F", "Follow them"), ("X", "Stop the order")]),
+        ("BUILDINGS", [("Click", "Its card"), ("PgUp PgDn", "Priority up or down"), ("X", "Switch it off or on"), ("Del", "Take it down"), ("M", "Details")]),
+        ("COLONISTS", [("Click", "Pick one; drag a box for more"), ("Right click", "Do this now: build, carry, work here, go there"), ("I", "Go inside and rest"), ("F", "Follow them"), ("X", "Stop the order"), (",   .", "Comma: the one before. Dot: the next one")]),
         ("VEHICLES", [("Right click", "Drive there"), ("I", "Survey: round the nearest orbital hint"), ("T", "Draw a route; double click sends it"), ("Right click", "Drawing: take the last step back"), ("H", "Come home")]),
-        ("OPEN", [("B", "Build"), ("N", "HALE-9's list: all that needs you"), ("C  G", "Colony, Goals"), ("L  U", "Earth, Workers"), ("J  K", "Jobs, tech map"), ("Y  F2", "The log, the photo album"), ("P  O", "Power and air over the base")]),
+        ("OPEN", [("B  /", "Build, and search it"), ("N", "HALE-9's list: all that needs you"), ("C  G", "Colony, Goals"), ("L  K", "Earth, tech map"), ("U  J", "Crew: workplaces, job order"), ("Y  F2", "The log, the photo album"), ("P  O", "Power and air over the base")]),
     ];
     const float Row = 24, Head = 30, ColW = 430, DoesX = 108;
 

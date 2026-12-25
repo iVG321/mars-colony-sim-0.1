@@ -23,14 +23,21 @@ public sealed partial class SunkDisplay : Control
         QueueRedraw();
     }
 
+    /// <summary>The glass itself, for any display that draws its own words: sunk, so the metal's edge above throws its shadow on it and a little sky lies
+    /// on it below. An alarm tints the glass and lights a rim round it.</summary>
+    public static void Glass(CanvasItem ci, Rect2 r, Color? glass = null, Color? rim = null)
+    {
+        var (at, end) = (r.Position, r.End);
+        ci.DrawRect(r, glass ?? new Color(0.030f, 0.040f, 0.046f));
+        for (int i = 0; i < 5; i++) ci.DrawRect(new Rect2(at.X, at.Y + i, r.Size.X, 1), new Color(0, 0, 0, 0.62f - 0.12f * i));
+        for (int i = 0; i < 3; i++) ci.DrawRect(new Rect2(at.X + i, at.Y, 1, r.Size.Y), new Color(0, 0, 0, 0.45f - 0.14f * i));
+        ci.DrawRect(new Rect2(at.X, end.Y - 1, r.Size.X, 1), new Color(1, 1, 1, 0.07f));
+        if (rim is { } ink) ci.DrawRect(r.Grow(-0.5f), ink, false, 1f);
+    }
+
     public override void _Draw()
     {
-        var r = new Rect2(Vector2.Zero, Size);
-        DrawRect(r, new Color(0.030f, 0.040f, 0.046f));
-        // sunk: the metal's edge above throws its shadow on the glass, a little sky lies on it below
-        for (int i = 0; i < 5; i++) DrawRect(new Rect2(0, i, Size.X, 1), new Color(0, 0, 0, 0.62f - 0.12f * i));
-        for (int i = 0; i < 3; i++) DrawRect(new Rect2(i, 0, 1, Size.Y), new Color(0, 0, 0, 0.45f - 0.14f * i));
-        DrawRect(new Rect2(0, Size.Y - 1, Size.X, 1), new Color(1, 1, 1, 0.07f));
+        Glass(this, new Rect2(Vector2.Zero, Size));
         if (_text.Length == 0) return;
         float room = Size.X - 16;
         int px = FontPx;

@@ -45,7 +45,7 @@ public static partial class Deck
         return string.Join(", ", names);
     }
 
-    /// <summary>The forecast's floor hits within the next sol, for Needs you: "Battery at the homes floor 02:10: cuts Crew quarters, T1 base".
+    /// <summary>The forecast's floor hits within the next sol, for Needs you: "Battery at the homes floor 02:10: cuts Crew quarters, Main Hab".
     /// A hit that is already happening is left out (the cut rows say it). The row opens the first building it cuts: Band up / down is on its card.</summary>
     static IEnumerable<Need> FloorNeeds(ColonySnapshot s, ForecastSnapshot f)
     {
@@ -54,7 +54,7 @@ public static partial class Deck
             double h = HoursFromNow(s, f, hit.Sols);
             if (h <= 0.25 || h > 24 || hit.Cut.Count == 0) continue;
             yield return new Need($"Battery at the {Why.Band(hit.Band)} floor {ClockAt(s, f, hit.Sols)}",
-                $"cuts {Names(s, hit.Cut, 3)}; bump a building down on its card, or switch one off", BandTone(hit.Band), "battery", hit.Cut[0]) { Of = "power" };
+                $"cuts {Names(s, hit.Cut, 3)}; move a building down (PgDn) or switch one off (X)", BandTone(hit.Band), "battery", hit.Cut[0]) { Of = "power" };
         }
     }
 

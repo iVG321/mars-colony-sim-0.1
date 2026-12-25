@@ -18,9 +18,9 @@ public sealed record HaleTalk(string Id, string Note, string Title, string Text,
 }
 
 /// <summary>
-/// HALE-9's one card, top right under the strip: the only thing that floats over Mars, and the only place he speaks. One thing at a time (Deck.CardOf):
-/// what, its measure with a bar, why in a line or two, and the button that does it. Everything smaller is a count at its foot that opens the list
-/// (N). With nothing to say and nothing to press it folds to one line. Lessons come here too (HaleTalk). It places words, it decides nothing.
+/// HALE-9's corner of the console, top right, the strip runs into it: the only place he speaks. One thing at a time (Deck.CardOf): what, its measure with a
+/// bar, why in a line or two, and one lit key that does it. The small key beside it counts the rest and opens the whole list under the corner (N). A lesson
+/// or the evening report (HaleTalk) takes the same screen, and only those may make it taller. It places words, it decides nothing.
 /// </summary>
 public sealed partial class HaleCard : Control
 {
@@ -39,34 +39,35 @@ public sealed partial class HaleCard : Control
     public OneCard Card { get; private set; } = new(CardKind.Calm, Tone.Calm, "", "") { Folded = true };
     /// <summary>The lesson or the report that is on it now, or null (none, or real trouble has the card).</summary>
     public HaleTalk? Talk { get; private set; }
+    /// <summary>Where it ends on the screen, with its list if that is open: windows keep clear of it.</summary>
+    public Vector2 Reach { get; private set; }
 
-    const float Rim = 7, Pad = 12, Head = 32;
-    readonly Button _act = Key(), _show = Key(), _next = Key(), _skip = Key(), _foot = new() { Flat = true, FocusMode = FocusModeEnum.None };
+    const float RimL = 18, RimR = 8, RimT = 7, RimB = 16, Pad = 11, Gap = 6, Cut = 20;
+    readonly RubberKey _act = Key(), _show = Key(), _next = Key(), _skip = Key(), _more = Key();
     readonly Eye _eye = new();
-    readonly NeedsList _list = new() { OneColumn = true, Visible = false };
+    readonly ListPane _pane = new() { Visible = false };
+    readonly NeedsList _list = new() { OneColumn = true };
     IReadOnlyList<Need> _rest = Array.Empty<Need>();
     IReadOnlyDictionary<string, string> _words = new Dictionary<string, string>();
     string _was = "", _whoSeen = "", _showNext = "";
-    float _top, _bottom = 600;
+    float _bottom = 600;
     // the words where Lay put them
     readonly List<(Vector2 At, Font Font, int Size, string Text, Color Ink)> _runs = new();
     Rect2 _bar; float _barShare = -1; Color _tone = MetalPaint.Green;
-    bool _hoverTitle;
 
-    static Button Key() => new() { FocusMode = FocusModeEnum.None, Visible = false, ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand };
+    static RubberKey Key() => new() { Latches = false, Visible = false };
+
+    /// <summary>How wide the corner is in a window: the strip's displays end where it starts.</summary>
+    public static float WideFor(Vector2 view) => ConsoleLook.HaleWide(view);
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
         TextureRepeat = TextureRepeatEnum.Enabled;
-        foreach (var b in new[] { _act, _show, _next, _skip, _foot }) AddChild(b);
-        foreach (var st in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" }) _foot.AddThemeStyleboxOverride(st, new StyleBoxEmpty());
-        _foot.MouseDefaultCursorShape = CursorShape.PointingHand;
-        _foot.Draw += DrawFoot;
-        _foot.Pressed += () => KeyPressed?.Invoke("tab:needs");   // the same key as N
-        _act.AddThemeColorOverride("font_color", MetalPaint.Teal.Lightened(0.2f));
-        _act.AddThemeColorOverride("font_hover_color", MetalPaint.Teal.Lightened(0.45f));
-        _act.AddThemeFontOverride("font", MetalPaint.Bold);
+        AddChild(_pane);
+        foreach (var b in new[] { _act, _show, _next, _skip, _more }) AddChild(b);
+        _more.Pressed += () => KeyPressed?.Invoke("tab:needs");   // the same key as N
+        _more.Letter = "N";
         _act.Pressed += () =>
         {
             var told = Talk;
@@ -77,7 +78,7 @@ public sealed partial class HaleCard : Control
         _next.Pressed += () => KeyPressed?.Invoke("talk:next");
         _skip.Pressed += () => KeyPressed?.Invoke("talk:skip");
         AddChild(_eye);
-        AddChild(_list);
+        _pane.AddChild(_list);
         _list.NeedPressed += id => { if (id.StartsWith("press:", StringComparison.Ordinal)) KeyPressed?.Invoke(id[6..]); else Picked?.Invoke(id); };
         GetViewport().SizeChanged += () => { _was = ""; Lay(); };
     }
@@ -95,8 +96,8 @@ public sealed partial class HaleCard : Control
         Lay();
     }
 
-    /// <summary>A few times a second. top and bottom: the band between the strip and the console.</summary>
-    public void Show(OneCard card, IReadOnlyList<Need> needs, HaleTalk? talk, GameData data, float top, float bottom)
+    /// <summary>A few times a second. bottom: where the console starts.</summary>
+    public void Show(OneCard card, IReadOnlyList<Need> needs, HaleTalk? talk, GameData data, float bottom)
     {
         _words = data.Hale.Card; _showNext = data.Hale.People["show_next"];
         bool wasTalk = Talk != null;
@@ -105,13 +106,9 @@ public sealed partial class HaleCard : Control
         Card = card;
         // the row it speaks for is on the card already: the list goes on with what else to do about it and what follows from it, then the other rows
         _rest = needs.SelectMany(n => ReferenceEquals(n, card.From) && Talk == null ? n.Steps.Concat(n.Under) : new[] { n }).ToList();
-        (_top, _bottom) = (top, bottom);
+        _bottom = bottom;
         Lay();
-        if (turned && IsVisibleInTree())
-        {
-            Modulate = new Color(1, 1, 1, 0.35f);
-            CreateTween().TweenProperty(this, "modulate:a", 1f, 0.35f);
-        }
+        if (turned && IsVisibleInTree()) _eye.Blink();
     }
 
     string W(string key) => _words.GetValueOrDefault(key, "");
@@ -121,168 +118,178 @@ public sealed partial class HaleCard : Control
         if (!IsInsideTree() || _words.Count == 0) return;
         var view = GetViewportRect().Size;
         var c = Card; var t = Talk;
-        bool folded = c.Folded && t == null && !ListOpen;
-        float w = Mathf.Round(Mathf.Clamp(view.X * 0.2f, 300, 384)) + (ListOpen ? Mathf.Round(Mathf.Min(200, view.X * 0.11f)) : 0);
-        int fs = view.Y >= 1000 ? 15 : view.Y < 800 ? 13 : 14;
-        string key = $"{Deck.CardLine(c)}|{c.Bar:0.000}|{t}|{(t == null ? "" : string.Join("/", t.Lines))}|{ListOpen}|{w}|{fs}|{_top}|{_bottom}|{_whoSeen}|{c.BuildingId}" + (ListOpen ? "|" + string.Join("|", _rest.Select(n => n.Title + n.Detail + n.Press + n.Under.Count)) : "");
+        float w = WideFor(view), least = ConsoleLook.HaleHigh(view);
+        int fs = view.Y >= 1000 ? 15 : view.Y < 800 ? 12 : 13;
+        string key = $"{Deck.CardLine(c)}|{c.Bar:0.000}|{t}|{(t == null ? "" : string.Join("/", t.Lines))}|{ListOpen}|{w}|{least}|{fs}|{_bottom}|{_whoSeen}|{c.BuildingId}|{_rest.Count}" + (ListOpen ? "|" + string.Join("|", _rest.Select(n => n.Title + n.Detail + n.Press + n.Under.Count)) : "");
         if (key == _was) return;
         _was = key;
-        // the card says the first of it; the whole reason is in its hover
-        string whole = t == null && c.From?.Detail is { } d && d.Length > c.Why.Length ? d : "";
-        TooltipText = whole.Length > 0 ? string.Join("\n", MetalPaint.Wrap(MetalPaint.Face, whole, 14, 420, 12)) : "";
-        _tone = t != null ? MetalPaint.Teal : c.Tone >= Tone.Warning ? MetalPaint.ToneInk(c.Tone, MetalPaint.Green) : c.Kind is CardKind.Goal or CardKind.News ? MetalPaint.Teal : c.Kind == CardKind.Todo ? MetalPaint.ToneInk(Tone.Notice, MetalPaint.Teal) : MetalPaint.Green;
+        _tone = t != null ? MetalPaint.Teal : c.Tone >= Tone.Warning ? MetalPaint.ToneInk(c.Tone, MetalPaint.Green) : c.Kind is CardKind.Goal or CardKind.News ? MetalPaint.Teal : c.Kind == CardKind.Todo ? MetalPaint.ToneInk(Tone.Notice, MetalPaint.Teal) : MetalPaint.Teal;
         _runs.Clear(); _barShare = -1;
-        float x = Rim + Pad, room = w - 2 * x, line = fs + 4;
+        float x = RimL + Pad, room = w - x - RimR - Pad, line = fs + 3, keyH = Mathf.Round(fs * 2.3f), floor = least - RimB - Pad + 3;
 
-        // his name, what kind of thing it is, and folded his one calm line in between
-        float nameW = MetalPaint.Width(MetalPaint.Bold, "HALE-9", 15);
-        if (folded)   // one line, and the whole of it: his calm lines are longer than the card is wide on a small window
-            w = Mathf.Clamp(Mathf.Ceil(28 + nameW + 10 + MetalPaint.Width(MetalPaint.Face, c.Title, fs) + 14 + (c.More > 0 ? MetalPaint.Width(MetalPaint.Bold, $"+{c.More}", 13) + 8 : 0)), w, Mathf.Max(w, view.X * 0.4f));
-        _runs.Add((new Vector2(28, 21), MetalPaint.Bold, 15, "HALE-9", MetalPaint.Teal));
-        _eye.Position = new Vector2(8, 5); _eye.Size = new Vector2(20, 22);
+        // his name, and what kind of thing it is, over a thin line
+        float headY = RimT + fs + 6;
+        _eye.Position = new Vector2(x - 5, RimT + 3); _eye.Size = new Vector2(20, fs + 7);
         _eye.Look(_tone, c.Tone == Tone.Critical && t == null ? 0.55f : c.Tone == Tone.Warning && t == null ? 1.1f : 2.6f);
-        string state = (t != null ? t.Note : c.State).ToUpperInvariant();
-        float stateW = MetalPaint.Width(MetalPaint.Caps, state, 11);
-        if (!folded) _runs.Add((new Vector2(w - 14 - stateW, 20), MetalPaint.Caps, 11, state, _tone));
-        float y;
-        if (folded)
-        {
-            string more = c.More > 0 ? $"+{c.More}" : "";
-            float left = 28 + nameW + 10, right = w - 14 - (more.Length > 0 ? MetalPaint.Width(MetalPaint.Bold, more, 13) + 8 : 0);
-            _runs.Add((new Vector2(left, 21), MetalPaint.Face, MetalPaint.FitSize(MetalPaint.Face, c.Title, fs, 11, right - left), MetalPaint.Fit(MetalPaint.Face, c.Title, MetalPaint.FitSize(MetalPaint.Face, c.Title, fs, 11, right - left), right - left), MetalPaint.InkDim.Lightened(0.15f)));
-            if (more.Length > 0) _runs.Add((new Vector2(right + 8, 21), MetalPaint.Bold, 13, more, MetalPaint.InkDim));
-            foreach (var b in new[] { _act, _show, _next, _skip }) b.Visible = false;
-            _list.Visible = false;
-            _foot.Visible = true; _foot.Position = Vector2.Zero; _foot.Size = new Vector2(w, Head);
-            _foot.TooltipText = "Everything he has on his list (N)";
-            Set(view, w, Head);
-            return;
-        }
+        _runs.Add((new Vector2(x + 18, headY), MetalPaint.Bold, fs + 1, "HALE-9", MetalPaint.Teal));
+        string state = (t != null ? t.Note : c.State).ToUpperInvariant() + (t == null && _rest.Count > 0 && c.Kind != CardKind.Calm ? $"  1 of {_rest.Count + 1}" : "");
+        _runs.Add((new Vector2(x + room - MetalPaint.Width(MetalPaint.Face, state, fs - 1), headY), MetalPaint.Face, fs - 1, state, t == null && c.Tone >= Tone.Warning ? _tone : MetalPaint.InkDim));
+        float y = headY + 7;
+        _ruleY = y;
 
-        y = Head + 6;
         void Words(string text, Font font, int size, Color ink, int most, float gap)
         {
-            if (text.Length == 0) return;
-            foreach (var l in MetalPaint.Wrap(font, text, size, room, most)) { y += size + 4; _runs.Add((new Vector2(x, y), font, size, l, ink)); }
+            if (text.Length == 0 || most <= 0) return;
+            foreach (var l in MetalPaint.Wrap(font, text, size, room, most)) { y += size + 3; _runs.Add((new Vector2(x, y), font, size, l, ink)); }
             y += gap;
         }
-        Words(t?.Title ?? c.Title, MetalPaint.Bold, fs + 3, t != null ? MetalPaint.Amber : MetalPaint.Ink, 3, 6);
+        var dim = MetalPaint.InkDim.Lightened(0.12f);
+        y += 3;
+        bool keys2 = t is { Verb: not null };      // a talk with a button of its own: that one, and Next under it
+        float keysTop = floor - keyH - (keys2 ? keyH + Gap : 0);
+        // the lines that still fit over the keys; a talk takes what it needs and grows
+        int Left(float gap = 0) => Math.Max(0, (int)Mathf.Floor((keysTop - 4 - y - gap) / line));
+        Words(t?.Title ?? c.Title, MetalPaint.Bold, fs + 3, t != null ? MetalPaint.Amber : MetalPaint.Ink, 2, 1);
         if (t == null && (c.Left.Length > 0 || c.Right.Length > 0))
         {
-            y += fs + 3;
+            y += line;
             var ink = c.Tone >= Tone.Warning ? _tone.Lightened(0.2f) : MetalPaint.Ink;
-            _runs.Add((new Vector2(x, y), MetalPaint.Bold, fs, c.Left, ink));
-            _runs.Add((new Vector2(x + room - MetalPaint.Width(MetalPaint.Bold, c.Right, fs), y), MetalPaint.Bold, fs, c.Right, c.Kind is CardKind.Goal or CardKind.News ? MetalPaint.Amber : MetalPaint.InkDim.Lightened(0.15f)));
-            y += 6;
-            if (c.Bar is { } share) { _bar = new Rect2(x, y, room, 5); _barShare = (float)Math.Clamp(share, 0, 1); y += 5; }
-            y += 6;
+            float rightW = MetalPaint.Width(MetalPaint.Bold, c.Right, fs);
+            _runs.Add((new Vector2(x, y), MetalPaint.Bold, fs, MetalPaint.Fit(MetalPaint.Bold, c.Left, fs, room - rightW - 8), ink));
+            _runs.Add((new Vector2(x + room - rightW, y), MetalPaint.Bold, fs, c.Right, c.Kind is CardKind.Goal or CardKind.News ? MetalPaint.Amber : dim));
+            y += 4;
+            if (c.Bar is { } share) { _bar = new Rect2(x, y, room, 3); _barShare = (float)Math.Clamp(share, 0, 1); y += 4; }
         }
+        string tip = "";
         if (t is { Lines.Count: > 0 })
-            for (int i = 0; i < t.Lines.Count; i++)
-                Words(t.Lines[i], MetalPaint.Face, fs, i == t.Worry ? t.WorryInk.Lightened(0.35f) : MetalPaint.Ink.Darkened(0.08f), 5, i < t.Lines.Count - 1 ? 7 : 5);
-        else Words(t?.Text ?? c.Why, MetalPaint.Face, fs, MetalPaint.Ink.Darkened(0.08f), t != null ? 12 : 6, 7);
-        if (t == null) Words(c.Aside, MetalPaint.Face, fs, MetalPaint.InkDim, 4, 7);
-
-        y += 4;   // the words end at a baseline, the key starts at its rim
-        float keyH = fs + 15;
-        void Put(Button b, string? text, float bx, float bw, string tip = "")
+            for (int i = 0; i < t.Lines.Count; i++) Words(t.Lines[i], MetalPaint.Face, fs, i == t.Worry ? t.WorryInk.Lightened(0.35f) : dim, 5, i < t.Lines.Count - 1 ? 4 : 3);
+        else if (t != null) Words(t.Text, MetalPaint.Face, fs, dim, 12, 3);
+        else
         {
-            b.Visible = text != null;
-            if (text == null) return;
-            var font = b == _act ? MetalPaint.Bold : MetalPaint.Face;
-            b.AddThemeFontSizeOverride("font_size", MetalPaint.FitSize(font, text, fs, 11, bw - 14));
-            b.Text = text; b.TooltipText = tip;
-            b.Position = new Vector2(bx, y); b.Size = new Vector2(bw, keyH);
+            // a line or two, as many as stand over the key; the whole of it is in the hover
+            int why = Math.Clamp(Left(), 1, 2);
+            var fit = MetalPaint.Wrap(MetalPaint.Face, c.Why, fs, room, why);
+            Words(c.Why, MetalPaint.Face, fs, dim, why, 0);
+            bool aside = c.Aside.Length > 0 && MetalPaint.Wrap(MetalPaint.Face, c.Aside, fs, room, 9).Count <= Left();
+            if (aside) Words(c.Aside, MetalPaint.Face, fs, MetalPaint.InkFaint, Left(), 0);
+            string whole = c.From?.Detail is { } d && d.Length > c.Why.Length ? d : fit.Count > 0 && fit[^1].EndsWith('…') ? c.Why : "";
+            tip = string.Join("\n", new[] { whole, aside ? "" : c.Aside, c.After }.Where(p => p.Length > 0));
         }
+        TooltipText = tip.Length > 0 ? string.Join("\n", tip.Split('\n').SelectMany(p => MetalPaint.Wrap(MetalPaint.Face, p, 14, 420, 12))) : "";
+        y = Mathf.Max(keysTop, y + 6);
+
+        void Put(RubberKey k, string? text, float bx, float bw, bool lit, string say = "")
+        {
+            k.Visible = text != null;
+            if (text == null) return;
+            string word = text.ToUpperInvariant(); string? under = null;
+            k.FontPx = MetalPaint.FitSize(MetalPaint.Bold, word, lit ? fs + 1 : fs - 1, 11, bw - 16);
+            k.Even = true;
+            if (MetalPaint.Width(MetalPaint.Bold, word, k.FontPx) > bw - 16) { var two = MetalPaint.Wrap(MetalPaint.Bold, word, k.FontPx, bw - 12, 2); (word, under) = (two[0], two.Count > 1 ? two[1] : null); }
+            k.Show(word, null, null, MetalPaint.Amber, null, MetalPaint.Tip(say), under);
+            k.Lit = lit;
+            k.Position = new Vector2(bx, y); k.Size = new Vector2(bw, keyH);
+            k.QueueRedraw();
+        }
+        // the rest of what he has: a small key at the right end of the last row
+        bool more = _rest.Count > 0 || ListOpen;
+        float moreW = more ? Mathf.Round(fs * 3.6f) : 0, rowW = room - (more ? moreW + Gap : 0);
         if (t != null)
         {
             _show.Visible = false;
-            float half = t.Verb != null ? room : 0;
-            Put(_act, t.Verb != null ? "▸ " + t.Verb : null, x, half);
-            if (t.Verb != null) y += keyH + 6;
-            float skipW = t.Skip != null ? Mathf.Floor((room - 6) / 2) : 0;
-            Put(_skip, t.Skip, x, skipW, "No more lessons. The menu's settings bring them back");
-            Put(_next, t.Next, x + (skipW > 0 ? skipW + 6 : 0), room - (skipW > 0 ? skipW + 6 : 0));
-            y += keyH + 8;
+            Put(_act, t.Verb, x, room, true, t.Verb ?? "");
+            if (keys2) y += keyH + Gap;
+            float skipW = t.Skip != null ? Mathf.Floor((rowW - Gap) * 0.45f) : 0;
+            Put(_skip, t.Skip, x, skipW, false, "No more lessons. The menu's settings bring them back");
+            Put(_next, t.Next, x + (skipW > 0 ? skipW + Gap : 0), rowW - (skipW > 0 ? skipW + Gap : 0), t.Verb == null);
         }
         else
         {
             _next.Visible = _skip.Visible = false;
-            // the one button; to go and look is the button when there is nothing to press, and a smaller one under it when it is about people
+            // the one lit key; to go and look is that key when there is nothing to press, and a smaller one beside it when it is about people
             string? look = c.Who.Count > 0 ? (c.Who.Count > 1 && _whoSeen.Length > 0 ? _showNext : c.ShowVerb) : c.Press == null && c.BuildingId != null ? W("go") : null;
-            Put(_act, c.Press != null && c.Verb != null ? "▸ " + c.Verb : null, x, room, c.Verb ?? "");
-            if (_act.Visible) y += keyH + 6;
-            Put(_show, look, x, room);
-            if (look != null) y += keyH + 6;
-            Words(c.After, MetalPaint.Face, fs - 1, MetalPaint.InkFaint, 2, 6);
-            y += 3;
+            bool act = c.Press != null && c.Verb != null;
+            float lookW = look == null ? 0 : act ? Mathf.Floor(rowW * 0.34f) : rowW;
+            Put(_act, act ? c.Verb : null, x, rowW - (look != null ? lookW + Gap : 0), true, act && c.After.Length > 0 ? c.Verb + "\n" + c.After : c.Verb ?? "");
+            Put(_show, look, x + rowW - lookW, lookW, !act);
         }
-
-        // the foot: how much else there is, and the list
-        bool foot = _rest.Count > 0 || ListOpen;
-        _foot.Visible = foot;
-        if (foot)
+        _more.Lit = ListOpen;
+        _more.Visible = more;
+        if (more)
         {
-            _footText = ListOpen ? W("close") : t != null ? _rest.Count == 1 ? W("more_one") : W("more_many").Replace("{n}", _rest.Count.ToString()) : c.MoreWords.Length > 0 ? c.MoreWords : W("whole");
-            _foot.Position = new Vector2(Rim, y); _foot.Size = new Vector2(w - 2 * Rim, fs + 14); _foot.TooltipText = "";
-            _footSize = fs - 1;
-            _foot.QueueRedraw();
-            y += fs + 14;
+            _more.FontPx = fs - 1;
+            _more.Show(ListOpen ? "▴" : "+" + _rest.Count, null, null, MetalPaint.Amber, null, ListOpen ? W("close") : (c.MoreWords.Length > 0 && t == null ? c.MoreWords : W("whole")) + " (N)");
+            _more.Position = new Vector2(x + room - moreW, y); _more.Size = new Vector2(moreW, keyH);
+            _more.QueueRedraw();
         }
-        _list.Visible = ListOpen;
-        if (ListOpen)
-        {
-            y += 4;
-            _list.Small = view.Y < 1000;
-            float most = Mathf.Max(60, _bottom - _top - y - Rim - 8), lw = w - 2 * Rim - 12;
-            float want = _rest.Count == 0 ? 24 : _list.WantFor(_rest, lw, most);
-            _list.Position = new Vector2(Rim + 6, y); _list.Size = new Vector2(lw, want);
-            _list.Show(_rest);
-            y += want + 6;
-        }
-        Set(view, w, y + Rim);
+        y += keyH;
+        Set(view, w, Mathf.Max(least, y + Pad - 3 + RimB), fs);
     }
 
-    string _footText = ""; int _footSize = 13;
+    float _ruleY;
 
-    void Set(Vector2 view, float w, float h)
+    void Set(Vector2 view, float w, float h, int fs)
     {
         var size = new Vector2(w, Mathf.Ceil(h));
-        var at = new Vector2(view.X - w - 12, _top + 10);
-        bool moved = size != Size || at != Position;
-        Size = size; Position = at;
+        Position = new Vector2(view.X - w, 0);
+        Size = size;
+        _pane.Visible = ListOpen;
+        float listW = 0, listH = 0;
+        if (ListOpen)
+        {
+            // the list hangs under the corner, wider than it
+            _list.Small = view.Y < 1000;
+            listW = Mathf.Min(view.X - 24, w + Mathf.Round(Mathf.Min(200, view.X * 0.11f)));
+            float inner = listW - 2 * ListPane.Rim - 12, most = Mathf.Max(60, _bottom - size.Y - 2 * ListPane.Rim - 22);
+            float want = _rest.Count == 0 ? 24 : _list.WantFor(_rest, inner, most);
+            listH = want + 2 * ListPane.Rim + 10;
+            _pane.Position = new Vector2(w - listW - 8, size.Y + 4);
+            _pane.Size = new Vector2(listW, listH);
+            _list.Position = new Vector2(ListPane.Rim + 6, ListPane.Rim + 5); _list.Size = new Vector2(inner, want);
+            _list.Show(_rest);
+        }
         QueueRedraw();
-        if (moved) Moved?.Invoke();
-    }
-
-    void DrawFoot()
-    {
-        if (Card.Folded && Talk == null && !ListOpen) return;
-        bool hover = _foot.IsHovered();
-        _foot.DrawLine(new Vector2(4, 0.5f), new Vector2(_foot.Size.X - 4, 0.5f), new Color(1, 1, 1, 0.10f));
-        if (hover) _foot.DrawRect(new Rect2(0, 1, _foot.Size.X, _foot.Size.Y - 1), new Color(1, 1, 1, 0.06f));
-        float y = _foot.Size.Y / 2 + _footSize * 0.36f + 1;
-        MetalPaint.Text(_foot, MetalPaint.Face, new Vector2(Pad, y), (ListOpen ? "▴ " : "▾ ") + _footText, _footSize, hover ? MetalPaint.Ink : MetalPaint.InkDim.Lightened(0.1f));
-        MetalPaint.Text(_foot, MetalPaint.Bold, new Vector2(_foot.Size.X - Pad - MetalPaint.Width(MetalPaint.Bold, "N", 12), y), "N", 12, MetalPaint.Amber with { A = 0.85f });
+        var reach = new Vector2(Mathf.Max(w, listW + 8), size.Y + (ListOpen ? listH + 4 : 0));
+        if (reach == Reach) return;
+        Reach = reach;
+        Moved?.Invoke();
     }
 
     public override void _Draw()
     {
-        if (Size.X < 24 || Size.Y < 24) return;   // not laid out yet: a plate this small has no shape
+        if (Size.X < 60 || Size.Y < 60) return;   // not laid out yet: a plate this small has no shape
         var all = new Rect2(Vector2.Zero, Size);
-        for (int i = 1; i <= 3; i++) DrawRect(all.Grow(i * 3), new Color(0, 0, 0, 0.10f));
-        MetalPaint.Plate(this, MetalPaint.Chamfer(all, 8), MetalPaint.SteelDark.Lightened(0.06f));
-        bool folded = Size.Y <= Head + 1;
-        if (!folded)
-        {
-            MetalPaint.Inset(this, new Rect2(Rim, Head, Size.X - 2 * Rim, Size.Y - Head - Rim));
-            DrawRect(new Rect2(Rim, Head, 3, Size.Y - Head - Rim), _tone with { A = Talk == null && Card.Tone >= Tone.Warning ? 0.95f : 0.45f });   // how serious, down its side
-        }
+        var plate = MetalPaint.Chamfer(all, Cut, tl: false, tr: false, br: false, bl: true);
+        for (int i = 1; i <= 3; i++) DrawColoredPolygon(MetalPaint.Chamfer(all.Grow(i * 2), Cut, tl: false, tr: false, br: false, bl: true), new Color(0, 0, 0, 0.12f));
+        MetalPaint.Plate(this, plate, MetalPaint.Steel, 2f);
+        MetalPaint.Hazard(this, new Rect2(Cut + 4, Size.Y - 11, Size.X - Cut - 8, 6), 8f, 0.8f);
+        MetalPaint.Grill(this, new Rect2(6, Size.Y * 0.32f, 6, Size.Y * 0.42f), false, 2f, 4f);
+        // the screen in its worn frame
+        var screen = new Rect2(RimL, RimT, Size.X - RimL - RimR, Size.Y - RimT - RimB);
+        DrawRect(screen.Grow(1), new Color(0.02f, 0.02f, 0.02f, 0.9f));
+        WornMetal.Plate(this, MetalPaint.Chamfer(screen, 2), new Color(0.62f, 0.605f, 0.585f), new Vector2(900, 20), 0.8f);
+        var glass = screen.Grow(-3);
+        SunkDisplay.Glass(this, glass, null, Talk == null && Card.Tone >= Tone.Warning ? _tone with { A = 0.7f } : null);
+        DrawLine(new Vector2(glass.Position.X + 6, _ruleY + 0.5f), new Vector2(glass.End.X - 6, _ruleY + 0.5f), new Color(1, 1, 1, 0.14f), 1f);
         foreach (var (at, font, size, text, ink) in _runs) MetalPaint.Text(this, font, at, text, size, ink);
-        if (_barShare >= 0)
+        if (_barShare < 0) return;
+        DrawRect(_bar, new Color(1, 1, 1, 0.12f));
+        DrawRect(new Rect2(_bar.Position, new Vector2(_bar.Size.X * _barShare, _bar.Size.Y)), _tone);
+    }
+
+    /// <summary>The plate the list hangs on, under the corner.</summary>
+    sealed partial class ListPane : Control
+    {
+        public const float Rim = 7;
+        public ListPane() { MouseFilter = MouseFilterEnum.Stop; TextureRepeat = TextureRepeatEnum.Enabled; }
+
+        public override void _Draw()
         {
-            DrawRect(_bar, new Color(1, 1, 1, 0.12f));
-            DrawRect(new Rect2(_bar.Position, new Vector2(_bar.Size.X * _barShare, _bar.Size.Y)), _tone);
+            if (Size.X < 30 || Size.Y < 30) return;
+            var all = new Rect2(Vector2.Zero, Size);
+            for (int i = 1; i <= 3; i++) DrawRect(all.Grow(i * 3), new Color(0, 0, 0, 0.10f));
+            MetalPaint.Plate(this, MetalPaint.Chamfer(all, 8), MetalPaint.SteelDark.Lightened(0.06f));
+            SunkDisplay.Glass(this, all.Grow(-Rim));
         }
     }
 
@@ -303,6 +310,9 @@ public sealed partial class HaleCard : Control
             _breath.TweenProperty(this, "modulate:a", 0.45f, beatS / 2);
             _breath.TweenProperty(this, "modulate:a", 1f, beatS / 2);
         }
+
+        /// <summary>Something new is on the screen.</summary>
+        public void Blink() { Scale = Vector2.One; PivotOffset = Size / 2; var t = CreateTween(); t.TweenProperty(this, "scale", Vector2.One * 1.7f, 0.12f); t.TweenProperty(this, "scale", Vector2.One, 0.25f); }
 
         public override void _Draw()
         {

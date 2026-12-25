@@ -34,7 +34,7 @@ public static partial class Deck
         {
             DismantleWhy.NotBuilt => "It came down with the first ship and stays where it is",
             DismantleWhy.Airlock => "An airlock stays: it is somebody's way back in",
-            DismantleWhy.LastRoom => "The base module stays: it is the last safe room, whatever else happens",
+            DismantleWhy.LastRoom => "The Main Hab stays: it is the last safe room, whatever else happens",
             DismantleWhy.WayThrough => "It is the only way to another room. Take that one apart first, or join it up some other way",
             _ => b.Hole != null ? "There is a hole in it: mend it first"
                 : b.HomeBunksLacking > 0 ? $"{Plural(b.HomeBunksLacking, "colonist")} who sleep{(b.HomeBunksLacking == 1 ? "s" : "")} here would find no free bunk elsewhere"

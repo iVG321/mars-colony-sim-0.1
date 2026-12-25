@@ -642,7 +642,7 @@ public static partial class Loader
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
             GlacierWaterFrac = Val("glacier_water_frac").GetDouble(), GlacierMinCrew = Val("glacier_min_crew").GetDouble(),
-            LinkKinds = List("link_kinds"), LinkWaitSols = Val("link_wait_sols").GetDouble(), LinkCallsShare = Val("link_calls_share").GetDouble(),
+            LinkKinds = List("link_kinds"), LinkWaitSols = Val("link_wait_sols").GetDouble(), LinkCallsShare = Val("link_calls_share").GetDouble(), QuietLowSols = Val("quiet_low_sols").GetDouble(),
             SiteFromSol = Val("site_from_sol").GetDouble(), SiteMinWorkH = Val("site_min_work_h").GetDouble(),
         };
         if (h.AlarmCriticalWithinSols > h.AlarmWarningWithinSols) throw new DataException("hints.json: alarm_critical_within_sols must not exceed alarm_warning_within_sols");

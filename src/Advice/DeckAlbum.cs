@@ -21,15 +21,12 @@ public static partial class Deck
         string Fill(string t) => t.Replace("{Count}", f.Count >= 0 && f.Count < CountWords.Length ? CountWords[f.Count] : f.Count.ToString(EndInv), StringComparison.Ordinal)
             .Replace("{Who}", f.People.Count > 0 ? f.People[0] : "Somebody", StringComparison.Ordinal)
             .Replace("{Building}", f.Building, StringComparison.Ordinal)
-            .Replace("{building}", f.Building.Length > 0 ? "the " + LowerFirst(f.Building) : "the wall", StringComparison.Ordinal)
+            .Replace("{building}", f.Building.Length > 0 ? "the " + Low(f.Building) : "the wall", StringComparison.Ordinal)
             .Replace("{Child}", f.Child, StringComparison.Ordinal)
             .Replace("{gone}", f.Gone, StringComparison.Ordinal)
             .Replace("{km}", f.Km.ToString("0.#", EndInv), StringComparison.Ordinal)
             .Replace("{sol}", SolDay(s, s.Sol).ToString(EndInv), StringComparison.Ordinal);
     }
-
-    /// <summary>"Crew quarters 2" in the middle of a sentence; "T1 base" stays as it is.</summary>
-    static string LowerFirst(string name) => name.Length > 1 && char.IsLower(name[1]) ? char.ToLowerInvariant(name[0]) + name[1..] : name;
 
     /// <summary>"sol 12 · 17:40", for a print taken now.</summary>
     public static string PhotoWhen(ColonySnapshot s) => When(s, s.Sol);

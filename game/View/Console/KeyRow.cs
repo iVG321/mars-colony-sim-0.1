@@ -40,9 +40,13 @@ public partial class MetalStrip : Control
         QueueRedraw(); _light.QueueRedraw();
     }
 
+    /// <summary>Places that hold nothing: each a blank plate with its screws in. With any of them given, only these are blank.</summary>
+    public IReadOnlyList<Rect2> Blanks { get => _blanks; set { if (!_blanks.SequenceEqual(value)) { _blanks = value; QueueRedraw(); } } }
+    IReadOnlyList<Rect2> _blanks = Array.Empty<Rect2>();
+
     public override void _Draw()
     {
-        if (Size.X < 4 || _wells.Count == 0) return;
+        if (Size.X < 4 || _wells.Count == 0 && _blanks.Count == 0) return;
         var all = new Rect2(Vector2.Zero, Size);
         var cutAt = Heavy ? new Vector2(0, 0) : new Vector2(1700, 44);
         float cut = Heavy ? 6 : 5;
@@ -50,14 +54,16 @@ public partial class MetalStrip : Control
         if (Heavy) Rails(cutAt);
         // a plate round every well; the metal between two that stand apart is a plate of its own
         float at = Cap, top = Rail, high = Size.Y - 2 * Rail;
+        foreach (var b in _blanks) Blank(b, cutAt);
+        bool gaps = _blanks.Count == 0;
         foreach (var w in _wells)
         {
             var cell = new Rect2(w.Position.X - Frame, top, w.Size.X + 2 * Frame, high);
-            if (cell.Position.X - at > 6) Blank(new Rect2(at, top, cell.Position.X - at - 1, high), cutAt);
+            if (gaps && cell.Position.X - at > 6) Blank(new Rect2(at, top, cell.Position.X - at - 1, high), cutAt);
             Cell(cell, w, cutAt);
             at = cell.End.X + 1;
         }
-        if (Size.X - Cap - at > 6) Blank(new Rect2(at, top, Size.X - Cap - at, high), cutAt);
+        if (gaps && Size.X - Cap - at > 6) Blank(new Rect2(at, top, Size.X - Cap - at, high), cutAt);
         if (!Heavy) return;
         foreach (float x in new[] { 1, Size.X - Cap })
         {
@@ -187,7 +193,7 @@ public sealed partial class KeyRow : MetalStrip
         bool tight = shrink && Over(5);
         if (tight) inner = Fit(look.Font, 0);
         for (int font = look.Font - 1; tight && font >= 9 && Over(3); font--) inner = Fit(font, 0);
-        float pad = Mathf.Clamp(Mathf.Floor((most - metal - inner) / (2 * Math.Max(1, _faces.Count))), tight ? 3 : 5, look.Pad), x = Cap;
+        float pad = Mathf.Clamp(Mathf.Floor((most - metal - inner) / (2 * Math.Max(1, _faces.Count))), Mathf.Min(tight ? 3 : 5, look.Pad), look.Pad), x = Cap;
         float Fit(int font, float sign)
         {
             float sum = 0;

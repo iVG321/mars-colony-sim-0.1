@@ -6,7 +6,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The screen: the mission control console carried over from the old game. Top: the strip of real amounts and forecast clocks with the speed
-/// keycaps. Bottom: the console (minimap, the selection card or the tabs, the hotkey grid). Top right: HALE-9's one card. Every word
+/// keys. Bottom: the console (map, the tabs or the card of what is picked, the pad of what can be done with it). Top right: HALE-9's corner. Every word
 /// comes from Advice, every number from a snapshot; this class only places them. It refreshes a few times a second, not per tick.
 /// </summary>
 public sealed partial class Hud : CanvasLayer
@@ -22,6 +22,7 @@ public sealed partial class Hud : CanvasLayer
     ConsoleWindow _more = null!;
     Label _moreWhy = null!;
     VBoxContainer _moreLines = null!;
+    readonly ScrollContainer _moreScroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     readonly ConsoleWindow _keysHelp = new("KEYS AND MOUSE", closes: true) { Visible = false };
     readonly FrameLine _perf = new();
     GameData _data = null!;
@@ -73,6 +74,7 @@ public sealed partial class Hud : CanvasLayer
         AddChild(_faces);
 
         _strip = new TopStrip();
+        _strip.RightTaken = HaleCard.WideFor(GetViewport().GetVisibleRect().Size);
         root.AddChild(_strip);
         root.AddChild(_perf);
         _perf.Position = new Vector2(12, StripBottomY + 8);
@@ -98,13 +100,15 @@ public sealed partial class Hud : CanvasLayer
         var mv = new VBoxContainer { CustomMinimumSize = new Vector2(430, 0) };
         mv.AddThemeConstantOverride("separation", 4);
         _more.Put(mv);
-        _moreWhy = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(430, 0) };
+        _moreWhy = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(444, 0) };
         _moreWhy.AddThemeColorOverride("font_color", MetalPaint.Amber);
         mv.AddChild(_moreWhy);
         mv.AddChild(new HSeparator());
         _moreLines = new VBoxContainer();
         _moreLines.AddThemeConstantOverride("separation", 0);
-        mv.AddChild(_moreLines);
+        _moreLines.MinimumSizeChanged += () => Callable.From(FitMore).CallDeferred();
+        _moreScroll.AddChild(_moreLines);
+        mv.AddChild(_moreScroll);
 
         _keysHelp.Put(new KeysCard());
         _keysHelp.CloseTip = "Close (F1)";
@@ -120,7 +124,8 @@ public sealed partial class Hud : CanvasLayer
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
         Tech.Pressed += id => { KeyPressed?.Invoke("tech"); KeyPressed?.Invoke(id); };   // the map makes room: the kit is in the hand, or the route tool is up
         root.AddChild(Dismantle);
-        root.AddChild(Confirm);   // last: over everything
+        root.AddChild(Confirm);
+        root.AddChild(_strip.Tip);   // last: a hover card is over everything (Ivo, 25 Dec)
         GetViewport().SizeChanged += PlaceMore;
     }
 
@@ -128,9 +133,10 @@ public sealed partial class Hud : CanvasLayer
     {
         var view = GetViewport().GetVisibleRect().Size;
         _perf.Position = new Vector2(12, StripBottomY + 8);
-        // a tall window over the console's right end stands beside HALE-9's card, not on it
-        float free = view.Y - _deck.TotalH - 20 - (Hale.Position.Y + Hale.Size.Y);
-        float Right(Control w) => w.GetCombinedMinimumSize().Y > free ? -(Hale.Size.X + 24) : -14;
+        _strip.RightTaken = HaleCard.WideFor(view);
+        // a tall window over the console's right end stands beside HALE-9's corner, not on it
+        float free = view.Y - _deck.TotalH - 20 - Hale.Reach.Y;
+        float Right(Control w) => w.GetCombinedMinimumSize().Y > free ? -(Hale.Reach.X + 14) : -14;
         _more.OffsetRight = Right(_more);
         _more.OffsetBottom = -(_deck.TotalH + 10);
         _upgrades.OffsetRight = Right(_upgrades); _upgrades.OffsetBottom = -(_deck.TotalH + 10);
@@ -154,10 +160,12 @@ public sealed partial class Hud : CanvasLayer
     public void Clock(ColonySnapshot s) => _strip.ShowClock(s.Sol, s.LocalHour);
 
     public void SetTab(string tab) => _deck.Body.SetTab(tab);
+    /// <summary>The Build tab's search field opens.</summary>
+    public void Search() => _deck.Body.Search();
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
-        string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false)
+        string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false, bool iceView = false)
     {
         var voice = Deck.Speak(s, f, _data, Tab == "goals");
         var needs = Needs = voice.Needs;
@@ -169,86 +177,32 @@ public sealed partial class Hud : CanvasLayer
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible, f != null);
-        Hale.Show(voice.Card, needs, Evening.Now ?? Lesson.Now, _data, StripBottomY, DeckTopY);
+        Hale.Show(voice.Card, needs, Evening.Now ?? Lesson.Now, _data, DeckTopY);
         Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk);
         _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
 
         if (_faces.Empty && s.Colonists.Count > 0) _faces.Of(s.Colonists[0]);   // the first picture sets up the room and its shaders: not at the first click
 
-        // the selection, its levers, and the key grid's first row
-        var levers = new List<DeckKey?>();
-        const string caption = "F1  ALL KEYS";
-        if (sel.Building is { } b)
+        // the card of what is picked, with its two keys, and the pad of what can be done with it (Hud.Pad.cs)
+        var (cardKeys, padKeys) = KeysOf(s, sel);
+        if (!tabOver)
         {
-            levers.Add(new DeckKey("up", "Priority up", "PgUp", sel.CanUp ? "Power and materials go to it before others of its kind" : Deck.NoBandUp(b), sel.CanUp));
-            levers.Add(new DeckKey("down", "Priority down", "PgDn", "Power and materials go to it after others of its kind", sel.CanDown));
-            if (b.Work is { Down: false })
-                levers.Add(new DeckKey("remove", "Cancel site", "Del", "Take the site away: its kit, delivered or in the crew's hands, goes back to the cargo pad"));
-            else if (b.Work == null)
+            var body = _deck.Body;
+            if (sel.Building is { } b)
             {
-                levers.Add(Deck.RoomLever(b) is { } rl ? new DeckKey("switch", rl.Label, "X", rl.Tip, rl.Can) : sel.SwitchedOn is { } on ? new DeckKey("switch", on ? "Switch off" : "Switch on", "X", on ? "Switch it off: its parts stop asking" : "Switch it back on") : null);
-                var (tip, can) = Deck.DismantleLever(s, b, _data);
-                levers.Add(new DeckKey("remove", "Dismantle", "Del", tip, can));
+                var card = Deck.Building(s, b, _data);
+                if (sel.Alike > 1) card = card with { Title = $"{sel.Alike} × {b.Name}", Why = $"The numbers are the first one's. {card.Why}" };
+                body.ShowSelection(card, _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null, cardKeys, sel.Alike > 1 ? "Switch off and priority go to all of them." : "");
             }
-            else levers.Add(null);
-            levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Every part, flow and store, with the numbers", true, sel.MoreOpen));
-            if (Deck.Upgrade(s, _data, b) is { } up)
-                levers.Add(new DeckKey("upgrade:" + b.Id, "Next tier", "", up.No != null ? $"To {up.To.Name}: {up.Cost}. {up.No}" : $"{up.To.Name}: {up.To.Blurb} Takes {up.Cost}. It runs on while they build", up.No == null));
-            if (b.Work == null && _data.Upgrades.Values.Any(u => u.Fits.Contains(b.Kind)))
-                levers.Add(new DeckKey("upgrades", "Upgrades", "", Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"Mars-made parts for this building: slots {sw}" : "Mars-made parts for every building of its kind", true, UpgradesOpen));
-            string? thumb = _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null;
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Building(s, b, _data), thumb, levers, "");
-        }
-        else if (sel.Colonist is { } c)
-        {
-            if (Deck.VehicleOf(s, c) is { } ride) levers.Add(new DeckKey("veh:" + ride.Id, ride.Name, "", $"They are aboard the {ride.Name}: pick the vehicle, to drive it or send it on a route"));
-            levers.Add(new DeckKey("rest", "Go inside", "I", "Go inside and rest: they put down their job and rest at home for a while, then back to their day", c.Alive));
-            levers.Add(new DeckKey("stop", "Stop order", "X", "Stop the order they are on: they put it down and go back to their own day", c.Alive && c.HasOrder));
-            levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)"));
-            levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities: build, haul, operate, repair, dig"));
-            levers.Add(new DeckKey("more", sel.MoreOpen ? "Close details" : "Full details", "M", "Everything about them, with the numbers", true, sel.MoreOpen));
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Colonist(s, c), null, levers, "Right click a building, a site or the pad: they do that now.", _faces.Of(c));
-        }
-        else if (sel.Group is { Count: > 0 } g)
-        {
-            levers.Add(new DeckKey("rest", "Go inside", "I", "All of them: go inside and rest a while"));
-            levers.Add(new DeckKey("stop", "Stop orders", "X", "Stop the orders they are on: back to their own day", g.Any(c => c.Alive && c.HasOrder)));
-            levers.Add(new DeckKey("tab:jobs", "Jobs", "J", "Their work priorities"));
-            levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Group(s, g), null, levers, "Right click a building, a site or the pad: they all go.");
-        }
-        else if (sel.Vehicle is { } veh)
-        {
-            bool surveys = veh.Radar > 0 && !veh.KeepsToTracks && !sel.Drawing;
-            if (surveys)
-                levers.Add(new DeckKey("survey", "Survey", "I", veh.Trip == VehicleTrip.Survey ? "It is out on a survey already"
-                    : "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat", veh.Trip != VehicleTrip.Survey));
-            levers.Add(new DeckKey("route", sel.Drawing ? (sel.RoutePoints > 0 ? "Send route" : "Drawing…") : "Draw route", sel.Drawing ? "Enter" : "T",
-                sel.Drawing ? "Send the route you drew: a crew member who does drive work takes the seat and drives it, then home to a pad" : (veh.Radar > 0 ? "Draw a survey route out from the base: its radar maps ice along the way." : "Draw a route for it to drive (no radar: it maps nothing).") + " Click or drag; a right click takes the last step back; a double click, or a click on the base, sends it", !sel.Drawing || sel.RoutePoints > 0));
-            levers.Add(sel.Drawing ? new DeckKey("routecancel", "Cancel", "Esc", "Stop drawing; nothing is sent") : new DeckKey("home", "Come home", "H", "Drive home now (its own pad, else a free one)", !veh.Docked));
-            levers.Add(new DeckKey("follow", "Follow", "F", "The camera follows it until you pan"));
-            levers.Add(sel.Drawing ? new DeckKey("routeundo", "Undo", "⌫", "Take the last step back (a right click does it too)", sel.RoutePoints > 0) : null);
-            if (surveys) levers.Add(new DeckKey("keepsurvey", "Keep surveying", "", veh.KeepSurvey ? "On: by day it goes round the orbital hints one after the other. Press to stop that"
-                : "Let it go round the orbital hints by itself, one after the other, by day, home between them", true, veh.KeepSurvey));
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), levers,
-                sel.Drawing ? "Right click: one step back. Double click or the base: send it." : "Right click the ground: it drives there.");
-        }
-        else if (sel.Ship is { } ship)
-        {
-            levers.Add(null); levers.Add(null); levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), levers, "");
-        }
-        else if (sel.Site is { } site)
-        {
-            string? no = Deck.SiteRefusal(s, _data, site);
-            levers.Add(new DeckKey("site:" + site.Id, "Send a rover", "", no ?? "A crew member drives there, works the site on foot and brings home what it holds", no == null));
-            levers.Add(site.VehicleId is { } sv ? new DeckKey("veh:" + sv, "The rover", "", "Pick the rover that is on this trip") : null);
-            levers.Add(null);
-            if (!tabOver) _deck.Body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), levers, no != null && site.State == SiteState.Open ? no : "");
+            else if (sel.Colonist is { } c) body.ShowSelection(Deck.Colonist(s, c), null, cardKeys, "Right click a building, a site or the pad: they do that now.", _faces.Of(c));
+            else if (sel.Group is { Count: > 0 } g) body.ShowSelection(Deck.Group(s, g), null, cardKeys, "Right click a building, a site or the pad: they all go.");
+            else if (sel.Vehicle is { } veh) body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), cardKeys, sel.Drawing ? "Right click: one step back. Double click or the base: send it." : "Right click the ground: it drives there.");
+            else if (sel.Ship is { } ship) body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), cardKeys, "");
+            else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
         }
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
-        string? overHint = !tabOver ? null
+        string? overHint = !tabOver || sel.None ? null
             : sel.Building is { } ob ? $"{ob.Name} still selected. Click here for its card, Esc clears."
             : sel.Colonist is { } oc ? $"{oc.Name} still selected: right click gives orders. Click here for their card."
             : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected: right click gives orders. Click here for their card."
@@ -256,31 +210,18 @@ public sealed partial class Hud : CanvasLayer
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, voice.Card.Press) : new List<BuildChip>();
-        if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
+        if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f, _data), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
             Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
 
-        var keys = new List<DeckKey?>(ConsoleDeck.Keys)
-        {
-            // with nothing picked the first row opens the tabs' other lists: no blank caps
-            sel.None ? new DeckKey("tab:jobs", "Jobs", "J", "Who does which work first") : Short(levers, 0),
-            sel.None ? new DeckKey("tab:earth", "Earth", "L", "Buy from orbit, and load the next ship") : Short(levers, 1),
-            sel.None ? new DeckKey("tech", "Tech map", "K", "What each building needs first, research and experiments") : Short(levers, 2),
-            new DeckKey("power", "Power", "P", "Power overlay: what each building makes or draws", true, overlay == "power"),
-            new DeckKey("air", "Air", "O", "Air overlay: each room's O₂ and CO₂", true, overlay == "air"),
-            new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on. Every game starts with them on", true, roofsOff),
-            new DeckKey("build", "Build", "B", "The build menu: pick a kind, place its site; the crew carry its kit from the cargo pad and build it", true, Tab == "build" && (sel.None || tabOver)),
-            new DeckKey("camera", "Camera", "Tab", "Camera: isometric / top-down (the old game's views)"),
-            new DeckKey("tab:colony", "Colony", "C", "The colony at a glance (Esc clears the selection)", true, (sel.None || tabOver) && Tab == "colony"),
-        };
-        _deck.ShowKeys(keys, caption);
+        _deck.ShowKeys(Enumerable.Range(0, KeyPad.Fixed).Select(i => i < padKeys.Length ? padKeys[i] : null).Concat(LookKeys(roofsOff, iceView)).ToList());
         _deck.ShowOverlay(overlay);
 
         Minimap(s, overlay, cameraGround, timeNowS);
         MoreCard(s, sel);
-        bool ups = UpgradesOpen && sel.Building is { Work: null } ub && _data.Upgrades.Values.Any(u => u.Fits.Contains(ub.Kind));
+        bool ups = UpgradesOpen && sel.Building is { } ub && Improves(s, ub);
         _upgrades.Visible = ups;
         if (ups) { _more.Visible = false; _upgrades.Show(s, _data, sel.Building!, GetViewport().GetVisibleRect().Size.Y - _deck.TotalH - _strip.StripH - 90); PlaceMore(); }
     }
@@ -392,7 +333,7 @@ public sealed partial class Hud : CanvasLayer
             else
             {
                 state = BuildState.Ready;
-                badge = cost.EarthPart != null ? "Ready to build" : needsKit ? kits == 1 ? "1 kit ready" : $"{kits} kits ready" : "Materials ready";
+                badge = needsKit && cost.EarthPart == null ? kits == 1 ? "1 kit" : $"{kits} kits" : "Ready";
                 says = needsKit ? $"Ready. The crew carry the {def.KitWord} over from the cargo pad." : "Ready. Everything it needs is in store.";
             }
             chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, hint == "place:" + def.Id, kits, def.Bend != null));
@@ -403,14 +344,6 @@ public sealed partial class Hud : CanvasLayer
     /// <summary>A pad that comes with a vehicle shows the vehicle.</summary>
     string? Thumb(BuildingDef def) => Thumb(def.Special?.Brings is { } v && _data.Vehicles.TryGetValue(v, out var brings) ? brings.Model : def.Model);
     static string? Thumb(string model) => model.Length > 0 ? $"res://art/thumbs/{model}.png" : null;
-
-    /// <summary>A lever as a keycap: the same id and key, a word short enough for the cap.</summary>
-    static DeckKey? Short(List<DeckKey?> levers, int i)
-    {
-        if (i >= levers.Count || levers[i] is not { } k) return null;
-        string label = k.Id switch { "up" => "Up", "down" => "Down", "switch" => k.Label switch { "Switch off" => "Off", "Close up" => "Close", "Open up" => "Open", _ => "On" }, "route" when k.Label is "Draw route" or "Send route" => k.Label[..4] == "Send" ? "Send" : "Route", "home" => "Home", "remove" => k.Label == "Cancel site" ? "Cancel" : "Dismantle", _ => k.Label };
-        return k with { Label = label };
-    }
 
     void Minimap(ColonySnapshot s, string? overlay, Vector2[] cameraGround, double now)
     {
@@ -480,6 +413,14 @@ public sealed partial class Hud : CanvasLayer
             l.Text = card.Lines[i];
             l.AddThemeColorOverride("font_color", card.Lines[i].StartsWith("Cut", StringComparison.Ordinal) ? MetalPaint.Amber : card.Lines[i].StartsWith("+", StringComparison.Ordinal) ? MetalPaint.Green : MetalPaint.Ink);
         }
+        FitMore();
+    }
+
+    /// <summary>The details as tall as their lines, up to the room between the two strips; more than that scrolls.</summary>
+    void FitMore()
+    {
+        float room = GetViewport().GetVisibleRect().Size.Y - _deck.TotalH - _strip.StripH - 110 - _moreWhy.GetCombinedMinimumSize().Y;
+        _moreScroll.CustomMinimumSize = new Vector2(444, Mathf.Min(_moreLines.GetCombinedMinimumSize().Y, room));
         _more.Size = Vector2.Zero;
         PlaceMore();
     }
@@ -496,5 +437,10 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
     public RouteCostSnap? Route { get; init; }
     public int RoutePoints { get; init; }
     public bool Drawing { get; init; }
+    /// <summary>The camera goes along with it.</summary>
+    public bool Following { get; init; }
+    /// <summary>How many of the building's kind are picked with it (Select similar), itself counted; 0: it alone. OneByOne: more than one, and they make power, so there is no switch for all.</summary>
+    public int Alike { get; init; }
+    public bool OneByOne { get; init; }
     public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null;
 }

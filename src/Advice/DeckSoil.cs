@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
@@ -28,18 +29,22 @@ public static partial class Deck
         return rows;
     }
 
-    /// <summary>If no ship ever came again: the sols the food and water would last.</summary>
-    static StripCell? QuietCell(ColonySnapshot s)
+    /// <summary>If no ship ever came again: the sols the food and water would last. A row of the Colony tab.</summary>
+    static DeckRow? QuietRow(ColonySnapshot s, GameData data)
     {
         if (s.Earth is not { } e || s.Crew.Alive == 0) return null;
         bool ever = double.IsInfinity(e.QuietSols);
-        string first = e.QuietFirst is { } id && s.Labels.TryGetValue(id, out var l) ? l.Name : "";
-        return new StripCell("quiet", "WITHOUT EARTH", ever ? "for good" : Num(e.QuietSols, "0"), ever ? "" : "sols", "", "", ever ? "" : $"{first.ToLowerInvariant()} first", ever ? Tone.Good : Tone.Calm, new List<DeckRow>
-        {
-            new("If Earth went quiet, you would last", ever ? "for good" : string.Format(Inv, "{0:0} sols", e.QuietSols), ever ? Tone.Good : Tone.Calm,
-                "No ship, no drop, nothing more from Earth: what is in the stores, against what is eaten and what is grown and melted here"),
-            new("What would run out first", ever ? "nothing" : first),
-            new("Food and clean water only", "", Tone.Calm, "Spares, air and power have their own numbers"),
-        });
+        return new DeckRow("Without Earth", ever ? "for good" : string.Format(Inv, "{0:0} sols", e.QuietSols), ever ? Tone.Good : e.QuietSols < data.Hints.QuietLowSols ? Tone.Notice : Tone.Calm,
+            $"If Earth went quiet, you would last {(ever ? "for good" : string.Format(Inv, "{0:0} sols, and {1} would run out first", e.QuietSols, QuietFirst(s, e)))}. No ship, no drop: what is in the stores, against what is eaten and what is grown and melted here. "
+            + "Food and clean water only: spares, air and power have their own numbers");
+    }
+
+    static string QuietFirst(ColonySnapshot s, EarthSnap e) => e.QuietFirst is { } id && s.Labels.TryGetValue(id, out var l) ? l.Name.ToLowerInvariant() : "something";
+
+    /// <summary>HALE-9 on it, when it gets short: the display of it is on the Colony tab, so he says it (hints.json quiet_low_sols).</summary>
+    static IEnumerable<Need> QuietNeeds(ColonySnapshot s, GameData data)
+    {
+        if (s.Earth is not { } e || s.Crew.Alive == 0 || e.QuietSols >= data.Hints.QuietLowSols) yield break;
+        yield return new Need(string.Format(Inv, "Without Earth we last {0:0} sols", e.QuietSols), $"if no ship came, {QuietFirst(s, e)} would run out first. Grow it or make it here, and that number goes up", Tone.Notice, "colony", null);
     }
 }

@@ -48,9 +48,11 @@ colonists on copied sites, to check the tick budget.
 - **Settings** (kept in `settings.cfg` beside the saves): display (window, maximized, fullscreen), window size, UI scale, auto-slow on warnings
   (a new warning or critical row in Needs you drops 5x and 10x to 1x; on by default), volume (a placeholder: no sounds yet).
 
-The screen is the mission control console from the old game: a top strip of real amounts with their forecast clocks, and a metal
-console along the bottom (minimap, the selection card or the Colony / Power / Goals / Earth tabs, the hotkey grid). Top right is HALE-9's one card:
-the worst trouble, else the current goal with its pay, else one calm line, with the button that does it; N opens the rest of his list under it.
+The screen is one mission control console in worn metal. The top strip shows real amounts, each display one fixed width; hover one for its forecast.
+Its right corner is HALE-9's: the worst trouble, else the current goal with its pay, else one calm line, with the key that does it; N opens the rest
+of his list under it. The bottom strip is one height whatever is open: the map with its overlay keys, then the tabs (Colony, Power, Goals, Earth,
+Build, Crew, Log) or the card of what is picked (picture, name, state, two keys, three panels), and right the pad: six things that can be done with what
+is picked, and Roofs, Camera and Ice view. In Build, `/` searches all kinds by name or everyday word. Sizes and words: `data/console.json`.
 Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a snapshot.
 
 - Speed: the keycaps top left, or Space (pause) and 1-4 (1x, 2x, 5x, 10x: `speeds` in data/clock.json). 1x is 90 game seconds a real second and the small hours (00:00 to 06:00) run twice as fast on top of the picked speed, eased in and out (a moon and
