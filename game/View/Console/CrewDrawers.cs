@@ -27,7 +27,8 @@ public sealed partial class CrewDrawers : Control
         public int[] Fits = null!;               // how many of each row are shown
         public int N;
         public bool Open, Bolted, Names, Landing;
-        public float X, VX, W, VW, ToX, ToW;     // the spring's place and speed, and where it goes
+        public float X, W, VW, ToX, ToW;         // where it is and how wide, that width's speed, and where both are going
+        public float Off, VOff;                  // how far it is from its place in the row, while it changes places or hangs on the mouse
         public float NamesW, VNames, ToNames;    // the room its row names take, which comes and goes with them
         public float Bolt, VBolt, Lift, Shake;
         public double EmptyH = double.NaN, EmptyS;
@@ -225,12 +226,30 @@ public sealed partial class CrewDrawers : Control
         // a bolted one keeps its place in the row; whoever has something wrong first, red before amber, in the places left
         var line = new Queue<int>(_trays.Where(t => t.Rule.Trouble && !t.Bolted).OrderByDescending(t => t.Rule.Red).Select(t => t.Id).Concat(free));
         var order = _order.Select(i => _trays[i].Bolted ? i : line.Dequeue()).ToArray();
+        Line(order);
+    }
+
+    /// <summary>Another order: every drawer stays where it is for now, and slides to its new place from there.</summary>
+    void Line(int[] order)
+    {
         _order = order;
+        Places();
+        foreach (var t in _trays) if (t.Shown) t.Off = t.X - _at[t.Id]; else t.Off = t.VOff = 0;
+    }
+
+    float[] _at = Array.Empty<float>();
+    /// <summary>Where each drawer's place in the row begins, one after another at the widths they have right now: so one that opens or closes pushes and pulls the
+    /// others along, and none lies on its neighbour but the one that rolls over it.</summary>
+    void Places()
+    {
+        if (_at.Length == 0) _at = new float[_trays.Length];
+        float x = 0;
+        foreach (int i in _order) { var t = _trays[i]; _at[i] = x; x += t.W + CrewRules.Gap * Mathf.Clamp(t.W / 30, 0, 1); }
     }
 
     static IEnumerable<string> Ids(IEnumerable<int> of) => of.Select(i => CrewRules.Drawers[i].Id);
 
-    void OpenUp(Tray t) { t.Open = true; t.W = t.VW = 0; t.X = float.NaN; }
+    void OpenUp(Tray t) { t.Open = true; if (!t.Shown) t.W = t.VW = t.Off = t.VOff = 0; }
 
     /// <summary>Lifted off the rail to roll over its neighbour; it is heard when it settles.</summary>
     void Raise(Tray t) { t.Lift = 1; t.Landing = true; MoveChild(t.Metal, _top.GetIndex() - 1); }
@@ -268,11 +287,12 @@ public sealed partial class CrewDrawers : Control
         foreach (var t in _trays)
         {
             if (!t.Open) { t.ToW = 0; if (_fresh) t.W = 0; }
-            if (float.IsNaN(t.X)) { t.X = t.ToX; t.VX = 0; }
-            if (_fresh) { (t.X, t.W, t.NamesW, t.Bolt) = (t.ToX, t.ToW, t.ToNames, t.Bolted ? 1 : 0); t.VX = t.VW = t.VNames = t.VBolt = t.Lift = t.Shake = 0; t.Landing = false; }
+            if (_fresh) { (t.W, t.NamesW, t.Bolt) = (t.ToW, t.ToNames, t.Bolted ? 1 : 0); t.Off = t.VOff = t.VW = t.VNames = t.VBolt = t.Lift = t.Shake = 0; t.Landing = false; }
             if (t.W < 1 && t.Open) t.NamesW = t.ToNames;
             for (int r = 0; r < t.Rows.Length; r++) t.Fits[r] = FitsIn(t, r);
         }
+        Places();
+        foreach (var t in _trays) t.X = _at[t.Id] + t.Off;
         Stand();
         _fresh = false;
         Redraw();
@@ -431,27 +451,30 @@ public sealed partial class CrewDrawers : Control
         {
             float w = t.W, names = t.NamesW, bolt = t.Bolt, shake = t.Shake;
             bool held = _dragging && _held == t;
-            float to = held ? _heldX : t.ToX, up = t.Up;
+            float up = t.Up;
             // two small steps a frame: the stiff springs stay calm at a slow frame
             for (int i = 0; i < 2; i++)
             {
-                Spring(ref t.X, ref t.VX, to, dt / 2 * (held ? 1 : _pace), held ? CrewRules.Drag : CrewRules.Slide, 0.92f);
+                Spring(ref t.Off, ref t.VOff, held ? _heldX - _at[t.Id] : 0, dt / 2 * (held ? 1 : _pace), held ? CrewRules.Drag : CrewRules.Slide, 0.92f);
                 Spring(ref t.W, ref t.VW, t.ToW, dt / 2 * _pace, CrewRules.Width, 1);
                 Spring(ref t.NamesW, ref t.VNames, t.ToNames, dt / 2 * _pace, CrewRules.Width, 1);
                 Spring(ref t.Bolt, ref t.VBolt, t.Bolted ? 1 : 0, dt / 2, CrewRules.Bolt, 0.7f);
             }
             if (t.Lift > 0 && !held) t.Lift = Mathf.Max(0, t.Lift - dt * _pace / CrewRules.LiftS);
             t.Shake = Mathf.Max(0, t.Shake - dt * 3);
-            if (Mathf.Abs(t.X - to) < 0.3f && Mathf.Abs(t.VX) < 4) { t.X = to; t.VX = 0; } else busy = true;
+            if (held) busy = true;
+            else if (Mathf.Abs(t.Off) < 0.3f && Mathf.Abs(t.VOff) < 4) t.Off = t.VOff = 0;
+            else busy = true;
             if (Mathf.Abs(t.W - t.ToW) < 0.3f && Mathf.Abs(t.VW) < 4) { t.W = t.ToW; t.VW = 0; } else busy = true;
             if (Mathf.Abs(t.NamesW - t.ToNames) < 0.3f && Mathf.Abs(t.VNames) < 4) { t.NamesW = t.ToNames; t.VNames = 0; } else busy = true;
             if (Mathf.Abs(t.Bolt - (t.Bolted ? 1 : 0)) < 0.004f && Mathf.Abs(t.VBolt) < 0.05f) { t.Bolt = t.Bolted ? 1 : 0; t.VBolt = 0; } else busy = true;
             busy |= t.Lift > 0 || t.Shake > 0;
-            if (t.Landing && t.Lift <= 0.12f && Mathf.Abs(t.X - t.ToX) < 3) { t.Landing = false; SoundDesk.Current?.Ui("deck_land"); }
-            Put(t);
+            if (t.Landing && t.Lift <= 0.12f && Mathf.Abs(t.Off) < 3) { t.Landing = false; SoundDesk.Current?.Ui("deck_land"); }
             if (w != t.W || bolt != t.Bolt || up != t.Up) t.Metal.QueueRedraw();
             if (names != t.NamesW) t.Faces.QueueRedraw();
         }
+        Places();
+        foreach (var t in _trays) { t.X = _at[t.Id] + t.Off; Put(t); }
         for (int i = _flying.Count - 1; i >= 0; i--)
         {
             var f = _flying[i];
@@ -594,7 +617,7 @@ public sealed partial class CrewDrawers : Control
             var order = _order.ToList();
             order.RemoveAt(a);
             order.Insert(order.IndexOf(o.Id) + (a < b ? 1 : 0), t.Id);
-            _order = order.ToArray();
+            Line(order.ToArray());
             Lay();
             break;
         }
