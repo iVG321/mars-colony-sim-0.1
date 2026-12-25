@@ -442,12 +442,12 @@ public sealed class BandSolver
     }
 
     /// <summary>Switches off the one furthest under its min_load (of several as far, the one that throttles least, then the one that wants
-    /// most) and all its equals. False: nobody is under.</summary>
+    /// most, then the one that asks the largest part of a net) and its twins, whom only their order tells apart. False: nobody is under.</summary>
     bool SwitchOffWorst(Problem p, int b, int first, int round)
     {
-        double worst = Furthest(p, b, first), min = 0, want = 0;
+        double worst = Furthest(p, b, first), min = 0, want = 0, size = 0;
         if (worst <= Eps) return false;
-        for (int pick = 0; pick < 3; pick++)
+        for (int pick = 0; pick < 4; pick++)
             for (int k = first; k >= 0; k = _next[k])
             {
                 var (s, e) = On(p, b, k);
@@ -459,10 +459,24 @@ public sealed class BandSolver
                     if (pick == 0) min = Math.Max(min, p.DMin[d]);
                     else if (p.DMin[d] < min) continue;
                     else if (pick == 1) want = Math.Max(want, wants);
-                    else if (wants >= want - Eps) { _off[t] = true; _round[t] = round; }
+                    else if (wants < want - Eps) continue;
+                    else if (pick == 2) size = Math.Max(size, Size(p, d));
+                    else if (Size(p, d) >= size * (1 - Tie)) { _off[t] = true; _round[t] = round; }
                 }
             }
         return true;
+    }
+
+    /// <summary>The largest part of what a short net has that a demand's taker asks.</summary>
+    double Size(Problem p, int d)
+    {
+        int c = p.DConv[d];
+        if (c < 0) return Part(d);
+        double size = 0;
+        for (int i = _inputStart[c]; i < _inputStart[c + 1]; i++) size = Math.Max(size, Part(_input[i]));
+        return size;
+
+        double Part(int x) => _shortOf[p.DNet[x]] is var k and >= 0 && _base[x] > 0 ? _base[x] / _pool[k] : 0;
     }
 
     /// <summary>Everyone a round switched off runs again.</summary>

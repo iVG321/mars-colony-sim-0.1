@@ -205,10 +205,10 @@ public static class SolverCheck
                 }
                 else
                 {
-                    // Off for min_load, though what is left would run it: only right when it has equals (the same want and min_load) and there is not enough for all of them.
+                    // Off for min_load, though what is left would run it: only right when it has twins (the same want and min_load, and as large a part of some net) and there is not enough for all of them.
                     double least = Math.Min(1, a.Min / c.Want[a.Conv]);
                     if (!mine.All(x => Usable(x, least))) continue;
-                    var equals = Enumerable.Range(0, C).Where(k => r.ConvRun[k] == 0 && Math.Abs(c.Want[k] - c.Want[a.Conv]) < Tol && c.Asks.Any(x => x.Conv == k && x.Band == b && x.Min == a.Min && x.Full > 0)).ToArray();
+                    var equals = Enumerable.Range(0, C).Where(k => r.ConvRun[k] == 0 && Math.Abs(c.Want[k] - c.Want[a.Conv]) < Tol && c.Asks.Any(x => x.Conv == k && x.Band == b && x.Min == a.Min && x.Full > 0 && mine.Any(y => Math.Abs(x.Full * c.Want[k] / pool[x.Net] - Asked(y) / pool[c.Asks[y].Net]) <= ShareTol * Asked(y) / pool[c.Asks[y].Net]))).ToArray();
                     if (equals.Length < 2 || Enumerable.Range(0, N).All(n => c.Asks.Where(x => x.Net == n && equals.Contains(x.Conv)).Sum(x => x.Full * c.Want[x.Conv]) * least <= left[n] - Tol * size[n]))
                         return $"converter {a.Conv} is off for min_load, and what is left would run it";
                 }
