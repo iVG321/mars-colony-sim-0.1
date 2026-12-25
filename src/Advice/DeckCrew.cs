@@ -3,67 +3,88 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
 
-/// <summary>What somebody is at, for the Crew tab: everyone is in exactly one of these.</summary>
-public enum CrewGroup : byte { Working, Outside, Eating, FreeTime, Asleep, Children }
+/// <summary>What can be wrong with somebody, the worst first. A thing is on the list only where the sim itself keeps it.</summary>
+public enum Ailment : byte { None, Air, Thirst, Hunger, Cold, Heat, Sick, Tired, Mood, BadDay }
+
+/// <summary>One thing that is wrong: Red, they need help now. Left: what they still have of it, 0 to 1.</summary>
+public readonly record struct Ill(Ailment What, bool Red, float Left);
 
 /// <summary>How somebody is doing, the worst first: in danger, unhappy or short of something, getting by, content.</summary>
 public enum CrewMark : byte { Danger, Unhappy, GettingBy, Content }
 
-/// <summary>One living colonist on the Crew tab, in numbers only: a thousand of these cost nothing, the words are made for those on the screen.</summary>
-public readonly record struct Soul(int Index, CrewGroup Group, CrewMark Mark, float Mood, float Worst, bool Outside, bool Free);
+/// <summary>Where a trouble starts (data/console.json "crew"): under Low somebody wants watching, under Red they need help now. Need: water and food. Worn: slower than this at their work.</summary>
+public sealed record TroubleLines(double AirLow, double AirRed, double NeedLow, double NeedRed, double Worn);
 
-/// <summary>The words of one of them. Where: the place and how long, or what is wrong when something is.</summary>
-public sealed record SoulWords(string Name, string Doing, string Where, string Mood, string Why, Tone Tone);
+/// <summary>One living colonist on the Crew tab, in numbers only: a thousand of these cost nothing, the words are made for those on the screen.
+/// Worst: what is most wrong with them. Digs: they run a machine that digs.</summary>
+public readonly record struct Soul(int Index, CrewMark Mark, float Mood, Ill Worst, CrewDoing Doing, CrewJob Job, bool Digs);
+
+/// <summary>The words of one of them. Where: the place and how long. Why: what is wrong, the worst of it. Ills: all of it, the worst first, red or not.</summary>
+public sealed record SoulWords(string Name, string Doing, string Where, string Mood, string Why, Tone Tone, IReadOnlyList<(string Text, bool Red)> Ills);
 
 /// <summary>The Crew tab's people: who is worst off, what each is at, in the sim's own states and no others.</summary>
 public static partial class Deck
 {
     /// <summary>Everyone alive, the worst off first.</summary>
-    public static List<Soul> People(ColonySnapshot s, GameData data)
+    public static List<Soul> People(ColonySnapshot s, GameData data, TroubleLines at)
     {
         var all = new List<Soul>(s.Colonists.Count);
+        var digs = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var b in s.Buildings)
+            if (b.OperateSeats > 0 && data.Buildings.TryGetValue(b.Kind, out var def) && def.Parts.Any(p => p.Work == WorkKind.Names[WorkKind.Dig])) digs.Add(b.Id);
         foreach (var c in s.Colonists)
         {
             if (!c.Alive) continue;
-            double worst = Math.Min(Math.Min(c.O2, c.Warm), Math.Min(c.Water, c.Food));
-            var mark = c.O2 < 0.5 || c.Water < 0.25 || c.Food < 0.25 || c.Warm < data.Hale.ChillRedLevel || c.Sick ? CrewMark.Danger
-                : c.Water < 0.5 || c.Food < 0.5 || c.Warm < data.Hale.UnwellLevel || c.Feeling <= MoodWord.Low || !double.IsNaN(c.BadDayEndS) ? CrewMark.Unhappy
-                : c.Feeling == MoodWord.GettingBy ? CrewMark.GettingBy : CrewMark.Content;
-            bool idle = c.Job is CrewJob.None or CrewJob.Use && c.Doing != CrewDoing.Sleeping;
-            var group = c.Child ? CrewGroup.Children : c.Outside || c.Doing == CrewDoing.Driving ? CrewGroup.Outside
-                : c.Doing == CrewDoing.Sleeping ? CrewGroup.Asleep : c.Job == CrewJob.Eat || c.Doing == CrewDoing.Eating ? CrewGroup.Eating
-                : idle || c.Job is CrewJob.Rest or CrewJob.Shelter ? CrewGroup.FreeTime : CrewGroup.Working;
-            all.Add(new Soul(c.Index, group, mark, (float)c.Mood, (float)worst, c.Outside, c.Job == CrewJob.None && c.Doing == CrewDoing.Indoors && !c.Child && !c.Sick && double.IsNaN(c.BadDayEndS)));
+            Ill worst = default;
+            foreach (var x in Ills(data, c, at)) if (worst.What == Ailment.None || x.Red && !worst.Red) worst = x;
+            var mark = worst.Red ? CrewMark.Danger : worst.What != Ailment.None ? CrewMark.Unhappy : c.Feeling == MoodWord.GettingBy ? CrewMark.GettingBy : CrewMark.Content;
+            string? machine = c.Doing == CrewDoing.Operating ? c.AtId : c.Job == CrewJob.Operate ? c.JobFor ?? c.GoalId : null;
+            all.Add(new Soul(c.Index, mark, (float)c.Mood, worst, c.Doing, c.Job, machine != null && digs.Contains(machine)));
         }
-        all.Sort((a, b) => a.Mark != b.Mark ? a.Mark.CompareTo(b.Mark) : a.Mark == CrewMark.Danger && a.Worst != b.Worst ? a.Worst.CompareTo(b.Worst)
+        all.Sort((a, b) => a.Mark != b.Mark ? a.Mark.CompareTo(b.Mark) : a.Worst.What != b.Worst.What ? a.Worst.What.CompareTo(b.Worst.What) : a.Worst.Left != b.Worst.Left ? a.Worst.Left.CompareTo(b.Worst.Left)
             : a.Mood != b.Mood ? a.Mood.CompareTo(b.Mood) : a.Index.CompareTo(b.Index));
         return all;
     }
 
-    public static string GroupName(CrewGroup g) => g switch { CrewGroup.FreeTime => "Free time", _ => g.ToString() };
+    /// <summary>All that is wrong with somebody, in the order of the list of troubles.</summary>
+    static IEnumerable<Ill> Ills(GameData data, CrewMemberSnap c, TroubleLines at)
+    {
+        if (c.O2 < at.AirLow) yield return new Ill(Ailment.Air, c.O2 < at.AirRed, (float)c.O2);
+        if (c.Water < at.NeedLow) yield return new Ill(Ailment.Thirst, c.Water < at.NeedRed, (float)c.Water);
+        if (c.Food < at.NeedLow) yield return new Ill(Ailment.Hunger, c.Food < at.NeedRed, (float)c.Food);
+        if (c.Warm < data.Hale.UnwellLevel) yield return new Ill(!double.IsNaN(c.HomeK) && c.HomeK > data.Crew.Need("hot_harm_k") ? Ailment.Heat : Ailment.Cold, c.Warm < data.Hale.ChillRedLevel, (float)c.Warm);
+        // sick and lying down: it passes. Sick and out in a suit: they need help
+        if (c.Sick) yield return new Ill(Ailment.Sick, c.Outside, 0.5f);
+        if (c.WorkSpeed < at.Worn) yield return new Ill(Ailment.Tired, false, (float)c.WorkSpeed);
+        if (!double.IsNaN(c.BadDayEndS)) yield return new Ill(Ailment.BadDay, false, (float)c.Mood);
+        else if (c.Feeling <= MoodWord.Low) yield return new Ill(Ailment.Mood, false, (float)c.Mood);
+    }
 
     public static Tone MarkTone(CrewMark m) => m switch { CrewMark.Danger => Tone.Critical, CrewMark.Unhappy => Tone.Notice, CrewMark.GettingBy => Tone.Calm, _ => Tone.Good };
 
     /// <summary>One of them in words.</summary>
-    public static SoulWords Words(ColonySnapshot s, GameData data, Soul p, IReadOnlyDictionary<string, BuildingSnap> byId)
+    public static SoulWords Words(ColonySnapshot s, GameData data, TroubleLines at, Soul p, IReadOnlyDictionary<string, BuildingSnap> byId)
     {
         var c = s.Colonists[p.Index];
-        string why = p.Mark > CrewMark.Unhappy ? "" : Wrong(s, data, c);
-        string mood = MoodName(c.Feeling);
-        return new SoulWords(c.Name, DoingWords(s, c, byId), WhereWords(s, c, byId), mood, why, MarkTone(p.Mark));
+        var ills = Ills(data, c, at).OrderByDescending(x => x.Red).Select(x => (Said(s, c, x), x.Red)).ToList();
+        return new SoulWords(c.Name, DoingWords(s, c, byId), WhereWords(s, c, byId), MoodName(c.Feeling), ills.Count > 0 ? ills[0].Item1 : "", MarkTone(p.Mark), ills);
     }
 
-    /// <summary>What is wrong with them, the worst of it: what they go short of, a bad day, else what pulls their mood down.</summary>
-    static string Wrong(ColonySnapshot s, GameData data, CrewMemberSnap c)
+    static string Said(ColonySnapshot s, CrewMemberSnap c, Ill x)
     {
-        if (c.O2 < 0.5) return "Short of air";
-        if (c.Water < 0.5) return c.Water < 0.25 ? "Dying of thirst" : "Thirsty";
-        if (c.Food < 0.5) return c.Food < 0.25 ? "Starving" : "Hungry";
-        if (c.Warm < data.Hale.UnwellLevel) return !double.IsNaN(c.HomeK) && c.HomeK > data.Crew.Need("hot_harm_k") ? "Too hot" : "Freezing";
-        if (c.Sick) return "Radiation sickness";
-        string mind = Cap(MoodReasons(s, c, 1));
-        if (!double.IsNaN(c.BadDayEndS)) return mind.Length > 0 ? "Bad day: " + Low1(mind) : "Having a bad day";
-        return mind;
+        string Mind() => Cap(MoodReasons(s, c, 1));
+        return x.What switch
+        {
+            Ailment.Air => x.Red ? "Running out of air" : "Short of air",
+            Ailment.Thirst => x.Red ? "Dying of thirst" : "Thirsty",
+            Ailment.Hunger => x.Red ? "Starving" : "Hungry",
+            Ailment.Cold => x.Red ? "Freezing" : "Cold",
+            Ailment.Heat => x.Red ? "Overheating" : "Too hot",
+            Ailment.Sick => "Radiation sickness",
+            Ailment.Tired => string.Format(Inv, "Worn out, works at {0:0}% speed", c.WorkSpeed * 100),
+            Ailment.BadDay => Mind() is { Length: > 0 } m ? "Bad day: " + Low1(m) : "Having a bad day",
+            _ => Mind() is { Length: > 0 } m ? m : MoodName(c.Feeling),
+        };
     }
 
     static string Low1(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];

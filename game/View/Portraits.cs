@@ -31,6 +31,14 @@ public sealed partial class Portraits : Node
 
     public bool Empty => _card == null;
 
+    /// <summary>Everybody's picture on one sheet, for the Crew tab's drawers.</summary>
+    public FaceSheet Sheet { get; private set; } = null!;
+    public override void _Ready() => AddChild(Sheet = new FaceSheet(this));
+    /// <summary>A place in the room for the sheet to photograph people one after another, and somebody put there.</summary>
+    internal (int At, SubViewport View) Seat(int pixels) { _card ??= Furnish(); _seats.Add(Stand(SmallMost + 1 + _seats.Count, pixels)); return (_seats.Count - 1, _seats[^1].View); }
+    internal void Sit(int seat, CrewMemberSnap c) => Take(_seats[seat], c);
+    readonly List<Spot> _seats = new();
+
     /// <summary>Colonist c's picture. It is drawn in this very frame, before the window that shows it.</summary>
     public Texture2D Of(CrewMemberSnap c)
     {

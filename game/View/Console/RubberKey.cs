@@ -222,7 +222,6 @@ public sealed partial class RubberKey : Button
         float on = Mathf.Min(1, burn);
         if (PrintWord && Print is { } all) rest = all.Lerp(Colors.White, 0.25f * h);
         if (Disabled) rest = rest with { A = 0.45f };
-        if (_person is { } who) { DrawPerson(who, pad, down - 1, on); return; }
         if (_card is { } card) { DrawCard(card, pad, down - 1, rest.Lerp(lit, on)); return; }
         if (_letter.Length > 0)
         {

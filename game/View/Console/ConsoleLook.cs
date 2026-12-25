@@ -70,11 +70,8 @@ public static class ConsoleLook
     public static readonly string IceRichName = Ice.GetProperty("rich_name").GetString()!;
 
     // the Crew tab's People page
-    static readonly JsonElement Crew = Root.GetProperty("crew");
-    public static readonly int PlatesMost = Crew.GetProperty("plates_most").GetInt32();
-    static readonly Vector2[] _plateWide = Points("crew", "plate_wide");
-    public static float PlateWide(float room) => At(_plateWide, room);
-    public static readonly float PlateTwoRows = Crew.GetProperty("plate_two_rows").GetSingle(), RowWide = Crew.GetProperty("row_wide").GetSingle();
+    public static readonly JsonElement Crew = Root.GetProperty("crew");
+    public static readonly float RowWide = Crew.GetProperty("row_wide").GetSingle();
     static readonly Color[] _marks = new[] { "danger", "unhappy", "getting_by", "content" }.Select(k => new Color(Crew.GetProperty("marks").GetProperty(k).GetString()!)).ToArray();
     public static Color MarkInk(MarsColony.Advice.CrewMark m) => _marks[(int)m];
 

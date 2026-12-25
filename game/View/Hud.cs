@@ -163,6 +163,8 @@ public sealed partial class Hud : CanvasLayer
     public void SetTab(string tab) => _deck.Body.SetTab(tab);
     /// <summary>The Build tab's search field opens.</summary>
     public void Search() => _deck.Body.Search();
+    /// <summary>A list or the search over the Crew tab closes; false: none was open.</summary>
+    public bool CrewBack() => _deck.Body.CrewBack();
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
@@ -217,7 +219,7 @@ public sealed partial class Hud : CanvasLayer
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
             Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
 
-        if (CrewPage.Is(Tab) && (sel.None || tabOver)) _deck.Body.Crew.Show(s, _data, _faces, sel.Colonist?.Index ?? -1);
+        if (CrewPage.Is(Tab) && (sel.None || tabOver)) _deck.Body.Crew.Show(s, _data, _faces, sel.Colonist?.Index ?? -1, _pace);
 
         _deck.ShowKeys(Enumerable.Range(0, KeyPad.Fixed).Select(i => i < padKeys.Length ? padKeys[i] : null).Concat(LookKeys(roofsOff, iceView)).ToList());
         _deck.ShowOverlay(overlay);

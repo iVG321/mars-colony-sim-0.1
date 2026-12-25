@@ -571,7 +571,7 @@ public partial class GameSession : Node3D
                 Said?.Invoke(_scout.IceView ? "Ice view: the ground your crew have surveyed, dry slate to icy cyan to white ice" : "Ice view off");
                 break;
             case "search":
-                if (Tab == CrewPage.People && (!Picked || TabOver)) { _hud.Search(); break; }
+                if (CrewPage.Is(Tab) && (!Picked || TabOver)) { _hud.SetTab(CrewPage.People); _hud.Search(); break; }
                 _moreOpen = false; StopPlacing(); _hud.SetTab("build"); OpenTabOver();
                 _hud.Search();
                 break;
@@ -1588,6 +1588,7 @@ public partial class GameSession : Node3D
                     else if (_hud.Tech.Open) { _hud.Tech.Close(); _hudDirty = true; }
                     else if (_route != null) { DropRoute(); _hudDirty = true; }
                     else if (_placing != null) StopPlacing();
+                    else if (_hud.CrewBack()) { }
                     else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
                     break;

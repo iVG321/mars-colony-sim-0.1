@@ -24,6 +24,7 @@ public sealed partial class DeckBody : Control
     readonly DeckColumns _manifest = new();
     readonly BuildCard _buildCard = new();
     readonly CrewPage _crew = new();
+    readonly RubberKey[] _pages = CrewPage.Keys.Select(_ => new RubberKey()).ToArray();     // the Crew tab's own keys, in the tabs' metal
     readonly PowerPanel _power = new();
     readonly DeckColumns _columns = new();
     readonly ScrollBox _columnsBox, _powerBox, _manifestBox;     // whatever is longer than the console is high scrolls: the console itself never changes
@@ -56,6 +57,14 @@ public sealed partial class DeckBody : Control
         // right of the tabs, in the same metal: what only tells is a display, what can be pressed is a key
         _tabs.AddChild(_hint);
         foreach (var k in new[] { _back, _lab, _goals }) _tabs.AddKey(k);
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            string id = CrewPage.Keys[i].Id;
+            _pages[i].Pressed += () => _crew.Key(id);
+            _pages[i].Visible = false;
+            _tabs.AddKey(_pages[i]);
+        }
+        _crew.KeysChanged += HoldPages;
         _back.Pressed += () => KeyPressed?.Invoke("card");
         _goals.Pressed += () => TabPressed?.Invoke("goals");
         _lab.Pressed += () => KeyPressed?.Invoke("tech");
@@ -126,14 +135,16 @@ public sealed partial class DeckBody : Control
         if (Room(goals)) Put(_goals, goals);
         float lab = Mathf.Clamp(Mathf.Ceil(_lab.Inner) + 2 * look.Pad, 56, Small ? 120 : 190);
         if (_labSaid.Length > 0 && Room(lab)) Put(_lab, lab);
+        var pages = PageKeys(look, tabs, right);
         // the display takes what is left, whatever it says, so nothing beside it moves when the words change
-        float left = Mathf.Min(360, right - tabs + _tabs.Cap - 2 * look.Frame - (Small ? 1 : 12));
-        bool room = left >= 100;
+        float left = Mathf.Min(360, right - (pages.Count > 0 ? _pagesEnd + look.Frame : tabs - _tabs.Cap) - 2 * look.Frame - (Small ? 1 : 12));
+        bool room = left >= (pages.Count > 0 ? 150 : 100);
         _hint.Visible = _back.Visible = false;
-        if (room) Put(_hintGold ? _back : _hint, left);
+        if (room && (pages.Count == 0 || _hintGold)) Put(_hintGold ? _back : _hint, left);     // the Crew tab's keys leave no room for words of help: only for the way back
         _hint.FontPx = look.Font - 2;
         SayHint();
         _side.Reverse();
+        _side.InsertRange(0, pages);
         _tabs.Lay(look, w, _side);
         float top = TabTop;
         void Whole(Control c, bool on) { c.Visible = on; c.Position = new Vector2(0, top); c.Size = new Vector2(w, h - top); }
@@ -159,6 +170,49 @@ public sealed partial class DeckBody : Control
         _columns.QueueRedraw();
     }
 
+    /// <summary>The Crew tab's pages and its search, right of the tabs and smaller than they are: with words, else as signs, else in a row of their own on the page.
+    /// Returns their wells; tabs: where the tabs' metal ends; right: where the goals begin.</summary>
+    List<Rect2> PageKeys(RowLook look, float tabs, float right)
+    {
+        bool crew = _nothing && TabKey == "crew";
+        var wells = new List<Rect2>();
+        foreach (var k in _pages) k.Visible = false;
+        if (!crew) { _crew.OwnKeys = false; return wells; }
+        const float Low = 2, Between = 7;     // how much lower than a tab, and the metal between two
+        float x = tabs - _tabs.Cap + 12, y = look.Rail + look.Frame + Low, high = look.High - 2 * y, room = right - 4 - x;
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            var f = CrewPage.Keys[i];
+            (_pages[i].FontPx, _pages[i].SignPx, _pages[i].Space) = (look.Font - 1, 0, look.Space);
+            _pages[i].Show(f.Word, f.Sign, f.Count, f.Lamp, f.Print, f.Tip);
+        }
+        float words = _pages.Sum(k => Mathf.Ceil(k.Inner)), gaps = Between * (_pages.Length - 1), pad = Mathf.Min(look.Pad - 2, Mathf.Floor((room - words - gaps) / (2 * _pages.Length)));
+        bool signs = pad < 4;
+        if (signs)
+        {
+            float sign = Mathf.Min(17, high - 6);
+            for (int i = 0; i < _pages.Length; i++) { var f = CrewPage.Keys[i]; (_pages[i].SignPx, _pages[i].Space) = (sign, 0); _pages[i].Show("", f.Sign, null, f.Lamp, null, f.Word[0] + f.Word[1..].ToLowerInvariant() + ". " + f.Tip); }
+            words = _pages.Sum(k => Mathf.Ceil(k.Inner));
+            pad = Mathf.Min(9, Mathf.Floor((room - words - gaps) / (2 * _pages.Length)));
+        }
+        _crew.OwnKeys = pad < 3;
+        HoldPages();
+        if (_crew.OwnKeys) return wells;
+        foreach (var k in _pages)
+        {
+            float wide = Mathf.Ceil(k.Inner) + 2 * pad;
+            (k.Visible, k.Position, k.Size) = (true, new Vector2(x, y), new Vector2(wide, high));
+            k.QueueRedraw();
+            wells.Add(new Rect2(k.Position, k.Size));
+            x += wide + Between;
+        }
+        _pagesEnd = x;
+        return wells;
+    }
+    float _pagesEnd;
+
+    void HoldPages() { for (int i = 0; i < _pages.Length; i++) _pages[i].Latch(CrewPage.Keys[i].Id == _crew.KeyDown, false); }
+
     const float EarthShare = 0.58f;
     readonly List<Rect2> _side = new();     // the wells right of the tabs, left to right
 
@@ -167,7 +221,7 @@ public sealed partial class DeckBody : Control
         if (tab == "crew") tab = CrewPage.People;
         bool same = tab == _tab;
         _tab = tab;
-        if (TabKey == "crew") _crew.Page(tab);
+        if (TabKey == "crew") { _crew.Page(tab); HoldPages(); }
         _tabs.Hold(TabKey, true);
         if (same) return;
         Arrange();
@@ -249,6 +303,7 @@ public sealed partial class DeckBody : Control
     public CrewPage Crew => _crew;
 
     /// <summary>The search field opens (/): the Crew tab's while its people show, else the Build tab's.</summary>
+    public bool CrewBack() => _crew.Visible && _crew.Back();
     public void Search() { if (_tab == CrewPage.People && _nothing) _crew.Search(true); else _build.Search(true); }
     /// <summary>It is open, and takes the keys: letters typed into it are no orders.</summary>
     public bool Searching => _build.Visible && _build.Searching || _crew.Visible && _crew.Searching;
