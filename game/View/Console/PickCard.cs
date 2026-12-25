@@ -59,10 +59,7 @@ public sealed partial class PickCard : Control
             var k = _keys[i];
             if (_now[i] is not { } key) continue;
             k.Disabled = !key.Enabled;
-            string word = key.Label.ToUpperInvariant(); string? under = null;
-            int px = Small ? 11 : 13;
-            if (MetalPaint.Width(MetalPaint.Bold, word, px) > k.Size.X - 12 && word.IndexOf(' ') > 0) { var two = MetalPaint.Wrap(MetalPaint.Bold, word, px, k.Size.X - 10, 2); (word, under) = (two[0], two.Count > 1 ? two[1] : null); }
-            k.FontPx = MetalPaint.FitSize(MetalPaint.Bold, word, px, 9, k.Size.X - 12);
+            (string word, string? under, k.FontPx) = RubberKey.Cut(key.Label.ToUpperInvariant(), Small ? 11 : 13, k.Size.X - 12);
             k.Letter = key.Letter;
             k.Show(word, null, null, MetalPaint.Amber, null, MetalPaint.Tip(key.Tip), under);
             k.Lit = key.Lit;
@@ -175,7 +172,7 @@ public sealed partial class PickCard : Control
     /// <summary>One sunk panel: its glass, and its columns in a window that scrolls.</summary>
     sealed partial class Panel : Control
     {
-        public readonly DeckColumns Columns = new() { SplitOver = 4, SplitWide = 150 };
+        public readonly DeckColumns Columns = new() { SplitOver = 4, SplitWide = 125 };
         readonly ScrollBox _box;
         IReadOnlyList<DeckColumn> _cols = Array.Empty<DeckColumn>();
 

@@ -256,6 +256,15 @@ public sealed partial class RubberKey : Button
         float SignTop(float m) => s is 0 or 1 ? Mathf.Round(m - SignPx / 2) : m - SignPx / 2;
     }
 
+    /// <summary>A key's word as it is cut in: whole, or its two halves on two lines where it is too wide, in letters that fit.</summary>
+    public static (string Word, string? Under, int Px) Cut(string word, int px, float room)
+    {
+        int at = word.IndexOf(' ');
+        if (at < 0 || MetalPaint.Width(MetalPaint.Bold, word, px) <= room) return (word, null, MetalPaint.FitSize(MetalPaint.Bold, word, px, 8, room));
+        string first = word[..at], rest = word[(at + 1)..];
+        return (first, rest, Math.Min(MetalPaint.FitSize(MetalPaint.Bold, first, px, 8, room), MetalPaint.FitSize(MetalPaint.Bold, rest, px, 8, room)));
+    }
+
     void DrawCard(Face card, Rect2 pad, float down, Color ink)
     {
         float edge = Mathf.Round(Mathf.Clamp(pad.Size.Y * 0.09f, 4, 8)), pic = pad.Size.Y - 2 * edge;
@@ -265,10 +274,12 @@ public sealed partial class RubberKey : Button
         float x = well.End.X + 9, room = pad.End.X - x - 6;
         int name = MetalPaint.Wrap(MetalPaint.Bold, Word, FontPx, room, 9).Count > 2 ? FontPx - 1 : FontPx, small = FontPx - 1;
         var lines = MetalPaint.Wrap(MetalPaint.Bold, Word, name, room, 2);
-        float pitch = name + 3, high = lines.Count * pitch + small + 1, y = Mathf.Round(pad.Position.Y + (pad.Size.Y - high) / 2 + name - 1);
+        // a name of one line leaves room for two of the state
+        var says = MetalPaint.Wrap(MetalPaint.Bold, card.State, small, room - (card.Locked ? 13 : 0), Math.Max(1, 3 - lines.Count));
+        float pitch = name + 3, high = lines.Count * pitch + says.Count * (small + 1), y = Mathf.Round(pad.Position.Y + (pad.Size.Y - high) / 2 + name - 1);
         foreach (var line in lines) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, name, card.Locked ? ink with { A = 0.6f } : ink); y += pitch; }
-        if (card.Locked) { MetalPaint.Padlock(this, new Vector2(x + 4, y - 5), card.StateInk); x += 13; room -= 13; }
-        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), MetalPaint.Fit(MetalPaint.Bold, card.State, small, room), small, card.StateInk);
+        if (card.Locked) { MetalPaint.Padlock(this, new Vector2(x + 4, y - 5), card.StateInk); x += 13; }
+        foreach (var line in says) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, small, card.StateInk); y += small + 1; }
     }
 }
 

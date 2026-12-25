@@ -22,6 +22,7 @@ public sealed partial class Hud : CanvasLayer
     ConsoleWindow _more = null!;
     Label _moreWhy = null!;
     VBoxContainer _moreLines = null!;
+    readonly ScrollContainer _moreScroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     readonly ConsoleWindow _keysHelp = new("KEYS AND MOUSE", closes: true) { Visible = false };
     readonly FrameLine _perf = new();
     GameData _data = null!;
@@ -99,13 +100,15 @@ public sealed partial class Hud : CanvasLayer
         var mv = new VBoxContainer { CustomMinimumSize = new Vector2(430, 0) };
         mv.AddThemeConstantOverride("separation", 4);
         _more.Put(mv);
-        _moreWhy = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(430, 0) };
+        _moreWhy = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(444, 0) };
         _moreWhy.AddThemeColorOverride("font_color", MetalPaint.Amber);
         mv.AddChild(_moreWhy);
         mv.AddChild(new HSeparator());
         _moreLines = new VBoxContainer();
         _moreLines.AddThemeConstantOverride("separation", 0);
-        mv.AddChild(_moreLines);
+        _moreLines.MinimumSizeChanged += () => Callable.From(FitMore).CallDeferred();
+        _moreScroll.AddChild(_moreLines);
+        mv.AddChild(_moreScroll);
 
         _keysHelp.Put(new KeysCard());
         _keysHelp.CloseTip = "Close (F1)";
@@ -199,7 +202,7 @@ public sealed partial class Hud : CanvasLayer
             else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
         }
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
-        string? overHint = !tabOver ? null
+        string? overHint = !tabOver || sel.None ? null
             : sel.Building is { } ob ? $"{ob.Name} still selected. Click here for its card, Esc clears."
             : sel.Colonist is { } oc ? $"{oc.Name} still selected: right click gives orders. Click here for their card."
             : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected: right click gives orders. Click here for their card."
@@ -410,6 +413,14 @@ public sealed partial class Hud : CanvasLayer
             l.Text = card.Lines[i];
             l.AddThemeColorOverride("font_color", card.Lines[i].StartsWith("Cut", StringComparison.Ordinal) ? MetalPaint.Amber : card.Lines[i].StartsWith("+", StringComparison.Ordinal) ? MetalPaint.Green : MetalPaint.Ink);
         }
+        FitMore();
+    }
+
+    /// <summary>The details as tall as their lines, up to the room between the two strips; more than that scrolls.</summary>
+    void FitMore()
+    {
+        float room = GetViewport().GetVisibleRect().Size.Y - _deck.TotalH - _strip.StripH - 110 - _moreWhy.GetCombinedMinimumSize().Y;
+        _moreScroll.CustomMinimumSize = new Vector2(444, Mathf.Min(_moreLines.GetCombinedMinimumSize().Y, room));
         _more.Size = Vector2.Zero;
         PlaceMore();
     }

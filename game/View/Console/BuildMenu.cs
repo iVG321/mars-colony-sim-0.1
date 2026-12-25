@@ -104,7 +104,7 @@ public sealed partial class BuildMenu : Control
     }
 
     IEnumerable<BuildChip> Members(string group)
-        => group == ReadyGroup ? _groups.Skip(1).SelectMany(g => _all.Where(c => c.Group == g.Group && c.State == BuildState.Ready)) : _all.Where(c => c.Group == group);
+        => group == ReadyGroup ? _groups.Skip(1).SelectMany(g => _all.Where(c => c.Group == g.Group && c.State == BuildState.Ready)).OrderByDescending(c => c.Hinted) : _all.Where(c => c.Group == group);
 
     /// <summary>Every kind in the menu that answers to all the words typed: by its name first, then by what people call it (data/console.json), its group, and last by what is said of it.
     /// Of two that answer as well, one that can go up now stands first.</summary>
@@ -173,8 +173,8 @@ public sealed partial class BuildMenu : Control
         if (more) all = Math.Max(1, (int)((room - 2 * (StepWide + between)) / (KeyWide + between)));
         _fit = all;
         _first = Math.Clamp(_first, 0, Math.Max(0, _shown.Count - all));
-        // the keys share what is left when the row is full, so it ends where the strip does
-        float wide = _shown.Count >= all ? Mathf.Floor((room - (more ? 2 * (StepWide + between) : 0)) / all) - between : KeyWide, x = cap + _row.Frame, y = _row.Frame, h = high - 2 * _row.Frame;
+        // the keys share the row's whole width, so a full one ends where the strip does
+        float wide = Mathf.Floor((room - (more ? 2 * (StepWide + between) : 0)) / all) - between, x = cap + _row.Frame, y = _row.Frame, h = high - 2 * _row.Frame;
         var wells = new List<Rect2>();
         _back.Visible = _on.Visible = _row.Visible && more;
         void Put(RubberKey k, float w) { (k.Position, k.Size) = (new Vector2(x, y), new Vector2(w, h)); wells.Add(new Rect2(k.Position, k.Size)); x += w + between; k.QueueRedraw(); }

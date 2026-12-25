@@ -61,7 +61,7 @@ public static partial class Deck
                 new("One trip through", string.Format(Inv, "{0:0} min", lk.CycleS / 60), Tone.Calm),
             }));
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
-        if (data != null && UpgradeColumn(s, data, b) is { } ups) cols.Add(ups);
+        if (data != null && UpgradeColumn(s, data, b) is { } ups && ups.Rows.Any(r => r.Left != "Slots")) cols.Add(ups);   // free slots alone: they stand beside the name
         if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
@@ -249,10 +249,11 @@ public static partial class Deck
             Need("Comfort", c.Comfort, Tone.Calm, "A bunk of their own, room to live in, a warm home"),
             Need("Clean", c.Clean, Tone.Calm, "Wet wipes keep it at half; somewhere to wash does the rest"),
         };
+        DeckRow? bunk = null;
         if (c.Alive)
         {
             string home = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;
-            life.Add(new DeckRow("Home", c.HasBed ? home : "no bunk", c.HasBed ? Tone.Calm : Tone.Notice, c.HasBed ? "Their own bunk: they sleep here and eat at its galley" : $"No free bunk when they landed: they sleep crowded in {home} until one frees"));
+            bunk = new DeckRow("Home", c.HasBed ? home : "no bunk", c.HasBed ? Tone.Calm : Tone.Notice, c.HasBed ? "Their own bunk: they sleep here and eat at its galley" : $"No free bunk when they landed: they sleep crowded in {home} until one frees");
             life.Add(new DeckRow("Cosmic rays", string.Format(Inv, "{0:0} mSv", c.DoseMsv), c.DoseMsv > s.DoseLimitMsv ? Tone.Warning : Tone.Calm,
                 string.Format(Inv, "Since they landed. {0:0.#} mSv a year where they are now; the career limit is {1:0} mSv", c.DoseRateMsvYr, s.DoseLimitMsv)));
         }
@@ -268,22 +269,23 @@ public static partial class Deck
             foreach (var bit in line[6..].Split(" · "))
                 now.Add(bit.IndexOf(" at ", StringComparison.Ordinal) is var k && k > 0 && bit.Length == k + 9 ? new DeckRow(Cap(bit[..k]), bit[(k + 4)..]) : new DeckRow("Then " + bit, ""));
         }
+        if (bunk != null) now.Add(bunk);
         var work = new List<DeckRow>();
         for (int w = 0; w < WorkKind.Names.Length && !c.Child; w++)
         {
             int level = c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal;
-            work.Add(new DeckRow(Cap(WorkKind.Names[w]), LevelWord(level), level == WorkKind.Never ? Tone.Notice : level == 1 ? Tone.Good : Tone.Calm, "How soon they take this work. Set it in the Jobs tab (J)"));
+            work.Add(new DeckRow(Cap(WorkKind.Names[w]), LevelWord(level), level == WorkKind.Never ? Tone.Notice : level == 1 ? Tone.Good : Tone.Calm, "How soon they take this work. Set it in the Job order (J)"));
         }
         if (OrderRows(s, c) is { Count: > 0 } order) now.InsertRange(0, order);
         var mood = c.Alive ? MoodColumn(s, c) : null;
         if (mood != null) mood = mood with { Rows = mood.Rows.Take(1).Select(r => r with { Left = "Mood" }).Concat(life.Where(r => r.Left is "Company" or "Comfort")).Concat(mood.Rows.Skip(1)).ToList(), Note = mood.Rows[0].Left };
         body.AddRange(life.Where(r => r.Left is not ("Company" or "Comfort")));
-        if (work.Count > 0) body.Add(new DeckRow("Work", $"{work.Count(r => r.Right != "never")} of {work.Count} kinds", Tone.Calm, string.Join("\n", work.Select(r => $"{r.Left}: {r.Right}")) + "\nSet it in the Job order (J)"));
+        if (work.Any(r => r.Right == "never")) body.Add(new DeckRow("Work", $"{work.Count(r => r.Right != "never")} of {work.Count} kinds", Tone.Calm, string.Join("\n", work.Select(r => $"{r.Left}: {r.Right}")) + "\nSet it in the Job order (J)"));
         var panels = new List<DeckPanel> { new(new[] { new DeckColumn("NOW AND NEXT", now) }), new(new[] { new DeckColumn("BODY", body) }, 1.45) };
         if (mood != null) panels.Add(new DeckPanel(new[] { mood }, 1.45));
         string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
         if (c.Child) who = string.Format(Inv, "Child, {0} old · {1}", Sols(s.Sol - c.BornSol), who); else if (!double.IsNaN(c.BornSol)) who = "Mars-born · " + who;
-        return new DeckCard(c.Name, c.Outside ? who + " · in a suit outside" : who, Sentence(Status(c, s.TimeS)), tone, card.Why, "crew", panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = new[] { who } };
+        return new DeckCard(c.Name, c.Outside ? who + " · in a suit outside" : who, Sentence(Status(c, s.TimeS)), tone, card.Why, "crew", panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = new[] { who, c.Outside ? "Outside, in a suit" : "" } };
     }
 
     /// <summary>A work level as a word: a bare 2 says nothing to somebody who has not read the key.</summary>

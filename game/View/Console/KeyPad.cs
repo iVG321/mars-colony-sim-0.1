@@ -49,16 +49,7 @@ public sealed partial class KeyPad : Control
         k.Visible = _now[i] != null;
         if (_now[i] is not { } key) return;
         // two words on two lines where one is too narrow, as they are cut into the pad
-        string word = key.Label.ToUpperInvariant();
-        float room = k.Size.X - 10;
-        k.FontPx = _font;
-        string? under = null;
-        if (MetalPaint.Width(MetalPaint.Bold, word, _font) > room && word.IndexOf(' ') > 0)
-        {
-            var two = MetalPaint.Wrap(MetalPaint.Bold, word, _font, room, 2);
-            (word, under) = (two[0], two.Count > 1 ? two[1] : null);
-        }
-        k.FontPx = Math.Min(MetalPaint.FitSize(MetalPaint.Bold, word, _font, 9, room), under == null ? _font : MetalPaint.FitSize(MetalPaint.Bold, under, _font, 9, room));
+        (string word, string? under, k.FontPx) = RubberKey.Cut(key.Label.ToUpperInvariant(), _font, k.Size.X - 8);
         bool still = i >= Fixed;
         k.PrintWord = still;
         k.Letter = key.Letter;
@@ -78,15 +69,16 @@ public sealed partial class KeyPad : Control
         {
             var strip = _rows[r];
             strip.Position = new Vector2(0, r * (high + gap)); strip.Size = new Vector2(Size.X, high);
-            var wells = new List<Rect2>();
+            List<Rect2> wells = new(), blanks = new();
             for (int c = 0; c < 3; c++)
             {
                 var well = new Rect2(cap + c * (cell + 1) + Frame, Frame, cell - 2 * Frame, high - 2 * Frame);
                 var k = _keys[r * 3 + c];
                 (k.Position, k.Size) = (well.Position, well.Size);
-                if (_now[r * 3 + c] != null) wells.Add(well);
+                if (_now[r * 3 + c] != null) wells.Add(well); else blanks.Add(well.Grow(Frame));
                 Face(r * 3 + c);
             }
+            strip.Blanks = blanks;
             strip.Wells(wells);
             strip.QueueRedraw();
         }
