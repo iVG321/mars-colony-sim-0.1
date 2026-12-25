@@ -33,7 +33,7 @@
    "E-5",
    "E-7"
   ],
-  "samples": 2,
+  "samples": 4,
   "made_kg": {
    "regolith": 180000,
    "steel": 14500,
@@ -68,7 +68,7 @@
     1
    ],
    "rest": [
-    0.45,
+    0.58,
     1
    ],
    "comfort": [
@@ -104,6 +104,10 @@
   "landed_curve": 2,
   "walked": 60,
   "orders": [
+   {
+    "order": "lab",
+    "target": "node:air"
+   },
    {
     "order": "night",
     "target": "food-works"
@@ -452,6 +456,28 @@
      "rot": 15.0
     },
     {
+     "kind": "passage_buried_bend",
+     "id": "tunnel-6",
+     "x": 19.4542,
+     "y": -13.2732,
+     "rot": 150.0
+    },
+    {
+     "kind": "passage_buried",
+     "id": "tunnel-6b",
+     "x": 24.0341,
+     "y": -11.3762,
+     "rot": 345.0
+    },
+    {
+     "kind": "habitat_vault",
+     "id": "vault-4",
+     "x": 40.4548,
+     "y": -6.9763,
+     "rot": 345.0,
+     "built": 0.15
+    },
+    {
      "kind": "wash_station",
      "id": "wash-3",
      "x": 21.1899,
@@ -472,7 +498,7 @@
      "y": -12.0,
      "rot": 345,
      "start": {
-      "spares_kg": 900,
+      "spares_kg": 600,
       "patch_kit_kg": 6,
       "food_kg": 600,
       "water_clean_kg": 500,
@@ -484,6 +510,8 @@
       "solar_tile": 4,
       "water_recycler": 1,
       "farm_hall": 1,
+      "habitat_vault": 1,
+      "battery_hall": 1,
       "solar_array": 1,
       "composter": 1,
       "ice_melter": 1
@@ -496,7 +524,7 @@
      "y": -4.0,
      "rot": 345,
      "start": {
-      "spares_kg": 700,
+      "spares_kg": 350,
       "patch_kit_kg": 4,
       "food_kg": 400,
       "n2_bottled_kg": 150
@@ -552,9 +580,9 @@
      "rot": 20,
      "start": {
       "steel_kg": 900,
-      "parts_kg": 500,
-      "bricks_kg": 2500,
-      "polymer_kg": 180,
+      "parts_kg": 850,
+      "bricks_kg": 4600,
+      "polymer_kg": 300,
       "spares_kg": 200
      }
     },
@@ -566,9 +594,9 @@
      "rot": 20,
      "start": {
       "steel_kg": 700,
-      "parts_kg": 400,
-      "bricks_kg": 2000,
-      "polymer_kg": 150,
+      "parts_kg": 800,
+      "bricks_kg": 3900,
+      "polymer_kg": 260,
       "spares_kg": 100
      }
     },
@@ -578,6 +606,7 @@
      "x": -46.0,
      "y": -16.0,
      "rot": 20,
+     "condition": 0.3,
      "start": {
       "steel_kg": 300
      }
@@ -588,8 +617,9 @@
      "x": -58.0,
      "y": -22.0,
      "rot": 20,
+     "condition": 0.254,
      "start": {
-      "bricks_kg": 600
+      "bricks_kg": 1700
      }
     },
     {
@@ -611,7 +641,7 @@
      "condition": 0.55,
      "start": {
       "steel_kg": 1800,
-      "regolith_kg": 2500,
+      "regolith_kg": 900,
       "slag_kg": 5000
      }
     },
@@ -622,7 +652,7 @@
      "y": -56.0,
      "rot": 110,
      "start": {
-      "bricks_kg": 800
+      "bricks_kg": 1400
      }
     },
     {
@@ -641,8 +671,9 @@
      "x": -40.0,
      "y": -52.0,
      "rot": 20,
+     "condition": 0.256,
      "start": {
-      "parts_kg": 900
+      "parts_kg": 2600
      }
     },
     {
@@ -651,8 +682,9 @@
      "x": -30.0,
      "y": -42.0,
      "rot": 20,
+     "condition": 0.27,
      "start": {
-      "parts_kg": 300
+      "parts_kg": 850
      },
      "fits": [
       "hard_drive"
@@ -665,7 +697,7 @@
      "y": -62.0,
      "rot": 20,
      "start": {
-      "polymer_kg": 250
+      "polymer_kg": 130
      }
     },
     {
@@ -685,7 +717,7 @@
      "y": -44.0,
      "rot": 30,
      "start": {
-      "regolith_kg": 2200
+      "regolith_kg": 900
      }
     },
     {
@@ -695,28 +727,33 @@
      "y": -56.0,
      "rot": 75,
      "start": {
-      "regolith_kg": 1800
-     }
-    },
-    {
-     "kind": "regolith_digger",
-     "id": "digger-3",
-     "x": -98.0,
-     "y": -66.0,
-     "rot": 10,
-     "start": {
-      "regolith_kg": 2600
+      "regolith_kg": 700
      },
      "condition": 0.18
     },
     {
-     "kind": "regolith_digger",
-     "id": "digger-4",
-     "x": -114.0,
-     "y": -72.0,
-     "rot": 50,
+     "kind": "steelworks",
+     "id": "steelworks-2",
+     "x": -88.0,
+     "y": -60.0,
+     "rot": 20,
      "start": {
-      "regolith_kg": 900
+      "steel_kg": 700,
+      "regolith_kg": 400,
+      "slag_kg": 2000
+     }
+    },
+    {
+     "kind": "soil_oven",
+     "id": "oven-2",
+     "x": -96.0,
+     "y": 8.0,
+     "rot": 340,
+     "start": {
+      "regolith_kg": 300,
+      "ice_kg": 40,
+      "soil_ice_kg": 100,
+      "soil_rock_kg": 600
      }
     },
     {
@@ -736,8 +773,10 @@
      "y": 2.0,
      "rot": 340,
      "start": {
-      "regolith_kg": 3000,
-      "ice_kg": 60
+      "regolith_kg": 700,
+      "ice_kg": 60,
+      "soil_ice_kg": 350,
+      "soil_rock_kg": 900
      }
     },
     {
@@ -745,7 +784,8 @@
      "id": "water-works",
      "x": 34.0,
      "y": -44.0,
-     "rot": 15
+     "rot": 15,
+     "condition": 0.28
     },
     {
      "kind": "water_recycler",
@@ -776,7 +816,7 @@
      "y": -52.0,
      "rot": 15,
      "start": {
-      "water_clean_kg": 900,
+      "water_clean_kg": 1000,
       "water_dirty_kg": 60
      }
     },
@@ -787,7 +827,7 @@
      "y": -57.0,
      "rot": 15,
      "start": {
-      "water_clean_kg": 850,
+      "water_clean_kg": 1000,
       "water_dirty_kg": 60
      }
     },
@@ -798,7 +838,7 @@
      "y": -53.2,
      "rot": 15,
      "start": {
-      "water_clean_kg": 700,
+      "water_clean_kg": 980,
       "water_dirty_kg": 60
      }
     },
@@ -809,7 +849,7 @@
      "y": -60.0,
      "rot": 15,
      "start": {
-      "water_clean_kg": 600,
+      "water_clean_kg": 950,
       "water_dirty_kg": 60
      }
     },
@@ -820,7 +860,29 @@
      "y": -58.0,
      "rot": 15,
      "start": {
-      "water_clean_kg": 400,
+      "water_clean_kg": 900,
+      "water_dirty_kg": 60
+     }
+    },
+    {
+     "kind": "water_tank_farm",
+     "id": "tanks-6",
+     "x": 43.3,
+     "y": -64.3,
+     "rot": 15,
+     "start": {
+      "water_clean_kg": 800,
+      "water_dirty_kg": 60
+     }
+    },
+    {
+     "kind": "water_tank_farm",
+     "id": "tanks-7",
+     "x": 32.1,
+     "y": -63.8,
+     "rot": 15,
+     "start": {
+      "water_clean_kg": 750,
       "water_dirty_kg": 60
      }
     },
@@ -836,7 +898,8 @@
      "id": "melter-2",
      "x": 55.1,
      "y": -53.7,
-     "rot": 15
+     "rot": 15,
+     "condition": 0.262
     },
     {
      "kind": "ice_melter",
@@ -851,6 +914,7 @@
      "x": 10.0,
      "y": -72.0,
      "rot": 25,
+     "condition": 0.253,
      "start": {
       "n2_bottled_kg": 180
      }
@@ -868,13 +932,21 @@
     {
      "kind": "oxygen_works",
      "id": "oxygen-works-2",
-     "x": 42.6,
-     "y": -73.2,
+     "x": 43.1,
+     "y": -74.7,
      "rot": 25,
      "condition": 0.35,
      "start": {
       "o2_bottled_kg": 120
      }
+    },
+    {
+     "kind": "oxygen_works",
+     "id": "oxygen-works-3",
+     "x": 62.0,
+     "y": -84.0,
+     "rot": 25,
+     "built": 0.3
     },
     {
      "kind": "gas_tank_farm",
@@ -1257,7 +1329,7 @@
      "x": -117.3,
      "y": 74.2,
      "rot": 340,
-     "built": 0.55
+     "built": 0.1
     },
     {
      "kind": "battery_hall",
@@ -1268,6 +1340,14 @@
      "start": {
       "power_frac": 0.9
      }
+    },
+    {
+     "kind": "battery_hall",
+     "id": "battery-hall-2",
+     "x": -48.5,
+     "y": 46.4,
+     "rot": 340,
+     "built": 0.15
     },
     {
      "kind": "battery_bank",

@@ -135,6 +135,24 @@ its card shows what is left in its main product's terms, and the forecast names 
 - A scenario's `"goal_counts": { "tiles": 16 }` sets how many of its building a goal of earth.json asks for there, by goal id, where the start has another number of them standing.
 - A scenario's `"running_h": N` (default 0) opens the colony as if it had run N hours: every generator standing at the start is that far into its life, so a reactor is past its ramp at the first tick (the dev colonies use it so they open settled).
 
+## A start part way through (a scenario's `underway`)
+
+`start_midgame200.json` opens two Mars years in. Everything below is written into the state once, when the colony is made (`src/Sim/Underway.cs`): no
+rule reads it afterwards, and a save holds nothing new. Names that do not exist are refused with words.
+
+- `"seed": N` on the scenario: always that map (it wins over a drawn one), for a start whose dig sites stand on real deposits.
+- On a building: `"built": 0.35` makes it a site with that share of its materials there and of its work done; `"condition": 0.2` sets its wear parts;
+  `"fits": ["regolith_bags"]` puts upgrades of upgrades.json on it. Nothing checks here that an upgrade suits its building: look at its card.
+- `underway.sol`: the sol it opens on. The clock starts there, so storms, flares, ships and launch windows of the sols before are over.
+- `researched` (tech.json nodes), `experiments` (done, their points kept), `samples` (in the lab).
+- `made_kg` by resource, `goals_met` (earth.json ids), `sites_done` (expeditions.json ids): the checklist so far. A goal the state already meets
+  counts as met too. None of them pays: that MS was spent long ago.
+- `people`: per need (`food water rest comfort company clean fit mood`) a from-to range, everyone somewhere in it. `landed_until` and
+  `landed_curve`: when they came, as a share of the time so far (a curve over 1: most of them lately), four to a ship.
+- `worn`, `dust`: from-to ranges for the wear parts and the panels. `walked`: times somebody went from the nearest lock to each building outside.
+- `orders`: the player's own standing orders on the first tick: `night` (a plant's night shift), `survey` (a rover keeps surveying), `lab` (a job as
+  tech.json has it, `node:air` or `exp:E-9`).
+
 ## people.json: who they are and how they feel
 
 Needs settle and moods follow once an hour, in bulk (`src/Sim/People.cs`). `*_low` / `*_high`: what an empty or a full need does to where a

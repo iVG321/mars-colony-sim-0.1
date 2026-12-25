@@ -87,9 +87,10 @@ public sealed partial class Colony
         foreach (var (what, id) in u.Orders)
             Plan.Give(what switch
             {
+                "lab" => new LabOrder(JobNeedS(id) > 0 ? id : throw new DataException($"{scen.Name}: underway lab: no job '{id}' for the lab")),
                 "night" => new NightOrder(m.BId[Building(id)], true),
                 "survey" => KeepSurveyOrder.For(data, Array.IndexOf(_vId, id) >= 0 ? id : throw new DataException($"{scen.Name}: underway survey: no vehicle '{id}'"), true, m.SolS),
-                _ => throw new DataException($"{scen.Name}: underway order '{what}' is not one of night, survey"),
+                _ => throw new DataException($"{scen.Name}: underway order '{what}' is not one of night, survey, lab"),
             });
 
         // the ledgers open on what is there now
