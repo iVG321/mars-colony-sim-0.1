@@ -396,7 +396,7 @@ public sealed class BandSolver
             double took = 0;
             var (s, e) = On(p, b, k);
             for (int i = s; i < e; i++) { int d = _order[i], t = _taker[d]; if (!_off[t]) took += _base[d] * _share[t]; }
-            _left[k] = _pool[k] - took - Dust * _pool[k];
+            _left[k] = _pool[k] - took + Dust * _pool[k];   // a fit to the last drop is a fit: rounding must not keep it off
         }
         bool any = false;
         for (int g = _goneCount - 1; g >= 0; g--)

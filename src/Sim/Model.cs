@@ -280,7 +280,6 @@ internal sealed class Model
     // crew body (per second, per person)
     public readonly double CrewO2, CrewWater, CrewFood, CrewCo2FromFood, CrewMetabolicWater, CrewSolids;
 
-    /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
     /// <summary>The converters' order by age, read off their buildings' ids, so it is the same after a load and in any layout order. What the
     /// colony started with is oldest (all of one age: the scenario's order decides), then as the player placed them: an id ends in a count
     /// that only goes up (Colony.NewId), and a building made bigger keeps its own. Inside one building, its parts as data/ lists them.</summary>
@@ -295,6 +294,7 @@ internal sealed class Model
         return age;
     }
 
+    /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
     public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null, IReadOnlyList<string>? upgrades = null, int joined = int.MaxValue)
     {
         UpgradesAll = upgrades ?? Array.Empty<string>();
