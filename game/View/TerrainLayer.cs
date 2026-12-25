@@ -165,7 +165,7 @@ public sealed partial class TerrainLayer : Node3D
         m.SetShaderParameter("tex_grain", GD.Load<Texture2D>("res://art/world/ground_grain.png"));
         foreach (var (name, rgb) in q.Regolith) m.SetShaderParameter(name, rgb);
         foreach (var (name, value) in q.Ground) m.SetShaderParameter(name, value);
-        m.SetShaderParameter("bed_slab_m", q.Bed.SlabM); m.SetShaderParameter("bed_whole", q.Bed.Whole); m.SetShaderParameter("bed_high_m", q.Bed.HighM); m.SetShaderParameter("bed_colour", q.Bed.Colour); m.SetShaderParameter("bed_sand", q.Bed.Sand); m.SetShaderParameter("bed_grime", q.Bed.Grime);
+        m.SetShaderParameter("bed_slab_m", q.Bed.SlabM); m.SetShaderParameter("bed_whole", q.Bed.Whole); m.SetShaderParameter("bed_high_m", q.Bed.HighM); m.SetShaderParameter("bed_colour", q.Bed.Colour); m.SetShaderParameter("bed_sand", q.Bed.Sand);
         m.SetShaderParameter("ground_ref", new Vector3(ViewStyle.Ground.R, ViewStyle.Ground.G, ViewStyle.Ground.B));
         m.SetShaderParameter("tex_gain", ViewStyle.RegolithGain);
         m.SetShaderParameter("tex_on", ViewStyle.WorldTextures ? 1f : 0f);

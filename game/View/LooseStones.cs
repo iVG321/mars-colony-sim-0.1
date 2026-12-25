@@ -14,7 +14,7 @@ public sealed class StoneRules
     public sealed record BrokenRule(float EveryM, float Share, float MinM, float MaxM, float Thick, float RoundRocks, float RoundFromM);
     public sealed record LieRule(float LowM, float TallM, float NarrowM, float WideM, float Skew, float Lean, float SunkFrom, float SunkTo);
 
-    public sealed record BedRule(float PerKm2, float MinM, float MaxM, float NarrowFrom, float NarrowTo, float Apron, float SteepestDeg, float Soft, float SlabM, float Whole, float HighM, Vector3 Colour, float Sand, float Grime, float Skirt);
+    public sealed record BedRule(float PerKm2, float MinM, float MaxM, float NarrowFrom, float NarrowTo, float Apron, float SteepestDeg, float Soft, float SlabM, float Whole, float HighM, Vector3 Colour, float Sand, float Skirt);
 
     public readonly Size[] Sizes;
     public readonly BedRule Bed;
@@ -45,7 +45,7 @@ public sealed class StoneRules
         Lie = new(Two(l, "tall").A, Two(l, "tall").B, Two(l, "narrow").A, Two(l, "narrow").B, F(l, "skew"), Mathf.DegToRad(F(l, "lean_deg")), Two(l, "sunk").A, Two(l, "sunk").B);
         var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
         Bed = new(F(bed, "per_km2"), Two(bed, "size_m").A, Two(bed, "size_m").B, Two(bed, "narrow").A, Two(bed, "narrow").B, F(bed, "apron"), F(bed, "steepest_deg"), F(bed, "soft"), F(bed, "slab_m"), F(bed, "whole"), F(bed, "high_m"),
-            new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), F(bed, "grime"), F(bed, "skirt"));
+            new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), F(bed, "skirt"));
         Colours = Need(all, "colours").EnumerateArray().Select(c => { var v = Need(c, "rgb"); return (F(c, "share"), new Color(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Lighter = F(all, "lighter"); Uploads = Need(all, "uploads").GetInt32(); Workers = Need(all, "workers").GetInt32();
         GonePx = F(k, "gone_px"); WholePx = F(k, "whole_px"); SweptFrom = F(k, "swept_from"); SweptTo = F(k, "swept_to"); YardFrom = F(k, "yard_from"); YardTo = F(k, "yard_to");

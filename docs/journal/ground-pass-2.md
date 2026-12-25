@@ -51,3 +51,8 @@ Pictures side by side, before left: `docs/shots/ground-pass-2/look2-*.jpg`.
    is thick here, bare there and never the same heap twice). Laid at 5, 13 and 34 m a side, each where its crumbs are a few pixels big, so the ground stays rough to about 150 m. Under it shallow
    dips of two sizes and small wind ripples in smooth dust. Levers: `grain` in `data/stones.json`. The drifts the stones lie in now come from a 256 x 256 table of random numbers the shader
    reads as well (`LooseStones.Field`, `field()`/`stony()` in the shader; change both together): the grit is thickest where the stones are. So the drifts lie elsewhere than in the first pictures.
+2. **Dust in the cracks** (what Ivo saw in Curiosity's pictures). `lay_rock()` in `ground.gdshader`, the same for open bedrock, the knobs, the haul road and the footpaths: the rock has a height
+   (slabs leaning each its own way, flaked ledges, cracks), the wind's dust has a level, as water would. What lies under it is a smooth floor in the colour of the sand around, what stands out is
+   rough bare rock with a step, and throws a shadow away from the sun. The level wanders, so one crack is full here, half full there. No crack is painted any more. The haul road changed with
+   it, for the better: its slabs have height and shade now, and the footpaths' patches a clean edge. Levers: `bedrock` in `data/stones.json` (`sand`, `high_m`), `crust_sand`, `crust_high_m` in
+   `data/marks.json`.
