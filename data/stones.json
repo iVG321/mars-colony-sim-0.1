@@ -1,0 +1,34 @@
+{
+  "_about": "The loose stones on the plain (view only: no rule reads this; rocks that block building and walking are the map's own, data/world.json). game/View/LooseStones.cs lays them as real sharp-edged chips, each its own place, turn and proportions, drawn from the map's seed, in patches round the camera. After Curiosity's and Perseverance's pictures: many small, few big, in drifts and round broken blocks with bare dust between. docs/journal/ground-pass-2.md.",
+  "sizes": [
+    { "name": "grit", "patch_m": 12.5, "radius_m": [0.013, 0.042], "steep": 2.0, "per_m2": 24, "bare": 0.025, "corners": 3, "reach_m": 36, "shapes": 5 },
+    { "name": "chips", "patch_m": 25, "radius_m": [0.042, 0.115], "steep": 2.4, "per_m2": 8, "bare": 0.018, "corners": 4, "reach_m": 65, "shapes": 6 },
+    { "name": "stones", "patch_m": 50, "radius_m": [0.115, 0.21], "steep": 2.0, "per_m2": 1.5, "bare": 0.02, "corners": 5, "reach_m": 135, "shapes": 6 },
+    { "name": "cobbles", "patch_m": 125, "radius_m": [0.21, 0.45], "steep": 2.8, "per_m2": 0.3, "bare": 0.03, "corners": 6, "reach_m": 260, "shapes": 6 },
+    { "name": "slabs", "patch_m": 50, "radius_m": [0.30, 1.7], "steep": 2.2, "per_m2": 1.6, "bare": 0.0, "corners": 7, "reach_m": 380, "shapes": 8, "rock": { "clump_m": 4.5, "flat": 0.0, "steep": 2.0, "high_m": [0.04, 0.20], "face_m": 0.5, "along": 0.4, "lean_deg": 4, "rgb": [0.475, 0.40, 0.335], "dust": [0.475, 0.37, 0.285] } }
+  ],
+  "_sizes": "From small to big. patch_m: laid and dropped in squares of this size (250 must be a whole number of them). radius_m from and to, steep: how much rarer the big ones are (1 even). per_m2: how many in the thick of a drift; bare: the share of that on open dust. corners: of the chip's outline. rock: broken slabs that lie only on open bedrock, level, not along the slope, so on the side of a knob they make its ledges. flat, steep: how many of them on flat rock (none: they looked laid on) and more by the slope; clump_m: in heaps of this size; high_m: how far their top stands above the ground under their middle; face_m: no ledge on a slope is higher; along: how much they lean with it (0 level). rgb, dust: their colour and that of the dust on them. reach_m: none further from the camera than this; they thin out on the way, the small ones first.",
+  "drifts": { "long_m": 58, "wide_m": 17, "bend_m": 9, "clump_m": 6.5, "fleck_m": 1.7, "drift": 0.50, "clump": 0.34, "fleck": 0.16, "from": 0.48, "to": 0.80 },
+  "_drifts": "Where they lie thick: drifts along the wind, clumps in them, flecks in those, each with its share; under from bare dust, over to the thick of it.",
+  "broken": { "every_m": 27, "share": 0.6, "radius_m": [0.8, 3.6], "thick": 0.95, "round_rocks": 1.5, "round_from_m": 0.55 },
+  "_broken": "Blocks that fell to pieces: about one in every square of every_m by share, its bits thick in the middle and gone past radius_m. The map's own rocks from round_from_m across have such a skirt too, round_rocks times as wide as they are.",
+  "lie": { "tall": [0.4, 0.85], "narrow": [0.5, 1.0], "skew": 0.35, "lean_deg": 20, "sunk": [-0.05, 0.22] },
+  "_lie": "Against its radius: how tall, how narrow, how skewed; how it leans; how deep it is sunk in the dust.",
+  "bedrock": { "per_km2": 11, "size_m": [9, 27], "narrow": [0.45, 0.85], "apron": 1.5, "steepest_deg": 7, "soft": 0.9, "slab_m": 1.7, "whole": 0.0, "high_m": 0.09, "colour": [1.10, 1.20, 1.24], "sand": 0.55, "skirt": 0.95, "seen_m_a_pixel": [0.18, 0.5] },
+  "_bedrock": "Flat pale rock lying open here and there (game/View/Bedrock.cs, a look only; its cracks are the old haul road's). per_km2: tries, those on craters and slopes fall away; size_m: half their length; narrow: how wide against that; apron: how far it reaches round the map's own rock knobs, in their radii. soft: over what share of its size the edge thins out. slab_m, whole, high_m: the slabs' size, how few are shattered, how high they stand against one another. colour: against the ground's; sand: how high the dust stands in it, level as water (0: only in the deepest cracks, 1: over most slabs); skirt: how thick the loose stones lie along its edge. seen_m_a_pixel: where a pixel is this many metres wide (from, to) its height and shade fade; the default view has about 0.1 to 0.2.",
+  "colours": [
+    { "share": 0.34, "rgb": [0.54, 0.41, 0.315] },
+    { "share": 0.30, "rgb": [0.47, 0.385, 0.325] },
+    { "share": 0.20, "rgb": [0.40, 0.36, 0.33] },
+    { "share": 0.16, "rgb": [0.31, 0.285, 0.27] }
+  ],
+  "lighter": 0.16,
+  "look": { "gone_px": 0.45, "whole_px": 0.9, "swept_from": 0.12, "swept_to": 0.32, "yard_from": 0.15, "yard_to": 1.1, "shade": 1.0, "shade_lift_m": 0.001, "longest": 5.0, "shade_reach": 0.55 },
+  "_look": "gone_px, whole_px: a stone with a radius of fewer pixels shrinks away. swept: worn ground (ground.gdshader's wear) from where they go to where none is left; yard: the same for the scuffed ground of the base. shade: how dark their shadow is against a real one; shade_reach: past this share of their reach they have none, it would be smaller than a pixel. longest: a shadow is at most this many times as long as the stone is high.",
+  "from_afar": { "from_m_a_pixel": [0.02, 0.08], "thick": [0.76, 0.785, 0.84], "bare": [1.06, 1.045, 1.02] },
+  "_from_afar": "Where a pixel is this many metres wide (from, to) the stones are too small to draw, and the ground takes the tone they have together: thick where they lie thick, bare on the dust between (times the ground's colour).",
+  "grain": { "tiles_m": [5, 13, 34], "much": [0.22, 0.72], "tone": 0.85, "stands": 0.65, "shade": 0.5, "dip_m": [0.75, 0.23], "dip_high_m": [0.045, 0.012], "ripple_m": 0.34, "ripple_high_m": 0.010, "ripple_from": [0.64, 0.86], "dusty": [0.3107, 0.0812, 0.0290], "sparse": [0.3119, 0.0816, 0.0294], "gravel": [0.2752, 0.0743, 0.0298], "rocky": [0.3863, 0.0974, 0.0341] },
+  "_grain": "The grit of the ground itself (game/art/world/ground_grain.png, tools/ground/grain.py), seen from close by. tiles_m: how far one picture of it reaches, laid three times: as crumbs of half a cm to 3, to 8 and to 20 cm, each seen from where it is a few pixels big. much: how many of its crumbs lie on bare dust and in the thick of a stony drift; tone, stands, shade: how strongly their colour, their height and their shadow show. dip_m, dip_high_m: the ground's shallow ups and downs of two sizes. ripple: small wind ripples where the dust lies smooth, crest to crest and how high; ripple_from: how much of the plain has them (0 to 1, higher is less). The four colours are linear: the means of the four ground pictures that were here before, so the plain keeps its brown.",
+  "uploads": 6,
+  "workers": 3
+}

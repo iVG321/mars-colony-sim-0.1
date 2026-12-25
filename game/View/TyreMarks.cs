@@ -1,77 +1,48 @@
-using System.IO;
-using System.Text.Json;
 using MarsColony.Data;
 using MarsColony.Snapshot;
 using MarsColony.World;
 
 namespace MarsColony.View;
 
-/// <summary>data/marks.json, read once a colony.</summary>
-public sealed class MarkRules
-{
-    public sealed record TreadRule(double TyreM, double RidgeM, double PitchM, int Lugs, double PixelsAM, double BedM, double LugM, double RidgeHighM, double CrumbsM, double Shade, double ShadeAtM, double Churned, double Pale)
-    {
-        public double WideM => TyreM + 2 * RidgeM;
-        public double LongM => PitchM * Lugs;
-    }
-    public sealed record Way(int Tread, double HalfGaugeM, double AsideM, double StraightM, double RadiusM, double TurnRad, double OnM, double FadeM, float Strength);
-
-    public static readonly string[] Treads = { "chevron", "block" };
-    public readonly TreadRule Tread;
-    public readonly Way[] Ways;
-    public readonly float Relief, Darkest, Brightest, BrokenM, Broken, LaneDark, SeenM;
-    public readonly double FreshShare, AllAfterM, KeepOffM, PieceM, LiftM, WanderM, ShiftM, BendShare;
-
-    public MarkRules(string dataDir)
-    {
-        using var doc = JsonDocument.Parse(File.ReadAllText(System.IO.Path.Combine(dataDir, "marks.json")));
-        static JsonElement Need(JsonElement of, string key) => of.TryGetProperty(key, out var v) ? v : throw new InvalidDataException($"marks.json: {key} is missing");
-        static double D(JsonElement of, string key) => Need(of, key).GetDouble();
-        static float F(JsonElement of, string key) => Need(of, key).GetSingle();
-        JsonElement all = doc.RootElement, t = Need(all, "tread"), light = Need(all, "light"), worn = Need(all, "worn");
-        Tread = new(D(t, "tyre_m"), D(t, "ridge_m"), D(t, "pitch_m"), Need(t, "lugs").GetInt32(), D(t, "pixels_a_m"), D(t, "bed_deep_m"), D(t, "lug_deep_m"), D(t, "ridge_high_m"), D(t, "crumbs_m"), D(t, "shade"), D(t, "shade_at_m"), D(t, "churned"), D(t, "pale"));
-        Relief = F(light, "relief"); Darkest = F(light, "darkest"); Brightest = F(light, "brightest");
-        FreshShare = D(worn, "fresh_share"); AllAfterM = D(worn, "all_after_km") * 1000; BrokenM = F(worn, "broken_m"); Broken = F(worn, "broken");
-        LaneDark = F(all, "lane_dark"); KeepOffM = D(all, "keep_off_m"); SeenM = F(all, "seen_m"); PieceM = D(all, "piece_m"); LiftM = D(all, "lift_m"); WanderM = D(all, "wander_m"); ShiftM = D(all, "shift_m"); BendShare = D(all, "bend_share");
-        Ways = Need(all, "ways").EnumerateArray().Select(w =>
-        {
-            string name = Need(w, "tread").GetString()!;
-            int tread = Array.IndexOf(Treads, name);
-            if (tread < 0) throw new InvalidDataException($"marks.json: no tread \"{name}\"");
-            return new Way(tread, D(w, "half_gauge_m"), D(w, "aside_m"), D(w, "straight_m"), D(w, "radius_m"), D(w, "turn_deg") * Math.PI / 180, D(w, "on_m"), D(w, "fade_m"), F(w, "strength"));
-        }).ToArray();
-    }
-}
-
 /// <summary>
-/// The tyre marks in front of the pads vehicles park on (data/marks.json): strips of pressed tread along the ways in and out, the newest on top,
-/// thick in the lane and dying away where they swing out over the plain. What a vehicle leaves out there is VehicleLayer's track. One mesh a pad, laid on
-/// the ground on a worker when the layout, the ground or the use of a pad changes; nothing per frame but the colour of the sky's light. More of
-/// the ways show the further the vehicle that lives there has driven.
+/// The tread the last trips left (data/marks.json "fresh"): a strip of pressed dust under every wheel, on the line it really took (the sim's track marks), the newest on top. It
+/// dies away over a few sols and with distance, and hands over to the ground's own worn tone (WearLayer), which a pass is added to within the hour. One mesh a stretch of
+/// a vehicle's way, laid on the ground on a worker, only near the camera; behind a moving vehicle a short tail follows its wheels.
 /// </summary>
 public sealed partial class TyreMarks : Node3D
 {
     const float SlopeMost = 1.5f, ShadeMost = 2f;
+    const int Treads = 2;   // chevron, block: a vehicle keeps to one
 
     readonly GameData _data;
-    readonly MarkRules _rules;
+    readonly WearRules _rules;
     readonly ShaderMaterial _look;
-    readonly Dictionary<string, MeshInstance3D> _pads = new(StringComparer.Ordinal);
-    readonly Dictionary<string, Strips> _laid = new(StringComparer.Ordinal);   // what each pad's mesh was made from
-    (int Layout, Land? Land, int Worn) _asked = (-1, null, -1);
-    Task<List<(string Id, Strips Strips)>>? _job;
+    /// <summary>How the tread is drawn; WearLayer gives it the worn ground's tiles.</summary>
+    public ShaderMaterial Look => _look;
 
-    sealed record Pad(string Id, double X, double Y, double RotDeg, double MouthM, int Ways);
-    sealed record Strips(Vector3[] At, Vector3[] Up, float[] Across, Vector2[] Uv, Color[] Ink, int[] Corners);
+    /// <summary>A stretch of one vehicle's way: its marks (the first one ends the stretch before), and its mesh once somebody is near.</summary>
+    sealed class Stretch { public int Veh; public List<TrackMark> At = new(); public Vector2 Lo, Hi; public MeshInstance3D? Node; public int Laid; public bool Wanted; public Land? On; }
+    readonly List<Stretch> _all = new();
+    readonly Dictionary<int, Stretch> _open = new();
+    readonly Dictionary<int, MeshInstance3D> _tails = new();
+    TrackMark[]? _seen;
+    float _newest = float.MinValue;
+    Task<List<(Stretch Of, int Count, Land On, Strips Strips)>>? _job;
+    double _tailAt;
 
-    public TyreMarks(string dataDir, GameData data)
+    sealed record Strips(Vector3[] At, Vector3[] Up, float[] Across, Vector2[] Uv, Vector2[] When, Color[] Ink, int[] Corners);
+
+    public TyreMarks(WearRules rules, GameData data)
     {
-        _data = data; _rules = new MarkRules(dataDir);
-        _look = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/tyre.gdshader"), RenderPriority = -1 };   // before the wheels' fresh tracks, which only fill what is left
+        _data = data; _rules = rules;
+        _look = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/tyre.gdshader"), RenderPriority = -1 };
         _look.SetShaderParameter("tread", ImageTexture.CreateFromImage(Press(_rules.Tread)));
         _look.SetShaderParameter("slope_most", SlopeMost); _look.SetShaderParameter("shade_most", ShadeMost);
         _look.SetShaderParameter("relief", _rules.Relief); _look.SetShaderParameter("darkest", _rules.Darkest); _look.SetShaderParameter("brightest", _rules.Brightest);
         _look.SetShaderParameter("broken_m", _rules.BrokenM); _look.SetShaderParameter("broken", _rules.Broken);
+        _look.SetShaderParameter("hold_sols", _rules.HoldSols); _look.SetShaderParameter("gone_sols", _rules.GoneSols);
+        _look.SetShaderParameter("packed_gone_sols", _rules.PackedGoneSols); _look.SetShaderParameter("packed_strength", _rules.PackedStrength);
+        _look.SetShaderParameter("sharp_mpx", _rules.SharpMpx); _look.SetShaderParameter("gone_mpx", _rules.GoneMpx);
     }
 
     /// <summary>Is this a pad a vehicle parks on, with its lane?</summary>
@@ -80,109 +51,166 @@ public sealed partial class TyreMarks : Node3D
     /// <summary>How much of the dark ground under and round a building of this kind is drawn (BaseSheet).</summary>
     public float DarkOf(string kind) => IsPad(_data, kind) ? _rules.LaneDark : 1;
 
+    /// <summary>True when every stretch near the camera lies on the ground (screenshots wait for it).</summary>
+    public bool Settled { get; private set; }
+
     /// <param name="fill">The light from the sky, linear.</param>
-    public void Draw(ColonySnapshot s, Vector3 fill)
+    public void Draw(ColonySnapshot s, double now, Vector3 fill, Vector3 focus, float viewM)
     {
-        _look.SetShaderParameter("sky_fill", fill);
+        float sol = (float)(now / s.SolS), dust = s.Worn?.Dust ?? 0;
+        _look.SetShaderParameter("sky_fill", fill); _look.SetShaderParameter("now_sol", sol);
+        _look.SetShaderParameter("storm_sol", (float)(s.Worn?.StormSol ?? -1)); _look.SetShaderParameter("dust", dust);
         if (_job is { IsCompleted: true } done)
         {
             _job = null;
-            if (done.IsFaulted) GD.PrintErr($"tyre marks: {done.Exception?.InnerException?.Message}"); else Lay(done.Result);
+            if (done.IsFaulted) GD.PrintErr($"tyre marks: {done.Exception?.InnerException}"); else foreach (var (of, count, on, m) in done.Result) Lay(of, count, on, m);
         }
-        if (_job != null || OnLand.Now is not { } land) return;
-        int worn = 0;
-        foreach (var v in s.Vehicles) worn = worn * 31 + WaysOf(v.OdometerM);
-        var now = (s.LayoutVersion, land, worn);
-        if (now == _asked) return;
-        _asked = now;
-        var pads = new List<Pad>();
-        foreach (var b in s.Buildings)
+        bool near = viewM < _rules.SeenM * 1.6f;
+        Visible = near;
+        if (s.Tracks is { } tr && !ReferenceEquals(tr.Marks, _seen)) Sort(tr.Marks, sol);
+        if (OnLand.Now is not { } land) return;
+        if (!near) { Settled = true; return; }
+        // the stretches near what the camera looks at, the nearest first
+        var here = new Vector2(focus.X, -focus.Z);
+        var close = new List<(float D, Stretch S)>();
+        foreach (var q in _all)
         {
-            if (b.Work is { Down: false } || !IsPad(_data, b.Kind)) continue;
-            var def = _data.Buildings[b.Kind];
-            double driven = 0;
-            foreach (var v in s.Vehicles) if (v.HomePad == b.Id) driven = Math.Max(driven, v.OdometerM);
-            pads.Add(new Pad(b.Id, b.X, b.Y, b.RotDeg, def.FootprintD / 2 - def.Special!.Need("bay_m"), WaysOf(driven)));
+            float d = new Vector2(Math.Max(0, Math.Max(q.Lo.X - here.X, here.X - q.Hi.X)), Math.Max(0, Math.Max(q.Lo.Y - here.Y, here.Y - q.Hi.Y))).Length();
+            q.Wanted = false;
+            if (d < _rules.SeenM && q.At.Count > 1 && q.At[^1].Sol > sol - _rules.GoneSols) close.Add((d, q));
         }
-        var walls = s.Buildings.Select(b => (b.Id, b.Box)).ToArray();
-        _job = Task.Run(() => pads.Select(p => (p.Id, Along(p, land, walls))).ToList());
+        if (close.Count > _rules.MostBatches) close = close.OrderBy(c => c.D).Take(_rules.MostBatches).ToList();
+        foreach (var (_, q) in close) q.Wanted = true;
+        foreach (var q in _all) if (!q.Wanted && q.Node != null) { q.Node.QueueFree(); q.Node = null; q.Laid = 0; q.On = null; }
+        if (_job == null)
+        {
+            var due = close.Where(c => c.S.Laid != c.S.At.Count || !ReferenceEquals(c.S.On, land)).OrderBy(c => c.D).Take(12).Select(c => (c.S, Marks: c.S.At.ToArray())).ToList();
+            Settled = due.Count == 0;
+            if (due.Count > 0) _job = Task.Run(() => due.Select(d => (d.S, d.Marks.Length, land, Along(d.Marks, land))).ToList());
+        }
+        Tails(s, now, sol, land, here);
     }
 
-    int WaysOf(double drivenM) => (int)Math.Round(_rules.Ways.Length * Mathf.Lerp(_rules.FreshShare, 1, Math.Clamp(drivenM / _rules.AllAfterM, 0, 1)));
-
-    void Lay(List<(string Id, Strips Strips)> all)
+    /// <summary>The marks the sim has kept since the last look, each put to its vehicle's own stretch.</summary>
+    void Sort(TrackMark[] marks, float sol)
     {
-        foreach (string gone in _pads.Keys.Except(all.Select(a => a.Id)).ToArray()) { _pads[gone].QueueFree(); _pads.Remove(gone); _laid.Remove(gone); }
-        foreach (var (id, m) in all)
+        _seen = marks;
+        if (marks.Length > 0 && marks[^1].Sol < _newest) Clear();   // another colony, or an older save of this one
+        int first = marks.Length;
+        while (first > 0 && marks[first - 1].Sol > _newest) first--;
+        if (_all.Count == 0) first = 0;
+        for (int k = first; k < marks.Length; k++)
         {
-            if (!_pads.TryGetValue(id, out var node))
+            var m = marks[k];
+            if (_open.TryGetValue(m.Veh, out var q) && q.At.Count > 0)
             {
-                AddChild(_pads[id] = node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _look, VisibilityRangeEnd = _rules.SeenM });
+                var last = q.At[^1]; float dx = m.X - last.X, dy = m.Y - last.Y;
+                bool joined = dx * dx + dy * dy < 144;
+                if (joined && q.At.Count < _rules.MarksABatch) { Put(q, m); continue; }
+                q = new Stretch { Veh = m.Veh }; _all.Add(q); _open[m.Veh] = q;
+                if (joined) Put(q, last);
+                Put(q, m);
             }
-            // most changes to a colony are nowhere near this pad: its mesh stays, so a big yard of pads costs no hitch
-            if (_laid.TryGetValue(id, out var had) && had.At.AsSpan().SequenceEqual(m.At) && had.Ink.AsSpan().SequenceEqual(m.Ink) && had.Up.AsSpan().SequenceEqual(m.Up)) continue;
-            _laid[id] = m;
-            if (m.At.Length == 0) { node.Mesh = null; continue; }
-            var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = m.At; arrays[(int)Mesh.ArrayType.Normal] = m.Up; arrays[(int)Mesh.ArrayType.Tangent] = m.Across;
-            arrays[(int)Mesh.ArrayType.TexUV] = m.Uv; arrays[(int)Mesh.ArrayType.Color] = m.Ink; arrays[(int)Mesh.ArrayType.Index] = m.Corners;
-            var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            node.Mesh = mesh;
+            else { q = new Stretch { Veh = m.Veh }; _all.Add(q); _open[m.Veh] = q; Put(q, m); }
+        }
+        if (marks.Length > 0) _newest = marks[^1].Sol;
+        _all.RemoveAll(q => { if (q.At[^1].Sol > sol - _rules.GoneSols - 0.5f) return false; q.Node?.QueueFree(); if (_open.TryGetValue(q.Veh, out var o) && o == q) _open.Remove(q.Veh); return true; });
+        static void Put(Stretch q, TrackMark m)
+        {
+            var p = new Vector2(m.X, m.Y);
+            if (q.At.Count == 0) q.Lo = q.Hi = p; else { q.Lo = q.Lo.Min(p); q.Hi = q.Hi.Max(p); }
+            q.At.Add(m);
         }
     }
 
-    // ---------------------------------------------------------------- the ways
+    void Clear() { foreach (var q in _all) q.Node?.QueueFree(); _all.Clear(); _open.Clear(); _newest = float.MinValue; }
 
-    /// <summary>A pad's strips: every way's two wheels, laid on the ground.</summary>
-    Strips Along(Pad pad, Land land, (string Id, TurnedBox Box)[] walls)
+    void Lay(Stretch q, int count, Land on, Strips m)
+    {
+        if (!q.Wanted) return;
+        if (q.Node == null) AddChild(q.Node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _look });
+        q.Laid = count; q.On = on;
+        q.Node.Mesh = MeshOf(m);
+        q.Node.SortingOffset = -(q.At[^1].Sol % 1000) * 50;   // drawn sooner the newer: the first to press a spot keeps it
+    }
+
+    static ArrayMesh? MeshOf(Strips m)
+    {
+        if (m.Corners.Length == 0) return null;
+        var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = m.At; arrays[(int)Mesh.ArrayType.Normal] = m.Up; arrays[(int)Mesh.ArrayType.Tangent] = m.Across;
+        arrays[(int)Mesh.ArrayType.TexUV] = m.Uv; arrays[(int)Mesh.ArrayType.TexUV2] = m.When; arrays[(int)Mesh.ArrayType.Color] = m.Ink; arrays[(int)Mesh.ArrayType.Index] = m.Corners;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    /// <summary>From a moving vehicle's last mark to its wheels, along the way it is driving.</summary>
+    void Tails(ColonySnapshot s, double now, float sol, Land land, Vector2 here)
+    {
+        double wall = Time.GetTicksMsec() / 1000.0;
+        if (wall - _tailAt < 0.08) return;
+        _tailAt = wall;
+        for (int v = 0; v < s.Vehicles.Count; v++)
+        {
+            var c = s.Vehicles[v];
+            _tails.TryGetValue(v, out var node);
+            var pose = c.PoseAt(now);
+            var marks = new List<TrackMark>();
+            if (c.Moving && c.Path is { Count: > 1 } path && new Vector2((float)pose.X, (float)pose.Y).DistanceTo(here) < _rules.SeenM && _open.TryGetValue(v, out var q) && q.At.Count > 0)
+            {
+                var last = q.At[^1];
+                var (k, _) = path.At(now - c.PathStartS);
+                // the front wheels are that far ahead of its middle, and have pressed the ground up to there
+                double ahead = c.LengthM * 0.3 * (k + 1 < path.Count && (path.X[k + 1] - path.X[k]) * Math.Cos(pose.H) + (path.Y[k + 1] - path.Y[k]) * Math.Sin(pose.H) < 0 ? -1 : 1);
+                marks.Add(new TrackMark { X = (float)(pose.X + ahead * Math.Cos(pose.H)), Y = (float)(pose.Y + ahead * Math.Sin(pose.H)), H = (float)pose.H, Sol = sol, WideM = (float)c.WidthM, Veh = v });
+                marks.Add(new TrackMark { X = (float)pose.X, Y = (float)pose.Y, H = (float)pose.H, Sol = sol, WideM = (float)c.WidthM, Veh = v });
+                bool met = false;
+                for (; k >= 0 && marks.Count < 40 && !met; k -= 2)
+                {
+                    float dx = (float)path.X[k] - last.X, dy = (float)path.Y[k] - last.Y;
+                    if (dx * dx + dy * dy < 4) { met = true; break; }
+                    marks.Add(new TrackMark { X = (float)path.X[k], Y = (float)path.Y[k], H = (float)path.H[k], Sol = sol, WideM = (float)c.WidthM, Veh = v });
+                }
+                if (met) marks.Add(last);
+                marks.Reverse();
+            }
+            if (marks.Count < 2) { if (node != null) node.Visible = false; continue; }
+            if (node == null) { AddChild(_tails[v] = node = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _look, SortingOffset = -100000 }); }
+            node.Visible = true; node.Mesh = MeshOf(Along(marks, land));
+        }
+    }
+
+    // ---------------------------------------------------------------- the strips
+
+    /// <summary>A stretch's two strips, the newest piece first, laid on the ground.</summary>
+    Strips Along(IReadOnlyList<TrackMark> marks, Land land)
     {
         var q = _rules;
-        var at = new List<Vector3>(); var up = new List<Vector3>(); var across = new List<float>(); var uv = new List<Vector2>(); var ink = new List<Color>(); var corners = new List<int>();
-        // out of the mouth is the building's south before it is turned (RoutePlanner.DockOf); right of that is its west
-        var (ox, oy) = Placement.Turn(0, -1, pad.RotDeg);
-        var (rx, ry) = Placement.Turn(-1, 0, pad.RotDeg);
-        var (mx, my) = Placement.Turn(0, pad.MouthM, pad.RotDeg);
-        mx += pad.X; my += pad.Y;
-        var dice = new Random((int)Math.Round(pad.X * 10) * 7919 + (int)Math.Round(pad.Y * 10) * 104729);
-        double mirror = dice.Next(2) == 0 ? 1 : -1, reach = q.Ways.Max(w => w.StraightM + Math.Abs(w.TurnRad) * (1 + q.BendShare) * w.RadiusM + w.OnM) + 4;
-        var near = walls.Where(w => w.Id != pad.Id && Math.Abs(w.Box.X - mx) < reach + w.Box.Hx + w.Box.Hy && Math.Abs(w.Box.Y - my) < reach + w.Box.Hx + w.Box.Hy).Select(w => w.Box).ToArray();
-        var rocks = OnLand.RocksIn(mx - reach, my - reach, mx + reach, my + reach).ToArray();
-        bool Shut(double x, double y)
-        {
-            foreach (var b in near)
-            {
-                double dx = x - b.X, dy = y - b.Y;
-                if (Math.Abs(dx * b.C + dy * b.S) < b.Hx + q.KeepOffM && Math.Abs(dy * b.C - dx * b.S) < b.Hy + q.KeepOffM) return true;
-            }
-            foreach (var (x0, y0, r) in rocks) if ((x - x0) * (x - x0) + (y - y0) * (y - y0) < (r + q.KeepOffM) * (r + q.KeepOffM)) return true;
-            return false;
-        }
+        var at = new List<Vector3>(); var up = new List<Vector3>(); var across = new List<float>(); var uv = new List<Vector2>(); var when = new List<Vector2>(); var ink = new List<Color>(); var corners = new List<int>();
         double wide = q.Tread.WideM, repeat = q.Tread.LongM;
-        for (int k = 0; k < q.Ways.Length; k++)
+        for (int k = marks.Count - 2; k >= 0; k--)
         {
-            var w = q.Ways[k];
-            double shift = (dice.NextDouble() * 2 - 1) * q.ShiftM, longer = dice.NextDouble() * 3, phase = dice.NextDouble() * Math.Tau, seed = dice.NextDouble(), roll = dice.NextDouble(), more = 1 + (dice.NextDouble() * 2 - 1) * q.BendShare;
-            if (k >= pad.Ways) continue;
-            double straight = w.StraightM + longer, turn = Math.Abs(w.TurnRad) * more, bend = turn * w.RadiusM, whole = straight + bend + w.OnM, way = Math.Sign(w.TurnRad) * mirror;
-            int n = (int)Math.Ceiling(whole / q.PieceM);
+            var a = marks[k]; var b = marks[k + 1];
+            double dx = b.X - a.X, dy = b.Y - a.Y, len = Math.Sqrt(dx * dx + dy * dy);
+            if (len < 0.05 || len > 12) continue;
+            // a curve through both, along the way the wheels point: backwards when it backed
+            double fa = Math.Cos(a.H) * dx + Math.Sin(a.H) * dy < 0 ? -1 : 1, fb = Math.Cos(b.H) * dx + Math.Sin(b.H) * dy < 0 ? -1 : 1;
+            double ax = Math.Cos(a.H) * fa * len, ay = Math.Sin(a.H) * fa * len, bx = Math.Cos(b.H) * fb * len, by = Math.Sin(b.H) * fb * len;
+            double half = b.WideM / 2 - 0.13;   // where the model's wheels stand (Models.Rovers: gauge)
+            int n = Math.Max(1, (int)Math.Ceiling(len / q.PieceM)), tread = (b.Veh % Treads + Treads) % Treads;
             foreach (int side in new[] { -1, 1 })
             {
                 int first = at.Count;
-                double run = 0, px = 0, py = 0;
                 for (int i = 0; i <= n; i++)
                 {
-                    // the middle of the vehicle: metres out, metres to the right, and its heading from straight out toward the left
-                    double d = whole * i / n, a = Math.Clamp((d - straight) / w.RadiusM, 0, turn), on = Math.Max(0, d - straight - bend);
-                    double head = a * way;
-                    double fwd = Math.Min(d, straight) + w.RadiusM * Math.Sin(a) + on * Math.Cos(a);
-                    double right = (w.AsideM + shift) * mirror + q.WanderM * Math.Sin(d * 0.33 + phase) - way * (w.RadiusM * (1 - Math.Cos(a)) + on * Math.Sin(a));
-                    double hx = ox * Math.Cos(head) - rx * Math.Sin(head), hy = oy * Math.Cos(head) - ry * Math.Sin(head);   // the way it points
-                    double sx = hy, sy = -hx;                                                                              // right of it
-                    double x = mx + ox * fwd + rx * right + sx * side * w.HalfGaugeM, y = my + oy * fwd + ry * right + sy * side * w.HalfGaugeM;
-                    if (i > 0) run += Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py));
-                    px = x; py = y;
-                    float ink0 = Shut(x, y) ? 0 : w.Strength * (float)Math.Clamp((whole - d) / w.FadeM, 0, 1);
+                    double t = (double)i / n, t2 = t * t, t3 = t2 * t;
+                    double x = a.X * (2 * t3 - 3 * t2 + 1) + ax * (t3 - 2 * t2 + t) + b.X * (3 * t2 - 2 * t3) + bx * (t3 - t2);
+                    double y = a.Y * (2 * t3 - 3 * t2 + 1) + ay * (t3 - 2 * t2 + t) + b.Y * (3 * t2 - 2 * t3) + by * (t3 - t2);
+                    double hx = a.X * (6 * t2 - 6 * t) + ax * (3 * t2 - 4 * t + 1) + b.X * (6 * t - 6 * t2) + bx * (3 * t2 - 2 * t);
+                    double hy = a.Y * (6 * t2 - 6 * t) + ay * (3 * t2 - 4 * t + 1) + b.Y * (6 * t - 6 * t2) + by * (3 * t2 - 2 * t);
+                    double hl = Math.Max(1e-6, Math.Sqrt(hx * hx + hy * hy)), sx = hy / hl, sy = -hx / hl;
+                    x += sx * side * half; y += sy * side * half;
                     foreach (int edge in new[] { -1, 1 })
                     {
                         double ex = x + sx * edge * wide / 2, ey = y + sy * edge * wide / 2, h = land.HeightAt(ex, ey);
@@ -190,14 +218,16 @@ public sealed partial class TyreMarks : Node3D
                         at.Add(new Vector3((float)ex, (float)(h + q.LiftM), (float)-ey));
                         up.Add(new Vector3((float)-gx, 1, (float)gy).Normalized());
                         across.Add((float)sx); across.Add(0); across.Add((float)-sy); across.Add(1);
-                        uv.Add(new Vector2((w.Tread + (edge + 1) / 2f) / MarkRules.Treads.Length, (float)(run / repeat + roll)));
-                        ink.Add(new Color((float)seed, 0, 0, ink0));
+                        // whole repeats a piece, or the tread would jump where two meet
+                        uv.Add(new Vector2((tread + (edge + 1) / 2f) / Treads, (float)(t * Math.Max(1, Math.Round(len / repeat * q.Tread.Lugs)) / q.Tread.Lugs)));
+                        when.Add(new Vector2(Mathf.Lerp(a.Sol, b.Sol, (float)t), (float)(side * half + edge * wide / 2)));   // and how far beside the middle of the way
+                        ink.Add(new Color((b.Veh * 0.37f + side * 0.21f + 1) % 1, 0, 0, q.Strength));
                     }
-                    if (i > 0) { int b = first + 2 * i; corners.AddRange(new[] { b - 2, b, b - 1, b - 1, b, b + 1 }); }
+                    if (i > 0) { int c = first + 2 * i; corners.AddRange(new[] { c - 2, c, c - 1, c - 1, c, c + 1 }); }
                 }
             }
         }
-        return new Strips(at.ToArray(), up.ToArray(), across.ToArray(), uv.ToArray(), ink.ToArray(), corners.ToArray());
+        return new Strips(at.ToArray(), up.ToArray(), across.ToArray(), uv.ToArray(), when.ToArray(), ink.ToArray(), corners.ToArray());
     }
 
     // ---------------------------------------------------------------- the tread
@@ -206,9 +236,9 @@ public sealed partial class TyreMarks : Node3D
     /// The treads pressed into dust, side by side, one repeat long: first as heights (the bed the tyre rolls flat, the pits its lugs leave, the crumbly ridge it
     /// pushes up on either side), then as the slopes of that and how deep each spot lies in shade.
     /// </summary>
-    static Image Press(MarkRules.TreadRule t)
+    static Image Press(WearRules.TreadRule t)
     {
-        int one = (int)Math.Round(t.WideM * t.PixelsAM), w = one * MarkRules.Treads.Length, h = (int)Math.Round(t.LongM * t.PixelsAM);
+        int one = (int)Math.Round(t.WideM * t.PixelsAM), w = one * Treads, h = (int)Math.Round(t.LongM * t.PixelsAM);
         double cellX = t.WideM / one, cellY = t.LongM / h, half = t.TyreM / 2;
         var high = new double[w * h]; var cover = new double[w * h];
         static double Soft(double a, double b, double v) { v = Math.Clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
@@ -223,7 +253,7 @@ public sealed partial class TyreMarks : Node3D
             return (At(0, 0) * (1 - a) + At(1, 0) * a) * (1 - b) + (At(0, 1) * (1 - a) + At(1, 1) * a) * b;
         }
         static double Wrap(double v) => v - Math.Floor(v);
-        for (int k = 0; k < MarkRules.Treads.Length; k++)
+        for (int k = 0; k < Treads; k++)
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < one; i++)
                 {
@@ -254,11 +284,11 @@ public sealed partial class TyreMarks : Node3D
         int r = Math.Max(1, (int)Math.Round(0.03 / cellX));
         // the mean height about each spot, in two passes
         var row1 = new double[w * h]; var mean = new double[w * h];
-        for (int k = 0; k < MarkRules.Treads.Length; k++)
+        for (int k = 0; k < Treads; k++)
             for (int j = 0; j < h; j++) for (int i = 0; i < one; i++) { double sum = 0; for (int d = -r; d <= r; d++) sum += High(k, i + d, j); row1[k * one + i + j * w] = sum / (2 * r + 1); }
         for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { double sum = 0; for (int d = -r; d <= r; d++) sum += row1[i + ((j + d) % h + h) % h * w]; mean[i + j * w] = sum / (2 * r + 1); }
         static byte B(double v) => (byte)Math.Clamp((int)Math.Round(v * 255), 0, 255);
-        for (int k = 0; k < MarkRules.Treads.Length; k++)
+        for (int k = 0; k < Treads; k++)
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < one; i++)
                 {

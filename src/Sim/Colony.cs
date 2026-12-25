@@ -253,7 +253,7 @@ public sealed partial class Colony
         return list;
     }
 
-    Colony(Colony o)
+    Colony(Colony o, bool ahead = false)
     {
         M = o.M;
         _sites = o._sites;
@@ -288,7 +288,7 @@ public sealed partial class Colony
         CopyFlare(o);
         CopyHull(o);
         CopyRooms(o);
-        CopyVehicles(o);
+        CopyVehicles(o, ahead);
         CopyTech(o);
         CopyExpeditions(o);
         CopyComms(o);

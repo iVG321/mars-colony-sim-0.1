@@ -6,13 +6,12 @@ namespace MarsColony.View;
 /// <summary>
 /// Vehicles (vehicles step 3): one small procedural model per vehicle, built from what it can do (a battery deck, a seat, a radar mast when it
 /// has a ground radar), never from its kind's name, so a vehicle added in data draws without code. Placed every frame on its planned leg
-/// (VehicleSnap.PoseAt), on the ground's height. Also: the faint tracks every vehicle left, the picked vehicle's leg and dashed reach ring,
+/// (VehicleSnap.PoseAt), on the ground's height. Its tracks are TyreMarks' and WearLayer's. Also: the picked vehicle's leg and dashed reach ring,
 /// and the route being drawn with the path the planner found for it.
 /// </summary>
 public sealed partial class VehicleLayer : Node3D
 {
     readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load, Node3D? Tank, Node3D? Trailer, Models.Models.RoverModel Model)> _bodies = new(StringComparer.Ordinal);
-    readonly MultiMesh _tracks = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.38f, 4.2f) }, InstanceCount = 0 };
     readonly MeshInstance3D _leg = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _draft = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -21,8 +20,6 @@ public sealed partial class VehicleLayer : Node3D
     // the headlights' light on the ground at night, a quad a moving vehicle (art/shaders/pool.gdshader)
     readonly MultiMesh _beams = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = new Vector2(9f, 17f), SubdivideDepth = 7, CenterOffset = new Vector3(0, 0, -8.5f) } };
     readonly WorldTag _ringLabel = new() { Priority = 2 };
-    int _tracksShown = -1;
-    double _tracksAt;
     string? _legFor; object? _legShown;
     (string Id, DrivePath Path, bool Taken)? _sent;   // a route just sent: its way shows till the vehicle drives it
     (string Id, double R, bool Batt, double X, double Y)? _ringShown;
@@ -35,11 +32,6 @@ public sealed partial class VehicleLayer : Node3D
 
     public override void _Ready()
     {
-        AddChild(new MultiMeshInstance3D
-        {
-            Multimesh = _tracks, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/track.gdshader") },
-        });
         AddChild(new MultiMeshInstance3D { Multimesh = _beams, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pool.gdshader") } });
         AddChild(_leg); AddChild(_ring); AddChild(_draft); AddChild(_plan); AddChild(_bandLine); AddChild(_ringLabel);
     }
@@ -120,7 +112,6 @@ public sealed partial class VehicleLayer : Node3D
         }
         _beams.VisibleInstanceCount = beams;
         foreach (var g in _gear.Values) g.Mesh.VisibleInstanceCount = g.Used;
-        DrawTracks(s);
         var sel = picked != null ? s.Vehicles.FirstOrDefault(v => v.Id == picked) : null;
         DrawLeg(sel);
         DrawRing(sel, draft != null);
@@ -217,34 +208,6 @@ public sealed partial class VehicleLayer : Node3D
     }
 
     // ---------------------------------------------------------------- tracks
-
-    void DrawTracks(ColonySnapshot s)
-    {
-        if (s.Tracks is not { } tr || tr.Version == _tracksShown) return;
-        double wall = Time.GetTicksMsec() / 1000.0;
-        if (wall - _tracksAt < 1.0 && _tracksShown >= 0) return;   // a new point every few metres: redrawn once a second at most
-        _tracksAt = wall; _tracksShown = tr.Version;
-        var p = tr.Points;
-        int n = p.Length / 2;
-        _tracks.InstanceCount = Math.Max(0, (n - 1) * 2);
-        int k = 0;
-        for (int i = 0; i + 1 < n; i++)
-        {
-            double x0 = p[2 * i], y0 = p[2 * i + 1], x1 = p[2 * i + 2], y1 = p[2 * i + 3];
-            double dx = x1 - x0, dy = y1 - y0, len = Math.Sqrt(dx * dx + dy * dy);
-            bool joined = len > 0.5 && len < 12;   // a jump (another vehicle's points, a new leg): no mark across it
-            float h = (float)Math.Atan2(dy, dx);
-            double mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                double ox = -Math.Sin(h) * side * 0.9, oy = Math.Cos(h) * side * 0.9;
-                float mid = Ground(mx + ox, my + oy), g0 = Ground(x0 + ox, y0 + oy), g1 = Ground(x1 + ox, y1 + oy);
-                float pitch = joined ? Mathf.Atan2(g1 - g0, (float)len) : 0f;   // the mark lies along the slope, or it dives under it
-                var basis = new Basis(Vector3.Up, h + Mathf.Pi / 2) * new Basis(Vector3.Right, -pitch) * Basis.FromScale(new Vector3(1, 1, joined ? (float)(len / 4.2) : 0f));
-                _tracks.SetInstanceTransform(k++, new Transform3D(basis, new Vector3((float)(mx + ox), Mathf.Max(mid, (g0 + g1) / 2) + 0.05f, (float)-(my + oy))));
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- the picked vehicle: its leg and reach
 

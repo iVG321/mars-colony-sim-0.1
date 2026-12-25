@@ -55,6 +55,88 @@ static class Stones
         return mesh;
     }
 
+    /// <summary>
+    /// A chip of about radius 1, half in the ground: an outline of a few uneven corners, a top broken off at a slant, some sides steep and some shallow, no underside. 7 triangles for three
+    /// corners, 10 for four, 13 for five.
+    /// </summary>
+    public static ArrayMesh Chip(ulong seed, int corners)
+    {
+        var rng = new SplitMix64(seed);
+        var foot = new Vector3[corners]; var top = new Vector3[corners];
+        float slant = (float)rng.Uniform(0, Mathf.Tau), steep = (float)rng.Uniform(0.1, 0.5), to = (float)rng.Uniform(0, Mathf.Tau), off = (float)rng.Uniform(0, 0.22);
+        for (int k = 0; k < corners; k++)
+        {
+            float a = (k + (float)rng.Uniform(-0.3, 0.3)) * Mathf.Tau / corners, r = (float)rng.Uniform(0.72, 1.12), inset = (float)rng.Uniform(0.25, 0.92);
+            var p = new Vector3(r * Mathf.Cos(a), 0, r * Mathf.Sin(a));
+            foot[k] = p * 1.1f + Vector3.Down * 0.5f;
+            var t = p * inset + new Vector3(off * Mathf.Cos(to), 0, off * Mathf.Sin(to));
+            top[k] = t with { Y = 0.72f + steep * (t.X * Mathf.Cos(slant) + t.Z * Mathf.Sin(slant)) + (float)rng.Uniform(-0.16, 0.16) };
+        }
+        var points = new List<Vector3>(); var normals = new List<Vector3>(); var colours = new List<Color>();
+        void Face(Vector3 a, Vector3 b, Vector3 c)
+        {
+            var n = (b - a).Cross(c - a).Normalized();
+            if (n.Dot(a + b + c + Vector3.Up * 0.3f) < 0) { n = -n; (b, c) = (c, b); }
+            var shade = ViewStyle.StoneSide.Lerp(Colors.White, 0.35f + 0.65f * Mathf.SmoothStep(0.3f, 0.85f, n.Y)).Darkened((float)rng.Uniform(0, 0.12));
+            foreach (var p in new[] { a, c, b }) { points.Add(p); normals.Add(n); colours.Add(shade); }   // Godot's front faces wind clockwise
+        }
+        for (int k = 0; k < corners; k++)
+        {
+            int m = (k + 1) % corners;
+            Face(foot[k], foot[m], top[k]); Face(top[k], foot[m], top[m]);
+            if (k > 0 && m > 0) Face(top[0], top[k], top[m]);
+        }
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = colours.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    /// <summary>A flat piece of a broken bed about radius 1, its top at 0 and its foot at -1: an uneven outline snapped off nearly straight.</summary>
+    public static ArrayMesh Slab(ulong seed, int corners)
+    {
+        var rng = new SplitMix64(seed);
+        var foot = new Vector3[corners]; var top = new Vector3[corners];
+        for (int k = 0; k < corners; k++)
+        {
+            float a = (k + (float)rng.Uniform(-0.42, 0.42)) * Mathf.Tau / corners, r = (float)rng.Uniform(0.55, 1.15);
+            var p = new Vector3(r * Mathf.Cos(a), 0, r * Mathf.Sin(a));
+            top[k] = p * (float)rng.Uniform(0.90, 0.99) + Vector3.Down * (float)rng.Uniform(0, 0.025);
+            foot[k] = p * (float)rng.Uniform(1.0, 1.12) + Vector3.Down;
+        }
+        return Flat(foot, top, rng);
+    }
+
+    static ArrayMesh Flat(Vector3[] foot, Vector3[] top, SplitMix64 rng)
+    {
+        var points = new List<Vector3>(); var normals = new List<Vector3>(); var colours = new List<Color>();
+        void Face(Vector3 a, Vector3 b, Vector3 c)
+        {
+            var n = (b - a).Cross(c - a).Normalized();
+            if (n.Dot(a + b + c + Vector3.Up * 1.5f) < 0) { n = -n; (b, c) = (c, b); }
+            var shade = ViewStyle.StoneSide.Lerp(Colors.White, 0.35f + 0.65f * Mathf.SmoothStep(0.3f, 0.85f, n.Y)).Darkened((float)rng.Uniform(0, 0.07));
+            foreach (var p in new[] { a, c, b }) { points.Add(p); normals.Add(n); colours.Add(shade); }
+        }
+        for (int k = 0; k < foot.Length; k++)
+        {
+            int m = (k + 1) % foot.Length;
+            Face(foot[k], foot[m], top[k]); Face(top[k], foot[m], top[m]);
+            if (k > 0 && m > 0) Face(top[0], top[k], top[m]);
+        }
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = colours.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
     static Vector3 Direction(SplitMix64 rng)
     {
         float y = (float)rng.Uniform(-0.3, 1), a = (float)rng.Uniform(0, Mathf.Tau), r = Mathf.Sqrt(1 - y * y);

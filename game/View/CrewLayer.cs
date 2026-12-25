@@ -269,6 +269,12 @@ public sealed partial class CrewLayer : Node3D
     /// <summary>Where they are on the map at time t of their walk (WalkTime): off the airlock's shell (LockLayer), and on their own side of the way.</summary>
     public static (double X, double Y) On(CrewMemberSnap c, double t)
     {
+        var (x, y) = OnWay(c, t);
+        return c.Outside ? Banks.Aside(x, y) : (x, y);   // round the foot of a bank of soil, not through it
+    }
+
+    static (double X, double Y) OnWay(CrewMemberSnap c, double t)
+    {
         var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);
         double span = c.T1 - c.T0;
         if (span <= 0 || t <= c.T0 || t >= c.T1) return (x, y);

@@ -1,15 +1,13 @@
-// Regolith bags on a building (Models.Bags.cs): woven sacks, dusty, each with its own place in the stack.
-// CUSTOM0: the sack's middle and its turn (0 first, 1 last). COLOR: its cloth; alpha 1 it goes with the roof, 0 its wall sinks as it comes to face the camera (as parts.gdshader, ROOM). UV: metres on its face. UV2: the side of the room it is on.
+// Regolith bags (Models.Bags.cs): woven sacks, faded and dusty, each with its own place in the pile.
+// CUSTOM0: the sack's middle and its turn in the laying (0 first, 1 last). COLOR: its cloth; alpha: how much light gets there between its neighbours. UV: x along it (-0.5 to 0.5, its sewn ends), y metres across.
 shader_type spatial;
-render_mode cull_disabled;   // past a wall that is cut one sees them from behind
 
-uniform float cut = 0.0;             // 1: roofs off
 uniform float site = 0.0;            // 1: the crew are at it: INSTANCE_CUSTOM.b is how far
-uniform float sill = 0.26;
-uniform vec2 turns = vec2(0.05, 0.30);
+uniform float bank_first = 0.5;      // the bank of soil is up at this share of the work, the sacks come after
 varying vec3 cloth;
 varying vec3 spot;
-varying float own;
+varying flat float own;
+varying float lit;
 
 vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -19,47 +17,45 @@ float noise(vec2 p) {
 }
 
 void vertex() {
-    vec3 middle = CUSTOM0.xyz;
-    float there = 1.0;
-    if (cut > 0.5) {
-        if (COLOR.a > 0.5) there = 0.0;
-        else {
-            vec3 look = normalize(transpose(mat3(MODEL_MATRIX)) * INV_VIEW_MATRIX[2].xyz);
-            float top = mix(9.0, sill, smoothstep(turns.x, turns.y, dot(UV2, look.xz)));
-            there = 1.0 - smoothstep(top - 0.12, top, middle.y - 0.1);
-            // a room or a passage docked on this side: none inside it (INSTANCE_CUSTOM.r: half its width in quarter metres, five bits a side: +x, +z, -x, -z)
-            bool ends = abs(UV2.x) > abs(UV2.y);
-            int side = ends ? (UV2.x > 0.0 ? 0 : 2) : (UV2.y > 0.0 ? 1 : 3);
-            float wide = float((int(INSTANCE_CUSTOM.r + 0.5) >> (5 * side)) & 31) * 0.25;
-            if (wide > 0.0 && abs(ends ? middle.z : middle.x) < wide + 0.1) there = 0.0;
-        }
-    }
-    float up_ = site > 0.5 ? clamp((INSTANCE_CUSTOM.b - CUSTOM0.w) * 60.0, 0.0, 1.0) : 1.0;
-    there *= step(0.001, up_);
-    VERTEX = mix(middle, VERTEX, there) + vec3(0.0, 0.35 * (1.0 - up_), 0.0) * there;
+    float up_ = site > 0.5 ? clamp((INSTANCE_CUSTOM.b - mix(bank_first, 0.98, CUSTOM0.w)) * 60.0, 0.0, 1.0) : 1.0;
+    VERTEX = mix(CUSTOM0.xyz, VERTEX, up_);   // it fills out where it lies: let down from above it would come through a solar panel
     cloth = to_linear(COLOR.rgb);
+    lit = COLOR.a;
     spot = VERTEX;
-    own = hash(middle.xz * 7.0 + middle.y * 3.0);
+    own = hash(CUSTOM0.xz * 7.0 + CUSTOM0.y * 3.0);
+}
+
+// the cloth's own shape: gathers that run in from the sewn ends, creases fanning out of the corners, dents where it settled
+float folds(vec2 q, float from_end) {
+    vec2 c = vec2(from_end, 0.29 - abs(q.y));
+    float gathers = noise(vec2(q.y * 30.0 + own * 50.0, q.x * 4.0)) - 0.5;
+    float fan = noise(vec2(atan(c.y + 0.03, c.x + 0.03) * 5.0 + own * 30.0 + step(0.0, q.x) * 9.0 + step(0.0, q.y) * 5.0, 2.0 + 2.0 * length(c))) - 0.5;
+    return exp(-from_end * 13.0) * gathers * 0.020 + exp(-dot(c, c) * 26.0) * fan * 0.022 + (noise(q * vec2(5.0, 7.0) + own * 90.0) - 0.5) * 0.030 + (noise(q * vec2(12.0, 17.0) + own * 40.0) - 0.5) * 0.010;
 }
 
 void fragment() {
-    float px = length(fwidth(UV));
-    // the weave, only where a pixel is finer than it
-    vec2 w = UV / 0.012;
-    float fine = 1.0 - smoothstep(0.003, 0.010, px);
-    float weave = sin(w.x * 6.2832) * sin(w.y * 6.2832);
-    vec3 c = cloth * (1.0 + 0.10 * weave * fine);
-    c *= 0.82 + 0.36 * noise(UV * 5.0 + own * 60.0);
-    // the sewn mouth at one end, and dust: it lies on top and climbs from the ground
-    float seam = 1.0 - smoothstep(0.004, 0.010 + px, abs(UV.x - 0.27 * (own > 0.5 ? 1.0 : -1.0)));
-    c *= 1.0 - 0.35 * seam * (1.0 - smoothstep(0.01, 0.03, px));
-    if (!FRONT_FACING) NORMAL = -NORMAL;
+    vec2 q = vec2(UV.x * 0.75, UV.y);   // metres, about
+    float px = max(length(fwidth(q)), 1e-4), from_end = (0.5 - abs(UV.x)) * 0.75;
+    vec2 w = q / 0.011;
+    float fine = 1.0 - smoothstep(0.003, 0.009, px);
+    vec3 c = cloth * (1.0 + 0.09 * sin(w.x * 6.2832) * sin(w.y * 6.2832) * fine);
+    c *= 0.84 + 0.24 * noise(q * vec2(4.0, 6.0) + own * 60.0) + 0.10 * noise(q * 45.0);
+    // the seam a finger from each end, stitch by stitch
+    float seam = 1.0 - smoothstep(0.004, 0.009 + px, abs(from_end - 0.045)), near = 1.0 - smoothstep(0.008, 0.025, px);
+    c *= 1.0 - 0.42 * seam * near * (0.6 + 0.4 * step(0.4, fract(q.y / 0.03)));
     vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-    float dust = clamp(0.25 + 0.55 * max(n.y, 0.0) + 0.45 * smoothstep(0.9, 0.0, spot.y), 0.0, 0.85) * (0.55 + 0.6 * noise(spot.xz * 2.3 + spot.y * 1.7));
-    c = mix(c, vec3(0.33, 0.135, 0.058), clamp(dust, 0.0, 0.8));
-    ALBEDO = c;
-    ROUGHNESS = 0.96;
-    SPECULAR = 0.15;
-    AO = 0.55 + 0.45 * smoothstep(0.118, 0.055, abs(UV.y));
-    AO_LIGHT_AFFECT = 0.7;
+    float dust = clamp(0.05 + 0.13 * max(n.y, 0.0), 0.0, 1.0) * (0.3 + 1.3 * noise(spot.xz * 2.1 + spot.y * 1.7)) + 0.35 * (1.0 - lit);
+    c = mix(c, vec3(0.33, 0.145, 0.066), clamp(dust, 0.0, 0.7));
+    float relief = 1.0 - smoothstep(0.012, 0.036, px);
+    if (relief > 0.0) {
+        float h = folds(q, from_end) * relief;
+        vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX), r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx);
+        float det = dot(dx, r1);
+        NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+    }
+    ALBEDO = c * mix(0.45, 1.0, smoothstep(0.15, 0.95, lit));
+    ROUGHNESS = 0.97;
+    SPECULAR = 0.1;
+    AO = mix(0.35, 1.0, lit);
+    AO_LIGHT_AFFECT = 0.45;
 }

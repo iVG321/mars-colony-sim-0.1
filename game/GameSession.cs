@@ -60,12 +60,14 @@ public partial class GameSession : Node3D
     CrateLayer _crates = null!;
     readonly HeapLayer _heaps = new();
     UpgradeLayer _upgradeMarks = null!;
+    Banks _banks = null!;
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
     readonly PipeLayer _pipes = new();
     readonly PowerLines _power = new();
     YardLights _yard = null!;
     TyreMarks _tyres = null!;
+    WearRules _wearRules = null!;
     readonly SiteLayer _siteMarks = new();
     WearLayer? _wear;
     // a survey route being drawn for the picked vehicle: its points (a new list on every change), and the route card's answer for it
@@ -288,7 +290,7 @@ public partial class GameSession : Node3D
         _rect = Bounds(s);
         _world = new WorldLayer { LatitudeDeg = (float)_data.Law("latitude"), Posed = _backdrop ? MenuSun : null };
         AddChild(_world);
-        OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear(); Stands.Clear();
+        OnLand.Clear(); CrewLayer.Clear(); Rooms.Clear(); Stands.Clear(); Banks.Clear();
         OnLand.Take(s, _host.World, k => TyreMarks.IsPad(_data, k));
         AddChild(_devils);
         _devils.Build(_host.World, _data.Clock.GameSPerRealS);
@@ -327,9 +329,12 @@ public partial class GameSession : Node3D
         AddChild(_heaps);
         UpgradeLayer.Check(_data);
         BuildingLayer.SitesAt = args.TryGetValue("sites-at", out var sitesAt) ? float.Parse(sitesAt, Inv) : null;
-        UpgradeLayer.All = args.TryGetValue("upgrades", out var all) && all == "all";
+        UpgradeLayer.All = args.TryGetValue("upgrades", out var all);   // all, or one of them by its id
+        UpgradeLayer.Only = all is null or "all" ? null : all;
         _upgradeMarks = new UpgradeLayer();
         AddChild(_upgradeMarks);
+        AddChild(_banks = new Banks(_data, _world.Terrain, _world.Terrain.StoneBook));
+        _banks.Cut(_buildings.Cutaway);
         _ships = new ShipLayer();
         AddChild(_ships);
         _vehicles = new VehicleLayer();
@@ -337,7 +342,8 @@ public partial class GameSession : Node3D
         AddChild(_fx);
         AddChild(_pipes);
         AddChild(_power);
-        AddChild(_tyres = new TyreMarks(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
+        AddChild(_tyres = new TyreMarks(_wearRules = new WearRules(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://"))), _data));
+        _crew.Prints.Rules(_wearRules);
         AddChild(_yard = new YardLights(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
         AddChild(_siteMarks);
         _ghost = new Ghost();
@@ -1024,11 +1030,12 @@ public partial class GameSession : Node3D
             _world.Apply(s);
             _pipes.Apply(s);
             _power.Apply(s, _data);
-            _yard.Apply(s, _locks, _power);
             _holes.Apply(s);
             _soil.Apply(s, _data, _buildings);
             _buildings.Apply(s);
             _upgradeMarks.Draw(s, _data, _buildings);
+            _banks.Apply(s, _upgradeMarks, _power, _locks);
+            _yard.Apply(s, _locks, _power);
             ShowTags(s);
             _hud.Clock(s);
             SayOrderEnds(s);
@@ -1060,15 +1067,19 @@ public partial class GameSession : Node3D
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
-        (_wear ??= new WearLayer(_world.Terrain)).Apply(s.Roads);
+        _crew.Prints.Fill(_world.Fill); _world.Terrain.Fill(_world.Fill);
+        _crew.Prints.Age((float)s.Sol);
+        if (s.Worn is { } worn) _crew.Prints.DustFalls(worn.Dust);
+        (_wear ??= new WearLayer(_world.Terrain, _host.World, _wearRules, _data, _crew.Prints, _tyres.Look)).Draw(s.Worn, _rig.Focus, _rig.ViewDistance);
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
-        _tyres.Draw(s, _world.Fill);
+        _tyres.Draw(s, now, _world.Fill, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("tracks and ground");
         // the roofs are on until the player takes them off (R), for this game only
         bool roofsOff = _roofsOff && _opening is not { RoofsOn: true };
-        if (roofsOff != _buildings.Cutaway) _buildings.SetCutaway(roofsOff);
+        if (roofsOff != _buildings.Cutaway) { _buildings.SetCutaway(roofsOff); _banks.Cut(roofsOff); }
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
+        _banks.Follow(_rig.Camera.GlobalPosition);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);
         _yard.Draw(_frozen ? 0 : delta, _world.Lamps);
@@ -1305,6 +1316,7 @@ public partial class GameSession : Node3D
     public void LookAt(string target)
     {
         float dist = _rig.Distance;
+        if (target.Split(',') is { Length: 5 } l) { float F(int k) => float.Parse(l[k], Inv); _rig.Frame(new Vector3(F(0), 0, -F(1)), F(2), F(3), F(4)); return; }   // X,Y,DIST,YAW,PITCH, as --look
         int comma = target.LastIndexOf(',');
         if (target.Count(ch => ch == ',') == (target.Contains(':') ? 1 : 2) && float.TryParse(target[(comma + 1)..], NumberStyles.Float, Inv, out var dd)) { dist = dd; target = target[..comma]; }
         if (WorldOf(target) is { } p) { _rig.Focus = new Vector3(p.X, 0, p.Z); _rig.ZoomTo(dist); }

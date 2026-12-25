@@ -94,24 +94,21 @@ public static class ViewStyle
 
     public const float LanderFadeAlpha = 0.25f;
 
-    public const int PebblesPerChunk = 9000, PebbleDrifts = 110;
-    public const float PebbleMinM = 0.06f, PebbleMaxM = 0.42f, PebbleGritM = 0.14f, PebbleDarkShare = 0.35f;   // radii; under PebbleGritM a stone is a pixel or less at the default zoom
     public const ulong PebbleSeed = 0x9E3779B97F4A7C15;
-    public static readonly Color Pebble = new(0.50f, 0.40f, 0.32f), PebbleDark = new(0.33f, 0.29f, 0.26f);   // under dust, and swept clean
     public static readonly Color StoneSide = new(0.64f, 0.58f, 0.57f);   // times the stone's colour: its sides, where no dust lies
 
     public static readonly Color IcyGroundRim = new(0.62f, 0.80f, 0.95f); // the edge of a field, shown while placing what must stand on one
     public static readonly Color Ground = new(0.54f, 0.34f, 0.23f); // Mars ochre, from the sketches (look pass: a touch less saturated, towards butterscotch)
 
     // Terrain (V2 Spec 5) [proposal; tune freely]: 250 m chunks with three levels of detail (quads a side: 2 m,
-    // about 8 m and about 31 m spacing), switched by camera distance; boulders and pebbles fade out beyond their range.
+    // about 8 m and about 31 m spacing), switched by camera distance; boulders fade out beyond their range.
     public const float TerrainChunkM = 250f;
     public static readonly int[] TerrainLodCells = [125, 64, 8];   // terrain slice 3: the middle level at ~4 m, so a scarp does not jump at the LOD seam
     public static readonly float[] TerrainLodRangeM = [650f, 4500f]; // the ~8 m level covers the map at full zoom-out
     public static readonly int[] TerrainPadCells = [250, 125];     // near and middle level of a chunk with levelled ground on it: 1 m and 2 m, so a pad's edges and banks hold
     public static readonly Color TerrainLevelled = new(0.47f, 0.31f, 0.22f);    // ground cut and filled: darker fines from under the bright dust
     public const float TerrainPadRangeM = 450f;
-    public const float PebbleRangeM = 650f, GritRangeM = 400f, BoulderRangeM = 1400f, RubbleM = 0.9f, BigRockM = 2.4f;
+    public const float BoulderRangeM = 1400f, RubbleM = 0.9f, BigRockM = 2.4f;
     public const float TerrainBoxHalfHeightM = 80f;
     public const float TerrainSkirtM = 400f;
     public const float TerrainRingM = 4 * TerrainSkirtM;
@@ -253,7 +250,7 @@ public static class ViewStyle
 
     // World graphics slice 1 (2026-12-04) [proposal; tune freely]: regolith ground textures and white hull panels (WorldLook).
     public static bool WorldTextures = true;
-    public const float RegolithTileM = 7f, RegolithGain = 1.0f;
+    public const float RegolithGain = 1.0f;
     // World graphics slice 3 (HullLook): the shared hull material.
     public static readonly Color HullDust = new(0.78f, 0.60f, 0.46f);
     public const float HullDustAmount = 0.28f, HullGrime = 0.16f, HullEnvDay = 1.0f, HullEnvNight = 0.06f;
