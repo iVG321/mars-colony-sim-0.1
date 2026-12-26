@@ -302,7 +302,7 @@ public static partial class Deck
         {
             if (!c.Alive) continue;
             if (c.Doing == CrewDoing.Sleeping) asleep++;
-            else if (c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go or CrewJob.Use)) working++;
+            else if (c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Use)) working++;
             if (c.Outside) outside++;
         }
         var crew = new List<DeckRow>

@@ -5,7 +5,9 @@
 - A new opening: check the life support, wipe the panels, then build in the order that plays best. HALE-9 skips what you did or did not want.
 - No more free ice by the front door. Find it: rover first, then a core on foot, then the drill.
 - Tutorial cards for the first buildings, as each one stands.
-- People you send to look at a building come back from it.
+- People you send to look at a building come back from it, and the crew list says what they are out for: checking the water, cleaning panels, pulling a core.
+- A building site counts up once, from levelling the ground to done.
+- A tutorial card for the long wait while the smelter goes up.
 
 ## v0.2 (26 December 2026)
 

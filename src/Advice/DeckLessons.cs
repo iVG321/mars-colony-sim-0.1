@@ -41,6 +41,7 @@ public static partial class Deck
         "compost" => s.Stores.Any(x => x.Resource == "compost" && x.Level > 0.5),
         "soil" => s.Buildings.Any(b => b.Soil != null && b.Work == null),
         "black_soil" => s.Buildings.Any(b => b.Soil is { Share: >= BlackSoil }),
+        _ when moment.StartsWith("rises:", StringComparison.Ordinal) => s.Buildings.Any(b => b.Kind == moment[6..] && b.Work is { Down: false, Done: > 0 }),
         _ => moment.StartsWith("stands:", StringComparison.Ordinal) && s.Buildings.Any(b => b.Kind == moment[7..] && b.Work == null),
     };
 }

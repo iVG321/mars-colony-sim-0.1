@@ -52,7 +52,7 @@ public static class Program
                 case "--bench": benchTicks = int.Parse(args[++i], Inv); break;
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;
                 case "--horizon": horizon = double.Parse(args[++i], Inv); break;
-                case "--presses": Presses = int.Parse(args[++i], Inv); break;   // how often a sol the hint follower looks and presses (4; somebody at the keys: 24)
+                case "--presses": PlayerBot.Presses = int.Parse(args[++i], Inv); break;   // how often a sol the hint follower looks and presses, instead of its own pace
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
@@ -72,7 +72,8 @@ public static class Program
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
                 case "--save-for": SaveFor.AddRange(args[++i].Split(',')); followHints = true; break; // item[,item...]: the hint player saves for these depot lines and buys each the moment the account holds its price
                 case "--evenings": Evenings = true; break; // HALE-9's evening report of every sol, and at the end which line came back within a week
-                case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
+                case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons, at Ivo's pace in the opening (PlayerBot.cs)
+                case "--beginner": followHints = PlayerBot.Beginner = true; break; // the same, slow and clumsy: four looks a sol, now and then the wrong button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
                     break;
@@ -166,7 +167,6 @@ public static class Program
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
 
-    static int Presses = 4;
 
     /// <summary>The hint-following player: the most pressing hint with a button, pressed the way the view would (a "place:" hint's
     /// building where Spots.Find puts it, a "depot:" hint's drop bought). A forecast 10 sols ahead, enough to see a warned storm through.</summary>
@@ -183,7 +183,7 @@ public static class Program
             return;
         }
         var f = host.Forecast(10);
-        foreach (var h in Deck.Flat(Deck.Needs(s, f, host.Data)))   // every row the player sees, its button and all
+        foreach (var h in PlayerBot.Order(Deck.Flat(Deck.Needs(s, f, host.Data)).ToList(), h => h.Press != null))   // every row the player sees, its button and all
         {
             if (h.Press is not { } press || failed.Contains(press)) continue;
             if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
@@ -419,7 +419,7 @@ public static class Program
                 if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(tickSnap); }
             }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
-            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * Presses);
+            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * PlayerBot.Pace(host.TimeS / host.SolS));
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
             {
                 needsAt.RemoveAt(0);
@@ -432,6 +432,7 @@ public static class Program
                 lastBotSlot = botSlot;
                 long botT0 = Stopwatch.GetTimestamp();
                 FollowHint(host, failed);
+                PlayerBot.Hands(host);
                 forecastMs += Stopwatch.GetElapsedTime(botT0).TotalMilliseconds;
             }
             if (flowsFrom is { } ff && host.TimeS / host.SolS >= ff)
