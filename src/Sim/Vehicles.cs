@@ -50,6 +50,7 @@ public sealed partial class Colony
     bool[] _vLPoints = Array.Empty<bool>();        // it drives the route's points first
     double[] _vLPx = Array.Empty<double>(), _vLPy = Array.Empty<double>(); // a parking spot (when home has no free pad)
     double[] _vOdo = Array.Empty<double>();        // metres driven
+    [SaveMayLack] byte[] _vDawn = Array.Empty<byte>();   // the trip it has waits for first light: 0 no, 1 till it is light again, 2 till it has been dark first (told by day); a save from before this: none waits
     byte[] _vWhy = Array.Empty<byte>();            // the last word on a trip: 0 none, 1 turned back for the battery, 2 could not get through, 3 done, 4 turned back for a solar flare, 5 done but for points it could not reach
     int[] _cRide = Array.Empty<int>();             // per colonist: the vehicle they drive (on their way to it or aboard), -1
     double _vEIn, _vEOut, _vELoss, _vE0;           // the vehicles' energy ledger: charged in, driven out, lost; their charge at the start
@@ -81,7 +82,7 @@ public sealed partial class Colony
         _vRoute = new double[n * _routeMax * 2]; _vRouteN = new int[n];
         _vLx = new double[n]; _vLy = new double[n]; _vLh = new double[n]; _vLt = new double[n]; _vLRev = new double[n]; _vLDone = new double[n];
         _vLHome = new bool[n]; _vLPoints = new bool[n]; _vLPx = new double[n]; _vLPy = new double[n];
-        _vOdo = new double[n]; _vWhy = new byte[n]; _vTx = new double[n]; _vTy = new double[n];
+        _vOdo = new double[n]; _vWhy = new byte[n]; _vDawn = new byte[n]; _vTx = new double[n]; _vTy = new double[n];
         _vPath = new DrivePath?[n];
         _cRide = Enumerable.Repeat(-1, _alive.Length).ToArray();
         var taken = new HashSet<string>(StringComparer.Ordinal);
@@ -117,7 +118,7 @@ public sealed partial class Colony
         _vRoute = (double[])o._vRoute.Clone(); _vRouteN = (int[])o._vRouteN.Clone();
         _vLx = (double[])o._vLx.Clone(); _vLy = (double[])o._vLy.Clone(); _vLh = (double[])o._vLh.Clone(); _vLt = (double[])o._vLt.Clone();
         _vLRev = (double[])o._vLRev.Clone(); _vLDone = (double[])o._vLDone.Clone(); _vLHome = (bool[])o._vLHome.Clone(); _vLPoints = (bool[])o._vLPoints.Clone();
-        _vLPx = (double[])o._vLPx.Clone(); _vLPy = (double[])o._vLPy.Clone(); _vOdo = (double[])o._vOdo.Clone(); _vWhy = (byte[])o._vWhy.Clone();
+        _vLPx = (double[])o._vLPx.Clone(); _vLPy = (double[])o._vLPy.Clone(); _vOdo = (double[])o._vOdo.Clone(); _vWhy = (byte[])o._vWhy.Clone(); _vDawn = (byte[])o._vDawn.Clone();
         _cRide = (int[])o._cRide.Clone();
         _vEIn = o._vEIn; _vEOut = o._vEOut; _vELoss = o._vELoss; _vE0 = o._vE0;
         _trackXY = (double[])o._trackXY.Clone(); _trackN = o._trackN; _trackHead = o._trackHead; _trackVersion = o._trackVersion;
@@ -156,7 +157,7 @@ public sealed partial class Colony
         _vRoute = Rows(_vRoute, keep, add, max * 2, 0.0); _vRouteN = Rows(_vRouteN, keep, add, 1, 0);
         _vLx = Rows(_vLx, keep, add, 1, 0.0); _vLy = Rows(_vLy, keep, add, 1, 0.0); _vLh = Rows(_vLh, keep, add, 1, 0.0); _vLt = Rows(_vLt, keep, add, 1, 0.0);
         _vLRev = Rows(_vLRev, keep, add, 1, 0.0); _vLDone = Rows(_vLDone, keep, add, 1, 0.0); _vLHome = Rows(_vLHome, keep, add, 1, false); _vLPoints = Rows(_vLPoints, keep, add, 1, false);
-        _vLPx = Rows(_vLPx, keep, add, 1, 0.0); _vLPy = Rows(_vLPy, keep, add, 1, 0.0); _vOdo = Rows(_vOdo, keep, add, 1, 0.0); _vWhy = Rows(_vWhy, keep, add, 1, (byte)0);
+        _vLPx = Rows(_vLPx, keep, add, 1, 0.0); _vLPy = Rows(_vLPy, keep, add, 1, 0.0); _vOdo = Rows(_vOdo, keep, add, 1, 0.0); _vWhy = Rows(_vWhy, keep, add, 1, (byte)0); _vDawn = Rows(_vDawn, keep, add, 1, (byte)0);
         _vTx = Rows(_vTx, keep, add, 1, 0.0); _vTy = Rows(_vTy, keep, add, 1, 0.0); _vRdCell = Rows(_vRdCell, keep, add, 1, -1);
         _vCargo = Rows(_vCargo, keep, add, nr, 0.0); _vHaul = Rows(_vHaul, keep, add, 1, HaulNone); _vHaulFrom = Rows(_vHaulFrom, keep, add, 1, ""); _vHaulTo = Rows(_vHaulTo, keep, add, 1, "");
         _vHaulT = Rows(_vHaulT, keep, add, 1, 0.0); _vSamples = Rows(_vSamples, keep, add, 1, 0);
@@ -307,9 +308,46 @@ public sealed partial class Colony
                 _vTrip[v] = TripHome; _vRouteN[v] = 0; _vWhy[v] = 0;
                 break;
         }
+        // told in the dark, with nobody aboard: it leaves at first light (nobody can be back in time from a night's drive)
+        DawnFit();
+        _vDawn[v] = _vTrip[v] is TripSurvey or TripGo && !_vAboard[v] && KindOf(v) is { Seat: not null, DrivesAtNight: false } && Dark() ? (byte)1 : (byte)0;
         // already moving or out with its driver: the new trip starts from where it is, now
         if (_vAboard[v] || KindOf(v).Seat == null) StartLeg(v, _time);
     }
+
+    void DawnFit() { if (_vDawn.Length != VehicleCount) Array.Resize(ref _vDawn, VehicleCount); }
+
+    /// <summary>The sun is too low to drive by (rules.dark_sun_deg).</summary>
+    bool Dark() => Rates.SunElevationDeg(M.Data, _time / M.SolS, LocalHour) < VR.Need("dark_sun_deg");
+
+    /// <summary>VehicleMorningOrder: a trip nobody has set off on yet waits for the next first light.</summary>
+    void TripWaits(string id)
+    {
+        int v = Array.IndexOf(_vId, id);
+        if (v < 0 || _vTrip[v] is not (TripSurvey or TripGo) || _vAboard[v] || KindOf(v) is not { Seat: not null, DrivesAtNight: false }) return;
+        DawnFit();
+        _vDawn[v] = Dark() ? (byte)1 : (byte)2;
+    }
+
+    /// <summary>Has first light come for the trip that waits for it?</summary>
+    void DawnStep(int v)
+    {
+        if (_vDawn[v] == 0) return;
+        if (_vTrip[v] == TripNone || _vAboard[v]) { _vDawn[v] = 0; return; }
+        if (Dark()) _vDawn[v] = 1; else if (_vDawn[v] == 1) _vDawn[v] = 0;
+    }
+
+    /// <summary>The daylight a driver has tomorrow (s): from first light, or getting up if that is later, till dark. Looked up once a sol.</summary>
+    double DayS()
+    {
+        int sol = (int)(_time / M.SolS);
+        if (sol == _daySol) return _dayS;
+        _daySol = sol;
+        double half = Rates.HoursToDark(M.Data, sol + 1.0, 12, VR.Need("dark_sun_deg"));   // the sun is as high as long before noon as after it
+        return _dayS = Math.Max(0, 12 + half - Math.Max(12 - half, _sleepTo)) / 24 * M.SolS;
+    }
+    [NotSaved] int _daySol = -1;
+    [NotSaved] double _dayS;
 
     /// <summary>Keep surveying: a radar vehicle home with nothing to do goes round the nearest orbital hint nobody has settled, if it can be back with its
     /// reserve and before dark. One whose last survey was cut short or left points out takes the next hint first, so a hint it cannot get to never
@@ -330,11 +368,11 @@ public sealed partial class Colony
     double ToDarkS() => Rates.HoursToDark(M.Data, _time / M.SolS, LocalHour, VR.Need("dark_sun_deg")) / 24 * M.SolS;
 
     /// <summary>How far out vehicle v gets and back again (m): on its charge, keeping the reserve, and before dark.</summary>
-    (double Battery, double Dark) ReachOf(int v, double toDarkS)
+    (double Battery, double Dark) ReachOf(int v, double toDarkS, bool charged = false)
     {
         var def = KindOf(v);
         var car = CarOf(v);
-        double usable = Math.Max(0, _vCharge[v] - VR.Need("reserve_frac") * BatteryJ(def));
+        double usable = Math.Max(0, (charged ? BatteryJ(def) : _vCharge[v]) - VR.Need("reserve_frac") * BatteryJ(def));
         return (def.Battery != null ? usable / (car.FlatJPerM / Eta(def)) / 2 : double.PositiveInfinity, Math.Max(0, toDarkS - VR.Need("dark_margin_h") / 24 * M.SolS) * car.Speed / 2);
     }
 
@@ -373,13 +411,14 @@ public sealed partial class Colony
             double put = Math.Min(g * eta, room);
             _vCharge[v] += put; _vEIn += g; _vELoss += g - put;
         }
-        RidersFit();
+        RidersFit(); DawnFit();
         GradeRoads(tEnd);
         FadeFeet(tEnd);
         HaulStep(tEnd);
         for (int v = 0; v < nv; v++)
         {
             RidersCheck(v);
+            DawnStep(v);
             // a driver who went off to something else (a meal, bed, a player's order) frees the seat; one aboard stays
             int dr = _vDriver[v];
             if (dr >= 0 && !_vAboard[v] && (!_alive[dr] || _cJob[dr] != JobDrive || _cRide[dr] != v)) _vDriver[v] = -1;
@@ -754,6 +793,7 @@ public sealed partial class Colony
         for (int v = 0; v < VehicleCount; v++)
         {
             if (_vSite[v] != _home[i] || _vTrip[v] == TripNone || _vDriver[v] >= 0 && MateSeat(v) < 0 || _vMode[v] == VDriving || KindOf(v).Seat == null) continue;
+            if (v < _vDawn.Length && _vDawn[v] != 0) continue;   // it waits for first light
             if (_tripsHold) continue;   // a dust storm's outside hold, a flare on its way: nobody goes out to drive
             double d = Math.Abs(_vX[v] - _cX1[i]) + Math.Abs(_vY[v] - _cY1[i]);
             if (d < bd) { bd = d; best = v; }
@@ -918,7 +958,7 @@ public sealed partial class Colony
         if (nv == 0) return Array.Empty<VehicleSnap>();
         var m = M;
         var list = new List<VehicleSnap>(nv);
-        double toDarkS = ToDarkS();
+        double toDarkS = ToDarkS(), dayS = DayS();
         int max = RouteMax;
         for (int v = 0; v < nv; v++)
         {
@@ -928,6 +968,7 @@ public sealed partial class Colony
             var route = new double[_vRouteN[v] * 2];
             Array.Copy(_vRoute, v * max * 2, route, 0, route.Length);
             var (battReach, darkReach) = ReachOf(v, toDarkS);
+            var (battDawn, darkDawn) = ReachOf(v, dayS, charged: _vMode[v] == VDocked);
             int dr = _vDriver[v];
             int home = Array.IndexOf(m.BId, _vHome[v]);
             list.Add(new VehicleSnap(_vId[v], _vKind[v], def.Name, _vX[v], _vY[v], _vH[v], VehicleStatus(v), _vCharge[v], cap)
@@ -938,7 +979,7 @@ public sealed partial class Colony
                 Radar = def.Sensor("ground_radar") is { } rd ? rd.Need("strip_m") : 0, OpenHintM = _vMode[v] == VDocked && def.Sensor("ground_radar") != null ? OpenHintReach(v) : double.PositiveInfinity,
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,
                 Path = path, PathStartS = _vLt[v], ArriveS = path != null ? _vLt[v] + path.Duration : double.NaN,
-                ReachBatteryM = battReach, ReachDarkM = darkReach, ToDarkS = toDarkS, OdometerM = _vOdo[v],
+                ReachBatteryM = battReach, ReachDarkM = darkReach, ToDarkS = toDarkS, DayS = dayS, DawnBatteryM = battDawn, DawnDarkM = darkDawn, WaitsForLight = _vTrip[v] != TripNone && v < _vDawn.Length && _vDawn[v] != 0, OdometerM = _vOdo[v],
                 HomePad = _vHome[v], HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
                 Model = def.Model, LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
                 CargoKg = CargoKg(v), CargoCapKg = CargoCap(v), CargoRes = CargoTop(v) is var ct and >= 0 ? m.ResId[ct] : null,
@@ -965,6 +1006,7 @@ public sealed partial class Colony
             VDriving => "driving to a spot",
             VOut when SiteAt(v) is var x and >= 0 => $"{who} is at work at the {Ex.Sites[x].Label.ToLowerInvariant()}",
             VOut => dr >= 0 ? $"waiting out here with {who}" : "parked out on the map",
+            _ when _vTrip[v] != TripNone && v < _vDawn.Length && _vDawn[v] != 0 => "waiting for first light",
             _ when _vTrip[v] != TripNone && def.Seat != null => dr >= 0 ? $"waiting for {who} to climb in" : _tripsHold ? FlareHold || _flTold ? "waiting: outside work held for the solar flare" : "waiting: outside work held for the storm" : "waiting for a driver",
             VDocked => _vCharge[v] >= BatteryJ(def) - 1 ? "on its pad, charged" : "on its pad, charging",
             _ => _vWhy[v] == 2 ? "stopped: could not get through" : "parked: every pad taken",
@@ -972,7 +1014,7 @@ public sealed partial class Colony
     }
 
     /// <summary>For the view's route card (any thread: a pure function of the snapshot's buildings, the map and data): what a drawn route would cost.</summary>
-    public static RouteCostSnap RouteCost(GameData data, MarsColony.World.Land land, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points, DriveMap? map = null)
+    public static RouteCostSnap RouteCost(GameData data, MarsColony.World.Land land, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points, DriveMap? map = null, bool morning = false)
     {
         var vs = s.Vehicles.FirstOrDefault(x => x.Id == vehicleId);
         if (vs == null || !data.Vehicles.TryGetValue(vs.Kind, out var def) || data.VehicleRules is not { } rules) return RouteCostSnap.None;
@@ -987,12 +1029,15 @@ public sealed partial class Colony
         var path = RoutePlanner.Plan(map, car, new Pose(vs.X, vs.Y, vs.Heading), rev, points, dock, s.Roads);
         double eta = def.Battery is { } b2 ? Math.Sqrt(b2.Need("round_trip")) : 1;
         double used = path.Energy / eta;
-        double left = vs.ChargeJ - used;
+        // told in the dark it leaves at first light: tomorrow's daylight, and off its pad a full battery
+        morning |= vs.WaitsForNext;
+        double toDark = morning ? vs.DayS : vs.ToDarkS;
+        double left = (morning && vs.Docked ? vs.CapacityJ : vs.ChargeJ) - used;
         double reserve = rules.Need("reserve_frac") * vs.CapacityJ;
         double margin = rules.Need("dark_margin_h") / 24 * s.SolS;
         return new RouteCostSnap(true, path.Length, path.Duration, vs.CapacityJ > 0 ? left / vs.CapacityJ : 1, left >= reserve || vs.CapacityJ <= 0,
-            path.Duration <= vs.ToDarkS - margin, path.Through, path.Reached, path)
-        { ToDarkS = vs.ToDarkS, TrackShare = s.Roads?.ShareOn(path, (int)rules.Need("track_stage")) ?? 0 };
+            path.Duration <= toDark - margin, path.Through, path.Reached, path)
+        { ToDarkS = toDark, Morning = morning, TrackShare = s.Roads?.ShareOn(path, (int)rules.Need("track_stage")) ?? 0 };
     }
 
     /// <summary>The driving map for a snapshot's buildings (the view's route card): the same rule the sim's model uses.</summary>

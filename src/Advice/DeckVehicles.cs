@@ -13,6 +13,7 @@ public static partial class Deck
             : v.Moving ? Tone.Good : v.Status.StartsWith("waiting", StringComparison.Ordinal) ? Tone.Notice : Tone.Calm;
         string status = v.Moving ? "driving" : v.Docked ? "on its pad" : v.HaulTo != null && !v.Status.Contains("waiting", StringComparison.Ordinal) ? "working" : v.Trip != VehicleTrip.None ? "trip waiting" : "parked";
         string why = Capital(v.Status) + (v.Moving && !double.IsNaN(v.ArriveS) ? string.Format(Inv, "; there in {0}", Hours(v.ArriveS - s.TimeS)) : "")
+            + (v.WaitsForLight ? "; a driver walks out then. Stay home (H) calls it off" : "")
             + (v.Last == VehicleWord.TurnedBackBattery && !v.Moving ? "; it turned back last time to keep its battery reserve" : "")
             + (v.Last == VehicleWord.Blocked && !v.Moving ? "; it could not get through last time" : "")
             + (v.Last == VehicleWord.PointsMissed && !v.Moving ? "; it left out points it could not reach last time" : "");
@@ -70,7 +71,8 @@ public static partial class Deck
                 rows.Add(new DeckRow("Distance", string.Format(Inv, "{0:0.0} km", r.LengthM / 1000), Tone.Calm, "Out along the route, then home to a pad"));
                 rows.Add(new DeckRow("Time", Hours(r.DurationS)));
                 rows.Add(new DeckRow("Battery left", string.Format(Inv, "{0:0}%", r.BatteryLeftFrac * 100), r.KeepsReserve ? Tone.Good : Tone.Critical, r.KeepsReserve ? "Keeps its reserve" : "Under its reserve: it would turn back early"));
-                rows.Add(new DeckRow(r.BeforeDark ? "Back by dark" : "NOT back by dark", r.BeforeDark ? Hours(r.ToDarkS - r.DurationS) + " spare" : Hours(r.DurationS - r.ToDarkS) + " late", r.BeforeDark ? Tone.Good : Tone.Critical, "Crew drive by day; after dark the driver heads home"));
+                rows.Add(new DeckRow(r.BeforeDark ? "Back by dark" : "NOT back by dark", r.BeforeDark ? Hours(r.ToDarkS - r.DurationS) + " spare" : Hours(r.DurationS - r.ToDarkS) + " late", r.BeforeDark ? Tone.Good : Tone.Critical, r.Morning ? "It leaves at first light: worked out for tomorrow's daylight" : "Crew drive by day; after dark the driver heads home"));
+                if (r.Morning) rows.Add(new DeckRow("Leaves", "at first light", Tone.Notice, "It is dark, or too late to be back today: sent now, it waits on its pad for the morning"));
                 if (r.TrackShare > 0.01) rows.Add(new DeckRow("On worn ground", string.Format(Inv, "{0:0}%", r.TrackShare * 100), Tone.Good, "The share of the way on a compacted track or a road: faster and cheaper there"));
                 if (!r.Through) rows.Add(new DeckRow("Gets through", "no", Tone.Critical, "It cannot find a way: draw round the rocks"));
             }
@@ -88,6 +90,7 @@ public static partial class Deck
         bool warns = route is { Ok: true } && !(route.BeforeDark && route.KeepsReserve && route.Through);
         string cost = route is { Ok: true } ? RouteCostWords(route) : "";
         string does = overBase ? "Click: send it" : !open ? "Rough ground: it keeps beside it" : points <= 2 ? "Double click, or click the base: send it" : "";
+        if (route is { Ok: true, Morning: true }) cost += " · leaves at first light";
         return new(OrderVerb.Route, cost.Length > 0 && does.Length > 0 ? cost + "\n" + does : cost + does, true) { Warns = warns || !open && !overBase };
     }
 
@@ -97,7 +100,8 @@ public static partial class Deck
 
     /// <summary>The toast when a route or a survey is sent.</summary>
     public static string RouteSent(VehicleSnap v, RouteCostSnap? route, bool survey)
-        => $"{v.Name}: {(survey ? "off to survey the nearest orbital hint" : v.Radar > 0 ? "survey route sent" : "route sent")}"
+        => route is { Morning: true } ? $"{v.Name}: {(survey ? "the nearest orbital hint is planned" : "route planned")} · leaves at first light" + (route.Ok ? " · " + RouteCostWords(route) : "")
+            : $"{v.Name}: {(survey ? "off to survey the nearest orbital hint" : v.Radar > 0 ? "survey route sent" : "route sent")}"
             + (route is { Ok: true } ? " · " + RouteCostWords(route) : "") + (v.HasSeat && !v.Aboard ? " · a driver walks out" : "");
 
     static string Hours(double seconds)

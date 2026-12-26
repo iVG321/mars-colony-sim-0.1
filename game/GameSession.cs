@@ -815,10 +815,12 @@ public partial class GameSession : Node3D
                     // HALE-9's offer or the site's own card: the ordinary "drive there", to the site
                     if (s.Sites.FirstOrDefault(x => x.Id == id[5..]) is { } known)
                     {
-                        if (Deck.SiteVehicle(s, _data, known) is { } go)
+                        bool dawn = Deck.SiteVehicle(s, _data, known) == null;   // too late for it today: it is sent all the same, and leaves at first light
+                        if (Deck.SiteVehicle(s, _data, known, morning: dawn) is { } go)
                         {
                             _live.Order(new VehicleGoOrder(go.Vehicle.Id, known.X, known.Y));
-                            Said?.Invoke($"{go.Vehicle.Name}: off to the {known.Label.ToLowerInvariant()} · a driver walks out first");
+                            if (dawn) _live.Order(new VehicleMorningOrder(go.Vehicle.Id));
+                            Said?.Invoke($"{go.Vehicle.Name}: {(dawn ? "to" : "off to")} the {known.Label.ToLowerInvariant()}{(dawn ? " at first light" : " · a driver walks out first")}");
                         }
                         else Said?.Invoke(Deck.SiteRefusal(s, _data, known) ?? known.Label);
                         Select("site:" + known.Id);
@@ -2014,7 +2016,7 @@ public partial class GameSession : Node3D
         {
             // a right click with a vehicle picked: drive there and wait (a crew member takes the seat first); the route tool is the normal way
             _live.Order(new VehicleGoOrder(veh.Id, spot.X, spot.Y));
-            Said?.Invoke(veh.HasSeat && !veh.Aboard ? $"{veh.Name}: drive there (your order) · a driver walks out first" : $"{veh.Name}: drive there (your order)");
+            Said?.Invoke(veh.HasSeat && !veh.Aboard ? $"{veh.Name}: drive there (your order) · {(veh.WaitsForNext ? "it leaves at first light" : "a driver walks out first")}" : $"{veh.Name}: drive there (your order)");
             _marks.Ping(spot.X, spot.Y, 2f, ok: true);
             _hudDirty = true;
             return;

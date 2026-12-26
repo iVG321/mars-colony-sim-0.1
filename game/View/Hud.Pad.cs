@@ -103,9 +103,9 @@ public sealed partial class Hud
             return (card, new DeckKey?[]
             {
                 new("survey", "Survey", "I", !surveys ? blind : v.Trip == VehicleTrip.Survey ? "It is out on a survey already"
-                    : "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat", surveys && v.Trip != VehicleTrip.Survey),
+                    : (v.WaitsForNext ? "It is dark: planned now, it leaves at first light. " : "") + "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat", surveys && v.Trip != VehicleTrip.Survey),
                 new("route", "Draw route", "T", (radar ? "Draw a survey route out from the base: its radar maps ice along the way." : "Draw a route for it to drive (no radar: it maps nothing).") + " Click or drag; a right click takes the last step back; a double click, or a click on the base, sends it"),
-                new("home", "Come home", "H", v.Docked ? "It is home" : "Drive home now (its own pad, else a free one)", !v.Docked),
+                v.Docked && v.Trip != VehicleTrip.None && !v.Moving ? new("home", "Stay home", "H", "Call off the trip it waits to go on") : new("home", "Come home", "H", v.Docked ? "It is home" : "Drive home now (its own pad, else a free one)", !v.Docked),
                 new("follow", "Follow", "F", "The camera follows it until you pan", true, sel.Following),
                 new("keepsurvey", "Keep going", "", !surveys ? blind : v.KeepSurvey ? "On: by day it goes round the orbital hints one after the other. Press to stop that"
                     : "Let it go round the orbital hints by itself, one after the other, by day, home between them", surveys, v.KeepSurvey),
@@ -121,7 +121,7 @@ public sealed partial class Hud
                 new("next:site", "Next site", "", s.Sites.Count > 1 ? "Pick the next known site and go to it" : "It is the only one known", s.Sites.Count > 1),
             }, new DeckKey?[]
             {
-                new("site:" + known.Id, "Send a rover", "", no ?? "A crew member drives there, works the site on foot and brings home what it holds", no == null),
+                new("site:" + known.Id, "Send a rover", "", no ?? (Deck.SiteVehicle(s, _data, known) == null ? "Too late today: it leaves at first light. " : "") + "A crew member drives there, works the site on foot and brings home what it holds", no == null),
                 known.VehicleId is { } sv ? new("veh:" + sv, "The rover", "", "Pick the rover that is on this trip") : new("", "The rover", "", "No rover is on its way there", false),
                 null, null, null, null,
             });

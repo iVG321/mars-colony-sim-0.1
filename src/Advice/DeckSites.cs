@@ -30,8 +30,9 @@ public static partial class Deck
 
     /// <summary>The vehicle that could go to a site now, with the suited work it would get done there before it has to turn back for the
     /// dark (s): idle at home, a seat for a driver, the charge for there and back. Null: none, or no time left today. An offer leaves out one that
-    /// could not get through on its last trip: sending it again every morning helps nobody (the player still can).</summary>
-    public static (VehicleSnap Vehicle, double WorkS)? SiteVehicle(ColonySnapshot s, GameData data, ExpeditionSnap x, bool offer = false)
+    /// could not get through on its last trip: sending it again every morning helps nobody (the player still can).
+    /// morning: the one that could go from first light, with tomorrow's daylight and off its pad a full battery.</summary>
+    public static (VehicleSnap Vehicle, double WorkS)? SiteVehicle(ColonySnapshot s, GameData data, ExpeditionSnap x, bool offer = false, bool morning = false)
     {
         if (data.VehicleRules is not { } r || x.State != SiteState.Open) return null;
         double drive = SiteFar(s, x) * r.Need("home_detour");
@@ -39,8 +40,8 @@ public static partial class Deck
         foreach (var v in s.Vehicles)
         {
             if (offer && v.Last == VehicleWord.Blocked) continue;
-            if (!v.HasSeat || v.Moving || v.Aboard || v.Trip != VehicleTrip.None || drive > v.ReachBatteryM || !data.Vehicles.TryGetValue(v.Kind, out var def)) continue;
-            double left = v.ToDarkS - r.Need("dark_margin_h") * 3600 - 2 * drive * r.Need("gameplay_slowdown") / def.Drive.Need("speed_m_s");
+            if (!v.HasSeat || v.Moving || v.Aboard || v.Trip != VehicleTrip.None || drive > (morning ? v.DawnBatteryM : v.ReachBatteryM) || !data.Vehicles.TryGetValue(v.Kind, out var def)) continue;
+            double left = (morning ? v.DayS : v.ToDarkS) - r.Need("dark_margin_h") * 3600 - 2 * drive * r.Need("gameplay_slowdown") / def.Drive.Need("speed_m_s");
             double work = Math.Min(left, x.WorkS - x.DoneS);
             if (work >= Math.Min(data.Hints.SiteMinWorkH * 3600, x.WorkS - x.DoneS) && (best == null || work > best.Value.Item2)) best = (v, work);
         }
@@ -50,10 +51,10 @@ public static partial class Deck
     /// <summary>Why nobody can be sent to a site now, or null when somebody can.</summary>
     public static string? SiteRefusal(ColonySnapshot s, GameData data, ExpeditionSnap x)
         => x.State != SiteState.Open ? $"{x.Label}: {SiteStatus(x)}"
-            : SiteVehicle(s, data, x) != null ? null
+            : SiteVehicle(s, data, x) != null || SiteVehicle(s, data, x, morning: true) != null ? null
             : !s.Vehicles.Any(v => v.HasSeat) ? $"{x.Label}: it takes a rover with a seat"
             : s.Vehicles.All(v => !v.HasSeat || v.Moving || v.Aboard || v.Trip != VehicleTrip.None) ? $"{x.Label}: every rover is out"
-            : $"{x.Label}: too little daylight or charge left for the drive and the work. In the morning";
+            : $"{x.Label}: too far to drive there, work and be back in a day";
 
     /// <summary>A site's card.</summary>
     public static DeckCard Site(ColonySnapshot s, GameData data, ExpeditionSnap x)

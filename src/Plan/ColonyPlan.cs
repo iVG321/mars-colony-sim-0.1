@@ -75,6 +75,8 @@ public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
         return list;
     }
 }
+/// <summary>The trip VehicleId was just given waits for first light (given with some daylight left, but not enough for it). One given in the dark waits by itself.</summary>
+public sealed record VehicleMorningOrder(string VehicleId) : Order;
 /// <summary>Right click with a vehicle selected: it drives to the spot (X, Y) metres and waits there with its driver; home at their bedtime.</summary>
 public sealed record VehicleGoOrder(string VehicleId, double X, double Y) : Order;
 /// <summary>Keep surveying, on or off: while it is on, a vehicle with a ground radar standing at home with nothing to do goes round the next orbital

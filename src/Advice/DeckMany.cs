@@ -149,6 +149,13 @@ public static partial class Deck
             hands.Remove(who);
             trips.Add((who, b));
         }
+        // everybody is in bed: the order stands, and whoever sleeps goes out once they are up
+        if (trips.Count == 0 && s.Colonists.Any(c => c.Alive && c.Doing == CrewDoing.Sleeping))
+        {
+            var abed = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.PostId == null && c.Doing == CrewDoing.Sleeping).ToList();
+            foreach (var b in free)
+                if (abed.FirstOrDefault(c => c.HomeId.Length == 0 || SameSite(c, b)) is { } later) { abed.Remove(later); trips.Add((later, b)); }
+        }
         return (trips, trips.Count == 0 ? "Nobody is free to clean now" : "");
 
         bool SameSite(CrewMemberSnap c, BuildingSnap b) => _siteOf(c) is not { } at || at == b.Site;

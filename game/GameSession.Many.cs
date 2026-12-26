@@ -282,7 +282,8 @@ public partial class GameSession
         var (trips, why) = Deck.CleanTrips(s);
         double at = _live.TimeNowS;
         foreach (var (who, panel) in trips) _live.Order(new CrewOrder(who.Index, panel.Id, CrewLayer.WalkTime(who, at)));
-        Said?.Invoke(trips.Count == 0 ? why : trips.Count == 1 ? $"{trips[0].Who.Name} is off to clean the {trips[0].Panel.Name}" : $"{trips.Count} colonists are off to clean panels" + (s.CleaningsOpen > trips.Count ? $", {s.CleaningsOpen} are dusty" : ""));
+        bool abed = trips.Count > 0 && trips[0].Who.Doing == CrewDoing.Sleeping;   // all of them, then
+        Said?.Invoke(abed ? $"Everyone is asleep: {(trips.Count == 1 ? trips[0].Who.Name + " cleans" : trips.Count + " colonists clean")} the panels in the morning" : trips.Count == 0 ? why : trips.Count == 1 ? $"{trips[0].Who.Name} is off to clean the {trips[0].Panel.Name}" : $"{trips.Count} colonists are off to clean panels" + (s.CleaningsOpen > trips.Count ? $", {s.CleaningsOpen} are dusty" : ""));
     }
 
     void NextTrouble()
