@@ -23,6 +23,10 @@ public sealed partial class TechMap : Control
     readonly ConsoleWindow _win = new("TECH MAP", closes: true, padding: 12);
     readonly Control _body = new() { MouseFilter = MouseFilterEnum.Ignore };
     readonly Page _page;
+    readonly BenchPane _bench;
+    readonly NotebookPane _book;
+    /// <summary>Where the picture of whoever is at the bench comes from.</summary>
+    public Portraits? Faces { get; set; }
     readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     readonly VBoxContainer _side = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     TechSnap? _t;
@@ -35,7 +39,7 @@ public sealed partial class TechMap : Control
 
     public bool Open => Visible;
 
-    public TechMap() { _page = new Page(this); }
+    public TechMap() { _page = new Page(this); _bench = new BenchPane(this); _book = new NotebookPane(this); }
 
     public override void _Ready()
     {
@@ -53,17 +57,29 @@ public sealed partial class TechMap : Control
         _win.Put(_body);
         _body.AddChild(_page);
         _body.AddChild(_scroll);
+        _body.AddChild(_bench);
+        _body.AddChild(_book);
         _side.AddThemeConstantOverride("separation", 6);
         var clear = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };   // the scroll bar keeps off the words
         clear.AddThemeConstantOverride("margin_right", 10);
         clear.AddThemeConstantOverride("margin_top", 6);
         clear.AddChild(_side);
         _scroll.AddChild(clear);
-        _body.Resized += () =>
-        {
-            _page.Position = Vector2.Zero; _page.Size = new Vector2(_body.Size.X - SideW - SideGap, _body.Size.Y);
-            _scroll.Position = new Vector2(_body.Size.X - SideW, 0); _scroll.Size = new Vector2(SideW, _body.Size.Y);
-        };
+        _body.Resized += Place;
+        _side.MinimumSizeChanged += () => Callable.From(Place).CallDeferred();
+    }
+
+    void Place()
+    {
+        float high = _body.Size.Y, x = _body.Size.X - SideW;
+        if (high < 100) return;
+        _page.Position = Vector2.Zero; _page.Size = new Vector2(x - SideGap, high);
+        // from the foot up: the notebook, the bench, and the picked box has the rest. A box with much to say pushes the notebook down a little
+        float bench = high > 700 ? 108 : 92, need = _side.GetCombinedMinimumSize().Y + 8;
+        float book = Mathf.Round(Mathf.Clamp(high - bench - 24 - need, high * 0.19f, high * 0.33f));
+        _book.Position = new Vector2(x, high - book); _book.Size = new Vector2(SideW, book);
+        _bench.Position = new Vector2(x, high - book - 12 - bench); _bench.Size = new Vector2(SideW, bench);
+        _scroll.Position = new Vector2(x, 0); _scroll.Size = new Vector2(SideW, high - book - bench - 24);
     }
 
     /// <summary>Open it, on a box if one is named: a job ("exp:E-1"), or a node's id.</summary>
@@ -87,6 +103,8 @@ public sealed partial class TechMap : Control
         if (_picked == null || _tree.All(b => b.Job != _picked)) _picked = t.Job?.Job ?? _picks.FirstOrDefault()?.Job ?? (_tree.FirstOrDefault(b => b.Look == TreeLook.Ready) ?? _tree[0]).Job;
         _win.Note = (t.Samples == 0 ? "No rock samples" : t.Samples == 1 ? "1 rock sample" : $"{t.Samples} rock samples") + (t.SamplesAboard > 0 ? $" (+{t.SamplesAboard} on the rover)" : "");
         _page.Follow();
+        _bench.Show(Deck.Bench(s, data));
+        _book.Show(Deck.Notebook(s, data, _tree), _tree.Count);
         string held = t.Job is { } j ? j.Fetch != null || double.IsNaN(j.LeftS) ? Deck.LabHeldWords(s, data, j) : Math.Ceiling(j.LeftS / 900).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         string sig = _picked + t.Samples + "+" + t.SamplesAboard + "+" + t.Labs + t.Job?.Job + held + string.Concat(_picks) + string.Concat(_tree.Select(b => (char)('a' + (int)b.Look) + ((int)b.Why).ToString()))
             + (Box is { Fetches: true, Look: TreeLook.Ready } ? string.Concat(Hands.Select(c => c.Index + Deck.HandWord(c))) : "");
@@ -102,6 +120,7 @@ public sealed partial class TechMap : Control
     {
         _picked = job; _sig = "";
         _page.Follow(true);
+        if (_s != null && _data != null) _book.Show(Deck.Notebook(_s, _data, _tree), _tree.Count);
         if (_t != null) BuildSide();
     }
 
@@ -122,7 +141,7 @@ public sealed partial class TechMap : Control
     static string Rocks(int n) => n == 1 ? "1 rock sample" : $"{n} rock samples";
 
     /// <summary>A big key in its plate. press null: it stands there dark.</summary>
-    void Key(string word, string? press, string tip, float high = 58, int px = 19, bool lit = true)
+    void Key(string word, string? press, string tip, float high = 52, int px = 19, bool lit = true)
     {
         var k = new PlateKey(high) { Name = "key" };
         k.Key.FontPx = px;
@@ -145,7 +164,6 @@ public sealed partial class TechMap : Control
             var before = b.Missing.Select(m => _tree.FirstOrDefault(x => x.Job == m)).ToList();
             _side.AddChild(Line(b.Near || before.All(x => x is { Look: not TreeLook.Dust })
                 ? $"The dust will not say what. Finish {string.Join(" and ", before.Select(x => x?.Def.Label))} and it clears." : "Too far out to see. One thing at a time.", MetalPaint.InkDim));
-            LabNow(t, s, data, b);
             return;
         }
 
@@ -160,21 +178,16 @@ public sealed partial class TechMap : Control
             _side.AddChild(Line(found, MetalPaint.Ink));
             Gives(b, s, data, "YOURS TO BUILD");
             if (b.Again) { _side.AddChild(Gap(6)); Costs(b, t); Start(b, t, s, data, "DO IT AGAIN"); }
-            LabNow(t, s, data, b);
             return;
         }
 
-        if (_picks.FirstOrDefault(p => p.Job == b.Job) is { } pick) _side.AddChild(Line("HALE-9 would do this next." + (pick.Why.Length > 0 ? " " + Deck.Stop(pick.Why) : ""), MetalPaint.Teal));
+        if (_picks.FirstOrDefault(p => p.Job == b.Job) is { Why.Length: > 0 } pick) _side.AddChild(Line("HALE-9 would do this next. " + Deck.Stop(pick.Why), MetalPaint.Teal));
         Gives(b, s, data, "YOU GET");
         if (b.Look == TreeLook.Running)
         {
             var j = t.Job!;
-            _side.AddChild(Gap(4));
-            var led = new LedMeter { CustomMinimumSize = new Vector2(0, 13) };
-            led.Set(j.NeedS > 0 ? j.DoneS / j.NeedS : 0);
-            _side.AddChild(led);
-            bool waits = j.Fetch != null || double.IsNaN(j.LeftS);
-            _side.AddChild(Line(waits ? Deck.Stop(Deck.Sentence(Deck.LabHeldWords(s, data, j))) : H(Math.Ceiling(j.LeftS / 900) * 900) + " left at the bench.", MetalPaint.Amber));
+            // how far it is stands on the bench's own display; here only why it stands still
+            if (j.Fetch is { Who: < 0 } || j.Fetch == null && double.IsNaN(j.LeftS)) _side.AddChild(Line(Deck.Stop(Deck.Sentence(Deck.LabHeldWords(s, data, j))), MetalPaint.Amber, 14));
             if (b.Pays > 0) Pays(b);
             _side.AddChild(Gap(6));
             Key("STOP", "lab:", j.IsNode ? "Stop it: the rocks stay used" : "Stop it: the water it took stays used", 42, 15, false);
@@ -183,7 +196,6 @@ public sealed partial class TechMap : Control
         _side.AddChild(Gap(4));
         Costs(b, t);
         Start(b, t, s, data, b.Fetches ? "SEND SOMEONE" : b.Job.StartsWith("node:", StringComparison.Ordinal) ? "RESEARCH" : "START");
-        LabNow(t, s, data, b);
     }
 
     void Costs(TreeBox b, TechSnap t)
@@ -213,17 +225,18 @@ public sealed partial class TechMap : Control
         if (hands.Count == 1) return;
         _side.AddChild(Gap(4));
         _side.AddChild(Line("Or pick who goes:", MetalPaint.InkDim, 14));
-        var two = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         foreach (var c in hands)
         {
-            var k = new PlateKey(46) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            k.Key.FontPx = 15;
-            k.Key.Show(c.Name.Split(' ')[0], null, null, MetalPaint.Teal, MetalPaint.InkFaint, "", Deck.HandWord(c));
+            var k = new PlateKey(34, 60) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            string name = c.Name.Split(' ')[0];
+            k.Key.FontPx = MetalPaint.FitSize(MetalPaint.Bold, name, 15, 10, SideW / hands.Count - 32);
+            k.Key.Show(name, null, null, MetalPaint.Teal, null, MetalPaint.Tip($"{c.Name}, now {Deck.HandWord(c)}"));
             int who = c.Index;
             k.Key.Pressed += () => Pressed?.Invoke($"lab:{b.Job}@{who}");
-            two.AddChild(k);
+            row.AddChild(k);
         }
-        _side.AddChild(two);
+        _side.AddChild(row);
     }
 
     /// <summary>The buildings it opens, and what they still wait for.</summary>
@@ -247,15 +260,6 @@ public sealed partial class TechMap : Control
             _side.AddChild(Line($"It takes {left[0].Lacks} to build, and nothing here makes that yet.", MetalPaint.Amber, 14));
     }
 
-    /// <summary>What the lab is at, when it is not the box you look at.</summary>
-    void LabNow(TechSnap t, ColonySnapshot s, GameData data, TreeBox b)
-    {
-        if (t.Job is not { } j || j.Job == b.Job) return;
-        _side.AddChild(Gap(8));
-        _side.AddChild(Head("IN THE LAB NOW", MetalPaint.Amber));
-        _side.AddChild(Line(data.Tech.StepOf.TryGetValue(j.Job, out var d) ? d.Label : j.Label, MetalPaint.Ink));
-    }
-
     static Label Head(string text, Color ink)
     {
         var l = new Label { Text = text, CustomMinimumSize = new Vector2(0, 26), VerticalAlignment = VerticalAlignment.Bottom };
@@ -276,9 +280,9 @@ public sealed partial class TechMap : Control
     sealed partial class PlateKey : Control
     {
         public RubberKey Key { get; } = new() { Latches = false };
-        public PlateKey(float high)
+        public PlateKey(float high, float wide = 120)
         {
-            CustomMinimumSize = new Vector2(120, high + 12);
+            CustomMinimumSize = new Vector2(wide, high + 12);
             SizeFlagsHorizontal = SizeFlags.ExpandFill;
             MouseFilter = MouseFilterEnum.Ignore;
             AddChild(Key);

@@ -123,6 +123,7 @@ public sealed partial class Hud : CanvasLayer
         Hale.Picked += PickNeed;
         Hale.Moved += PlaceMore;
         root.AddChild(Tech);
+        Tech.Faces = _faces;
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
         Tech.Pressed += id =>
         {

@@ -989,8 +989,8 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
 }
 
 /// <summary>A box of the tech tree the player sees (data/tech.json tree): one thing the lab can find out. Job: "node:ID" or "exp:ID". After: the jobs that have to be
-/// done first (until then the lab cannot take it). Col, Row: where it sits, from the left and from the bottom. Line: a plain sentence or two; Found: what is known once it is done.</summary>
-public sealed record TechStepDef(string Job, string Label, double Col, double Row, IReadOnlyList<string> After, string Line, string Found);
+/// done first (until then the lab cannot take it). Col, Row: where it sits, from the left and from the bottom. Line: a plain sentence or two; Found: what is known once it is done; Note: the lab notebook's line about it.</summary>
+public sealed record TechStepDef(string Job, string Label, double Col, double Row, IReadOnlyList<string> After, string Line, string Found, string Note);
 
 /// <summary>One tier of a group of the build menu (data/tech.json tiers): its kinds, and what opens it. The first tier of a group has no rule and is always open.
 /// From: one of these has to stand (Ran: and have run); Made: of each entry ("parts|spares": either) something has been made here; BySol: open from then on whatever stands.</summary>

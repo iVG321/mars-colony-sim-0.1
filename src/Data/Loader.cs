@@ -320,7 +320,7 @@ public static partial class Loader
                 var after = List(x.Value, "after");
                 if (after.FirstOrDefault(a => !stepOf.ContainsKey(a)) is { } odd) throw new DataException($"{path}: tree: {x.Name} comes after '{odd}', which does not stand before it");
                 var pos = x.Value.GetProperty("at");
-                var step = new TechStepDef(x.Name, Str(x.Value, "label"), pos[0].GetDouble(), pos[1].GetDouble(), after, Str(x.Value, "line"), x.Value.TryGetProperty("found", out var fo) ? fo.GetString() ?? "" : "");
+                var step = new TechStepDef(x.Name, Str(x.Value, "label"), pos[0].GetDouble(), pos[1].GetDouble(), after, Str(x.Value, "line"), x.Value.TryGetProperty("found", out var fo) ? fo.GetString() ?? "" : "", x.Value.TryGetProperty("note", out var no) ? no.GetString() ?? "" : "");
                 tree.Add(step); stepOf[x.Name] = step;
             }
         if (tree.Count > 0 && ordered.FirstOrDefault(n => n.Research != null && !stepOf.ContainsKey("node:" + n.Id)) is { } off) throw new DataException($"{path}: tree: the research of {off.Id} is not on it, so nobody could ever start it");
