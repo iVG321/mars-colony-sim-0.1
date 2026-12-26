@@ -222,7 +222,7 @@ public sealed partial class Colony
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
                 OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo, SurveyShare = SurveyShare(i, _time),
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
-                SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null, PostId = SeatOf(i) < 0 && PostOf(i) is var po and >= 0 ? m.BId[po] : null,
+                SeatId = PlaceNow(i).Plant, SiteSeatId = PlaceNow(i).Site, PostId = SeatOf(i) < 0 && SiteOf(i) < 0 && PostOf(i) is var po and >= 0 ? m.BId[po] : null,
                 Death = _cDiedOf[i] == 0 ? null : new DeathSnap((DeathCause)_cDiedOf[i], _cDiedT[i] / m.SolS, _cDiedAt[i], _cDiedVal[i], _cDiedLine[i]),
                 LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]),
             });

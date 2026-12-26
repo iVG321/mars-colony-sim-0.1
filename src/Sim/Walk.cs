@@ -169,6 +169,8 @@ public sealed partial class Colony
         }
         // waiting at a site for its kit, the order standing: looked at again (build once the kit is in, or the order's end)
         if (_cJob[i] == JobGo && _cOrderFor[i] >= 0 && _cByYou[i] >= 0 && _cAt[i] == _cFor[i] && _cPhase[i] == AtPlace) { _cJob[i] = JobNone; _cFor[i] = -1; }
+        // the same for somebody with a place on that site: they look again at what it wants
+        if (_cJob[i] == JobGo && _cByYou[i] < 0 && _cFor[i] >= 0 && SiteOf(i) == _cFor[i] && _cAt[i] == _cFor[i] && _cPhase[i] == AtPlace) { _cJob[i] = JobNone; _cFor[i] = -1; }
         if (_cJob[i] != JobNone && !JobStillOn(i, night)) { if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; } }
         if (_cJob[i] == JobNone) _cByYou[i] = -1; // their ordered job is done: back to their own day
         // the player's word, taken now (a load in hand is delivered first)
@@ -218,12 +220,14 @@ public sealed partial class Colony
                 bool named = seat >= 0;
                 if (!named) seat = PostOf(i);
                 bool keep = seat >= 0 && PlaceOpenTo(i, seat, named);
+                int mine = SiteOf(i);   // a place on a building site: its crates and its work by turns, before anything else
                 // a wash or a workout when one is due: a post would never leave them the time else
-                if ((keep || ownO >= 0 && LookedAfter(ownO)) && GoUse(i, t)) { if (ownO >= 0) _oCrew[ownO]--; }
+                if ((keep || mine >= 0 || ownO >= 0 && LookedAfter(ownO)) && GoUse(i, t)) { if (ownO >= 0) _oCrew[ownO]--; }
                 else
                 {
                     (byte Job, int For) pick = (JobNone, -1);
-                    if (keep && LifeRepairWaits(_home[i]) && Does(i, WorkKind.Repair)) pick = PickJob(i, -1, 1 << WorkKind.Repair);
+                    if ((keep || mine >= 0) && LifeRepairWaits(_home[i]) && Does(i, WorkKind.Repair)) pick = PickJob(i, -1, 1 << WorkKind.Repair);
+                    if (pick.Job == JobNone && mine >= 0) { pick = SiteStep(i, mine); if (pick.Job == JobGo) _cSpot[i] = false; }
                     if (pick.Job == JobNone) pick = keep ? (JobOperate, seat) : PickJobByPriority(i, ownO);
                     var (job, f) = pick;
                     if (job == JobOperate && keep && f != _cFor[i]) _oCrew[m.BOperate[f]]++;

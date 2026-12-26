@@ -117,7 +117,20 @@
     "level": { "amber": 0.45, "red": 0.25 },
     "load": { "amber": 0.6, "red": 0.9 },
     "slack": 0.02,
-    "inks": { "calm": "6CC4CC", "good": "7FEB8B", "low": "FFC24A", "bad": "FF6350" }
+    "inks": { "calm": "4CC3E0", "good": "54E06A", "low": "FFA526", "bad": "FF4A36" },
+    "lamp": { "long": 14.4, "gap": 3.4, "high": 7.2, "up_high": 5.0, "up_gap": 2.8, "under_high": 3.6, "rim": 4.6, "bar_most": 216, "bar_least": 40 },
+    "_lamp": "One lamp, in the interface's own pixels: how long and how high it is and the gap to the next; up_: the same where the bar stands up; under_high: in a thin bar under a line of words. rim: from the slot's end to the first lamp. A bar has as many lamps as fit; bar_most, bar_least: how long one beside a number may be.",
+    "light": { "edge": 0.60, "core": 0.80, "core_wide": 0.62, "unlit": 0.15, "spill": 0.26, "spill_px": 7 },
+    "_light": "The bulb inside: edge, how bright the ends are against the middle; core, how white the middle gets, and how far that reaches (1 the whole lamp); unlit, how much of a dark lamp shows; spill, the light on the glass round it, and how far it goes.",
+    "bulb": { "up_s": 0.25, "down_s": 0.6, "ember": "FF6A20", "ember_share": 0.45 },
+    "_bulb": "An old bulb: real seconds to warm up and to cool down, and how far a cool one's colour goes over to the ember's."
+  },
+
+  "seats": {
+    "_about": "The Workers panel (SeatBoard.cs): a key for every place. most_high: a big key's height at most; big_shape, small_shape: width by height; gap, between: from key to key, and from the day's to the night's; frame: the metal round one; words_from: a panel this high has a second line under the name; name_wide: a big key is never narrower than a name needs; least_wide: as narrow as one may get; head_wide: what the head and its AUTO key need.",
+    "most_high": 112, "big_shape": 0.80, "small_shape": 0.76, "gap": 6, "between": 18, "frame": 3, "words_from": 118, "name_wide": 58, "least_wide": 24, "head_wide": 142,
+    "inks": { "working": "54E06A", "coming": "FFA526", "break": "8FA2AE", "asleep": "5F78C8", "asleep_tint": "4A5890", "moon": "A3B4EE" },
+    "_inks": "The lamp under a face: at work, on the way, at a meal or a wash, asleep; asleep_tint: what a sleeper's picture is dimmed with; moon: the night shift's sign."
   },
 
   "backlight": {

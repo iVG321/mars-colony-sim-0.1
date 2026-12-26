@@ -1,0 +1,115 @@
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>How one place at a building is taken: nobody, shut by the player, or somebody and what they are at.</summary>
+public enum SeatIs : byte { Free, Closed, Working, Coming, Break, Asleep }
+
+/// <summary>
+/// One place: who has it (Who, -1 nobody), the words under it, its hover, and what a left and a right click send ("" nothing).
+/// Lent: somebody works here for now but nobody is kept, so the place can still be given. Moon: a night shift's.
+/// </summary>
+public sealed record Seat(SeatIs State, string Name, string Word, string Tip, string Click, string Right, int Who = -1, bool Lent = false, bool Moon = false);
+
+/// <summary>Every place of a building: the day's, and the night shift's beside them. Auto: its key, null where there is none.</summary>
+public sealed record SeatPlan(string BuildingId, string Count, IReadOnlyList<Seat> Day, IReadOnlyList<Seat> Night, string NightCount, RowKey? Auto)
+{
+    /// <summary>Over so many places they stand in two rows, small, with the names in the hover.</summary>
+    public const int Big = 4;
+    public bool Small => Day.Count > Big || Day.Count + Night.Count > Big + 2;
+}
+
+/// <summary>Somebody who could take a place: their face, their name and what they are at. Id: what a click sends. Who -1: whoever the colony picks.</summary>
+public sealed record SeatChoice(string Id, int Who, string Name, string Doing, bool Busy, string Tip);
+
+/// <summary>The Workers panel of the card (the view's SeatBoard). Ids: "seat:BUILDING" (who shall it be?), "seatgive:COLONIST:BUILDING", "seatany:BUILDING",
+/// "unseat:COLONIST:BUILDING", "staff:close:BUILDING", "staff:+1:BUILDING", "night:BUILDING", "goto:crew:COLONIST".</summary>
+public static partial class Deck
+{
+    /// <summary>A place on its site can be given: the crew walk to it (a site far out is a driver's).</summary>
+    static bool SiteSeats(BuildingSnap b) => b.Work is { Ride: false, Seats: > 0 };
+
+    /// <summary>Who works at a building or on its site, place by place; null where there is nothing to work at and nobody.</summary>
+    public static DeckColumn? WorkersAt(ColonySnapshot s, BuildingSnap b)
+    {
+        bool site = SiteSeats(b), plant = b.Work == null && b.OperateSeats > 0;
+        List<CrewMemberSnap> kept = new(), late = new(), lent = new();
+        foreach (var c in s.Colonists)
+        {
+            if (!c.Alive) continue;
+            bool mine = b.Work != null ? c.SiteSeatId == b.Id : c.SeatId == b.Id || c.PostId == b.Id;
+            if (mine) { (c.PostId != null && c.ShiftH > 0 ? late : kept).Add(c); continue; }
+            if (c.JobFor != b.Id || (plant ? c.Job != CrewJob.Operate : c.Job is CrewJob.None or CrewJob.Eat or CrewJob.Rest)) continue;
+            lent.Add(c);
+        }
+        if (!site && !plant && lent.Count == 0) return null;
+
+        int seats = site ? b.Work!.Seats : plant ? b.OperateSeats : Math.Min(lent.Count, 12);
+        var day = kept.Select(c => Taken(s, b, c, false, false)).ToList();
+        int number = plant && b.Staff >= 0 ? Math.Min(b.Staff, seats) : seats, helping = 0;
+        foreach (var c in lent) if (day.Count < number) day.Add(Taken(s, b, c, site || plant, false)); else helping++;
+        int taken = day.Count;
+        if (site || plant)
+        {
+            while (day.Count < number)
+                day.Add(new Seat(SeatIs.Free, "Free", b.Staff > 0 && plant ? "nobody free" : "", "A free place. Click: pick who works here"
+                    + (site ? ". They carry for it and build on it by turns until it stands" : ". They come back to it after meals and sleep") + (plant ? "\nRight click: close the place" : ""), "seat:" + b.Id, plant ? "staff:close:" + b.Id : ""));
+            while (day.Count < seats) day.Add(new Seat(SeatIs.Closed, "Closed", "by you", "Closed: nobody works here. Click: open it again, the colony sends whoever is free and lives nearest", "staff:+1:" + b.Id, "staff:+1:" + b.Id));
+        }
+
+        var night = new List<Seat>();
+        string nightCount = "";
+        if (plant && b.Care == null)
+        {
+            const string what = "As many again work here at night, up at 18:00 and to bed at 10:00, so it never stands still. The colony picks who";
+            if (b.NightStaff == 0) night.Add(new Seat(SeatIs.Free, "Night shift", "off", $"No night shift. Click: put one on\n{what}", "night:" + b.Id, "", Moon: true));
+            else
+            {
+                foreach (var c in late) night.Add(Taken(s, b, c, false, true));
+                while (night.Count < b.NightStaff) night.Add(new Seat(SeatIs.Free, "Night", "nobody free", $"Wanted for the night shift, but nobody is free\nClick: no night shift any more", "night:" + b.Id, "night:" + b.Id, Moon: true));
+                nightCount = string.Format(Inv, "{0} of {1}", late.Count, b.NightStaff);
+            }
+        }
+        string count = site || plant ? string.Format(Inv, "{0} of {1}", taken, seats) + (helping > 0 ? string.Format(Inv, " +{0}", helping) : "") : string.Format(Inv, "{0}", lent.Count);
+        bool auto = b.Staff < 0;
+        var key = !plant ? null : new RowKey("staff:auto:" + b.Id, "AUTO", auto ? "On auto: crew come and go by themselves, the most urgent work first. Click to keep the number as it is now" : "Back to auto: crew come and go by themselves", true, auto);
+        return new DeckColumn(b.Work is { Down: false } ? "BUILDERS" : "WORKERS", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, count, day, night, nightCount, key) };
+    }
+
+    static Seat Taken(ColonySnapshot s, BuildingSnap b, CrewMemberSnap c, bool lent, bool night)
+    {
+        bool forIt = c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest);
+        bool at = forIt && c.AtId == b.Id && c.Doing != CrewDoing.Walking;
+        bool fetching = forIt && c.Job == CrewJob.Haul;
+        var (state, word) = c.Doing == CrewDoing.Sleeping ? (SeatIs.Asleep, "asleep")
+            : fetching ? (SeatIs.Working, "carrying") : at ? (SeatIs.Working, b.Work != null && c.Job == CrewJob.Go ? "waiting" : "working") : forIt ? (SeatIs.Coming, "on the way")
+            : c.Doing == CrewDoing.Walking && c.Job is not (CrewJob.Eat or CrewJob.Rest or CrewJob.Use) ? (SeatIs.Coming, "coming")
+            : (SeatIs.Break, c.Job == CrewJob.Eat ? "at a meal" : Low1(Status(c, s.TimeS)));
+        string who = "goto:crew:" + c.Index, tip = $"{c.Name}: {word}. ";
+        if (lent) return new Seat(state, c.Name, word, tip + $"Here for now, by their own choice. Click: give the place to somebody for good, {c.Name} or another", "seat:" + b.Id, b.Work == null ? "staff:close:" + b.Id : "", c.Index, true);
+        if (c.SiteSeatId == b.Id || c.SeatId == b.Id)
+            return new Seat(state, c.Name, word, tip + (b.Work != null ? "You gave them this place until it stands" : "You gave them this place: they come back to it after meals and sleep") + "\nClick: go to them. Right click: let them go", who, $"unseat:{c.Index}:{b.Id}", c.Index);
+        if (c.PostId == b.Id)
+            return new Seat(state, c.Name, word, tip + (night ? "On the night shift\nClick: go to them. Right click: no night shift any more" : "Picked by the colony: they come back to it after meals and sleep\nClick: go to them. Right click: one place fewer"), who, night ? "night:" + b.Id : "staff:close:" + b.Id, c.Index, Moon: night);
+        return new Seat(state, c.Name, word, tip + "Click: go to them", who, "", c.Index);
+    }
+
+    /// <summary>Who could take a place at b: who is there already, then the free hands who live nearest, then those with a place elsewhere. The first few (most); More: how many are left out.</summary>
+    public static (IReadOnlyList<SeatChoice> List, int More) SeatChoices(ColonySnapshot s, BuildingSnap b, int most)
+    {
+        var at = s.Buildings.ToDictionary(x => x.Id, x => x, StringComparer.Ordinal);
+        double Far(CrewMemberSnap c) => at.TryGetValue(c.HomeId, out var h) ? (h.X - b.X) * (h.X - b.X) + (h.Y - b.Y) * (h.Y - b.Y) : double.MaxValue;
+        string? Place(CrewMemberSnap c) => c.SiteSeatId ?? c.SeatId ?? c.PostId;
+        var all = s.Colonists.Where(c => c.Alive && !c.Child && Place(c) != b.Id && (!at.TryGetValue(c.HomeId, out var h) || h.Site == b.Site))
+            .OrderBy(c => c.JobFor == b.Id ? 0 : Place(c) == null ? 1 : 2).ThenBy(Far).ThenBy(c => c.Index).ToList();
+        var list = new List<SeatChoice>();
+        if (b.Work == null && b.OperateSeats > 0) list.Add(new SeatChoice("seatany:" + b.Id, -1, "Anyone", "the colony picks", false, "Whoever is free and lives nearest. They stay with it"));
+        foreach (var c in all.Take(most - list.Count))
+        {
+            string? has = Place(c);
+            list.Add(new SeatChoice($"seatgive:{c.Index}:{b.Id}", c.Index, c.Name, has != null ? "at " + (at.TryGetValue(has, out var h) ? h.Name : has) : c.JobFor == b.Id ? "here now" : Low1(Status(c, s.TimeS)), has != null,
+                has != null ? $"{c.Name} has a place there: it would be free again" : $"{c.Name} has no fixed place"));
+        }
+        return (list, all.Count - list.Count(x => x.Who >= 0));
+    }
+}

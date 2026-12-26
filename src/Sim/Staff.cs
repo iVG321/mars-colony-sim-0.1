@@ -82,7 +82,7 @@ public sealed partial class Colony
     /// <summary>The building the player's worker number keeps colonist i at, -1 for a free hand.</summary>
     int PostOf(int i) => i < _cPost.Length ? _cPost[i] : -1;
 
-    bool CanStaff(int i, int o) => _alive[i] && !Child(i) && M.BSite[M.OBuilding[o]] == _home[i] && Does(i, M.OWork[o]) && SeatOf(i) < 0;
+    bool CanStaff(int i, int o) => _alive[i] && !Child(i) && M.BSite[M.OBuilding[o]] == _home[i] && Does(i, M.OWork[o]) && SeatOf(i) < 0 && SiteOf(i) < 0;
 
     /// <summary>The inputs phase: the plan's worker numbers as posts, looked at again when the plan, the layout or the crew changed and once
     /// an hour. Whoever has a post keeps it; a gap takes the free hand who lives nearest; short of people, the highest band is filled first.</summary>

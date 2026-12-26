@@ -31,6 +31,9 @@ public sealed partial class Hud : CanvasLayer
     public Func<(double MsPerTick, string More)>? PerfSim { set => _perf.Sim = value; }
     public bool PerfShown { get => _perf.Visible; set => _perf.Visible = value; }
     public string Tab => _deck.Body.Tab;
+    /// <summary>The building a place of which is being given: the faces to choose from stand over the console. Null: none.</summary>
+    public string? SeatFor { get; set; }
+    ColonySnapshot? _last;
     public float DeckTopY => _deck.TopEdgeY;
     public float StripBottomY => _strip.StripH;
 
@@ -85,6 +88,7 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_deck);
         _deck.KeyPressed += id => KeyPressed?.Invoke(id);
         _deck.TabPressed += t => KeyPressed?.Invoke("tab:" + t);
+        _deck.Body.FaceOf = i => _last is { } l && i < l.Colonists.Count ? _faces.Small(l.Colonists[i]) : null;
         _deck.NeedPressed += PickNeed;   // a row that names a building goes to it
         _deck.MapPressed += xy => MapPicked?.Invoke(xy);
 
@@ -196,6 +200,8 @@ public sealed partial class Hud : CanvasLayer
         if (!tabOver)
         {
             var body = _deck.Body;
+            _last = s;
+            if (sel.Building?.Id != SeatFor) SeatFor = null;
             if (sel.Building is { } b)
             {
                 var card = Deck.Building(s, b, _data);
@@ -208,6 +214,9 @@ public sealed partial class Hud : CanvasLayer
             else if (sel.Ship is { } ship) body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), cardKeys, "");
             else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
         }
+        if (tabOver) SeatFor = null;
+        if (SeatFor != null && sel.Building is { } sb && Deck.SeatChoices(s, sb, SeatPicker.Most) is var (who, others)) _deck.Body.Choose($"Who {(sb.Work is { Down: false } ? "builds" : "works at")} {sb.Name}?", who, others);
+        else _deck.Body.Choose("", null, 0);
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
         string? overHint = !tabOver || sel.None ? null
             : sel.Building is { } ob ? $"{ob.Name} still selected. Click here for its card, Esc clears."

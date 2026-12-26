@@ -1,0 +1,281 @@
+using MarsColony.Advice;
+
+namespace MarsColony.View;
+
+/// <summary>
+/// The Workers panel: a key for every place at a building. A free one is rubber with somebody pressed into it and an amber plus; a taken one is their face on a small
+/// screen in the same metal, with a lamp under it for how they are getting on. A few places stand in one row with names, many in two rows of small ones.
+/// Sizes are data (console.json "seats"). It draws only when something on it changes.
+/// </summary>
+public sealed partial class SeatBoard : Control
+{
+    /// <summary>A place was clicked: what it sends (Advice, DeckSeats.cs).</summary>
+    public event Action<string>? Pressed;
+    /// <summary>Somebody's picture.</summary>
+    public Func<int, Texture2D?>? FaceOf { get; set; }
+
+    sealed class Cell { public RubberKey Key = null!; public Seat? Seat; public Texture2D? Face; }
+    readonly List<Cell> _cells = new();
+    readonly RubberKey _auto = new() { Latches = false };
+    SeatPlan? _plan;
+    string _head = "", _laid = "";
+    float _nightX;
+
+    public SeatBoard()
+    {
+        MouseFilter = MouseFilterEnum.Pass;
+        Visible = false;
+        AddChild(_auto);
+        _auto.Pressed += () => { if (_plan?.Auto is { } k) Pressed?.Invoke(k.Id); };
+        Resized += () => { _laid = ""; Lay(); };
+    }
+
+    static readonly SeatLook L = ConsoleLook.Seats;
+    const float Head = 18;
+
+    /// <summary>How big one key is and how many stand side by side, by day and by night, in a panel this high and at most so wide.</summary>
+    static (Vector2 Key, int Rows, int Day, int Night) Plan(SeatPlan p, float high, float most)
+    {
+        int rows = p.Small ? 2 : 1, day = (p.Day.Count + rows - 1) / rows, night = (p.Night.Count + rows - 1) / rows;
+        float words = p.Small ? 0 : high < L.WordsFrom ? 16 : 31;
+        float h = Mathf.Floor(Mathf.Min(L.MostHigh, (high - Head - words - 4 - (rows - 1) * L.Gap) / rows)), w = Mathf.Floor(h * (p.Small ? L.SmallShape : L.BigShape));
+        if (!p.Small) w = Mathf.Max(w, L.NameWide);
+        int across = day + night;
+        float fits = Mathf.Floor((most - (night > 0 ? L.Between : 0)) / Math.Max(1, across) - L.Gap);
+        return (new Vector2(Mathf.Clamp(fits, L.LeastWide, w), h), rows, day, night);
+    }
+
+    static float WideOf(int across, float key) => across == 0 ? 0 : across * (key + L.Gap) - L.Gap;
+
+    /// <summary>The width this many places want in a panel this high.</summary>
+    public static float Want(SeatPlan p, float high)
+    {
+        var (key, _, day, night) = Plan(p, high, 9999);
+        return Mathf.Max(p.Auto != null ? L.HeadWide : 90, WideOf(day, key.X) + (night > 0 ? L.Between + WideOf(night, key.X) : 0)) + 2;
+    }
+
+    public void Show(string head, SeatPlan plan)
+    {
+        var was = _plan;
+        (_head, _plan) = (head, plan);
+        Lay();
+        var all = plan.Day.Concat(plan.Night).ToList();
+        for (int i = 0; i < all.Count; i++)
+        {
+            var (cell, seat) = (_cells[i], all[i]);
+            var face = seat.Who >= 0 ? FaceOf?.Invoke(seat.Who) : null;
+            if (cell.Seat == seat && cell.Face == face) continue;
+            (cell.Seat, cell.Face) = (seat, face);
+            cell.Key.TooltipText = MetalPaint.Tip(seat.Tip);
+            cell.Key.Screen = seat.Who >= 0 ? (on, well, s, h) => Portrait(on, well, s, h, seat, face) : null;
+            cell.Key.Art = seat.Who >= 0 ? null : (on, pad, down, _) => Free(on, pad, down, seat);
+            QueueRedraw();
+        }
+        if (plan.Auto is { } a) { _auto.Show(a.Label, null, null, MetalPaint.Amber, null, MetalPaint.Tip(a.Tip)); _auto.Lit = a.Lit; }
+        if (was?.Count != plan.Count || was.NightCount != plan.NightCount) QueueRedraw();
+    }
+
+    void Lay()
+    {
+        if (_plan is not { } p || Size.X < 20) return;
+        string laid = $"{Size}|{p.Day.Count}|{p.Night.Count}|{p.Auto != null}|{_head}";
+        if (laid == _laid) return;
+        _laid = laid;
+        int n = p.Day.Count + p.Night.Count;
+        while (_cells.Count < n)
+        {
+            var cell = new Cell { Key = new RubberKey { Latches = false } };
+            cell.Key.Pressed += () => { if (cell.Seat is { Click.Length: > 0 } s) Pressed?.Invoke(s.Click); };
+            cell.Key.RightPressed += () => { if (cell.Seat is { Right.Length: > 0 } s) Pressed?.Invoke(s.Right); };
+            _cells.Add(cell);
+            AddChild(cell.Key);
+        }
+        var (key, rows, day, night) = Plan(p, Size.Y, Size.X);
+        _nightX = WideOf(day, key.X) + L.Between;
+        for (int i = 0; i < _cells.Count; i++)
+        {
+            var k = _cells[i].Key;
+            k.Visible = i < n;
+            if (i >= n) { _cells[i].Seat = null; continue; }
+            bool late = i >= p.Day.Count;
+            int at = late ? i - p.Day.Count : i, across = Math.Max(1, late ? night : day);
+            var cell = new Rect2((late ? _nightX : 0) + at % across * (key.X + L.Gap), Head + 2 + at / across * (key.Y + L.Gap), key.X, key.Y);
+            var well = cell.Grow(-L.Frame);
+            (k.Position, k.Size) = (well.Position, well.Size);
+        }
+        _auto.Visible = p.Auto != null;
+        _auto.FontPx = 10;
+        (_auto.Position, _auto.Size) = (new Vector2(L.HeadWide - 40, 0), new Vector2(38, 16));
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (_plan is not { } p) return;
+        float x = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(0, 12), _head, 11, MetalPaint.InkFaint);
+        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 7, 12.5f), p.Count, 13, MetalPaint.Ink);
+        if (p.Night.Count > 0)
+        {
+            float nx = _nightX - L.Between / 2;
+            DrawLine(new Vector2(nx, Head + 4), new Vector2(nx, Size.Y - 6), new Color(1, 1, 1, 0.10f), 1);
+            if (p.Small && _nightX >= L.HeadWide)
+            {
+                float room = Size.X - _nightX;
+                string says = p.NightCount.Length > 0 ? p.NightCount : "off", word = MetalPaint.Width(MetalPaint.Caps, "NIGHT SHIFT", 11) + 8 + MetalPaint.Width(MetalPaint.Bold, says, 13) <= room ? "NIGHT SHIFT" : "NIGHT";
+                float end = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(_nightX, 12), word, 11, MetalPaint.InkFaint);
+                MetalPaint.Text(this, MetalPaint.Bold, new Vector2(end + 7, 12.5f), says, 13, MetalPaint.Ink);
+            }
+        }
+        foreach (var c in _cells)
+        {
+            if (c.Seat is not { } seat || !c.Key.Visible) continue;
+            var well = new Rect2(c.Key.Position, c.Key.Size);
+            var cell = well.Grow(L.Frame);
+            DrawRect(cell.Grow(0.5f), new Color(0.02f, 0.02f, 0.02f, 0.85f));
+            WornMetal.Plate(this, MetalPaint.Chamfer(cell, 3), new Color(0.62f, 0.605f, 0.585f), new Vector2(700, 12), 0.8f);
+            DrawRect(well.Grow(1), new Color(0.03f, 0.03f, 0.03f));
+            if (p.Small) continue;
+            float wide = cell.Size.X + L.Gap - 2, mid = cell.GetCenter().X, y = cell.End.Y + 13;
+            void Say(string text, Font font, int px, float line, Color ink)
+            {
+                px = MetalPaint.FitSize(font, text, px, 9, wide);
+                text = MetalPaint.Fit(font, text, px, wide);
+                MetalPaint.Text(this, font, new Vector2(Mathf.Round(mid - MetalPaint.Width(font, text, px) / 2), line), text, px, ink);
+            }
+            bool free = seat.State is SeatIs.Free && !seat.Moon;
+            Say(seat.Name, MetalPaint.Bold, 13, y, free ? MetalPaint.Amber : seat.Who >= 0 ? MetalPaint.Ink : MetalPaint.InkDim);
+            if (seat.Word.Length > 0 && seat.Word != "working" && y + 14 <= Size.Y) Say(seat.Word, MetalPaint.Face, 12, y + 14, seat.Who >= 0 ? Lamp(seat.State).Lerp(Colors.White, 0.25f) : MetalPaint.InkDim);
+        }
+        if (_auto.Visible) DrawRect(new Rect2(_auto.Position, _auto.Size).Grow(1), new Color(0.40f, 0.39f, 0.37f));
+    }
+
+    static Color Lamp(SeatIs s) => s switch { SeatIs.Working => L.Working, SeatIs.Coming => L.Coming, SeatIs.Asleep => L.Asleep, _ => L.Break };
+
+    /// <summary>Their face on a small old screen, the lamp of how they are under it. It gives a little when it is pressed.</summary>
+    static void Portrait(RubberKey on, Rect2 well, float s, float hover, Seat seat, Texture2D? face)
+    {
+        var glass = new Rect2(well.Position + new Vector2(1.5f, 1.5f + s), well.Size - new Vector2(3, 3));
+        float lampH = Mathf.Clamp(glass.Size.Y * 0.06f, 3.4f, 5.5f);
+        var pic = new Rect2(glass.Position, glass.Size - new Vector2(0, lampH + 3));
+        var tint = seat.State switch { SeatIs.Asleep => L.AsleepTint, SeatIs.Break => new Color(0.70f, 0.72f, 0.76f), _ => Colors.White };
+        tint = tint.Lerp(Colors.White, 0.18f * hover).Darkened(0.15f * s);
+        if (face != null)
+        {
+            // the middle of the picture, as much of it as the glass has the shape for
+            var ts = face.GetSize();
+            float shape = pic.Size.X / pic.Size.Y, w = shape < 1 ? ts.X * shape : ts.X, h = shape < 1 ? ts.Y : ts.Y / shape;
+            on.DrawTextureRectRegion(face, pic, new Rect2((ts.X - w) / 2, 0, w, h), tint with { A = 1 });
+        }
+        else Somebody(on, pic, new Color(0.35f, 0.40f, 0.45f));
+        for (float y = Mathf.Round(pic.Position.Y); y < pic.End.Y; y += 3) on.DrawRect(new Rect2(pic.Position.X, y, pic.Size.X, 1), new Color(0, 0, 0, 0.13f));
+        for (int i = 0; i < 3; i++) on.DrawRect(new Rect2(pic.Position.X, pic.Position.Y + i, pic.Size.X, 1), new Color(0, 0, 0, 0.45f - 0.14f * i));
+        on.DrawRect(pic.Grow(-0.5f), new Color(1, 1, 1, 0.10f + 0.25f * hover), false, 1);
+        LampPaint.Lit(on, new Rect2(glass.Position.X + 2, glass.End.Y - lampH - 0.5f, glass.Size.X - 4, lampH), Lamp(seat.State), 1);
+        if (seat.Lent) { float half = Mathf.Clamp(pic.Size.X * 0.10f, 3, 5.5f); Plus(on, pic.End - new Vector2(half + 3, half + 3), half, half * 0.45f); }     // the place itself is still to be given
+    }
+
+    /// <summary>A free place: somebody pressed into the rubber, and what a click does.</summary>
+    static void Free(RubberKey on, Rect2 pad, float down, Seat seat)
+    {
+        var r = new Rect2(pad.Position + new Vector2(0, Mathf.Max(0, down) * 0.5f), pad.Size);
+        bool closed = seat.State == SeatIs.Closed;
+        Somebody(on, new Rect2(r.Position + new Vector2(0, 0.8f), r.Size), new Color(1, 1, 1, closed ? 0.05f : 0.10f));     // the light on the lower edge of the hollow
+        Somebody(on, r, new Color(0.045f, 0.045f, 0.045f, closed ? 0.7f : 0.95f));
+        var mid = r.GetCenter() + new Vector2(0, r.Size.Y * 0.05f);
+        float size = Mathf.Min(r.Size.X, r.Size.Y) * 0.17f;
+        if (closed) on.DrawLine(new Vector2(r.Position.X + r.Size.X * 0.2f, r.End.Y - r.Size.Y * 0.16f), new Vector2(r.End.X - r.Size.X * 0.2f, r.Position.Y + r.Size.Y * 0.16f), new Color(0.66f, 0.49f, 0.24f), 2.4f, true);
+        else if (seat.Moon) Moon(on, mid, size * 1.1f);
+        else Plus(on, mid, size, Mathf.Max(2.4f, size * 0.36f));
+    }
+
+    /// <summary>The picture on the key that leaves it to the colony.</summary>
+    internal static readonly Action<CanvasItem, Rect2> Anyone = (on, r) => { Somebody(on, r, new Color(0.24f, 0.24f, 0.24f)); Plus(on, r.GetCenter() + new Vector2(0, 2), r.Size.Y * 0.16f, 2.6f); };
+
+    static void Plus(CanvasItem on, Vector2 at, float half, float thick)
+    {
+        on.DrawRect(new Rect2(at.X - half - 1, at.Y - thick / 2 - 1, 2 * half + 2, thick + 2), new Color(0, 0, 0, 0.6f));
+        on.DrawRect(new Rect2(at.X - thick / 2 - 1, at.Y - half - 1, thick + 2, 2 * half + 2), new Color(0, 0, 0, 0.6f));
+        on.DrawRect(new Rect2(at.X - half, at.Y - thick / 2, 2 * half, thick), MetalPaint.Amber);
+        on.DrawRect(new Rect2(at.X - thick / 2, at.Y - half, thick, 2 * half), MetalPaint.Amber);
+    }
+
+    static void Moon(CanvasItem on, Vector2 at, float r)
+    {
+        var points = new List<Vector2>();
+        for (int i = 0; i <= 18; i++) points.Add(at + Vector2.FromAngle(Mathf.DegToRad(10 + 250f * i / 18)) * r);          // round the outside, from the upper right
+        var (a, b) = (points[^1], points[0]);
+        Vector2 inner = at + (points[0] + points[^1] - 2 * at) * 0.42f;
+        float from = (a - inner).Angle(), to = (b - inner).Angle(), wide = (a - inner).Length();
+        while (to > from) to -= Mathf.Tau;
+        for (int i = 1; i < 14; i++) points.Add(inner + Vector2.FromAngle(Mathf.Lerp(from, to, i / 14f)) * wide);
+        on.DrawColoredPolygon(points.ToArray(), L.MoonInk);
+    }
+
+    /// <summary>A head and shoulders.</summary>
+    static void Somebody(CanvasItem on, Rect2 r, Color ink)
+    {
+        float u = Mathf.Min(r.Size.X, r.Size.Y * 0.8f), cx = r.GetCenter().X, top = r.GetCenter().Y - u * 0.46f;
+        on.DrawCircle(new Vector2(cx, top + u * 0.19f), u * 0.18f, ink, true, -1, true);
+        var body = new List<Vector2>();
+        float half = u * 0.33f, y = top + u * 0.42f, foot = top + u * 0.92f;
+        for (int i = 0; i <= 12; i++) { float a = Mathf.Pi + Mathf.Pi * i / 12; body.Add(new Vector2(cx + Mathf.Cos(a) * half, y + u * 0.22f + Mathf.Sin(a) * u * 0.22f)); }
+        body.Add(new Vector2(cx + half, foot)); body.Add(new Vector2(cx - half, foot));
+        on.DrawColoredPolygon(body.ToArray(), ink);
+    }
+}
+
+/// <summary>Who shall have the place: the colony's pick and a dozen faces to choose from, on rubber keys over the console.</summary>
+public sealed partial class SeatPicker : Control
+{
+    public event Action<string>? Pressed;
+    readonly List<RubberKey> _keys = new();
+    IReadOnlyList<SeatChoice> _list = Array.Empty<SeatChoice>();
+    string _title = "", _note = "";
+    const float Rim = 6, KeyW = 158, KeyH = 46, Gap = 5, Top = 26, Over = 20;
+    /// <summary>The most it shows.</summary>
+    public const int Most = 12;
+
+    public SeatPicker() { MouseFilter = MouseFilterEnum.Stop; TextureRepeat = TextureRepeatEnum.Enabled; Visible = false; }
+
+    public void Close() => Visible = false;
+
+    /// <summary>x: where the places are; room: the width it may use.</summary>
+    public void Show(string title, IReadOnlyList<SeatChoice> list, int more, Func<int, Texture2D?>? face, float x, float room)
+    {
+        (_list, _title) = (list, title);
+        _note = more > 0 ? $"{more} more: pick one on the map, then right click the building" : list.All(c => c.Who < 0) ? "Nobody else is here" : "";
+        int across = Mathf.Clamp((int)((room - 2 * Rim - 10) / (KeyW + Gap)), 1, 4), rows = (list.Count + across - 1) / across;
+        Size = new Vector2(2 * Rim + 10 + Math.Min(across, Math.Max(2, list.Count)) * (KeyW + Gap) - Gap, 2 * Rim + Top + rows * (KeyH + Gap) + (_note.Length > 0 ? 20 : 4));
+        Position = new Vector2(Mathf.Round(Mathf.Clamp(x, 0, Mathf.Max(0, room - Size.X))), -Over - Size.Y);
+        while (_keys.Count < list.Count)
+        {
+            int at = _keys.Count;
+            var k = new RubberKey { Latches = false, FontPx = 13 };
+            k.Pressed += () => { if (at < _list.Count) Pressed?.Invoke(_list[at].Id); };
+            _keys.Add(k);
+            AddChild(k);
+        }
+        for (int i = 0; i < _keys.Count; i++)
+        {
+            var k = _keys[i];
+            k.Visible = i < list.Count;
+            if (i >= list.Count) continue;
+            var c = list[i];
+            (k.Position, k.Size) = (new Vector2(Rim + 5 + i % across * (KeyW + Gap), Rim + Top + i / across * (KeyH + Gap)), new Vector2(KeyW, KeyH));
+            k.Show(c.Name, null, null, MetalPaint.Amber, null, MetalPaint.Tip(c.Tip));
+            k.Card = new RubberKey.Face(c.Who >= 0 ? face?.Invoke(c.Who) : null, c.Doing, c.Who < 0 ? MetalPaint.Amber : MetalPaint.InkDim, false, c.Busy, Drawn: c.Who < 0 ? SeatBoard.Anyone : null);
+        }
+        Visible = true;
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        var all = new Rect2(Vector2.Zero, Size);
+        for (int i = 1; i <= 3; i++) DrawRect(all.Grow(i * 3), new Color(0, 0, 0, 0.10f));
+        WornMetal.Plate(this, MetalPaint.Chamfer(all, 6), new Color(0.50f, 0.485f, 0.47f), new Vector2(2600, 30), 0.8f);
+        SunkDisplay.Glass(this, all.Grow(-Rim));
+        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(Rim + 7, Rim + 17), MetalPaint.Fit(MetalPaint.Bold, _title, 14, Size.X - 2 * Rim - 14), 14, MetalPaint.Amber);
+        if (_note.Length > 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(Rim + 7, Size.Y - Rim - 7), MetalPaint.Fit(MetalPaint.Face, _note, 12, Size.X - 2 * Rim - 14), 12, MetalPaint.InkDim);
+    }
+}

@@ -30,6 +30,16 @@ public sealed partial class DeckBody : Control
     readonly ScrollBox _columnsBox, _powerBox, _manifestBox;     // whatever is longer than the console is high scrolls: the console itself never changes
     string _columnsOf = "";     // what the columns show: something else starts at its top
     readonly PickCard _card = new();
+    readonly SeatPicker _who = new();       // over the console: who shall have that place
+    Func<int, Texture2D?>? _faceOf;
+    /// <summary>Somebody's picture.</summary>
+    public Func<int, Texture2D?>? FaceOf { set { _faceOf = value; _card.FaceOf = value; } }
+    /// <summary>The faces to choose from for a place of the picked building; list null: closed.</summary>
+    public void Choose(string title, IReadOnlyList<SeatChoice>? list, int more)
+    {
+        if (list == null || _nothing || _card.SeatsAt is not { } x) { _who.Close(); return; }
+        _who.Show(title, list, more, _faceOf, _card.Position.X + x, Size.X);
+    }
     string _tab = "colony";
     bool _nothing = true;
     bool _hintGold;
@@ -86,6 +96,8 @@ public sealed partial class DeckBody : Control
         AddChild(_card);
         _card.KeyPressed += id => KeyPressed?.Invoke(id);
         _card.Picked += id => NeedPressed?.Invoke(id);
+        AddChild(_who);
+        _who.Pressed += id => KeyPressed?.Invoke(id);
         Resized += Arrange;
     }
 
@@ -354,7 +366,15 @@ public sealed partial class DeckColumns : Control
         }
     }
 
-    public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; }
+    public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; AddChild(_leds); AddChild(_board); _board.Pressed += id => KeyPressed?.Invoke(id); }
+
+    readonly SeatBoard _board = new();     // a column of places (DeckColumn.Seats) is keys, not rows
+    /// <summary>Somebody's picture, for the places they have.</summary>
+    public Func<int, Texture2D?>? FaceOf { set => _board.FaceOf = value; }
+    /// <summary>How high the panel these columns stand in is: the places fill it, however far the rows beside them scroll.</summary>
+    public float PanelHigh { get; set; }
+    /// <summary>Where the places are, from the left; null: there are none.</summary>
+    public float? SeatsAt => _board.Visible ? _board.Position.X : null;
 
     public void Show(IReadOnlyList<DeckColumn> cols)
     {
@@ -388,7 +408,8 @@ public sealed partial class DeckColumns : Control
 
     // ---- the meters ----
 
-    readonly LedMemory _leds = new();
+    readonly LedBoard _leds = new();       // every bar of these columns
+    float _shelfTop;
 
     /// <summary>A row with lights and a number beside its name.</summary>
     static bool Metered(DeckRow row) => row.Bar != null && row.Right.Length > 0 && row.Keys == null && row.Mid.Length == 0;
@@ -400,9 +421,12 @@ public sealed partial class DeckColumns : Control
         foreach (var r in col.Rows)
             if (Metered(r)) (left, right) = (Mathf.Max(left, MetalPaint.Width(MetalPaint.Face, r.Left, FontSize)), Mathf.Max(right, MetalPaint.Width(MetalPaint.Bold, r.Right, FontSize)));
         float room = w - left - right - 20;
-        return left == 0 || room < LedLeast ? null : (Mathf.Round(left + 10), Mathf.Floor(Mathf.Min(room, LedMost)));
+        return left == 0 || room < ConsoleLook.Lamp.BarLeast ? null : (Mathf.Round(left + 10), Mathf.Floor(Mathf.Min(room, ConsoleLook.Lamp.BarMost)));
     }
-    const float LedLeast = 40, LedMost = 150, StandWide = 38;
+    const float StandWide = 38;
+
+    /// <summary>A row's bar, on the lamps' own layer. Returns its colour.</summary>
+    Led.Hue Lamps(DeckColumn col, DeckRow row, Rect2 at, LedKind kind) => _leds.Put(col.Head + row.Left, new Rect2(at.Position + new Vector2(0, _shelfTop), at.Size), kind, row.Bar!.Value, row.Meter, row.Tone);
 
     /// <summary>Its meters stand up: every row has one, and there is room for all of them side by side.</summary>
     static bool Stands(DeckColumn col, float w) => col.Standing && col.Rows.Count > 0 && w / col.Rows.Count >= StandWide && col.Rows.All(r => r.Bar != null);
@@ -417,9 +441,7 @@ public sealed partial class DeckColumns : Control
             var row = col.Rows[i];
             float at = x + 2 + i * each;
             var slot = new Rect2(Mathf.Round(at), top, Mathf.Round(wide), foot - top);
-            var now = _leds.Read(col.Head + row.Left, row.Bar!.Value, row.Meter, row.Tone, Led.LightsUp(slot.Size.Y));
-            Led.Up(this, slot, now);
-            var ink = Led.WordInk(now.Hue) ?? MetalPaint.Ink;
+            var ink = Led.WordInk(Lamps(col, row, slot, LedKind.Up)) ?? MetalPaint.Ink;
             // "74%" is 74 here; a unit that is no percent stands small under its number
             var says = row.Right.TrimEnd('%').Split(' ', 2);
             float right = slot.End.X + 5, room = at + each - right - 2;
@@ -448,6 +470,14 @@ public sealed partial class DeckColumns : Control
     List<Strip> Strips(IReadOnlyList<DeckColumn> cols, float width)
     {
         var list = cols.Select(c => new Strip(c, 0, c.Rows.Count, false)).ToList();
+        // beside places for people only what they leave is shared out
+        if (cols.Count > 1 && cols.FirstOrDefault(c => c.Seats != null)?.Seats is { } seats)
+        {
+            var rest = Strips(cols.Where(c => c.Seats == null).ToList(), width - Gap - SeatBoard.Want(seats, PanelHigh));
+            int before = cols.TakeWhile(c => c.Seats == null).Count(), at = rest.TakeWhile(r => cols.Take(before).Contains(r.Col)).Count();
+            rest.Insert(at, list[before]);
+            return rest;
+        }
         while (list.Count > 0 && (width - Gap * list.Count) / (list.Count + 1) is var w && w >= (list.Max(x => x.To - x.From) > 12 ? Math.Min(145, SplitWide) : SplitWide))
         {
             int at = 0;
@@ -463,9 +493,16 @@ public sealed partial class DeckColumns : Control
     }
 
     /// <summary>The strips' widths: even, but a column with the worker number's keys is never narrower than they are.</summary>
-    static float[] Widths(List<Strip> strips, float width)
+    float[] Widths(List<Strip> strips, float width)
     {
         float room = width - Gap * (strips.Count - 1), even = room / Math.Max(1, strips.Count);
+        if (strips.Any(st => st.Col.Seats != null))
+        {
+            // the places take what they need, the rest share what is left
+            var own = strips.Select(st => st.Col.Seats is { } p ? Mathf.Min(SeatBoard.Want(p, PanelHigh), strips.Count == 1 ? room : room - 90 * (strips.Count - 1)) : 0).ToArray();
+            float left = room - own.Sum(), share = left / Math.Max(1, own.Count(o => o == 0));
+            return own.Select(o => o > 0 ? o : share).ToArray();
+        }
         var keyed = strips.Select(st => even < RowKeys.Width && st.Col.Rows.Any(r => r.Keys != null)).ToArray();
         int wide = keyed.Count(k => k);
         float rest = wide == 0 || wide == strips.Count ? even : (room - wide * RowKeys.Width) / (strips.Count - wide);
@@ -498,6 +535,15 @@ public sealed partial class DeckColumns : Control
         _tips.Clear();
         _picks.Clear();
         _keys.Clear();
+        _leds.Begin();
+        _board.Visible = _cols.Any(c => c.Seats != null);
+        DrawShelves();
+        _leds.End();
+    }
+
+    void DrawShelves()
+    {
+        _shelfTop = 0;
         var shelves = Shelves(_cols, Size.X).ToList();
         if (shelves.Count == 1) { DrawShelf(_cols, Size.Y, _mouse); return; }
         float top = 0;
@@ -506,6 +552,7 @@ public sealed partial class DeckColumns : Control
             float high = High(shelf, Size.X);
             int tips = _tips.Count, picks = _picks.Count, keys = _keys.Count;
             DrawSetTransform(new Vector2(0, top));
+            _shelfTop = top;
             DrawShelf(shelf, high, _mouse - new Vector2(0, top));
             Rect2 Down(Rect2 r) => new(r.Position + new Vector2(0, top), r.Size);
             for (int i = tips; i < _tips.Count; i++) _tips[i] = _tips[i] with { Rect = Down(_tips[i].Rect) };
@@ -529,6 +576,12 @@ public sealed partial class DeckColumns : Control
             float w = ws[i];
             var (col, from, to, next) = strips[i];
             if (i > 0 && !next) DrawLine(new Vector2(x - Gap / 2, 2), new Vector2(x - Gap / 2, high - 2), new Color(1, 1, 1, 0.09f), 1f);
+            if (col.Seats is { } places)
+            {
+                (_board.Position, _board.Size) = (new Vector2(x, _shelfTop), new Vector2(w, Mathf.Min(high, PanelHigh > 0 ? PanelHigh : high)));
+                _board.Show(col.Head, places);
+                continue;
+            }
             if (!next) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, 12), MetalPaint.Fit(MetalPaint.Caps, col.Head, 11, LinesOf(strips[i], w) > fit && to - from > fit ? w - 52 : w), 11, MetalPaint.InkFaint);
             // the note at the head's right end; over the second half when the column stands in two
             if (col.Note.Length > 0 && (i + 1 >= strips.Count || !strips[i + 1].Next))
@@ -575,11 +628,9 @@ public sealed partial class DeckColumns : Control
                 if (meter is { } m && Metered(row))
                 {
                     // the name, its lights, the number
-                    var now = _leds.Read(col.Head + row.Left, row.Bar!.Value, row.Meter, row.Tone, Led.LightsAlong(m.Wide));
-                    var word = Led.WordInk(now.Hue);
+                    var word = Led.WordInk(Lamps(col, row, new Rect2(x + m.X, y - line + 3, m.Wide, line - 6), LedKind.Along));
                     MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), row.Left, size, word ?? MetalPaint.InkDim.Lerp(ink, row.Tone == Tone.Calm ? 0.25f : 0.6f));
                     MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - MetalPaint.Width(MetalPaint.Bold, row.Right, size), y - 4), row.Right, size, word ?? ink);
-                    Led.Along(this, new Rect2(x + m.X, y - line + 4, m.Wide, line - 7), now);
                     var hit = new Rect2(x, y - line, w, line);
                     if (row.Tip.Length > 0) _tips.Add((hit, row.Tip));
                     if (row.Pick != null) _picks.Add((hit, row.Pick));
@@ -604,10 +655,10 @@ public sealed partial class DeckColumns : Control
                     if (left.Length > 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4 + l * line), left, size, wordInk);
                     if (right.Length > 0) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - MetalPaint.Width(MetalPaint.Bold, right, size), y - 4 + l * line), right, size, ink);
                 }
-                if (row.Bar is { } bar)
+                if (row.Bar != null)
                 {
                     float by = y + (lines - 1) * line - 1.5f;
-                    Led.Under(this, new Rect2(x, by + 1, w, 3), _leds.Read(col.Head + row.Left, bar, row.Meter, row.Tone, Led.LightsAlong(w)));
+                    Lamps(col, row, new Rect2(x, by + 1, w, ConsoleLook.Lamp.UnderHigh), LedKind.Under);
                 }
                 var r = new Rect2(x, y - line, w, line * lines);
                 string whole = plain ? row.Left : $"{row.Left}: {row.Right}";

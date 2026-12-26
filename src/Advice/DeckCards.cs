@@ -65,6 +65,7 @@ public static partial class Deck
         if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
+        if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next
         var panels = new List<DeckPanel>();
@@ -199,37 +200,6 @@ public static partial class Deck
             else if (rad.Capped) rows.Add(new DeckRow("Held back by its heat", string.Format(Inv, "{0:0.0} kW", rad.CapacityW / 1000), Tone.Warning, "Its radiator can shed no more, so the output is held to that"));
         }
         return rows;
-    }
-
-    /// <summary>Who works at a building, and who is on the way to it (or busy for it elsewhere: at the pad for its kit), by name.</summary>
-    public static DeckColumn? WorkersAt(ColonySnapshot s, BuildingSnap b)
-    {
-        var here = new List<DeckRow>();
-        var coming = new List<DeckRow>();
-        foreach (var c in s.Colonists)
-        {
-            bool kept = c.SeatId == b.Id || c.PostId == b.Id;
-            if (!c.Alive || c.JobFor != b.Id && !kept) continue;
-            bool forIt = c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest);
-            if (!forIt && !kept) continue;
-            bool at = forIt && c.AtId == b.Id && c.Doing != CrewDoing.Walking;
-            string what = !forIt ? SeatState(c, b) : at && c.Doing == CrewDoing.Operating ? "working" : forIt && !at && c.Doing == CrewDoing.Walking ? "on the way" : Status(c, s.TimeS);
-            (at ? here : coming).Add(new DeckRow(c.Name, what, c.HasOrder ? Tone.Notice : Tone.Calm, c.SeatId == b.Id ? "You gave them this place: they come back to it after meals and sleep"
-                : c.PostId == b.Id ? "Picked for your worker number: they come back to it after meals and sleep" : Cards.Colonist(s, c).Why, "crew:" + c.Index));
-        }
-        var rows = new List<DeckRow>();
-        if (b.OperateSeats > 0)
-        {
-            rows.Add(new DeckRow("", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
-            if (CareRow(b) is { } care) rows.Add(care);
-            if (NightRow(b) is { } late) rows.Add(late);
-        }
-        else if (here.Count == 0 && coming.Count == 0) return null;
-        const int most = 5;
-        var all = here.Concat(coming).ToList();
-        rows.AddRange(all.Take(all.Count > most ? most - 1 : most));
-        if (all.Count > most) rows.Add(new DeckRow($"{all.Count - most + 1} more", "", Tone.Calm, string.Join("\n", all.Skip(most - 1).Select(r => $"{r.Left}: {r.Right}"))));
-        return new DeckColumn("WORKERS", rows);
     }
 
     public static DeckCard Colonist(ColonySnapshot s, CrewMemberSnap c)

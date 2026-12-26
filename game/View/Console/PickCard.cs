@@ -23,6 +23,10 @@ public sealed partial class PickCard : Control
     string _laid = "", _of = "";
     bool Small => Size.X < 1100;
 
+    public Func<int, Texture2D?>? FaceOf { set { foreach (var p in _panels) p.Columns.FaceOf = value; } }
+    /// <summary>Where the picked building's places are, from the left of the card; null: it has none.</summary>
+    public float? SeatsAt => _panels.Where(p => p.Visible && p.Columns.SeatsAt != null).Select(p => (float?)(p.Position.X + p.Columns.SeatsAt!.Value)).FirstOrDefault();
+
     public PickCard()
     {
         MouseFilter = MouseFilterEnum.Pass;
@@ -82,7 +86,7 @@ public sealed partial class PickCard : Control
     void Lay()
     {
         if (_card is not { } card) return;
-        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}"))}|{_now[0] != null}|{_now[1] != null}";
+        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}"))}|{_now[0] != null}|{_now[1] != null}";
         if (key == _laid) return;
         _laid = key;
         float x = Pic + 10, w = HeadW - x - 8, h = KeyHigh, cap = _keyStrip.Cap, cell = Mathf.Floor((w - 2 * cap - 1) / 2);
@@ -106,9 +110,13 @@ public sealed partial class PickCard : Control
         float room = pw - 2 * cap2 - count * 7 + 1, at = cap2 + 3;
         // a table with three columns keeps the width it can be read at; the others share what is left as they ask
         bool Table(int i) => card.Panels[i].Columns.Any(c => c.Mid.Length > 0);
-        float tables = 0, others = 0;
-        for (int i = 0; i < count; i++) if (Table(i) && room * (float)card.Panels[i].Wide / all < TableWide) tables += TableWide; else others += (float)card.Panels[i].Wide;
-        float Share(int i) => tables > 0 && Table(i) ? TableWide : Mathf.Floor((room - tables) * (float)card.Panels[i].Wide / others);
+        // and places for people take what their keys need
+        var own = new float[count];
+        for (int i = 0; i < count; i++) own[i] = Mathf.Min(Seated(card.Panels[i]), room * (count == 1 ? 1 : 0.62f));
+        float free = room - own.Sum(), sharing = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
+        for (int i = 0; i < count; i++) if (own[i] == 0 && Table(i) && free * (float)card.Panels[i].Wide / sharing < TableWide) own[i] = Mathf.Min(TableWide, free / Math.Max(1, own.Count(o => o == 0)) * 1.2f);
+        float tables = own.Sum(), others = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
+        float Share(int i) => own[i] > 0 ? Mathf.Floor(own[i]) : Mathf.Floor((room - tables) * (float)card.Panels[i].Wide / others);
         wells.Clear();
         for (int i = 0; i < Most; i++)
         {
@@ -123,6 +131,10 @@ public sealed partial class PickCard : Control
         _panelStrip.Wells(wells);
         _panelStrip.QueueRedraw();
     }
+
+    /// <summary>What a panel with places in it needs: their keys, and a readable width for whatever stands beside them. 0: it has none.</summary>
+    float Seated(DeckPanel p) => p.Columns.FirstOrDefault(c => c.Seats != null)?.Seats is not { } s ? 0
+        : SeatBoard.Want(s, Panel.Inner(Size.Y - 6)) + 16 + (p.Columns.Count - 1) * (Small ? 150 : 200);
 
     public override void _Draw()
     {
@@ -204,10 +216,13 @@ public sealed partial class PickCard : Control
             if (fresh) _box.ToTop();
         }
 
+        public static float Inner(float high) => Mathf.Max(0, high - 5);
+
         void Fit()
         {
             const float rim = 8;
             (_box.Position, _box.Size) = (new Vector2(rim, 3), new Vector2(Mathf.Max(0, Size.X - 2 * rim + 2), Mathf.Max(0, Size.Y - 5)));
+            Columns.PanelHigh = Inner(Size.Y);
             _box.Fit(w => Columns.WantFor(_cols, w));
             QueueRedraw();
         }

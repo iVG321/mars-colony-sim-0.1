@@ -393,9 +393,11 @@ public sealed record CrewMemberSnap(
     /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
     /// <summary>Set once they are dead: what of, when, where.</summary>
     public DeathSnap? Death { get; init; }
-    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null;
+    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null || SiteSeatId != null;
     /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
     public string? SeatId { get; init; }
+    /// <summary>The building whose site the player gave them a place on (they carry for it and build on it until it is done); null if none.</summary>
+    public string? SiteSeatId { get; init; }
     /// <summary>The building whose worker number keeps them (Staff), picked by the colony; null for a free hand.</summary>
     public string? PostId { get; init; }
     /// <summary>The corners of their leg between (X0, Y0) and (X1, Y1), as x, y pairs (round buildings outside, through doors inside); null

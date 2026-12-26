@@ -25,6 +25,8 @@ public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, s
 /// <summary>One column of the console's centre card: a small-caps head and its lines.</summary>
 public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows)
 {
+    /// <summary>The places of a building or a site, each a key: they stand where the rows would. Null: none.</summary>
+    public SeatPlan? Seats { get; init; }
     /// <summary>A few words at the right end of the head.</summary>
     public string Note { get; init; } = "";
     /// <summary>Its meters stand up side by side, each with its number beside it and its name under it, where the panel has the room.</summary>
@@ -621,6 +623,12 @@ public static partial class Deck
             string pause = c.Job == CrewJob.Eat ? "after their meal" : c.Doing == CrewDoing.Sleeping || c.Job == CrewJob.None && c.Doing == CrewDoing.Indoors ? "in the morning" : "next";
             rows.Add(new DeckRow($"Work on {name}", $"back to it {pause}", Tone.Notice, "Your order stands: they eat and sleep, then go back to it until it is done. X or Stop order puts it down"));
         }
+        if (c.SiteSeatId != null)
+        {
+            string name = s.Buildings.FirstOrDefault(b => b.Id == c.SiteSeatId)?.Name ?? c.SiteSeatId;
+            rows.Add(new DeckRow($"Builds {name}", c.JobFor == c.SiteSeatId ? "at it" : c.Doing == CrewDoing.Sleeping ? "asleep" : c.Job == CrewJob.Eat ? "at a meal" : "next", Tone.Notice,
+                "A place you gave them: they carry for it and build on it by turns until it stands. They break for meals, bed and danger. X or Stop order takes it away", c.SiteSeatId));
+        }
         if (c.SeatId != null)
         {
             var seat = s.Buildings.FirstOrDefault(b => b.Id == c.SeatId);
@@ -643,7 +651,7 @@ public static partial class Deck
 
     /// <summary>Where a colonist with a seat of their own is against it: at it, or why not.</summary>
     /// <summary>A colonist's order on a row of a list: taken, waiting to be taken (a load in hand, the lock cycling), or a seat.</summary>
-    static string OrderMark(CrewMemberSnap c) => c.OrderWaiting ? " · your order next" : c.ByYou || c.OrderForId != null ? " · your order" : c.SeatId != null ? " · seat" : "";
+    static string OrderMark(CrewMemberSnap c) => c.OrderWaiting ? " · your order next" : c.ByYou || c.OrderForId != null ? " · your order" : c.SeatId != null || c.SiteSeatId != null ? " · seat" : "";
 
     static string SeatState(CrewMemberSnap c, BuildingSnap? seat)
     {

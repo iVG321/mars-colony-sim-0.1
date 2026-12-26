@@ -18,6 +18,7 @@ public static partial class Deck
     public static int StaffStep(BuildingSnap b, string step) => step switch
     {
         "auto" => b.Staff >= 0 ? -1 : WorkersNow(b),
+        "close" => Math.Clamp((b.Staff < 0 ? b.OperateSeats : WorkersNow(b)) - 1, 0, b.OperateSeats),   // one place shut: from auto, all the others stay open
         _ => Math.Clamp(Math.Min(WorkersNow(b), b.OperateSeats) + (step == "+1" ? 1 : -1), 0, b.OperateSeats),
     };
 
@@ -35,7 +36,7 @@ public static partial class Deck
     }
 
     /// <summary>Not kept anywhere: they build, carry, repair, and fill the workplaces on auto.</summary>
-    public static int FreeHands(ColonySnapshot s) => s.Colonists.Count(c => c.Alive && !c.Child && c.PostId == null && c.SeatId == null);
+    public static int FreeHands(ColonySnapshot s) => s.Colonists.Count(c => c.Alive && !c.Child && c.PostId == null && c.SeatId == null && c.SiteSeatId == null);
 
     /// <summary>The card's care row, for a building that goes on without people, slower.</summary>
     static DeckRow? CareRow(BuildingSnap b) => b.Care is not { } care ? null
