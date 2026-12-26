@@ -122,7 +122,7 @@ public static partial class Deck
             bar = Math.Clamp(sols / Math.Max(1, data.Hints.AlarmWarningWithinSols), 0, 1);
             if (!n.Doom && hale.Heads.TryGetValue(n.Key, out var head)) title = head;   // the clock under it says when
         }
-        if (n.Goal is { } g) right = right.Length > 0 ? right : "+" + s.Earth!.Money(g.Pays);
+        if (n.Goal is { } g && !IsStep(g)) right = right.Length > 0 ? right : "+" + s.Earth!.Money(g.Pays);
         string cell = n.Key.Length > 0 && hale.Remarks.ContainsKey(n.Key) ? n.Key : n.Cell;
         return new OneCard(CardKind.Trouble, n.Tone, w[red ? "critical" : "warning"], title)
         {

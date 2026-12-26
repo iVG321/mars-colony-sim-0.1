@@ -21,12 +21,12 @@ public static partial class Deck
 
     static string Mass(double kg) => kg >= 10000 ? string.Format(Inv, "{0:0.0} t", kg / 1000) : string.Format(Inv, "{0:0} kg", kg);
 
-    public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null)
+    public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null, ForecastSnapshot? f = null)
     {
         var kind = data?.Buildings.GetValueOrDefault(b.Kind);
         string note = kind?.CardNote ?? "";
         string Noted(string line) => note.Length == 0 ? line : (line.EndsWith('.') || line.Length == 0 ? line : line + ".") + " " + note;
-        if (b.Work != null) { var site = Site(s, b); return site with { Why = Noted(site.Why) }; }
+        if (b.Work != null) { var site = Site(s, b, data, f); return site with { Why = Noted(site.Why) }; }
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
         string why = Why.Starved(b, s, data) ?? Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once

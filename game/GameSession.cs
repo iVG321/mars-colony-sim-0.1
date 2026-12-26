@@ -16,7 +16,7 @@ namespace MarsColony.View;
 /// Main makes one per game (and a frozen one behind the start menu) and frees it when the game ends.
 ///
 /// Switches it reads (after --): --skip-to SOL, --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:+1 (up) or
-/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off (on: none goes by itself either), --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to),
+/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs auto|on|off (on: none goes by itself either), --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to),
 /// --trouble storm|flare|puncture[,SOLS];... (one on its way, after --skip-to or --load), --more, --perf on|off,
 /// --place KIND,X,Y[,ROT];... (sites placed before --skip-to runs), --ghost KIND,X,Y[,ROT] (placing, the ghost held there, not at the mouse),
 /// --look X,Y,DIST (the camera on that spot), --sites-at 0.97 (every building site drawn that far),
@@ -194,8 +194,7 @@ public partial class GameSession : Node3D
     double _autosaveSeen = -1;
     double _viewMs, _frameMsAvg, _hudMs;
     Vector2 _pressAt;
-    bool _roofsOff;   // R: on at every new or loaded game, off only for as long as this one (--roofs sets it for a shot)
-    bool _roofsHeld;  // --roofs on: for a picture, and behind the start menu
+    RoofsAre _roofsAre;   // R goes round the three; auto at every new or loaded game (--roofs sets it for a picture, and on behind the start menu)
     const float PickPx = 30f;   // a click this close to a colonist on screen picks them, before the building they stand at
 
     /// <param name="backdrop">Behind the start menu: no console, no sim thread.</param>
@@ -323,7 +322,7 @@ public partial class GameSession : Node3D
         AddChild(_locks);
         LockLayer.Current = _locks;
         _locks.Build(s, _data);
-        if (args.TryGetValue("roofs", out var roofs)) _roofsOff = roofs == "off";
+        if (args.TryGetValue("roofs", out var roofs)) _roofsAre = roofs switch { "off" => RoofsAre.Off, "on" => RoofsAre.On, _ => RoofsAre.Auto };
         _crew = new CrewLayer();
         CrewLayer.ChildHeight = (float)_data.People.Num("child_height"); CrewLayer.SolS = s.SolS;
         AddChild(_crew);
@@ -342,7 +341,6 @@ public partial class GameSession : Node3D
         AddChild(_banks = new Banks(_data, _world.Terrain, _world.Terrain.StoneBook));
         _banks.Cut(_buildings.Cutaway);
         AddChild(_roofs = new Roofs(_banks, _buildings, _upgradeMarks, _soil, _locks));
-        _roofsHeld = roofs == "on";
         _ships = new ShipLayer();
         AddChild(_ships);
         _vehicles = new VehicleLayer();
@@ -660,7 +658,7 @@ public partial class GameSession : Node3D
                 if (SelectedCrew(s).Count > 0) Said?.Invoke(SelectedCrew(s).Count == 1 ? $"{s.Colonists[SelectedCrew(s)[0]].Name}: going inside to rest (your order)" : $"{SelectedCrew(s).Count} colonists: going inside to rest (your order)");
                 break;
             case "power": case "air": _overlay = _overlay == id ? null : id; _shown = null; break;
-            case "roofs": _roofsOff = !_roofsOff; break;
+            case "roofs": _roofsAre = (RoofsAre)(((int)_roofsAre + 1) % 3); break;
             case "camera": _rig.NextPreset(); break;   // the old game's Tab: isometric, top-down
             case "fit": Frame("colony"); break;
             case "album": AlbumOpen(null); break;
@@ -1232,11 +1230,11 @@ public partial class GameSession : Node3D
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
         _tyres.Draw(s, now, _world.Fill, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("tracks and ground");
-        // the roofs are on until the player takes them off (R), for this game only
-        bool roofsOff = _roofsOff && _opening is not { RoofsOn: true };
+        // the roofs are as the player set them (R), for this game only
+        bool roofsOff = _roofsAre == RoofsAre.Off && _opening is not { RoofsOn: true };
         if (roofsOff != _buildings.Cutaway) { _buildings.SetCutaway(roofsOff); _banks.Cut(roofsOff); }
         _locks.SetCutaway(roofsOff);
-        _roofs.Move(s, _buildings, (float)delta, _rig.Focus, _rig.Camera.GlobalPosition, _rig.HighM, _rig.ViewDistance, !_roofsHeld && _opening is not { RoofsOn: true }, roofsOff);
+        _roofs.Move(s, _buildings, (float)delta, _rig.Focus, _rig.Camera.GlobalPosition, _rig.HighM, _rig.ViewDistance, _roofsAre != RoofsAre.On && _opening is not { RoofsOn: true }, roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _banks.Follow(_rig.Camera.GlobalPosition);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
@@ -1288,7 +1286,7 @@ public partial class GameSession : Node3D
             _hudAt = wall;
             ConfirmWords(s);
             _hud.Tools = Tools(s);
-            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok && (_row != null || _street != null || !_noKit), _jobsLit, TabOver, _scout.IceView);
+            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _roofsAre, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok && (_row != null || _street != null || !_noKit), _jobsLit, TabOver, _scout.IceView);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) { AutoSlow(_hud.Needs); _sound?.Needs(_hud.Needs, _speedIndex > 0); }
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);

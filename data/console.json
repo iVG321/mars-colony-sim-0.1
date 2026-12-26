@@ -152,6 +152,20 @@
     "rich_name": "Rich deposit"
   },
 
+  "roofs": {
+    "_about": "The Roofs key (R) goes round these three. Ivo, 26 Dec 2026: \"something like auto so i can have them permanently on if i wanted to zoom in on the roof\". auto is what a new or loaded game starts with; how close opens a roof is by_itself in data/inside.json.",
+    "auto": { "label": "Roofs auto", "tip": "Auto: close up, the building you look at opens by itself. Press for on" },
+    "on": { "label": "Roofs on", "tip": "On: every roof stays, however close you are. Press for off" },
+    "off": { "label": "Roofs off", "tip": "Off: every building is open. Press for auto" }
+  },
+
+  "build": {
+    "_about": "The keys at the ends of the build menu's row, by the row's width, and the size of the arrow and of the number of cards hidden on that side.",
+    "arrow_wide": [[800, 34], [1300, 44], [1600, 50]],
+    "arrow_px": 30,
+    "arrow_count_px": 14
+  },
+
   "search": {
     "_about": "What people call a building besides its name: the build menu's search finds it by these too. Its group and its description count anyway.",
     "oxygen_unit": "o2 oxygen breathe air maker electrolysis",

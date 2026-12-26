@@ -65,6 +65,8 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     public string? Press { get; init; }
     /// <summary>The full store row: it moves up in its tone, past everything that is not life support (hints.json full_store_under).</summary>
     public bool Lift { get; init; }
+    /// <summary>The offer to close a home that is heated for nobody: it has the card before a goal does (PutGoal).</summary>
+    public bool Idle { get; init; }
     /// <summary>The deaths ahead: of the loudest rows HALE-9 speaks this one first, button or not.</summary>
     public bool Doom { get; init; }
     /// <summary>It is happening this minute (a hole in the hull): of the loudest rows HALE-9 speaks of this before anything with a clock.</summary>
@@ -523,11 +525,12 @@ public static partial class Deck
     const double LongestClockSols = 2000;   // three Mars years: the words' limit, not the sim's
 
     /// <summary>A site (or a building coming down): what it waits on, its kit, its work, who is on it.</summary>
-    public static DeckCard Site(ColonySnapshot s, BuildingSnap b)
+    public static DeckCard Site(ColonySnapshot s, BuildingSnap b, GameData? data = null, ForecastSnapshot? f = null)
     {
         var w = b.Work!;
         string why = Why.Site(b, s);
         bool waiting = why.StartsWith("waiting", StringComparison.Ordinal);
+        if (waiting && data != null && SiteMade(s, f, data, w) is { } made) why = "waiting: " + made.Words;
         var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
@@ -551,6 +554,7 @@ public static partial class Deck
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
                         mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? $"{mt.Name}: how much is still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
             }
+        if (waiting && data != null && SiteMade(s, f, data, w) is { Row: { } maker }) kit.Add(maker);
         kit.Add(new DeckRow(w.Down ? "Taken down" : "Done", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
             string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600) + (w.LevelS > 0 ? ", the levelling and the building together" : "")));
         if (w.LevelS > 0)
@@ -580,6 +584,20 @@ public static partial class Deck
         if (SiteSeats(b)) { crew.RemoveAll(r => r.Left.Length == 0); (crew[0], crew[1]) = (crew[1], crew[0]); crew.InsertRange(1, Short(w).Select(x => new DeckRow("Still short", string.Format(Inv, "{0:#,0} kg {1}", x.Kg, x.Word), Tone.Notice, "The work stops there until the stores have it. More people on the site do not help with that"))); siteCols[1] = new("WORK", crew); }
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
+    }
+
+    /// <summary>What a site waits for that has to be made here first, who makes it and about how long that takes, in the two lines the card has for it, and the pace as a row. Null: it waits for something else.</summary>
+    static (string Words, DeckRow? Row)? SiteMade(ColonySnapshot s, ForecastSnapshot? f, GameData data, WorkSnap w)
+    {
+        if (w.Down || w.Levelling) return null;
+        // the material the work has run into, with none of it left to carry over
+        if (w.Materials.Where(m => m.NeedKg > 0 && !m.Piped).MinBy(m => m.HaveKg / m.NeedKg) is not { IsKit: false } m || w.Built < m.HaveKg / m.NeedKg - 1e-6 || m.Haulers + m.Waiting > 0 || m.CarriedKg > 0 || m.SourceKg >= Math.Max(m.LoadKg, 1e-6)) return null;
+        double kg = Math.Max(0, m.NeedKg - m.HaveKg - m.SourceKg), sol = PaceKg(f, m.Resource);
+        string who = WhoMakes(s, f, data, m.Resource, kg);
+        if (who.Length == 0) return null;
+        if (MakerOf(s, data, m.Resource) is not { } by) return ($"{m.Word}. {who}", null);
+        string says = f == null ? "makes it" : sol > LeastPaceKg ? string.Format(Inv, "needs about {0:0} {1}", Math.Max(1, Math.Ceiling(kg / sol)), kg <= sol ? "sol" : "sols") : by.Off ? "is switched off" : "makes none now";
+        return ($"{m.Word}: the {Low(by.Name)} {says}", f == null ? null : new DeckRow($"The {Low(by.Name)} makes", string.Format(Inv, "{0:0.0} kg a sol", sol), sol > LeastPaceKg ? Tone.Calm : Tone.Warning, who));
     }
 
     /// <summary>The "Build first" key on these sites' pad: is it lit, can it be pressed, and its hover.</summary>

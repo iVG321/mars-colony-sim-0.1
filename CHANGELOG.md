@@ -1,6 +1,8 @@
 # What changed
 
-## Next
+## v0.2.1 (26 December 2026)
+
+The playtest release: the battery looks after itself, building sites take the people you pick, and HALE-9 gets you the crew quarters in time.
 
 - A workshop that waits for steel now says so, with how much is there and how much it takes. It used to blame the empty scrap bin.
 - The build menu always opens at the first card, so nothing is left hidden off the left end.
@@ -30,7 +32,11 @@
 - A tutorial card for the long wait while the smelter goes up.
 - Stones sit in the ground now: a soft dark seam where each one meets it, a dark foot, the warm ground glowing back onto its sides, and shadows that stay long until the light goes.
 - Big boulders look like broken rock: a few long cracks, layers, chipped edges, dust on top.
-- Zoom in on a building and its roof fades away by itself; zoom out or move on and it comes back. R still takes them all off.
+- The arrows at the ends of the build menu are proper keys now, and say how many cards are hidden on that side.
+- HALE-9 pushes for the crew quarters from sol 25, and gets short with you when they are not up by sol 30. While they stand empty his card offers to close them, and three sols before the crew lands he asks you to open them again.
+- HALE-9 speaks of a big Mars-made thing (the tall wind turbine) only once your machines can have its materials ready within about 20 sols. It still stands in the goal list.
+- A building short of something made on Mars says who makes it and about how long that takes, on its site card and in the build menu before you place it.
+- Zoom in on a building and its roof fades away by itself; zoom out or move on and it comes back. R has three steps now: auto (that), on (they all stay, however close you are) and off (all open). The key says which one it is.
 
 ## v0.2 (26 December 2026)
 

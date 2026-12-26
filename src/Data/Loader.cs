@@ -663,7 +663,7 @@ public static partial class Loader
         var h = new HaleDef
         {
             BusySols = Val("busy_sols").GetDouble(), WorkHPerSol = Val("work_h_per_sol").GetDouble(), BedsMarginSols = Val("beds_margin_sols").GetDouble(), BedsPowerSols = Val("beds_power_sols").GetDouble(),
-            RowAheadSols = Val("row_ahead_sols").GetDouble(), UnwellLevel = Val("unwell_level").GetDouble(), ChillRedLevel = Val("chill_red_level").GetDouble(), DeadSaySols = Val("dead_say_sols").GetDouble(), NewsSols = Val("news_sols").GetDouble(), GoalsAhead = (int)Val("goals_ahead").GetDouble(),
+            GoalReachSols = Val("goal_reach_sols").GetDouble(), RowAheadSols = Val("row_ahead_sols").GetDouble(), UnwellLevel = Val("unwell_level").GetDouble(), ChillRedLevel = Val("chill_red_level").GetDouble(), DeadSaySols = Val("dead_say_sols").GetDouble(), NewsSols = Val("news_sols").GetDouble(), GoalsAhead = (int)Val("goals_ahead").GetDouble(),
             Card = Words("card", "goal", "going", "wait", "sky", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "beds_wait", "takes", "then", "goal_is", "to_spend", "smaller_one", "smaller_many", "more_one", "more_many", "close", "today", "built", "whole", "go", "nothing", "left", "by", "battery", "lands", "power_first", "storm_wind"),
             Calm = Val("calm").EnumerateArray().Select(x => x.GetString()!).ToList(),
             Heads = Words("heads"), Ends = Words("ends"), Remarks = Words("remarks"), Goals = Words("goals"),
@@ -687,11 +687,13 @@ public static partial class Loader
         {
             var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
             {
+                Due = e.TryGetProperty("due", out var due) ? new StepDue(Num(due, "push_sols_before", 0), Num(due, "late_sols_before", 0), Str(due, "push"), Str(due, "late_title"), Str(due, "late"), Str(due, "late_going")) : null,
                 After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
             if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test or robot");
+            if (s.Due != null && (s.Place == null || !buildings[s.Place].IsHome || s.Due.LateSols > s.Due.PushSols)) throw new DataException($"steps.json {s.Id}: due is for a home, and late comes after push");
             if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");
             if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");
             if (s.CountGoal != null && !earth.Goals.Any(g => g.Id == s.CountGoal)) throw new DataException($"steps.json {s.Id}: earth.json has no goal '{s.CountGoal}'");

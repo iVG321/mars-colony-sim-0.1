@@ -8,14 +8,23 @@ namespace MarsColony.Advice;
 public enum GoalStep : byte { Do, Going, Wait, Later }
 
 /// <summary>An open goal and what there is to do about it now: Row carries the button (Do), BuildingId what it is happening at (Going, Wait).</summary>
-public sealed record GoalNow(GoalSnap Goal, GoalStep Step, string Why, Need? Row, string? BuildingId);
+public sealed record GoalNow(GoalSnap Goal, GoalStep Step, string Why, Need? Row, string? BuildingId)
+{
+    /// <summary>A step with a date (steps.json due) whose time has come: it goes before all the others.</summary>
+    public bool Due { get; init; }
+    /// <summary>It should have stood by now: the title of the warning it is. How many sols are left till the ship lands.</summary>
+    public string? Late { get; init; }
+    public double Left { get; init; }
+    /// <summary>What it is built of is too many sols away (hale.json goal_reach_sols): it stands in the list, and he does not speak of it.</summary>
+    public bool Far { get; init; }
+}
 
 /// <summary>The open goals in Earth's order (all of them only when asked for: the Goals tab), the one that counts now, the one after it, and whether the crew have their hands full.</summary>
 sealed record GoalBoard(IReadOnlyList<GoalNow> Open, GoalNow? Now, GoalNow? Then, bool Busy)
 {
     /// <summary>The goal is something to do, or the thing the whole crew are busy with: it stands in what needs you.</summary>
     /// <summary>What to build next (DeckSteps.cs) stands before Earth's goals in Open while the list lasts.</summary>
-    public bool Speaks => Now is { Step: GoalStep.Do } || Busy && Now is { Step: GoalStep.Going };
+    public bool Speaks => Now is { Step: GoalStep.Do } or { Late: not null } || Busy && Now is { Step: GoalStep.Going };
 }
 
 /// <summary>
@@ -54,8 +63,8 @@ public static partial class Deck
         }
         GoalNow? First(GoalStep step) => open.FirstOrDefault(g => g.Step == step);
         bool busy = sitesBusy && First(GoalStep.Going) != null;
-        var now = (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault();
-        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later && !(g.BuildingId != null && g.BuildingId == now?.BuildingId)) ?? open.FirstOrDefault(g => g != now);
+        var now = open.FirstOrDefault(g => g.Due && (g.Step == GoalStep.Do || g.Late != null && g.Step == GoalStep.Going)) ?? (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault(g => !g.Far);
+        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later && !(g.BuildingId != null && g.BuildingId == now?.BuildingId)) ?? open.FirstOrDefault(g => g != now && !g.Far);
         return new GoalBoard(open, now, then, busy);
     }
 
@@ -81,7 +90,7 @@ public static partial class Deck
 
     static bool Supplied(WorkSnap w) => w.Materials.All(x => x.IsKit || x.Piped || x.HaveKg + x.CarriedKg + x.SourceKg >= x.NeedKg - 1e-6);
 
-    static GoalNow Judge(Look at, Purse purse, GoalSnap g, GoalDef d, IReadOnlyList<Need> rows, bool early = false)
+    static GoalNow Judge(Look at, Purse purse, GoalSnap g, GoalDef d, IReadOnlyList<Need> rows, bool early = false, bool due = false)
     {
         var e = at.S.Earth!;
         var (s, f, data, h) = (at.S, at.F, at.Data, at.Data.Hints);
@@ -117,13 +126,15 @@ public static partial class Deck
         // the same button, but no second kit is bought for a goal while one of its own still waits on the pad (the account's "to spend" row offers one)
         if (Row(n => n.Press == "place:" + kind || n.Press == "depot:kit:" + kind && !at.KitWaits(kind)) is { } same) return Do(same);
         bool kitHome = def.IsHome && def.Cost.Local.Count == 0;
-        if (kitHome && Row(n => n.Of == "bunks") is { } bunks)
+        if (kitHome && !due && Row(n => n.Of == "bunks") is { } bunks)
             return Do(bunks, bunks.Press!.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(bunks.Press[6..], out var bk) && bk.IsPowerSource ? card["power_first"] : "");
 
+        if (!early && def.Cost.Local.Count > 0 && NoMaker(s, data, at.Stock, def) == null && MadeInSols(s, f, data, at.Stock, def) > data.Hale.GoalReachSols) return Is(GoalStep.Later) with { Far = true };
+
         // beds nobody sleeps in cost heat every night: they wait for their ship
-        if (kitHome && !(e.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0).MinBy(x => x.LandSol) is { } ship && e.BunksFree < ship.Seats && BedsDue(s, f, data, at.Stock, ship)))
+        if (kitHome && !due && !(e.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0).MinBy(x => x.LandSol) is { } ship && e.BunksFree < ship.Seats && BedsDue(s, f, data, at.Stock, ship)))
             return Is(GoalStep.Later, card["beds_wait"]);
-        if (def.IsHome && SinksBattery(s, f, data, kind) || h.UnlockLeads.Contains(kind) && !LeadDue(at, kind) || !IsStep(g) && !PowerFor(at, def)) return Is(GoalStep.Later);
+        if (def.IsHome && !due && SinksBattery(s, f, data, kind) || h.UnlockLeads.Contains(kind) && !LeadDue(at, kind) || !IsStep(g) && !PowerFor(at, def)) return Is(GoalStep.Later);
         if (at.ShortNights && !def.IsHome && !def.IsPowerSource && def.DrawsPower) return Is(GoalStep.Later);
         var put = at.Place("", "", Tone.Notice, kind, "goals");
         if (Unlock(at, put) is { } step) return Pressable(step) ? Do(step, StepWords(at, step, kind)) : Is(GoalStep.Later);
@@ -170,12 +181,22 @@ public static partial class Deck
         rows.RemoveAll(n => n.Far && n.Tone < Tone.Warning && !(board.Speaks && now!.Row?.Of == n.Of));   // steps to what is far ahead: its goal speaks when it is its turn
         if (!board.Speaks || now == null) return;
         var row = GoalRow(now, data);
+        if (now.Late is { } late) row = row with { Title = late, Tone = Tone.Warning, Cell = "crew", Key = "ship", Left = now.Left };
         bool Same(Need n) => row.Press != null && n.Press == row.Press || now.Row != null && n.Of != null && n.Of == now.Row.Of && (n.Of == "bunks" || n.Of.StartsWith("lead:", StringComparison.Ordinal));
         int loud = rows.FindIndex(n => n.Tone >= Tone.Warning && Same(n));
         rows.RemoveAll(n => n.Tone < Tone.Warning && Same(n));
         if (loud >= 0) { rows[loud] = rows[loud] with { Goal = now.Goal }; return; }
-        int to = rows.FindIndex(n => n.Tone < Tone.Warning);
-        rows.Insert(to < 0 ? rows.Count : to, row);
+        int to = rows.FindIndex(n => n.Tone < Tone.Warning || now.Late != null && n.Tone == Tone.Warning);
+        to = to < 0 ? rows.Count : to;
+        // beds heated for nobody cost battery every night: unless the goal's date has passed, that offer comes first and so has the card
+        if (now.Late == null && rows.FindIndex(n => n.Idle) is var i and >= 0)
+        {
+            var idle = rows[i];
+            rows.RemoveAt(i);
+            if (i < to) to--;
+            rows.Insert(to++, idle);
+        }
+        rows.Insert(to, row);
     }
 
     // ---- beds in time ------------------------------------------------------------------------------------------------

@@ -67,7 +67,8 @@ public sealed partial class BuildMenu : Control
     static RowLook GroupLook(float width) => width < 1000 ? new(26, 0, 3, 11, 13, 7, 4) : width < 1300 ? new(29, 0, 3, 12, 15, 8, 5) : new(32, 0, 3, 13, 17, 11, 6);
     float Top => GroupLook(Size.X).High + 3;
     float KeyWide => Size.X < 1000 ? 156 : Size.X < 1300 ? 172 : 190;
-    const float StepWide = 20, LaterWide = 74;
+    float StepWide => ConsoleLook.ArrowWide(Size.X);
+    const float LaterWide = 74;
 
     /// <summary>The key HALE-9 asks for burns on screen now: his own key goes dark for it.</summary>
     public bool Glows => IsVisibleInTree() && _row.Visible && _keys.Any(k => k.Visible && k.Lit);
@@ -81,8 +82,6 @@ public sealed partial class BuildMenu : Control
         AddChild(_tabs);
         _tabs.Picked += Pick;
         AddChild(_row);
-        _back.Show("‹", null, null, MetalPaint.Amber, null, "Back along the row (the wheel does it too)");
-        _on.Show("›", null, null, MetalPaint.Amber, null, "On along the row (the wheel does it too)");
         _back.Pressed += () => Step(-Math.Max(1, _fit - 1));
         _on.Pressed += () => Step(Math.Max(1, _fit - 1));
         _later.Pressed += () => { if (!_spread.Remove(_group)) _spread.Add(_group); _overLater = false; Lay(); };
@@ -200,7 +199,7 @@ public sealed partial class BuildMenu : Control
         QueueRedraw();
     }
 
-    /// <summary>The row of kinds: the keys that fit, and a small key at each end when there are more.</summary>
+    /// <summary>The row of kinds: the keys that fit, and an arrow key at each end, with how many are hidden there, when there are more.</summary>
     void LayRow()
     {
         float high = Size.Y - Top, cap = _row.Cap, between = 2 * _row.Frame + 1;
@@ -217,7 +216,14 @@ public sealed partial class BuildMenu : Control
         _back.Visible = _on.Visible = _row.Visible && more;
         _later.Visible = _row.Visible && _shut.Count > 0;
         void Put(RubberKey k, float w) { (k.Position, k.Size) = (new Vector2(x, y), new Vector2(w, h)); wells.Add(new Rect2(k.Position, k.Size)); x += w + between; k.QueueRedraw(); }
-        if (more) { _back.Disabled = _first == 0; Put(_back, StepWide); }
+        void Arrow(RubberKey k, string sign, int hidden, string way)
+        {
+            (k.FontPx, k.UnderPx) = (ConsoleLook.ArrowPx, ConsoleLook.ArrowCountPx);
+            k.Disabled = hidden == 0;
+            k.Show(sign, null, null, MetalPaint.Amber, hidden > 0 ? MetalPaint.Amber : null, hidden > 0 ? $"{hidden} more {way} (the wheel does it too)" : "This is the end of the row", hidden > 0 ? hidden.ToString() : "");
+            Put(k, StepWide);
+        }
+        if (more) Arrow(_back, "‹", _first, "back this way");
         for (int i = 0; i < Math.Max(all, _keys.Count); i++)
         {
             if (i >= _keys.Count) AddKind();
@@ -240,7 +246,7 @@ public sealed partial class BuildMenu : Control
             _later.Show(open ? "FEWER" : $"{_shut.Count} MORE", null, null, MetalPaint.Amber, null, "", open ? "KEYS" : "LATER");
             Put(_later, LaterWide);
         }
-        if (more) { _on.Disabled = _first + all >= _shown.Count; x = Size.X - cap - _row.Frame - StepWide; Put(_on, StepWide); }
+        if (more) { x = Size.X - cap - _row.Frame - StepWide; Arrow(_on, "›", Math.Max(0, _shown.Count - _first - all), "on this way"); }
         _row.Blanks = wells.Count == 0 && Searching ? new[] { new Rect2(cap, 0, Size.X - 2 * cap, high) } : Array.Empty<Rect2>();   // nothing found: a blank plate, no hole
         _row.Wells(wells);
         Look();
