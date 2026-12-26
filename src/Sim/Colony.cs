@@ -869,6 +869,7 @@ public sealed partial class Colony
         QuietStep(_time + dt);
         Walk(_time + dt);
         Survey(_time + dt);
+        FetchStep();
         PeopleStep(_time + dt); // moods, once an hour (People.cs)
 
         _time += dt;

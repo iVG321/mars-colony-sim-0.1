@@ -966,9 +966,6 @@ public sealed class TechNodeDef
 {
     public required string Id { get; init; }
     public required string Label { get; init; }
-    public required int Row { get; init; }
-    public required double Slot { get; init; }
-    public required string Chain { get; init; }
     public required IReadOnlyList<string> Parents { get; init; }
     public required IReadOnlyList<string> LitBy { get; init; }
     public required string Words { get; init; }
@@ -987,7 +984,13 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
     public double ResultGb { get; init; }
     public int Samples { get; init; }
     public bool Repeat { get; init; }
+    /// <summary>What somebody brings in from outside before the bench can start (kg); 0: nothing.</summary>
+    public double FetchKg { get; init; }
 }
+
+/// <summary>A box of the tech tree the player sees (data/tech.json tree): one thing the lab can find out. Job: "node:ID" or "exp:ID". After: the jobs that have to be
+/// done first (until then the lab cannot take it). Col, Row: where it sits, from the left and from the bottom. Line: a plain sentence or two; Found: what is known once it is done.</summary>
+public sealed record TechStepDef(string Job, string Label, double Col, double Row, IReadOnlyList<string> After, string Line, string Found);
 
 /// <summary>One tier of a group of the build menu (data/tech.json tiers): its kinds, and what opens it. The first tier of a group has no rule and is always open.
 /// From: one of these has to stand (Ran: and have run); Made: of each entry ("parts|spares": either) something has been made here; BySol: open from then on whatever stands.</summary>
@@ -1018,8 +1021,13 @@ public sealed class TechDef
     public int SamplesPerDigTrip { get; init; }
     public double FloorSols { get; init; }
     public double PointsToMs { get; init; }
-    /// <summary>Dark steps past the lit frontier a locked node still shows; -1 all (the old map, fully visible).</summary>
-    public int FogStepsShown { get; init; } = -1;
+    /// <summary>The tree the player sees, every box after the ones it follows; and each box by its job.</summary>
+    public IReadOnlyList<TechStepDef> Tree { get; init; } = Array.Empty<TechStepDef>();
+    public IReadOnlyDictionary<string, TechStepDef> StepOf { get; init; } = new Dictionary<string, TechStepDef>();
+    /// <summary>An experiment that starts outside: how far from the lab they scoop, how far from every wall, and between which hours they set out.</summary>
+    public double FetchWalkM { get; init; }
+    public double FetchClearM { get; init; }
+    public (double From, double To) FetchHours { get; init; }
 
     public bool On => Nodes.Count > 0;
 

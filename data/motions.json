@@ -89,6 +89,7 @@
     { "doing": ["Building"], "do": [ { "clip": "hammer", "s": [3.8, 9], "weight": 3 }, { "clip": "drill", "s": [2.5, 5], "weight": 2 }, { "clip": "drill_low", "s": [2.5, 5], "weight": 1.5 }, { "clip": "kneel", "weight": 1.5 }, { "clip": "tablet", "s": [2, 4], "weight": 0.6 } ] },
     { "doing": ["Repairing", "Patching"], "do": [ { "clip": "kneel", "weight": 2 }, { "clip": "drill_low", "s": [2, 4] }, { "clip": "drill", "s": [2, 4] }, { "clip": "spanner", "weight": 2 } ] },
     { "doing": ["Cleaning"], "do": [ { "clip": "wipe", "weight": 3 }, { "clip": "stand", "s": [1, 2.5] } ] },
+    { "doing": ["Chore"], "outside": true, "at": ["scoop"], "do": [ { "clip": "plant", "weight": 1.5 }, { "clip": "pick", "weight": 2 } ] },
     { "doing": ["Tending", "Operating", "Chore", "Indoors"], "seated": false, "outside": false, "at": ["grow_module", "greenhouse", "grow_bay", "farm_hall", "algae_tanks"], "do": [ { "clip": "water" }, { "clip": "pick", "weight": 1.5 }, { "clip": "plant" }, { "clip": "stand", "s": [1.5, 4], "weight": 0.7 } ] },
     { "doing": ["Operating"], "seated": true, "do": [ { "clip": "type", "s": [5, 14], "weight": 3 }, { "clip": "sit", "s": [2, 5] } ] },
     { "doing": ["Tending", "Operating", "Chore", "FetchingSpares"], "do": [ { "clip": "tablet", "s": [3, 7], "weight": 1.5 }, { "clip": "reach", "weight": 1.5 }, { "clip": "spanner" }, { "clip": "stand", "s": [2, 4], "weight": 0.7 } ] },

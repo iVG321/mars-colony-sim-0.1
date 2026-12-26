@@ -63,7 +63,7 @@ public static partial class Deck
             {
                 if (x.Why is LabWhy.Done or LabWhy.Sending) continue;
                 if (x.Why == LabWhy.Running) yield return Is(GoalStep.Going, s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id);
-                else yield return x.Why == LabWhy.Ok ? Do("Test the core", "lab:exp:" + x.Id) : Is(GoalStep.Later);
+                else yield return x.Why == LabWhy.Ok ? Do(d.Verb ?? "Test it", "lab:exp:" + x.Id + (x.FetchKg > 0 && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : "")) : Is(GoalStep.Later);
             }
         }
     }
@@ -78,7 +78,7 @@ public static partial class Deck
         return false;
     }
 
-    static bool Tested(ColonySnapshot s, GameData data) => data.Steps.Steps.Any(d => d.Do == "test" && s.Tech?.Experiments.Any(x => x.Id == d.Exp && x.Why is LabWhy.Done or LabWhy.Sending or LabWhy.Running) == true);
+    static bool Tested(ColonySnapshot s, GameData data) => data.Steps.Steps.Any(d => d.Do == "test" && s.Tech?.Experiments.Any(x => x.Id == d.Exp && x.Samples > 0 && x.Why is LabWhy.Done or LabWhy.Sending or LabWhy.Running) == true);
 
     /// <summary>The icy patch beside the base that nobody has brought a core in from and nothing digs yet, the nearest one; null: none.</summary>
     static GroundPatch? CoreAt(ColonySnapshot s, GameData data)

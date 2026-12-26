@@ -426,7 +426,6 @@ public partial class GameSession : Node3D
         _hud.NeedPicked += id => { Select(id); if (id.StartsWith("site:", StringComparison.Ordinal) || id.StartsWith("crew:", StringComparison.Ordinal)) LookAt(id); };   // a site is far off, and somebody in trouble has to be found: the camera goes there
         _hud.Confirm.Confirmed += ConfirmedPowerLoss;
         _hud.Dismantle.Pressed += id => { if (id.Length > 0) Press(id); else CloseAsk(); };
-        _hud.Tech.Ordered += job => { _live.Order(new LabOrder(job)); _hudDirty = true; };
         _hud.MapPicked += xy => _rig.Focus = new Vector3(xy.X, 0, -xy.Y);
         _rig.Frozen = _frozen;
         if (_thumbOnly || args.ContainsKey("no-hud")) { _hud.Visible = false; _marker.Visible = false; }   // --no-hud: the picture alone
@@ -837,7 +836,14 @@ public partial class GameSession : Node3D
                     _hudDirty = true;
                 }
                 else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
-                else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
+                else if (id.StartsWith("lab:", StringComparison.Ordinal))
+                {
+                    var job = LabOrder.Read(id[4..]);
+                    _live.Order(job);
+                    if (Deck.LabToast(s, _data, id[4..]) is { Length: > 0 } said) Said?.Invoke(said);
+                    if (job.Who >= 0) Select("crew:" + job.Who.ToString(Inv));   // somebody walks out for it: their card, and the ring under them
+                    _hudDirty = true;
+                }
                 else if (id.StartsWith("survey:", StringComparison.Ordinal))
                 {
                     // HALE-9's samples button: the card's Survey button, with the vehicle picked so its way shows

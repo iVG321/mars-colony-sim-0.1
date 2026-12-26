@@ -57,7 +57,7 @@ public sealed class Acting
 
     static ActRule RuleOf(in Key k)
     {
-        string? kind = k.At != null && s_kinds.TryGetValue(k.At, out var v) ? v : null;
+        string? kind = k.At != null && s_kinds.TryGetValue(k.At, out var v) ? v : k.At;
         foreach (var r in Book.Acts)
             if ((r.Doing == null || r.Doing.Contains(k.Doing)) && (r.Seated ?? Seated(k.Spot)) == Seated(k.Spot) && (r.Spot ?? k.Spot) == k.Spot && (r.Outside ?? k.Outside) == k.Outside && (r.Carrying ?? k.Carrying) == k.Carrying
                 && (r.At == null || kind != null && r.At.Contains(kind))) return r;
@@ -86,7 +86,7 @@ public sealed class Acting
         if (walk != null || must != null) { want = walk?.Clip ?? must!; p.Rule = null; }
         else
         {
-            var key = new Key(c.Doing, spot, c.Outside, c.CarryKg > 0, c.AtId);
+            var key = new Key(c.Doing, spot, c.Outside, c.CarryKg > 0, c.Scoops ? "scoop" : c.AtId);
             if (p.Rule == null || key != p.Key)
             {
                 p.Key = key;

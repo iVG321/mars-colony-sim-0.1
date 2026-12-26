@@ -195,6 +195,8 @@ public sealed partial class Colony
 
         int W = WorkKind.Names.Length;
         var colonists = new List<CrewMemberSnap>(_alive.Length);
+        var errand = FetchSnapshot();
+        double errandKg = FetchWaits()?.FetchKg ?? 0;   // a scoop of Mars: seen in their hands, on nobody's books
         for (int i = 0; i < _alive.Length; i++)
         {
             int a = m.BAirlock[_cAt[i]] >= 0 ? m.BAirlock[_cAt[i]] : m.SiteAirlock[_home[i]]; // the lock they are at or heading to, else the site's first
@@ -203,7 +205,7 @@ public sealed partial class Colony
                 a >= 0 ? m.BId[m.ABuilding[a]] : null)
             {
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
-                CarryKg = _cCarry[i], JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
+                CarryKg = _cCarry[i] > 0 ? _cCarry[i] : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
                 HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !OwnNight(i, _time), ShiftH = _cNight[i] ? _nightShiftH : 0, DoseMsv = _doseMsv[i],
                 DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) * FlareShareOn(i) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * FlareShareOn(i),

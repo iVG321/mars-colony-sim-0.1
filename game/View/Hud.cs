@@ -52,6 +52,7 @@ public sealed partial class Hud : CanvasLayer
     public LessonCard Lesson { get; } = new();
     /// <summary>And at 22:00 his report of the sol (EveningCard.cs).</summary>
     public EveningCard Evening { get; } = new();
+    public FoundCard Found { get; } = new();
     /// <summary>His one card, top right.</summary>
     public HaleCard Hale { get; } = new();
     string _whoIds = ""; int _whoAt = -1;
@@ -117,13 +118,18 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_keysHelp);
         root.AddChild(Hale);
         root.MoveChild(Hale, _deck.GetIndex() + 1);   // under every window that opens over the world
-        Hale.KeyPressed += id => { if (!id.StartsWith("talk:", StringComparison.Ordinal)) KeyPressed?.Invoke(id); else if (EveningCard.Is(Hale.Talk)) Evening.Done(); else Lesson.Press(id); };
-        Hale.Acted += t => { if (EveningCard.Is(t)) Evening.Done(); };
+        Hale.KeyPressed += id => { if (!id.StartsWith("talk:", StringComparison.Ordinal)) KeyPressed?.Invoke(id); else if (EveningCard.Is(Hale.Talk)) Evening.Done(); else if (FoundCard.Is(Hale.Talk)) Found.Done(); else Lesson.Press(id); };
+        Hale.Acted += t => { if (EveningCard.Is(t)) Evening.Done(); else if (FoundCard.Is(t)) Found.Done(); };
         Hale.Picked += PickNeed;
         Hale.Moved += PlaceMore;
         root.AddChild(Tech);
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
-        Tech.Pressed += id => { KeyPressed?.Invoke("tech"); KeyPressed?.Invoke(id); };   // the map makes room: the kit is in the hand, or the route tool is up
+        Tech.Pressed += id =>
+        {
+            // the lab takes it where you stand; a walk outside, a rover's loop or a kit in the hand is something to see, so the map makes room
+            if (!id.StartsWith("lab:", StringComparison.Ordinal) || id.Contains('@')) KeyPressed?.Invoke("tech");
+            KeyPressed?.Invoke(id);
+        };
         root.AddChild(Dismantle);
         root.AddChild(Confirm);
         root.AddChild(_strip.Tip);   // last: a hover card is over everything (Ivo, 25 Dec)
@@ -184,8 +190,9 @@ public sealed partial class Hud : CanvasLayer
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible, f != null);
-        Hale.Show(voice.Card, needs, Evening.Now ?? Lesson.Now, _data, DeckTopY);
-        Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk);
+        Found.Refresh(s, _data, FoundCard.Is(Hale.Talk) && Visible, Tech.Open);
+        Hale.Show(voice.Card, needs, Evening.Now ?? Found.Now ?? Lesson.Now, _data, DeckTopY);
+        Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk) && !FoundCard.Is(Hale.Talk);
         _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
 

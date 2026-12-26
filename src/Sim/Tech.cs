@@ -41,7 +41,6 @@ public sealed partial class Colony
 
     // ---- derived from the layout and the research (rebuilt on read when they change)
     [NotSaved] bool[] _tLit = Array.Empty<bool>(), _tOpen = Array.Empty<bool>(), _tRes = Array.Empty<bool>(), _tMadeB = Array.Empty<bool>();
-    [NotSaved] int[] _tSteps = Array.Empty<int>();   // per node: dark steps past the lit frontier (0 lit or open)
     [NotSaved] readonly HashSet<string> _tStanding = new(StringComparer.Ordinal);
     [NotSaved] (int Layout, int Done, int Made) _tKey = (-1, -1, -1);
     [NotSaved] TechSnap? _techSnap;
@@ -77,7 +76,7 @@ public sealed partial class Colony
         _tKey = key;
         var nodes = Tk.Nodes;
         int n = nodes.Count;
-        if (_tLit.Length != n) { _tLit = new bool[n]; _tOpen = new bool[n]; _tRes = new bool[n]; _tMadeB = new bool[n]; _tSteps = new int[n]; }
+        if (_tLit.Length != n) { _tLit = new bool[n]; _tOpen = new bool[n]; _tRes = new bool[n]; _tMadeB = new bool[n]; }
         _tStanding.Clear();
         // a step up counts as what it was built over: an upgraded base still lights what the base lit
         for (int i = 0; i < _lKind.Length; i++)
@@ -92,14 +91,12 @@ public sealed partial class Colony
             var node = nodes[i];
             bool open = true, tiered = false, reached = false;
             foreach (var k in node.Kinds) if (Tk.TierOf(k) is { } kt) { tiered = true; reached |= TierOpen(kt); }
-            int steps = 0;
             foreach (var p in node.Parents)
             {
                 int pi = Tk.Index[p];
-                if (!_tLit[pi]) { open = false; steps = Math.Max(steps, _tSteps[pi] + 1); }
+                if (!_tLit[pi]) open = false;
             }
             _tOpen[i] = (tiered ? reached : open) || _techAll;
-            _tSteps[i] = _tOpen[i] ? 0 : Math.Max(1, steps);
             bool stands = false;
             foreach (var k in node.Kinds) if (_tStanding.Contains(k)) { stands = true; break; }
             if (!stands) foreach (var k in node.LitBy) if (_tStanding.Contains(k)) { stands = true; break; }
@@ -228,6 +225,10 @@ public sealed partial class Colony
     {
         missing = Array.Empty<string>();
         TechRefresh();
+        // the tree: what comes before it has to be known (what an old save has done already stays done)
+        bool early = false;
+        if (!_techAll && Tk.StepOf.TryGetValue(job, out var step))
+            foreach (var a in step.After) if (!Known(a)) { early = true; missing = step.After.Where(x => !Known(x)).ToArray(); break; }
         if (job.StartsWith("node:", StringComparison.Ordinal))
         {
             if (!Tk.Index.TryGetValue(job[5..], out int k)) return LabWhy.Unknown;
@@ -236,9 +237,10 @@ public sealed partial class Colony
             if (n.Research is not { } r) return LabWhy.NothingToResearch;
             if (_tRes[k]) return LabWhy.Done;
             if (!ResearchGains(n)) return LabWhy.NoGain;   // research only matters for Mars-made kinds: never spend samples on a label
-            if (!_tOpen[k]) { missing = n.Kinds.Any(x => Tk.TierOf(x) != null) ? Array.Empty<string>() : n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray(); return LabWhy.Locked; }
+            if (_labJob == job) return LabWhy.Running;
+            if (early) return LabWhy.Locked;
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
-            if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
+            if (_labJob.Length > 0) return LabWhy.Busy;
             if (_samples < r.Samples) return LabWhy.Samples;
             return LabWhy.Ok;
         }
@@ -248,16 +250,25 @@ public sealed partial class Colony
             if (e.Hidden) return LabWhy.Hidden;
             if (_xDone.Contains(e.Id)) return LabWhy.Done;
             if (_rsWhat.Contains(e.Id)) return LabWhy.Sending;   // one of a kind in the queue at a time
+            if (_labJob == job) return LabWhy.Running;
+            if (early) return LabWhy.Locked;
             missing = e.Requires.Where(q => !RequirementStands(q)).ToArray();
             if (missing.Length > 0) return LabWhy.Missing;
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
-            if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
+            if (_labJob.Length > 0) return LabWhy.Busy;
             if (_samples < e.Samples) return LabWhy.Samples;
             if (e.WaterKg > 0 && CleanWaterKg() - e.WaterKg < LabFloorKg) return LabWhy.Floor;
             return LabWhy.Ok;
         }
         return LabWhy.Unknown;
     }
+
+    /// <summary>The lab has done this job (one that can be done again: once at least).</summary>
+    bool Known(string job) => job.StartsWith("node:", StringComparison.Ordinal) ? Array.IndexOf(_tDone, job[5..]) >= 0
+        : job.StartsWith("exp:", StringComparison.Ordinal) && (Array.IndexOf(_xDone, job[4..]) >= 0 || Array.IndexOf(_tMade, OnceMark + job[4..]) >= 0);
+
+    /// <summary>An experiment that can be done again was done (kept in _tMade beside the core marks, so the save needs nothing new).</summary>
+    const string OnceMark = "once:";
 
     string JobLabel(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.Name ?? Tk.Nodes[k].Label
         : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.Label : job;
@@ -295,6 +306,7 @@ public sealed partial class Colony
         else if (Exp(o.Job[4..]) is { Samples: > 0 } x) { _samples -= x.Samples; _samplesUsed += x.Samples; }
         _labJob = o.Job; _labDoneS = _labDrawnKg = _labBurnedKg = 0;
         SetLabNote($"started:{o.Job}");
+        if (o.Who >= 0) FetchSend(o.Who);
     }
 
     /// <summary>The pose: how hard a lab converter wants to run for the job (the term that holds it, or 1 for none). The bench runs while a
@@ -303,7 +315,7 @@ public sealed partial class Colony
     {
         held = HeldIdle;
         var m = M;
-        if (_labJob.Length == 0) return 0;
+        if (_labJob.Length == 0 || FetchWaits() != null) return 0;
         if (m.CLab[c] == 1) { held = HeldNone; return 1; }
         if (!_labJob.StartsWith("exp:", StringComparison.Ordinal) || Exp(_labJob[4..]) is not { } e || e.WaterKg <= 0 || e.LabS <= 0) return 0;
         int l = m.CLab[c] == 2 ? Array.IndexOf(m.LabDraw, c) : Array.IndexOf(m.LabBurn, c);
@@ -336,6 +348,7 @@ public sealed partial class Colony
         var m = M;
         _labRate = 0; _labHeld = 0;
         if (_labJob.Length == 0 || m.LabBench.Length == 0) return;
+        if (FetchWaits() != null) { _labHeld = (byte)LabHeld.Fetch; return; }
         double doneS = 0;
         byte held = 1;
         for (int l = 0; l < m.LabBench.Length; l++)
@@ -367,6 +380,7 @@ public sealed partial class Colony
         else if (Exp(job[4..]) is { } e)
         {
             if (!e.Repeat) _xDone = _xDone.Append(e.Id).ToArray();
+            else if (!Known(job)) _tMade = _tMade.Append(OnceMark + e.Id).ToArray();
             NoteBy(LogKind.Experiment, e.Label, AtBench());
             ResultDone(e);   // it pays once it is home (Comms.cs)
         }
@@ -459,13 +473,12 @@ public sealed partial class Colony
             {
                 var n = Tk.Nodes[i];
                 var stage = !_tOpen[i] ? TechStage.Locked : _tMadeB[i] ? TechStage.MadeOnMars : _tRes[i] && n.Research != null ? TechStage.Researched : _tLit[i] ? TechStage.FromEarth : TechStage.Open;
-                bool fogged = Tk.FogStepsShown >= 0 && _tSteps[i] > Tk.FogStepsShown;
                 var kinds = n.Kinds.Select(k => new TechKindSnap(k, M.Data.Buildings[k] is { Fit: not null } fit ? fit.Name + " (upgrade)" : M.Data.Buildings[k].Name, _tStanding.Contains(k), Tk.MadeOnMars(M.Data.Buildings[k]), Tk.KitNeedsResearch(M.Data.Buildings[k]))).ToArray();
                 string job = "node:" + n.Id;
                 var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out _);
-                nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,
+                nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Parents.ToArray(), n.Words, stage, _tLit[i], n.Future,
                     n.Research?.LabS ?? 0, n.Research?.Samples ?? 0, kinds, why)
-                { ResearchName = n.Research?.Name ?? "", ResearchDoes = n.Research?.Does ?? "", DarkParents = n.Kinds.Any(k => Tk.TierOf(k) != null) ? Array.Empty<string>() : n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
+                { Known = _tRes[i], ResearchName = n.Research?.Name ?? "", ResearchDoes = n.Research?.Does ?? "", DarkParents = n.Kinds.Any(k => Tk.TierOf(k) != null) ? Array.Empty<string>() : n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
             }
             locks = new Dictionary<string, KindLockSnap>(StringComparer.Ordinal);
             foreach (var def in M.Data.Buildings.Values)
@@ -476,7 +489,7 @@ public sealed partial class Colony
         {
             if (e.Hidden) continue;   // old rule: hidden from the lab while its plant is not in the data
             var why = StartWhy("exp:" + e.Id, out var miss);
-            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss) { ResultGb = e.ResultGb, Samples = e.Samples, Repeat = e.Repeat });
+            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss) { ResultGb = e.ResultGb, Samples = e.Samples, Repeat = e.Repeat, Known = Known("exp:" + e.Id), FetchKg = e.FetchKg > 0 && FetchAt(e, out _) != FetchIn ? e.FetchKg : 0 });
         }
         LabJobSnap? jobSnap = null;
         if (_labJob.Length > 0)
@@ -484,7 +497,7 @@ public sealed partial class Colony
             bool isNode = _labJob.StartsWith("node:", StringComparison.Ordinal);
             var e = isNode ? null : Exp(_labJob[4..]);
             jobSnap = new LabJobSnap(_labJob, JobLabel(_labJob), isNode, _labDoneS, JobNeedS(_labJob), _labRate, e?.WaterKg ?? 0, _labDrawnKg + _labBurnedKg, _labBurnedKg)
-                { Held = (LabHeld)_labHeld };
+                { Held = (LabHeld)_labHeld, Fetch = FetchSnapshot() };
         }
         int aboard = 0; foreach (int s in _vSamples) aboard += s;
         var snap = new TechSnap
