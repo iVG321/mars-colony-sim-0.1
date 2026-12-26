@@ -27,6 +27,9 @@ public sealed class Inside
     /// <summary>For the rooms with an entry of their own: the light that comes in from the side one looks in at.</summary>
     public readonly float RoomFill;
 
+    /// <summary>When the roof of the building one looks at goes by itself (Roofs).</summary>
+    public readonly RoofRules ByItself;
+
     /// <summary>What a room's own entry says: where its two lamps hang (x, z, how long they are along x) and how bright they and the strip along its back
     /// wall are; the colour of its light, where it is not the lamps' of every room.</summary>
     public sealed record RoomLook(Vector3[] At, float[] Powers, Color? Lamp, Vector2 Dusty);
@@ -54,6 +57,9 @@ public sealed class Inside
         Lamp = new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle());
         Lamps = [F(lamps, "table"), F(lamps, "lounge"), F(lamps, "wall")];
         RoomFill = F(root, "room_fill");
+        var by = Need(root, "by_itself");
+        ByItself = new RoofRules(F(by, "open_m"), F(by, "shut_m"), F(by, "fade_s"), F(by, "settle_s"), F(by, "reach_m"), F(by, "hold_m"), F(by, "high_m"));
+        if (ByItself.ShutM < ByItself.OpenM) throw new InvalidDataException("inside.json: by_itself: shut_m is under open_m");
         var pad = Need(root, "suitport_pad"); PadDust = new Vector2(F(pad, "dust"), F(pad, "prints"));
         var tone = Need(pad, "dust_tone"); PadDustTone = new Vector3(tone[0].GetSingle(), tone[1].GetSingle(), tone[2].GetSingle());
         var peb = Need(pad, "pebbles"); var across = Need(peb, "radius_m");

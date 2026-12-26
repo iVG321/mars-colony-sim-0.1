@@ -20,6 +20,7 @@
 - A tutorial card for the long wait while the smelter goes up.
 - Stones sit in the ground now: a soft dark seam where each one meets it, a dark foot, the warm ground glowing back onto its sides, and shadows that stay long until the light goes.
 - Big boulders look like broken rock: a few long cracks, layers, chipped edges, dust on top.
+- Zoom in on a building and its roof fades away by itself; zoom out or move on and it comes back. R still takes them all off.
 
 ## v0.2 (26 December 2026)
 

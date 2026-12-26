@@ -16,7 +16,7 @@ namespace MarsColony.View;
 /// Main makes one per game (and a frozen one behind the start menu) and frees it when the game ends.
 ///
 /// Switches it reads (after --): --skip-to SOL, --speed 0-4, --select ID (a building id, or crew:N), --order bump:ID:+1 (up) or
-/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off, --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to),
+/// -1 (down),off:ID, --cam base|wide|top|colony|block, --roofs on|off (on: none goes by itself either), --overlay power|air, --tab colony|needs|goals|build|earth, --manifest ITEM,COUNT;... (bought after --skip-to),
 /// --trouble storm|flare|puncture[,SOLS];... (one on its way, after --skip-to or --load), --more, --perf on|off,
 /// --place KIND,X,Y[,ROT];... (sites placed before --skip-to runs), --ghost KIND,X,Y[,ROT] (placing, the ghost held there, not at the mouse),
 /// --look X,Y,DIST (the camera on that spot), --sites-at 0.97 (every building site drawn that far),
@@ -62,6 +62,7 @@ public partial class GameSession : Node3D
     readonly HeapLayer _heaps = new();
     UpgradeLayer _upgradeMarks = null!;
     Banks _banks = null!;
+    Roofs _roofs = null!;
     ShipLayer _ships = null!;
     VehicleLayer _vehicles = null!;
     readonly PipeLayer _pipes = new();
@@ -194,6 +195,7 @@ public partial class GameSession : Node3D
     double _viewMs, _frameMsAvg, _hudMs;
     Vector2 _pressAt;
     bool _roofsOff;   // R: on at every new or loaded game, off only for as long as this one (--roofs sets it for a shot)
+    bool _roofsHeld;  // --roofs on: for a picture, and behind the start menu
     const float PickPx = 30f;   // a click this close to a colonist on screen picks them, before the building they stand at
 
     /// <param name="backdrop">Behind the start menu: no console, no sim thread.</param>
@@ -339,6 +341,8 @@ public partial class GameSession : Node3D
         AddChild(_upgradeMarks);
         AddChild(_banks = new Banks(_data, _world.Terrain, _world.Terrain.StoneBook));
         _banks.Cut(_buildings.Cutaway);
+        AddChild(_roofs = new Roofs(_banks, _buildings, _upgradeMarks, _soil, _locks));
+        _roofsHeld = roofs == "on";
         _ships = new ShipLayer();
         AddChild(_ships);
         _vehicles = new VehicleLayer();
@@ -1209,6 +1213,7 @@ public partial class GameSession : Node3D
         bool roofsOff = _roofsOff && _opening is not { RoofsOn: true };
         if (roofsOff != _buildings.Cutaway) { _buildings.SetCutaway(roofsOff); _banks.Cut(roofsOff); }
         _locks.SetCutaway(roofsOff);
+        _roofs.Move(s, _buildings, (float)delta, _rig.Focus, _rig.Camera.GlobalPosition, _rig.HighM, _rig.ViewDistance, !_roofsHeld && _opening is not { RoofsOn: true }, roofsOff);
         SeenMesh.Look(_rig.Camera, _world.ShadowPerM);
         _banks.Follow(_rig.Camera.GlobalPosition);
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
@@ -1219,8 +1224,9 @@ public partial class GameSession : Node3D
         _buildings.See(); _locks.See();
         FrameTimes.Mark("what is in view");
         _upgradeMarks.See(_frozen ? 0 : (float)delta * (float)Math.Min(pace, 3), _buildings.Cutaway);
+        _roofs.See();
         FrameTimes.Mark("upgrades");
-        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _buildings.Cutaway, _frozen ? 0 : delta * pace);
+        _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, _rig.Focus, _rig.ViewDistance, _world.Night, _roofs, _frozen ? 0 : delta * pace);
         FrameTimes.Mark("crew");
         _fx.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), _buildings, _locks, _vehicles, _crew, _rig.Focus, _rig.ViewDistance);
         FrameTimes.Mark("dust and steam");
@@ -1839,7 +1845,7 @@ public partial class GameSession : Node3D
         foreach (int i in _near)
         {
             if (i >= _grid.Count || !_grid.Alive(i) || _live.Latest.Colonists[i].Doing == CrewDoing.Driving) continue;   // aboard: not drawn, the vehicle takes the click
-            if (!_crew.DrawnOutside[i] && !_buildings.Cutaway) continue;
+            if (!_crew.DrawnOutside[i] && !_roofs.Shows(_crew.Drawn[i])) continue;
             var p = _grid.Position(i) + new Vector3(0, 0.9f, 0);
             if (cam.IsPositionBehind(p)) continue;
             var at = cam.UnprojectPosition(p);
