@@ -25,6 +25,7 @@
 - A tutorial card for the long wait while the smelter goes up.
 - Stones sit in the ground now: a soft dark seam where each one meets it, a dark foot, the warm ground glowing back onto its sides, and shadows that stay long until the light goes.
 - Big boulders look like broken rock: a few long cracks, layers, chipped edges, dust on top.
+- The arrows at the ends of the build menu are proper keys now, and say how many cards are hidden on that side.
 - Zoom in on a building and its roof fades away by itself; zoom out or move on and it comes back. R has three steps now: auto (that), on (they all stay, however close you are) and off (all open). The key says which one it is.
 
 ## v0.2 (26 December 2026)
