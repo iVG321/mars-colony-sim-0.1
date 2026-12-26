@@ -39,13 +39,13 @@
     ],
     "water": [
       { "kinds": ["ice_drill", "ice_melter"] },
-      { "kinds": ["water_tank_farm", "water_recycler", "dig_site", "soil_oven"], "from": ["ice_melter"], "made": ["ice"], "ran": true, "note": "The first water from Mars ice" },
+      { "kinds": ["water_tank_farm", "water_recycler", "dig_site", "soil_oven"], "from": ["ice_melter"], "made": ["ice"], "ran": true, "by_sol": 25, "note": "The first water from Mars ice. The tight start lands without a drill or a melter, and its crew grows all the same: from sol 25 it is open whatever stands, like Habitat 2, or nobody can put up a second water recycler" },
       { "kinds": ["ice_well", "ice_pipeline"], "from": ["water_tank_farm", "water_recycler", "dig_site", "soil_oven"] },
       { "kinds": ["water_works"], "from": ["ice_well", "ice_pipeline"] }
     ],
     "air": [
       { "kinds": ["oxygen_unit", "hamster_wheel"] },
-      { "kinds": ["atmosphere_processor", "gas_tank_farm", "amine_scrubber"], "from": ["oxygen_unit", "hamster_wheel"], "ran": true },
+      { "kinds": ["atmosphere_processor", "gas_tank_farm", "amine_scrubber"], "from": ["oxygen_unit", "hamster_wheel"], "ran": true, "by_sol": 25, "note": "The tight start lands an atmosphere processor and no oxygen unit: from sol 25 it is open whatever stands, like Habitat 2, or that kit stays in its crate and buffer gas is bought from Earth for good" },
       { "kinds": ["oxygen_plant", "atmosphere_processor_mk2", "gas_works"], "from": ["atmosphere_processor", "amine_scrubber"], "ran": true },
       { "kinds": ["oxygen_works", "air_plant", "gas_plant"], "from": ["oxygen_plant", "atmosphere_processor_mk2", "gas_works"], "ran": true }
     ],
