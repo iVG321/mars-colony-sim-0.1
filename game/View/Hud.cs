@@ -369,10 +369,12 @@ public sealed partial class Hud : CanvasLayer
                 says = (here.On + here.Off > 0 ? $"{here.On + here.Off} stand{(here.On + here.Off == 1 ? "s" : "")} here" : "One is being built") + $". For another: {says[..1].ToLowerInvariant()}{says[1..]}";
             }
             bool asked = hint == "place:" + def.Id;
+            var waits = def.Waits is { } wd && !wd.Until.Any(u => held.GetValueOrDefault(u) > 1e-6 || up.GetValueOrDefault(u) is { } st && st.On + st.Off > 0) ? wd : null;
             var held2 = s.Tech?.Locks.GetValueOrDefault(def.Id);
             chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, asked, kits, def.Bend != null)
             {
                 Stands = here.On + here.Off > 0, Tier = _data.Tech.TierOf(def.Id)?.Tier ?? 0, Shut = held2 is { ByTier: true, Tier: > 0 }, HintWhy = asked ? asks.Why : "",
+                Waits = waits?.Say ?? "", WaitsWarns = waits is { Works: false },
             });
         }
         return chips;

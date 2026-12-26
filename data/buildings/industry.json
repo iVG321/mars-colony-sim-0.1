@@ -26,6 +26,7 @@
       "build_note": "Kit: a mast, the drag bucket, its winch and cable and a short conveyor, 400 kg in four crates (placeholder; RASSOR 2.0 alone is 66 kg). 8 crew-hours, placeholders",
       "menu": "industry",
       "blurb": "A drag bucket on a mast scrapes loose regolith into a heap: 60 kg an hour on 0.5 kW, with someone at the controls. The start of the chain.",
+      "waits": { "say": "Works at once, and comes first: the smelter makes steel from what it digs, then the workshop makes spares from the steel.", "until": ["smelter"], "works": true },
       "unlock": "reg",
       "model": "digger",
       "source": "A fixed digger: a drag bucket hauled on a cable from a mast to the heap (a slusher, as mines use), worked by one colonist at its controls. Digging energy: RASSOR 2.0's 4 W per kg/h of excavation (Mueller et al., ASCE Earth & Space 2016, NTRS 20210011366; old devices.json regolith_digger.dig_energy): 0.24 kW at 60 kg/h, plus the winch's travel and the conveyor, so 0.5 kW (placeholder). Rate 60 kg/h: a quarter of RASSOR's 250 kg/h dig rate, for one bucket on a cable (placeholder). Heap 5 t beside it (old dig_stock_target was 15 t for a farm hall; lever). Keeps 20 m from homes: the dust it throws (old dig_clear 25 m)"
@@ -50,6 +51,7 @@
       "pile": { "resource": "slag", "at": [5, -1.5], "max_r_m": 2, "density_kg_m3": 1500 },
       "menu": "industry",
       "blurb": "Separates the iron-rich grains from the heap, reduces them with hydrogen and casts the iron into steel stock: 0.4 kg/h of steel on 2.7 kW, slag on its heap, the oxygen in its own tank.",
+      "waits": { "say": "Does nothing until you have regolith. The digger comes first.", "until": ["regolith"] },
       "unlock": "steel",
       "model": "smelter",
       "source": "A pilot unit of the old regolith smelter (old devices.json regolith_smelter, at 0.4 of its 1 kg/h): 12.5 kg of regolith per kg of iron (yield 0.08: the soil's about 14% iron as FeO-equivalent 18 wt% at Gale and Meridiani, about 60% of it got out; assumption, lever), O2 0.2865 kg per kg of iron (half a mol of O2 per mol of Fe from FeO: 15.999 / 55.845), slag the rest (mass in = mass out). Power: 5.85 kWh per kg of iron to separate, heat and reduce (balance 50, 12-19, assumption, lever: the old smelter's 10 kWh/kg at efficiency 0.43 made the first metal shop cost more than a third of the reactor's first 50 sols; Earth hydrogen DRI runs about 3.5-4 MWh per tonne of iron with the hydrogen made, a Mars pilot from 14% iron soil a bit over that) plus the old metal shop's 0.9 kWh per kg to melt and cast it (efficiency 0.3), so 6.75 kWh per kg of steel: 2.7 kW at 0.4 kg/h. Iron to steel is taken as 1:1 (the old metal shop's mass rule). Furnace min_load 0.4: it holds its heat or goes cold. Stores: steel rack 1 t, slag heap with no limit, O2 tank 30 kg (old o2_store 30 kg)"
@@ -80,6 +82,7 @@
       "pile": { "resource": "slag", "at": [9.5, -3], "max_r_m": 3, "density_kg_m3": 1500 },
       "menu": "industry",
       "blurb": "Ten smelters in one: 4 kg/h of steel on 20 kW, with six at work in suits. It eats 50 kg/h of regolith, and its conveyor heaps the slag outside. Wants a 40 kW reactor.",
+      "waits": { "say": "Does nothing until you have regolith. A digger brings it up.", "until": ["regolith"] },
       "unlock": "steel",
       "model": "steelworks",
       "source": "Tier 2 of the smelter. The old game had none: its answer was a row of 1 kg/h smelters (old devices.json regolith_smelter). Ten times the smelter's 0.4 kg/h for three times its crew (tier step as polymer plant to polymer works). Mass as the smelter's: 12.5 kg of regolith and 0.2865 kg of O2 per kg of iron, the rest is waste. Three fifths of the feed is thrown back dry by the magnetic separator before the furnace (assumption), so it never costs heat. Power 5 kWh per kg of steel against the smelter's 6.75: Earth's hydrogen reduction with an arc furnace takes 3.5 to 4 MWh a tonne from rich ore, a Mars plant on 14% iron soil a bit over that (assumption, lever)"
@@ -114,6 +117,7 @@
       "build_note": "Kit 1,500 kg: the old workshop's 1,200 kg pressure shell and its 300 kg fit-out (docs/buildings.md 2.4). 24 crew-hours, placeholder",
       "menu": "industry",
       "blurb": "A small pressurised shop docked to the base: a lathe and mill cut spares from steel, a bench makes building parts, a crucible melts scrap back into steel. Two seats, worked in shirtsleeves.",
+      "waits": { "say": "Does nothing until you have steel. First the digger, then the smelter that makes steel.", "until": ["steel"] },
       "unlock": "ws",
       "model": "workshop",
       "source": "The old workshop module (old devices.json workshop: a 3 m cylinder 4 m long, 20 m3, 52 m2 of wall at U 0.3, 0.5 MJ/K, leak 0.1%/sol, two seats). Spares: the old workshop's repair_spare row, a 40 kg spare machined from 45 kg of Mars steel in 8 h at 3 kW (the 5 kg of swarf goes to the scrap bin). Parts: 1 kg/h of welded and cut steel stock at 1.5 kW (placeholder). Scrap: an induction crucible melts 1 kg/h back into 0.6 kg of steel (Ivo's ~0.6 yield; the rest is oxide and slag, vented as dross) at 0.9 kWh per kg melted (old metal_shop melt figure), so 1 kW. Every machine's power ends as heat in its room; its radiator sheds it"
@@ -151,6 +155,7 @@
       "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). The rest is Mars-made: 150 kg of building parts from the workshop's parts bench for the frame, beds and hood (balance 50, 12-19: was 300 kg, the old Mars iron 300; at the first smelter's pace that put the metal shop past sol 150, so the frame is lighter, placeholder), and 600 kg of bricks for the furnace bed and floor (old metal_shop Mars cost: iron 300 + sintered regolith 300; bricks double for the floor, placeholder). 40 crew-hours, placeholder",
       "menu": "industry",
       "blurb": "The second shop, out in the open: twice the workshop's spares, parts and scrap melting, with the hot metal kept out of the cabin air. Two seats, worked in suits.",
+      "waits": { "say": "Does nothing until you have steel. The smelter makes it.", "until": ["steel"] },
       "unlock": "ms",
       "model": "metal_shop",
       "source": "Tier 2 of the shop (old devices.json metal_shop: furnace, caster and roll stand outside the cabin air; 2 kg/h class, 1.8 kW to melt; wire-arc heads lay 1-10 kg/h, WAAM reviews). Twice the workshop's rows: spares 10 kg/h from 11.25 kg/h of steel at 6 kW, parts 2 kg/h at 3 kW, scrap 2 kg/h melted at 2 kW into 1.2 kg/h of steel. All placeholders"
@@ -233,6 +238,7 @@
       "build_note": "Kit 600 kg: hopper, microwave furnace and block press (old devices.json brick_press mass, not sourced). 12 crew-hours, placeholder",
       "menu": "industry",
       "blurb": "Sinters crushed slag bound with fresh regolith into blocks: 2 kg/h of bricks on 2.4 kW, and the slag heap goes down.",
+      "waits": { "say": "Does nothing until you have slag. The smelter leaves it.", "until": ["slag"] },
       "unlock": "reg",
       "model": "press",
       "source": "A fifth of the old brick press (old devices.json brick_press: 10 kg/h of brick at about 12 kW, 1.2 kWh per kg of brick, Ivo's defaults; efficiency 0.228). Feed: three quarters crushed slag (already fired, nothing to drive off) bound with a quarter fresh regolith, whose water and volatiles (old: 0.05 kg per kg of regolith, driven off at 1,100 C) are vented. Slag share an assumption: sintered basaltic slag and regolith blends are studied for lunar and Mars blocks, the mix is not sourced. Kiln min_load 0.4. Brick stack 3 t (placeholder)"
@@ -316,6 +322,7 @@
       "build_note": "Mars-made, no Earth kit: about half of four metal shops' materials and hours for the same output (tier rule 0.4 to 0.7; split and hours are placeholders)",
       "menu": "industry",
       "blurb": "The colony's big shop: spares, building parts and patch kits for hundreds of people, the work of four metal shops with half the crew. Eight work it, in suits.",
+      "waits": { "say": "Does nothing until you have steel. The smelter makes it.", "until": ["steel"] },
       "unlock": "ms",
       "model": "supply_works",
       "source": "The old game's supply works (devices.json supply_works) made filters and nutrients, which this game does not have. Here its job is what a big colony runs short of, spares: four times metal_shop's lines at 0.9 of their power per kg (placeholder)"

@@ -117,6 +117,7 @@
       "build_note": "600 kg of parts cut from Mars steel: 5 kg per m2 of radiating area, 0.5 mm fins on 2 cm heat pipes (old devices.json reactor_radiator, arithmetic, no source). 8 crew-hours (placeholder)",
       "menu": "power",
       "blurb": "A 20 m wall of steel heat pipes. Each one lets a fission plant within 40 m run 63 kW harder. Built from Mars steel.",
+      "waits": { "say": "Does nothing without a fission plant.", "until": ["fission_plant"] },
       "unlock": "rx",
       "model": "reactor_radiator",
       "source": "old devices.json reactor_radiator: 20 x 3 m, both faces, 120 m2 at the plant's 451 K loop"
@@ -445,6 +446,7 @@
       "build_note": "Four panels' work on one coolant main: 1,400 kg against 2,400 for four panels, 18 crew-hours against 32 (tier rule 0.4 to 0.7; placeholder)",
       "menu": "power",
       "blurb": "Three long rows of heat pipes on one pump house, the work of four radiator panels for little more than half the steel. A fission plant within 40 m runs 250 kW harder.",
+      "waits": { "say": "Does nothing without a fission plant.", "until": ["fission_plant"] },
       "unlock": "rx",
       "model": "radiator_field",
       "source": "old devices.json radiator_field: footprint and look. There it cooled the cabin; rooms here carry their own radiators, so it serves the fission plant. Area: four reactor_radiator panels"

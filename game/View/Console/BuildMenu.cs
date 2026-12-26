@@ -14,6 +14,9 @@ public sealed record BuildChip(string Kind, string Name, string Group, string? T
     public int Tier { get; init; }
     public bool Shut { get; init; }
     public string HintWhy { get; init; } = "";
+    /// <summary>What it needs from the colony before it is any use (data: a building's waits), or empty; Warns: it does nothing till then.</summary>
+    public string Waits { get; init; } = "";
+    public bool WaitsWarns { get; init; }
 }
 
 /// <summary>The kind being placed: its card, what the ghost says about the spot under the mouse (empty: the mouse is off the ground) and whether it fits there.</summary>
@@ -425,6 +428,11 @@ public sealed partial class BuildCard : Control
             Say(MetalPaint.Face, new Vector2(x + 11, y), MetalPaint.Fit(MetalPaint.Face, "HALE-9: build this next.", 13, room - 11), 13, MetalPaint.Amber);
             y += 15;
             foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.HintWhy, 13, room, 3)) { Say(MetalPaint.Face, new Vector2(x, y), line, 13, MetalPaint.Ink); y += 15; }
+        }
+        if (c.Waits.Length > 0)
+        {
+            y += 3;
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, c.Waits, 13, room, 4)) { Say(MetalPaint.Bold, new Vector2(x, y), line, 13, c.WaitsWarns ? MetalPaint.Amber : MetalPaint.Green); y += 15; }
         }
         if (!wide) { x = r.Position.X + pad; room = r.Size.X - 2 * pad; y = Mathf.Max(y - 8, well.End.Y + 4); }
         else y -= 10;

@@ -57,6 +57,7 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `build_note` | Where the cost and ring numbers came from. |
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
+| `waits` | `{ "say", "until": [...], "works" }`: the line on its build menu card about what it needs from the rest of the colony before it is any use, shown until one of `until` is here (a resource in store, or a kind that stands). `works: true`: it is of use at once and the line says where it comes in the chain, so it is not a warning. |
 | `marked` | `true`: a spot the player marks, not a building raised (the slag heap): placed and cleared at once, free. A heap of what has no limit goes to the newest one first. |
 | `pile` | `{ "resource", "at": [x, y], "max_r_m", "density_kg_m3" }`: a heap of what it stores, drawn there and growing with the amount up to that radius. |
 | `card_note` | A line its card always says, standing or going up, after what it is doing ("It stands on its own..."). For what looks like a room but docks to nothing. |
