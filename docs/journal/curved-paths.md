@@ -49,3 +49,11 @@ Mean walk on Ivo's save over 60 sols: 1,255 s on main, 1,286 s here (+2.5%).
 Checks: normal and tight start to sol 300 with nobody dead, `--check-build`, `--check-saves`; Ivo's two saves load and run.
 Weak: a stone right at a door or a work place can still be clipped, as the last 2.5 m are walked straight. The view leaves stones out where the ground is worn or scuffed, so close to the airlock somebody may step round one that is not drawn.
 Pictures 8 to 12: a copy of Ivo's save with its wear wiped, then 60 sols under each build.
+
+## Review, same day
+- **One way there, another back** (Ivo's game on main: two paths to the ice drill). The way was worked out from whoever set off, and ties and corners fall differently from the two ends.
+  A way between two buildings is now worked out from one end and turned round for the other (`Nav.Outside`). On Ivo's sol 3 save, walks over 40 m and their way back:
+  90% lay within 15.7 m of each other on main, within 0.4 m now. Paths already worn stay until they fade.
+- A well worn path is up to 25% quicker to walk (`vehicles.json` walk_road_gain, was 0.15), a third per stage.
+- The map's rocks are sorted beside the load for the big stones, and the walls a bent way is checked against reach as far as a stone can push it.
+- The loose stones were compared one by one with main's own code on four maps: 12.6 million, none moved.

@@ -90,7 +90,7 @@ public sealed class Acting
         if (walk != null || must != null) { want = walk?.Clip ?? must!; p.Rule = null; }
         else
         {
-            var key = new Key(c.Doing, spot, c.Outside, holds, c.CarryKg > 0 && !holds, c.Scoops ? "scoop" : c.AtId);
+            var key = new Key(c.Doing, spot, c.Outside, holds, c.CarryKg > 0 && !holds, c.Scoops ? "scoop" : c.Outside && c.SurveyShare >= 0 ? "ice" : c.AtId);
             if (p.Rule == null || key != p.Key)
             {
                 p.Key = key;

@@ -250,9 +250,14 @@ internal sealed class NavMap
     /// (sx, sy) is kept for everyone who walks there (a building's standing spot); false for a one-off spot (a field for this walk only). Writes the
     /// corners into via (x, y pairs, the ends not included); returns how many (0: a straight line is clear, or there is no way round:
     /// then the walk is the old straight line, never a stuck colonist).
-    /// The way is then bent as people walk (World/WalkLine.cs): who and when they set off give this walk its own small straying.</summary>
-    public int Outside(int site, double x0, double y0, double x1, double y1, bool shared, double sx, double sy, int who, double when, Span<double> via)
+    /// The way is then bent as people walk (World/WalkLine.cs): who and when they set off give this walk its own small straying.
+    /// (ox, oy): the standing spot of the building they leave (NaN: none). A way between two buildings is worked out from the same end whichever
+    /// way it is walked, and turned round for the other: ties and corners fall differently from the two ends, and going and coming wore two paths.</summary>
+    public int Outside(int site, double x0, double y0, double x1, double y1, bool shared, double sx, double sy, double ox, double oy, int who, double when, Span<double> via)
     {
+        // only from about that spot: the field seeded on it must lead to where they really stand
+        bool back = (ox - x0) * (ox - x0) + (oy - y0) * (oy - y0) < AboutSpotM * AboutSpotM && (ox < sx || ox == sx && oy < sy);
+        if (back) { (x0, y0, x1, y1) = (x1, y1, x0, y0); (sx, sy) = (ox, oy); }
         lock (_gate)
         {
             var g = GridOf(site);
@@ -261,9 +266,17 @@ internal sealed class NavMap
             int n = Corners(g, x0, y0, x1, y1, shared, sx, sy, via);
             Near(g, x0, y0, x1, y1, via[..(2 * n)]);
             double side = who * 0.7548776662 % 1 * 2 - 1, sway = (who * 0.5698402910 + when * 0.0137) % 1;   // neighbours in the list far apart
-            return WalkLine.Bend(_m.Land, x0, y0, x1, y1, via, n, _m.World.Walks.StrayM, side, sway, _free, _clear);
+            n = WalkLine.Bend(_m.Land, x0, y0, x1, y1, via, n, _m.World.Walks.StrayM, side, sway, _free, _clear);
+            if (back)
+                for (int a = 0, b = n - 1; a < b; a++, b--)
+                {
+                    (via[2 * a], via[2 * b]) = (via[2 * b], via[2 * a]);
+                    (via[2 * a + 1], via[2 * b + 1]) = (via[2 * b + 1], via[2 * a + 1]);
+                }
+            return n;
         }
     }
+    const double AboutSpotM = 10;
 
     // what bending a way asks of the ground: the footprints about it and the grid it is on (scratch, used under the lock)
     Grid _on = null!;
@@ -275,7 +288,7 @@ internal sealed class NavMap
     /// <summary>Keeps the footprints a bent way could come near: a base for a thousand has hundreds, a walk passes a few.</summary>
     void Near(Grid g, double x0, double y0, double x1, double y1, ReadOnlySpan<double> via)
     {
-        double ax = Math.Min(x0, x1), bx = Math.Max(x0, x1), ay = Math.Min(y0, y1), by = Math.Max(y0, y1), far = 2 * (_m.World.Walks.BendM + _m.World.Walks.StrayM) + _body;
+        double ax = Math.Min(x0, x1), bx = Math.Max(x0, x1), ay = Math.Min(y0, y1), by = Math.Max(y0, y1), far = 2 * (_m.World.Walks.BendM + _m.World.Walks.StrayM) + _body + 5;   // 5: the most a stone pushes it on top
         for (int k = 0; k < via.Length; k += 2) { ax = Math.Min(ax, via[k]); bx = Math.Max(bx, via[k]); ay = Math.Min(ay, via[k + 1]); by = Math.Max(by, via[k + 1]); }
         ax -= far; ay -= far; bx += far; by += far;
         _on = g; _boxN = 0;

@@ -317,6 +317,10 @@ public sealed class Scouting
         return Round(hint, vx, vy, radar.Length > 0 && HintSurveyed(radar, hint) > 0);
     }
 
+    /// <summary>The loop round one given hint, from (vx, vy).</summary>
+    public List<(double X, double Y)>? LoopRound(int hintId, ulong[] radar, double vx, double vy)
+        => Hints.FirstOrDefault(h => h.Id == hintId) is { } hint ? Round(hint, vx, vy, radar.Length > 0 && HintSurveyed(radar, hint) > 0) : null;
+
     static List<(double X, double Y)> Round(HintSpot hint, double vx, double vy, bool again)
     {
         var pts = new List<(double X, double Y)>(3);

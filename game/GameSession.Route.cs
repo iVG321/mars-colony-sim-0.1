@@ -141,7 +141,7 @@ public partial class GameSession
 
     /// <summary>The Survey button: straight off round the nearest orbital hint nobody has settled. In the dark, or too late to be back,
     /// it is drawn at once and leaves at first light. One it could not be back from even then is only drawn, for the player to look at.</summary>
-    void SendSurvey(string vid, ColonySnapshot s)
+    void SendSurvey(string vid, ColonySnapshot s, int hint = -1)
     {
         if (_surveyBusy) return;
         _surveyBusy = true;
@@ -150,7 +150,7 @@ public partial class GameSession
         Task.Run(() =>
         {
             (List<(double X, double Y)> Loop, RouteCostSnap Cost)? go = null; string no = "";
-            try { go = ColonyHost.Survey(data, world, s, vid); if (go == null) no = ColonyHost.NoSurveyWords(data, world, s, vid); }
+            try { go = ColonyHost.Survey(data, world, s, vid, hint); if (go == null) no = ColonyHost.NoSurveyWords(data, world, s, vid); }
             catch (Exception x) { no = x.Message; }
             Callable.From(() =>
             {
@@ -164,8 +164,9 @@ public partial class GameSession
                     _vehicles.Sent(vid, w.Cost.Path);
                     Said?.Invoke(Deck.RouteSent(v, w.Cost, true));
                 }
-                else if (PickedVehicle == vid)
+                else if (hint >= 0 || PickedVehicle == vid)
                 {
+                    if (hint >= 0) Select("veh:" + vid);
                     _route = w.Loop; _routeSteps.Clear(); _routeSteps.AddRange(Enumerable.Range(0, w.Loop.Count));
                     Said?.Invoke($"{v.Name}: the next hint is a hard drive · have a look: double click sends it, Esc puts it away");
                 }

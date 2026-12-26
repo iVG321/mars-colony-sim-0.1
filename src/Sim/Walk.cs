@@ -488,7 +488,8 @@ public sealed partial class Colony
         {
             bool spot = (_cSpot[i] && _cJob[i] == JobGo || _cJob[i] is JobDrive or JobPatch) && to == _cFor[i];
             var (sx, sy) = spot ? (x, y) : Spot(i, to, true, SeedSlot);
-            nv = m.Nav.Outside(site, fx, fy, x, y, !spot, sx, sy, i, t, via);
+            var (ox, oy) = Spot(i, _cAt[i], true, SeedSlot);
+            nv = m.Nav.Outside(site, fx, fy, x, y, !spot, sx, sy, ox, oy, i, t, via);
         }
         else nv = m.Nav.Inside(site, fx, fy, _cAt[i], to, via);
         _cViaN[i] = (byte)nv;

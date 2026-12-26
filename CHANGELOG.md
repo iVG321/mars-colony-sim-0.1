@@ -2,6 +2,8 @@
 
 ## Next
 
+- People walk in curves, not along a ruler, and step round the bigger stones.
+- Going and coming use the same path, and a well worn one is now up to 25% quicker to walk (was 15%).
 - A new opening: check the life support, wipe the panels, then build in the order that plays best. HALE-9 skips what you did or did not want.
 - No more free ice by the front door. Find it: rover first, then a core on foot, then the drill.
 - Tutorial cards for the first buildings, as each one stands.
@@ -9,6 +11,8 @@
 - The workshop leaves the first 60 kg of steel for building, and nobody stands there all day waiting for a spoonful.
 - People you send to look at a building come back from it, and the crew list says what they are out for: checking the water, cleaning panels, pulling a core.
 - A building site counts up once, from levelling the ground to done.
+- Click an ice spot (its tag, its dot or the ground) and it has a card: how far, how much, how sure, who is on it, and one key for the next step: send the rover, take an ice core, place the drill.
+- Somebody drilling an ice core kneels and works, a bar fills over the ice, and you hear when the core is up or when it was only rock.
 - A tutorial card for the long wait while the smelter goes up.
 - Stones sit in the ground now: a soft dark seam where each one meets it, a dark foot, the warm ground glowing back onto its sides, and shadows that stay long until the light goes.
 - Big boulders look like broken rock: a few long cracks, layers, chipped edges, dust on top.

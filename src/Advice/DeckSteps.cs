@@ -168,16 +168,34 @@ public static partial class Deck
     {
         var w = data.Steps.Words;
         if (IceToProve(s) is { } f)
-        {
-            if (s.Colonists.Any(c => c.Alive && c.ToSpot && c.OrderAt is { } o && (o.X - f.X) * (o.X - f.X) + (o.Y - f.Y) * (o.Y - f.Y) <= f.RadiusM * f.RadiusM)) return (GoalStep.Going, w["core_out"], null, null);
-            int go = CoreHands(s, data).Count;
-            return s.LocalHour >= data.Steps.CoreHours.From && s.LocalHour <= data.Steps.CoreHours.To && go > 0 && !OutsideHeld(s)
-                ? (GoalStep.Do, w["found"], SendWord(data, go), "core:" + f.Index.ToString(Inv)) : (GoalStep.Wait, w["found_wait"], null, null);
-        }
+            return IceGoers(s, f.X, f.Y, FindReach(s, f)).Count > 0 ? (GoalStep.Going, w["core_out"], null, null)
+                : CoreNo(s, data, f) == null ? (GoalStep.Do, w["found"], SendWord(data, CoreHands(s, data).Count), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
         if (s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey)) return (GoalStep.Going, w["radar_out"], null, null);
         int left = s.Scout?.NearLeft ?? 0;
         string missed = left == 0 || left == s.Scout!.NearHints ? "" : left == 1 ? w["missed_last"] : Said(w["missed"], ("n", left.ToString(Inv)));
         return SurveyVehicle(s, data) is { } v ? (GoalStep.Do, missed, Said(w["send_rover"], ("rover", Low(v.Name))), "survey:" + v.Id) : (GoalStep.Wait, missed.Length > 0 ? missed : w["rover_wait"], null, null);
+    }
+
+    static string CorePress(FoundDepositSnap f) => "core:" + f.Index.ToString(Inv);
+
+    /// <summary>Who has the player's order to stand inside this circle: on their way there, or at it.</summary>
+    static List<CrewMemberSnap> IceGoers(ColonySnapshot s, double x, double y, double r)
+        => s.Colonists.Where(c => c.Alive && c.ToSpot && c.OrderAt is { } o && (o.X - x) * (o.X - x) + (o.Y - y) * (o.Y - y) <= r * r).ToList();
+
+    /// <summary>How near its middle somebody has to stand for their core to count (m).</summary>
+    static double FindReach(ColonySnapshot s, FoundDepositSnap f) => f.Near ? Math.Max(f.RadiusM, s.Scout?.CoreReachM ?? 0) : f.RadiusM;
+
+    /// <summary>Why nobody can go for a core of this find now, or null when they can: HALE-9's button and the find's own card ask here.</summary>
+    static string? CoreNo(ColonySnapshot s, GameData data, FoundDepositSnap f)
+    {
+        var (from, to) = data.Steps.CoreHours;
+        double far = BaseFar(s, f.X, f.Y);
+        return far > data.Steps.CoreWalkM ? $"Too far to walk there and back: {FarWords(far)}"
+            : s.Flare is { Active: true } ? "Nobody goes outside in a flare"
+            : OutsideHeld(s) ? "Nobody goes outside in this storm"
+            : s.LocalHour > to ? $"Too late today. They can go from {Cards.Clock(from)} to {Cards.Clock(to)}"
+            : s.LocalHour < from ? $"Too early. They can go from {Cards.Clock(from)}"
+            : CoreHands(s, data).Count == 0 ? "Nobody is free to go now" : null;
     }
 
     /// <summary>A row whose button places what stands on ice, with no ice on the map yet: finding it comes first. Null: it has its ground, or needs none.</summary>
