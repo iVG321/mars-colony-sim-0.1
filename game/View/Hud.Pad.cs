@@ -123,12 +123,13 @@ public sealed partial class Hud
         if (sel.Ship != null) return (new DeckKey?[] { new("look", "Look there", "", "The camera goes to it"), null }, NoKeys);
         var t = Tools;
         int dusty = s.CleaningsOpen, troubles = Deck.Troubles(Needs).Count;
+        bool loose = troubles == 0 && Needs.Any(n => n.Tone >= Tone.Warning);   // trouble with no place to go to: his list has it
         return (NoKeys, new DeckKey?[]
         {
             new("undo", "Undo", "Ctrl Z", t.Undo != null ? $"Take back the last one: {t.Undo}. Press again for the one before it" : "Nothing placed or called off yet", t.Undo != null),
             new("cancelsites", "Cancel sites", "drag", t.Sites == 0 ? "No site is waiting or being built" : $"Then drag a box over the sites to call off ({Plural(t.Sites, "site")} now), or click one. Shift: more than one box", t.Sites > 0 || t.Cancelling, t.Cancelling),
             new("clean", "Clean panels", "", dusty == 0 ? "No panel is dusty enough to be worth the walk" : $"Send whoever is free to wipe the dust off {Plural(dusty, "panel")} now", dusty > 0),
-            new("trouble", "Next trouble", "", troubles > 0 ? $"Go to the next thing that needs you ({troubles} now)" : "Nothing that needs you has a place to go to", troubles > 0),
+            new("trouble", "Next trouble", "", troubles > 0 ? $"Go to the next thing that needs you ({troubles} now)" : loose ? "What is wrong has no place to go to: HALE-9's list says what it is" : "No trouble anywhere", troubles > 0 || loose),
             new("idle", "Idle crew", "", t.Idle > 0 ? $"Pick everyone with nothing to do ({t.Idle} now): a right click then gives them all a job" : "Nobody is idle now", t.Idle > 0),
             PrintCount >= 0 ? new DeckKey("album", "Photo", "F2", "The photo album") : null,
         });

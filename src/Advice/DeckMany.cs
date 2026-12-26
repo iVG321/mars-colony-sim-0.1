@@ -155,12 +155,12 @@ public static partial class Deck
         string? _siteOf(CrewMemberSnap c) => s.Buildings.FirstOrDefault(x => x.Id == c.HomeId)?.Site;
     }
 
-    /// <summary>What needs the player and is somewhere to look at (a building, a site, somebody), the loudest first. Only notices when nothing is louder.</summary>
+    /// <summary>What needs the player and is somewhere to look at (a building, a site, somebody), the loudest first. Notices only when nothing at all is louder, with a place or without.</summary>
     public static List<Need> Troubles(IReadOnlyList<Need> needs)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var at = Flat(needs).Where(n => n.BuildingId != null && n.Tone >= Tone.Notice && seen.Add(n.BuildingId)).OrderByDescending(n => n.Tone).ToList();
-        return at.Any(n => n.Tone >= Tone.Warning) ? at.Where(n => n.Tone >= Tone.Warning).ToList() : at;
+        return needs.Any(n => n.Tone >= Tone.Warning) || at.Any(n => n.Tone >= Tone.Warning) ? at.Where(n => n.Tone >= Tone.Warning).ToList() : at;
     }
 
     // ---- one label for a field of sites ---------------------------------------------------------------------------------------------
