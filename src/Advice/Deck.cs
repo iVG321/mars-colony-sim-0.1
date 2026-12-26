@@ -151,9 +151,10 @@ public static partial class Deck
         return new StripCell("clock", "CLOCK", "", "", rows);
     }
 
-    static readonly string[] StripOrder = { "power", "battery", "air", "water", "food", "industry", "spares", "crew", "temp", "weather" };
+    static readonly string[] StripOrder = { "power", "battery", "air", "water", "food", "industry", "spares", "money", "crew", "temp", "weather" };
 
-    public static IReadOnlyList<StripCell> Strip(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    /// <param name="goal">The goal that counts now (OneCard.GoalId), for the money's hover.</param>
+    public static IReadOnlyList<StripCell> Strip(ColonySnapshot s, ForecastSnapshot? f, GameData data, string? goal = null)
     {
         var cells = new List<StripCell>(8);
         var st = Stores(s);
@@ -271,6 +272,7 @@ public static partial class Deck
         cells.Add(new StripCell("weather", "WEATHER", Whole(s.OutsideK - 273.15), "°C", WeatherTip(s, f)) { Sky = Sky(s) });
         // the player's order, the same at every size (Ivo, 25 Dec)
         if (steel != null) cells.Add(steel);
+        if (MoneyCell(s, data, goal) is { } money) cells.Add(money);
         return cells.OrderBy(x => Array.IndexOf(StripOrder, x.Id)).ToList();
     }
 

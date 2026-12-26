@@ -20,6 +20,8 @@ public sealed partial class TopStrip : Control
         public Tone Alarm;
         public Rect2 Rect;
         public bool Hidden;
+        /// <summary>1 as its number has just changed, down to 0 (console.json flash).</summary>
+        public float Flash;
         /// <summary>Of a display with several amounts: where each one stands, and which of them is lit.</summary>
         public readonly List<float> PartX = new();
         public readonly List<Tone> PartAlarm = new();
@@ -69,6 +71,7 @@ public sealed partial class TopStrip : Control
         }
         AddChild(_face);
         _face.Draw += DrawFace;
+        SetProcess(false);
         GetViewport().SizeChanged += Relayout;
     }
 
@@ -118,6 +121,8 @@ public sealed partial class TopStrip : Control
         for (int i = 0; i < words.Count; i++)
         {
             var c = _cells[i];
+            if (c.Words != null && c.Words.Id == words[i].Id && c.Words.Value != words[i].Value && ConsoleLook.FlashCells.Contains(words[i].Id)) { c.Flash = 1; SetProcess(true); }
+            else if (c.Words?.Id != words[i].Id) c.Flash = 0;
             c.Words = words[i];
             c.PartAlarm.Clear();
             foreach (var p in words[i].Parts) c.PartAlarm.Add(alarms.GetValueOrDefault(p.Id, Tone.Calm));
@@ -127,6 +132,15 @@ public sealed partial class TopStrip : Control
         Layout();
         if (_hover != null && Tip.Visible) { if (_hover == _clockCell || _cells.Contains(_hover)) Tip.Show(_hover.Words); else Hover(null); }
         _face.QueueRedraw();
+    }
+
+    /// <summary>Only while a display flashes.</summary>
+    public override void _Process(double delta)
+    {
+        bool on = false;
+        foreach (var c in _cells) if (c.Flash > 0) { c.Flash = Mathf.Max(0, c.Flash - (float)delta / ConsoleLook.FlashS); on |= c.Flash > 0; }
+        _face.QueueRedraw();
+        if (!on) SetProcess(false);
     }
 
     // ---- layout: by the window and by which displays there are, never by what they say --------------------------------
@@ -252,6 +266,12 @@ public sealed partial class TopStrip : Control
             c.Alarm == Tone.Critical ? new Color(0.30f, 0.06f, 0.05f) : c.Alarm == Tone.Warning ? new Color(0.14f, 0.10f, 0.04f) : null,
             c.Alarm == Tone.Critical ? MetalPaint.Red : c.Alarm == Tone.Warning ? MetalPaint.Amber with { A = 0.85f } : ReferenceEquals(_hover, c) ? new Color(1, 1, 1, 0.2f) : null);
         var ink = c.Alarm == Tone.Critical ? new Color(1f, 0.62f, 0.55f) : c.Alarm == Tone.Warning ? MetalPaint.Amber : MetalPaint.InkFaint;
+        if (c.Flash > 0)
+        {
+            float lit = c.Flash * c.Flash * (3 - 2 * c.Flash);
+            _face.DrawRect(r, MetalPaint.Green with { A = 0.34f * lit });
+            ink = ink.Lerp(MetalPaint.Green, lit);
+        }
         float x = r.Position.X + l.Pad, room = r.Size.X - 2 * l.Pad, baseY = r.End.Y - Mathf.Round(l.Value * 0.3f);
         float whole = r.End.X - l.Pad;
         if (w.Sky != null)
@@ -317,7 +337,7 @@ public sealed partial class TopStrip : Control
     {
         if (ReferenceEquals(c, _hover)) return;
         _hover = c;
-        MouseDefaultCursorShape = c?.Words?.Id == "crew" ? CursorShape.PointingHand : CursorShape.Arrow;
+        MouseDefaultCursorShape = c?.Words?.Id is "crew" or "money" ? CursorShape.PointingHand : CursorShape.Arrow;
         _face.QueueRedraw();
         if (c == null || c.Words.Tip.Count == 0) { Tip.Visible = false; return; }
         Tip.Show(c.Words);

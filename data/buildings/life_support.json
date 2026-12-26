@@ -77,8 +77,8 @@
           "crew_hours": 60,
           "crew": 4,
           "power_kw": 1.0,
-          "parts_kg": 420,
-          "polymer_kg": 120
+          "parts_kg": 100,
+          "polymer_kg": 20
         },
         "unlock": "ws",
         "model": "command_hub_2",
@@ -86,7 +86,7 @@
         "upgrades": "base_t1",
         "menu": "habitat",
         "blurb": "A second deck on the base, built while the crew live under it: four more bunks, and twice the air, water, stores and scrubbing. Needs no kit from Earth.",
-        "build_note": "Made on Mars, no kit: 420 kg of building parts (deck, frame, a pressure ring) and 120 kg of polymer (liner, seals, foam). The base runs on while they build. Placeholder"
+        "build_note": "Made on Mars, no kit: 100 kg of building parts (deck, frame, a pressure ring) and 20 kg of polymer (liner, seals, foam). The base runs on while they build. A lever, not a mass sum: Ivo aims for the second deck by about sol 50 (2026-12-26), and one smelter, one parts bench and one polymer plant make about this much by then (played on from his sol 19: done sol 52). Before: 420 and 120"
       },
       "parts": [
       { "part": "converter", "name": "Roof dish", "law": "receiver", "min_load": 1, "band": "homes", "heat_share": 0, "in": { "power_kw": 0.05 }, "out": {}, "note": "Listens to the relay orbiters. Outside on the roof, so its heat is not the room's. Placeholder" },
