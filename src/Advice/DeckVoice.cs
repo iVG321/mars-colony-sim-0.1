@@ -59,7 +59,7 @@ public static partial class Deck
         if (GoalNews(s, data.Hale.NewsSols) is { } met)
             return Rest(new OneCard(CardKind.News, Tone.Good, w["news"], met.Label)
             {
-                Left = string.Format(Inv, "+{0:0} {1}", met.Pays, s.Earth!.Unit), Right = Said(w["to_spend"], ("ms", s.Earth.MsHeld.ToString("0", Inv)), ("unit", s.Earth.Unit)), Bar = 1,
+                Left = "+" + s.Earth!.Money(met.Pays), Right = Said(w["to_spend"], ("money", s.Earth.Money(s.Earth.MsHeld))), Bar = 1,
                 After = board.Now is { } next ? Said(w["then"], ("goal", next.Goal.Label)) : "", GoalId = board.Now?.Goal.Id,
             });
 
@@ -97,7 +97,7 @@ public static partial class Deck
         if (site is { Down: true }) site = null;
         return new OneCard(CardKind.Goal, Tone.Good, w[now.Step switch { GoalStep.Going => "going", GoalStep.Wait => "wait", _ => "goal" }], g.Label)
         {
-            Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = StepAt(g, data) is { } step ? step : string.Format(Inv, "+{0:0} {1}", g.Pays, s.Earth!.Unit), Bar = site?.Done ?? GoalShare(g, data),
+            Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = StepAt(g, data) is { } step ? step : "+" + s.Earth!.Money(g.Pays), Bar = site?.Done ?? GoalShare(g, data),
             Why = now.Why.Length > 0 ? Brief(now.Why) : voice, Aside = now.Why.Length > 0 ? voice : "",
             Verb = row?.Verb, Press = row?.Press, BuildingId = row?.Press == null ? now.BuildingId : null, After = after, From = row, GoalId = g.Id,
         };
@@ -122,7 +122,7 @@ public static partial class Deck
             bar = Math.Clamp(sols / Math.Max(1, data.Hints.AlarmWarningWithinSols), 0, 1);
             if (!n.Doom && hale.Heads.TryGetValue(n.Key, out var head)) title = head;   // the clock under it says when
         }
-        if (n.Goal is { } g) right = right.Length > 0 ? right : string.Format(Inv, "+{0:0} {1}", g.Pays, s.Earth!.Unit);
+        if (n.Goal is { } g) right = right.Length > 0 ? right : "+" + s.Earth!.Money(g.Pays);
         string cell = n.Key.Length > 0 && hale.Remarks.ContainsKey(n.Key) ? n.Key : n.Cell;
         return new OneCard(CardKind.Trouble, n.Tone, w[red ? "critical" : "warning"], title)
         {

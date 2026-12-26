@@ -267,13 +267,13 @@ public sealed partial class Hud : CanvasLayer
         if (s.Earth is not { } e) return chips;
         // the orbital depot first: a click buys one drop capsule now
         foreach (var d in e.Depot)
-            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, $"{d.Price:0} {e.Unit}", 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d) + Deck.PartFor(_data, d.Item), Depot: true, Left: d.Left));
+            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, e.Money(d.Price), 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d) + Deck.PartFor(_data, d.Item), Depot: true, Left: d.Left));
         foreach (var c in e.Catalogue)
         {
             int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;
             string what = c.Seat ? "a crew seat: a colonist for good" : c.Kg > 0 ? $"{c.Kg:0} kg" : "";
-            chips.Add(new ManifestChip(c.Item, c.Label, $"{c.Price:0} {e.Unit}", n, !e.CutOff && c.Price <= e.MsHeld + 1e-9,
-                $"{c.Label}: {what}, {c.Price:0} {e.Unit}.\nClick adds one to the manifest; right click takes one off (the {e.Unit} comes back)." + Deck.PartFor(_data, c.Item)));
+            chips.Add(new ManifestChip(c.Item, c.Label, e.Money(c.Price), n, !e.CutOff && c.Price <= e.MsHeld + 1e-9,
+                $"{c.Label}: {what}, {e.Money(c.Price)}.\nClick adds one to the manifest; right click takes one off (the money comes back)." + Deck.PartFor(_data, c.Item)));
         }
         return chips;
     }
@@ -343,10 +343,10 @@ public sealed partial class Hud : CanvasLayer
                 var line = s.Earth?.Catalogue.FirstOrDefault(c => c.Item == "kit:" + def.Id);
                 string word = def.KitWord;   // "kit", or the Earth half's own name
                 bool halves = cost.EarthPart != null && cost.Local.Count > 0;
-                badge = depot != null ? $"{(cost.EarthPart != null ? "Earth part" : "Buy a kit")}, {depot.Price:0} {s.Earth!.Unit}" : cost.EarthPart != null ? "No Earth part here" : lying > 0 ? "Kits spoken for" : "No kit here";
-                says = halves ? Deck.BothHalves(_data, def, depot?.Price ?? line?.Price, s.Earth?.Unit ?? "") + (depot != null ? $" The orbital depot has the {word} (Earth tab)." : line != null ? $" Earth can send the {word} on the next launch (Earth tab)." : $" Earth does not sell the {word} now.")
-                    : depot != null ? $"No {word} here. The orbital depot sells one for {depot.Price:0} {s.Earth!.Unit} (Earth tab)."
-                    : line != null ? $"No {word} here. Earth can send one on the next launch for {line.Price:0} {s.Earth!.Unit} (Earth tab)." : $"No {word} here, and Earth does not sell one now.";
+                badge = depot != null ? $"{(cost.EarthPart != null ? "Earth part" : "Buy a kit")}, {s.Earth!.Money(depot.Price)}" : cost.EarthPart != null ? "No Earth part here" : lying > 0 ? "Kits spoken for" : "No kit here";
+                says = halves ? Deck.BothHalves(_data, def, depot?.Price ?? line?.Price, s.Earth) + (depot != null ? $" The orbital depot has the {word} (Earth tab)." : line != null ? $" Earth can send the {word} on the next launch (Earth tab)." : $" Earth does not sell the {word} now.")
+                    : depot != null ? $"No {word} here. The orbital depot sells one for {s.Earth!.Money(depot.Price)} (Earth tab)."
+                    : line != null ? $"No {word} here. Earth can send one on the next launch for {s.Earth!.Money(line.Price)} (Earth tab)." : $"No {word} here, and Earth does not sell one now.";
                 if (lying > 0 && !halves) says = $"The sites laid out already take every {word} on the pad. " + (says.IndexOf(". ", StringComparison.Ordinal) is > 0 and var cutAt ? says[(cutAt + 2)..] : "");
             }
             else if (missing.Count > 0)
@@ -369,10 +369,12 @@ public sealed partial class Hud : CanvasLayer
                 says = (here.On + here.Off > 0 ? $"{here.On + here.Off} stand{(here.On + here.Off == 1 ? "s" : "")} here" : "One is being built") + $". For another: {says[..1].ToLowerInvariant()}{says[1..]}";
             }
             bool asked = hint == "place:" + def.Id;
+            var waits = def.Waits is { } wd && !wd.Until.Any(u => held.GetValueOrDefault(u) > 1e-6 || up.GetValueOrDefault(u) is { } st && st.On + st.Off > 0) ? wd : null;
             var held2 = s.Tech?.Locks.GetValueOrDefault(def.Id);
             chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, asked, kits, def.Bend != null)
             {
                 Stands = here.On + here.Off > 0, Tier = _data.Tech.TierOf(def.Id)?.Tier ?? 0, Shut = held2 is { ByTier: true, Tier: > 0 }, HintWhy = asked ? asks.Why : "",
+                Waits = waits?.Say ?? "", WaitsWarns = waits is { Works: false },
             });
         }
         return chips;

@@ -112,6 +112,12 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new SwitchOrder(a[1], false)));
                     break;
                 }
+                case "--first": // sol,building id or kind (its first site): "Build first" on that site at that sol
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new BuildFirstOrder(a[1], true)));
+                    break;
+                }
                 case "--dismantle": // sol,building id or kind (its first one standing)[,keep]: strip a building at that sol, or keep its kit; prints the card first
                 {
                     var a = args[++i].Split(',');
@@ -362,6 +368,7 @@ public static class Program
                 if (due is StaffOrder ask && host.Snapshot().Buildings is var some && !some.Any(b => b.Id == ask.BuildingId) && some.FirstOrDefault(b => b.Kind == ask.BuildingId && b.Work == null) is { } works)
                     due = ask with { BuildingId = works.Id };
                 if (due is NightOrder late && host.Snapshot().Buildings.FirstOrDefault(b => b.Id == late.BuildingId || b.Kind == late.BuildingId && b.Work == null) is { } lateAt) due = late with { BuildingId = lateAt.Id };
+                if (due is BuildFirstOrder mark && host.Snapshot().Buildings.FirstOrDefault(b => b.Work != null && (b.Id == mark.BuildingId || b.Kind == mark.BuildingId)) is { } site) due = mark with { BuildingId = site.Id };
                 if (due is DismantleOrder gone && host.Snapshot() is var then && (then.Buildings.FirstOrDefault(b => b.Id == gone.BuildingId) ?? then.Buildings.FirstOrDefault(b => b.Kind == gone.BuildingId && b.Work == null)) is { } old)
                 {
                     due = gone with { BuildingId = old.Id };

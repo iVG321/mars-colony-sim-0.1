@@ -102,7 +102,7 @@ public sealed partial class CrateLayer : Node3D
         for (int i = 0; i < s.Colonists.Count && i < crew.Grip.Length; i++)
         {
             var c = s.Colonists[i];
-            if (!c.Alive || c.CarryKg <= 0) continue;
+            if (!c.Alive || !Acting.Holds(c, now)) continue;
             var xf = CrewLayer.Place(c, now, indoorY);
             _at.Add(new Transform3D(xf.Basis.Scaled(Vector3.One * HeldScale), crew.Grip[i] + xf.Basis * HeldAt));   // on their forearms, moving with them
         }

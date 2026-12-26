@@ -9,6 +9,9 @@ public abstract record Order;
 public sealed record BumpOrder(string BuildingId, int Delta) : Order;
 /// <summary>Switch a building off (On = false) or back on. Off: it asks for nothing and makes nothing. Not a cut: the player's intent.</summary>
 public sealed record SwitchOrder(string BuildingId, bool On) : Order;
+/// <summary>"Build first": this site goes to the front of the building queue, before any other marked so earlier. On = false puts it back in its place.
+/// Orders among the sites only: what it gets (power, a short material) is still the solver's by band.</summary>
+public sealed record BuildFirstOrder(string BuildingId, bool On) : Order;
 /// <summary>A suited trip out and back through an airlock: two lock cycles.</summary>
 public sealed record EvaOrder(string AirlockId) : Order;
 /// <summary>Stake out a site for a building of Kind, centred at (X, Y) metres, turned Rot degrees clockwise. The crew carry its kit from the
@@ -72,6 +75,8 @@ public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
         return list;
     }
 }
+/// <summary>The trip VehicleId was just given waits for first light (given with some daylight left, but not enough for it). One given in the dark waits by itself.</summary>
+public sealed record VehicleMorningOrder(string VehicleId) : Order;
 /// <summary>Right click with a vehicle selected: it drives to the spot (X, Y) metres and waits there with its driver; home at their bedtime.</summary>
 public sealed record VehicleGoOrder(string VehicleId, double X, double Y) : Order;
 /// <summary>Keep surveying, on or off: while it is on, a vehicle with a ground radar standing at home with nothing to do goes round the next orbital
@@ -128,6 +133,9 @@ public sealed class ColonyPlan
     public ColonyPlan(Spine spine) { _maxBump = spine.BumpBands; }
     ColonyPlan(int maxBump) { _maxBump = maxBump; }
 
+    /// <summary>Goes up each time the sites to build first change: the crew at other sites look again. Not saved.</summary>
+    public int FirstStamp { get; private set; }
+
     /// <summary>Changes each time a bump or a switch changes, so the sim knows to rebuild its bands and switches.</summary>
     public int Version { get; private set; }
 
@@ -143,6 +151,13 @@ public sealed class ColonyPlan
         if (order is SwitchOrder sw)
         {
             if (sw.On ? _off.Remove(sw.BuildingId) : _off.Add(sw.BuildingId)) Version++;
+            return;
+        }
+        if (order is BuildFirstOrder bf)
+        {
+            int had = _standing.RemoveAll(s => s.Order == FirstWord && s.Target == bf.BuildingId);
+            if (bf.On) _standing.Add(new Standing(FirstWord, bf.BuildingId, 0, double.PositiveInfinity));   // never due: it only stands
+            if (bf.On || had > 0) { Version++; FirstStamp++; }
             return;
         }
         if (order is PriorityOrder po)
@@ -219,6 +234,13 @@ public sealed class ColonyPlan
     /// <summary>Does the vehicle go on surveying by itself (KeepSurveyOrder)?</summary>
     public bool KeepsSurveying(string vehicleId) => _standing.Exists(s => s.Order == SurveyWord && s.Target == vehicleId);
 
+    // the sites to build first are standing orders that are never due, the last given on top: no part of the save's own, so older saves load and older games read these
+    const string FirstWord = "first";
+    /// <summary>The sites the player wants built first, the one that goes first of all on top.</summary>
+    public IEnumerable<string> BuildFirst => _standing.Where(s => s.Order == FirstWord).Select(s => s.Target).Reverse();
+    /// <summary>Forgets the marks of sites that stand now or are gone.</summary>
+    public void KeepFirst(Predicate<string> stillASite) => _standing.RemoveAll(s => s.Order == FirstWord && !stillASite(s.Target));
+
     public int BumpOf(string buildingId) => _bump.TryGetValue(buildingId, out var v) ? v : 0;
 
     public bool IsOff(string buildingId) => _off.Contains(buildingId);
@@ -247,7 +269,7 @@ public sealed class ColonyPlan
 
     public ColonyPlan Clone()
     {
-        var c = new ColonyPlan(_maxBump) { Version = Version };
+        var c = new ColonyPlan(_maxBump) { Version = Version, FirstStamp = FirstStamp };
         foreach (var kv in _bump) c._bump[kv.Key] = kv.Value;
         c._off.UnionWith(_off);
         foreach (var kv in _prio) c._prio[kv.Key] = kv.Value;

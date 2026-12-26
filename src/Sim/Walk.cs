@@ -385,20 +385,19 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>The colony's work a waking colonist takes on: at their site, the highest band first (a bumped site goes first), then the
-    /// oldest site; at each, a seat if the kit there lets the work go on, else a crate from the pad if there is room for one.</summary>
+    /// <summary>The colony's work a waking colonist takes on: a repair, unless it ranks under building; a vehicle that wants a driver; the first
+    /// site in the queue with something to do (Build.cs WorkQueue), or a plant's seat in a band above it.</summary>
     (byte Job, int For) PickJob(int i, int ownO, int mask)
     {
         bool doBuild = (mask & 1 << WorkKind.Build) != 0, doHaul = (mask & 1 << WorkKind.Haul) != 0, doRepair = (mask & 1 << WorkKind.Repair) != 0;
         var m = M;
         int site = _home[i];
-        int s0 = m.SiteWorkStart[site], s1 = m.SiteWorkStart[site + 1];
-        byte bestJob = JobNone; int bestW = -1, bestBand = int.MaxValue, bestMat = -1;
-        // maintenance first at equal band: a worn part or a dusty panel, one colonist each; one that wants spares only if the pad has some
+        var (bestJob, bestW, bestMat) = PickSite(site, doBuild, doHaul);
+        // maintenance first at equal band, "Build first" or not: a worn part or a dusty panel, one colonist each; one that wants spares only if the pad has some
         if (_anyJobOpen && doRepair)
         {
             double padSpares = m.SiteSparesPad[site] >= 0 ? NetLevelNow(m.SiteNet[site, m.ResSpares]) : 0;
-            int bestJ = -1; byte jobKind = JobNone;
+            int bestJ = -1, bestBand = int.MaxValue; byte jobKind = JobNone;
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
             {
                 int j = m.SiteJobList[k];
@@ -407,17 +406,11 @@ public sealed partial class Colony
                 if (fetch && (padSpares <= KitEps || HeldOutside(m.SiteSparesPad[site], m.JBand[j]))) continue;
                 bestJ = j; bestBand = m.JBand[j]; jobKind = fetch ? JobSpares : JobRepair;
             }
-            if (bestJ >= 0)
+            if (bestJ >= 0 && (bestJob == JobNone || bestBand <= SiteBand(bestW)))
             {
-                bool workBeats = false;
-                for (int k = s0; k < s1 && !workBeats && (doBuild || doHaul); k++) workBeats = !m.BRide[m.WBuilding[m.SiteWorkList[k]]] && _dBand[m.WToolDemand[m.SiteWorkList[k]]] < bestBand;
-                if (!workBeats)
-                {
-                    _jCrew[bestJ]++;
-                    _cTask[i] = bestJ;
-                    return (jobKind, m.JBuilding[bestJ]);
-                }
-                bestBand = int.MaxValue;
+                _jCrew[bestJ]++;
+                _cTask[i] = bestJ;
+                return (jobKind, m.JBuilding[bestJ]);
             }
         }
         // a vehicle with a trip the player gave it and nobody to drive it (Vehicles.cs): the driver's seat, like a plant's
@@ -427,24 +420,14 @@ public sealed partial class Colony
             _cRide[i] = veh;
             return (JobDrive, Anchor(veh));
         }
-        if (s0 == s1) return PickOperate(site, ownO, int.MaxValue, mask);
-        for (int k = s0; k < s1; k++)
+        if (bestJob == JobNone) return PickOperate(site, ownO, int.MaxValue, mask);
+        if (m.SiteOpStart[site + 1] > m.SiteOpStart[site])
         {
-            int w = m.SiteWorkList[k];
-            int band = _dBand[m.WToolDemand[w]];
-            if (band >= bestBand || SiteHeld(m.WBuilding[w]) || m.BRide[m.WBuilding[w]]) continue;
-            if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) { bestJob = JobBuild; bestW = w; bestBand = band; continue; }
-            if (m.WDown[w] || !doHaul) continue;
-            // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
-            int pick = HaulPick(w, -1);
-            if (pick >= 0 && SiteHeld(m.MSource[pick])) continue;
-            if (pick >= 0) { bestJob = JobHaul; bestW = w; bestBand = band; bestMat = pick; }
-        }
-        if (bestJob == JobNone || m.SiteOpStart[site + 1] > m.SiteOpStart[site])
-        {
-            // a plant's seat, in a band above the best site work (a site wins a tie: building first)
-            var op = PickOperate(site, ownO, bestJob == JobNone ? int.MaxValue : bestBand - 1, mask);
-            if (op.Job != JobNone || bestJob == JobNone) return op;
+            // a plant's seat, in a band above the site's (a site wins a tie: building first; one to build first ranks right under life support)
+            int band = _dBand[m.WToolDemand[bestW]];
+            if (_workFirst[bestW]) band = Math.Min(band, m.BuildFirstBand);
+            var op = PickOperate(site, ownO, band - 1, mask);
+            if (op.Job != JobNone) return op;
         }
         if (bestJob == JobBuild) _wBuilders[bestW]++; else { _mHaulers[bestMat]++; _cMat[i] = bestMat; }
         return (bestJob, m.WBuilding[bestW]);

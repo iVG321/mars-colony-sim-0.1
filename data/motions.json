@@ -19,6 +19,7 @@
     "drill":       { "from": "Pistol_Idle_Loop", "tool": "drill", "shake_m": 0.004, "sparks": true, "bend": { "arm_l": [30, 0, 0], "arm_r": [34, 0, 0], "fore_l": [-22, 0, 0], "fore_r": [-26, 0, 0], "head": [14, 0, 0] } },
     "drill_low":   { "from": "Fixing_Kneeling", "still": 2.6, "tool": "drill", "shake_m": 0.004, "sparks": true },
     "kneel":       { "from": "Fixing_Kneeling", "once": true, "tool": "spanner" },
+    "straps":      { "from": "Fixing_Kneeling" },
     "reach":       { "from": "Interact", "once": true },
     "spanner":     { "from": "Interact", "once": true, "tool": "spanner", "rate": 0.8 },
     "wipe":        { "from": "Farm_Watering", "once": true, "tool": "brush", "rate": 1.2 },
@@ -51,6 +52,8 @@
   },
 
   "fade_s": 0.28,
+  "_lift": "Loading a crate or spares takes crew.json crate_load_min. They kneel at the straps with empty hands (acts, loading); the load is in their arms for the last lift_s seconds of it (sim time), then they walk off.",
+  "lift_s": 90,
   "_closer": "The library stands with its legs apart; every standing clip has each leg this many degrees further in (a clip can say its own).",
   "closer_deg": 8,
   "_walks": "How they get about, the first line that fits. step_m: a step's length, so also how often they step at the pace the game shows (crew.json walk_speed_m_s, 3.6 m of screen a second at 1x); near the clip's own (--clips prints it), or the feet slide. rise_m: how far they float up between two steps, on top of the clip (a third of a gravity). A step longer than the clip's own is spent in the air: the foot on the ground still goes back under them as fast as they go forward. fast: the same from fast_from times 1x on (the small hours' own speed-up counts), where they cover twice the ground a second: longer steps instead of quicker ones.",
@@ -80,10 +83,11 @@
   "inside_from": 0.95,
   "in_sight_m": 14,
 
-  "_acts": "What they do where they are, the first line that fits: doing (Snapshot CrewDoing), seated, spot (their place in the room, IndoorSpot), outside, at (the building's kind), carrying. do: one after another, drawn by weight, never the same twice running if there is another. s: how long it lasts, drawn between the two (a clip played once lasts as long as it is). fade_s: how slowly it comes in.",
+  "_acts": "What they do where they are, the first line that fits: doing (Snapshot CrewDoing), seated, spot (their place in the room, IndoorSpot), outside, at (the building's kind), carrying (it is in their arms), loading (what they are to carry is not up yet). do: one after another, drawn by weight, never the same twice running if there is another. s: how long it lasts, drawn between the two (a clip played once lasts as long as it is). fade_s: how slowly it comes in.",
   "acts": [
     { "doing": ["Dead"], "do": [ { "clip": "dead" } ] },
     { "doing": ["Sleeping"], "do": [ { "clip": "sleep_back", "s": [40, 160], "weight": 2, "fade_s": 1.4 }, { "clip": "sleep_left", "s": [40, 160], "fade_s": 1.4 }, { "clip": "sleep_right", "s": [40, 160], "fade_s": 1.4 } ] },
+    { "loading": true, "do": [ { "clip": "straps", "s": [20, 40] } ] },
     { "carrying": true, "do": [ { "clip": "hold", "s": [9, 9] } ] },
 
     { "doing": ["Building"], "do": [ { "clip": "hammer", "s": [3.8, 9], "weight": 3 }, { "clip": "drill", "s": [2.5, 5], "weight": 2 }, { "clip": "drill_low", "s": [2.5, 5], "weight": 1.5 }, { "clip": "kneel", "weight": 1.5 }, { "clip": "tablet", "s": [2, 4], "weight": 0.6 } ] },

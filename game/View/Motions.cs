@@ -45,7 +45,7 @@ public sealed record WalkStyle(bool? Outside, bool? Carrying, Clip Clip, double 
     }
 }
 public readonly record struct Act(Clip Clip, float FromS, float ToS, float Weight, float FadeS);
-public sealed record ActRule(HashSet<CrewDoing>? Doing, bool? Seated, IndoorSpot? Spot, bool? Outside, bool? Carrying, HashSet<string>? At, Act[] Do);
+public sealed record ActRule(HashSet<CrewDoing>? Doing, bool? Seated, IndoorSpot? Spot, bool? Outside, bool? Carrying, bool? Loading, HashSet<string>? At, Act[] Do);
 
 /// <summary>
 /// data/motions.json and the library's clips (game/art/crew/clips.bin, tools/motions/bake.py), laid on the game's own two figures. A clip is how far
@@ -62,6 +62,8 @@ public sealed class Motions
     public readonly List<ActRule> Acts = new();
     public WalkStyle Stroll = null!, Careful = null!;
     public float FadeS;
+    /// <summary>How long (sim s) before they walk off with a load it is in their arms.</summary>
+    public float LiftS;
     /// <summary>From how many times 1x the walks' fast half is used, how much one person's pace differs from the next one's, from how far built they finish a
     /// room from inside, and how far along it a builder goes to be in sight (m).</summary>
     public float FastFrom, PaceSpread, InsideFrom, InSightM, BehindM, LaneM, TogetherM;
@@ -113,7 +115,7 @@ public sealed class Motions
 
         using var doc = JsonDocument.Parse(File.ReadAllText(json));
         var root = doc.RootElement;
-        FadeS = root.GetProperty("fade_s").GetSingle();
+        FadeS = root.GetProperty("fade_s").GetSingle(); LiftS = root.GetProperty("lift_s").GetSingle();
         _closer = root.GetProperty("closer_deg").GetSingle();
         var rows = new List<float>[] { new(), new() };
         foreach (var p in root.GetProperty("clips").EnumerateObject()) Clips[p.Name] = Lay(p.Name, p.Value, rows);
@@ -134,11 +136,11 @@ public sealed class Motions
         foreach (var e in root.GetProperty("acts").EnumerateArray())
             Acts.Add(new ActRule(
                 e.TryGetProperty("doing", out var d) ? d.EnumerateArray().Select(x => Enum.TryParse<CrewDoing>(x.GetString(), out var v) ? v : throw new InvalidDataException($"motions.json: nobody does '{x}'")).ToHashSet() : null,
-                Is(e, "seated"), Word(e, "spot") is not { } sp ? null : Enum.TryParse<IndoorSpot>(sp, ignoreCase: true, out var spot) ? spot : throw new InvalidDataException($"motions.json: there is no spot '{sp}'"), Is(e, "outside"), Is(e, "carrying"),
+                Is(e, "seated"), Word(e, "spot") is not { } sp ? null : Enum.TryParse<IndoorSpot>(sp, ignoreCase: true, out var spot) ? spot : throw new InvalidDataException($"motions.json: there is no spot '{sp}'"), Is(e, "outside"), Is(e, "carrying"), Is(e, "loading"),
                 e.TryGetProperty("at", out var at) ? at.EnumerateArray().Select(x => x.GetString()!).ToHashSet(StringComparer.Ordinal) : null,
                 e.GetProperty("do").EnumerateArray().Select(a => new Act(ClipOf(a.GetProperty("clip").GetString()!), a.TryGetProperty("s", out var s) ? s[0].GetSingle() : 0, a.TryGetProperty("s", out s) ? s[1].GetSingle() : 0, Num(a, "weight", 1), Num(a, "fade_s", FadeS))).ToArray()));
         if (Walks.Count == 0 || Walks[^1] is not { Outside: null, Carrying: null }) throw new InvalidDataException("motions.json: the last of the walks has to fit everybody");
-        if (Acts.Count == 0 || Acts[^1] is not { Doing: null, Seated: null, Spot: null, Outside: null, Carrying: null, At: null }) throw new InvalidDataException("motions.json: the last of the acts has to fit everybody");
+        if (Acts.Count == 0 || Acts[^1] is not { Doing: null, Seated: null, Spot: null, Outside: null, Carrying: null, Loading: null, At: null }) throw new InvalidDataException("motions.json: the last of the acts has to fit everybody");
         _takes.Clear();
     }
 

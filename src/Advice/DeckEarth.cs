@@ -9,7 +9,7 @@ public static partial class Deck
 {
     /// <summary>HALE-9's right corner: goals met and the Mission Support account.</summary>
     public static string GoalsLine(ColonySnapshot s) => s.Earth is { } e
-        ? string.Format(Inv, "Goals {0} of {1} · {2:0} {3}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.MsHeld, e.Unit)
+        ? string.Format(Inv, "Goals {0} of {1} · {2}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.Money(e.MsHeld))
         : "Goals · none";
 
     /// <summary>The Goals tab: the one that counts now on top, with its bar and what it waits for (the same one as HALE-9's card), then the ones after
@@ -18,8 +18,8 @@ public static partial class Deck
     {
         if (s.Earth is not { } e) return new[] { new DeckColumn("EARTH'S GOALS", Array.Empty<DeckRow>()) };
         const int shown = 9;
-        string Pays(GoalSnap g) => string.Format(Inv, "+{0:0} {1}", g.Pays, e.Unit);
-        string Tip(GoalSnap g) => $"{GoalMeasure(g, data)}. Earth pays {g.Pays:0} {e.Unit} once. {data.Hale.Goals.GetValueOrDefault(g.Id, "")}".TrimEnd();
+        string Pays(GoalSnap g) => "+" + e.Money(g.Pays);
+        string Tip(GoalSnap g) => $"{GoalMeasure(g, data)}. Earth pays {e.Money(g.Pays)} once. {data.Hale.Goals.GetValueOrDefault(g.Id, "")}".TrimEnd();
         var cur = goals.FirstOrDefault(g => g.Goal.Id == now) ?? goals.FirstOrDefault();
         var first = new List<DeckRow>();
         if (cur != null)
@@ -36,15 +36,15 @@ public static partial class Deck
         const int lately = 4;
         var done = closed.Take(lately)
             .Select(g => g.State == GoalState.Met
-                ? new DeckRow(g.Label, $"+{g.Pays:0} {e.Unit}", Tone.Calm, string.Format(Inv, "Met sol {0:0}: Earth paid {1:0} {2}", g.Sol, g.Pays, e.Unit))
+                ? new DeckRow(g.Label, Pays(g), Tone.Calm, string.Format(Inv, "Met sol {0:0}: Earth paid {1}", g.Sol, e.Money(g.Pays)))
                 : new DeckRow(g.Label, "missed", Tone.Notice, string.Format(Inv, "Missed sol {0:0}: someone died before it", g.Sol))).ToList();
         if (closed.Count > lately) done.Add(new DeckRow($"and {closed.Count - lately} before", "", Tone.Calm, string.Join("\n", closed.Skip(lately).Take(20).Select(g => g.Label))));
         if (done.Count == 0) done.Add(new DeckRow("None yet", ""));
         var account = new List<DeckRow>
         {
-            new("To spend", string.Format(Inv, "{0:0} {1}", e.MsHeld, e.Unit), Tone.Calm, "Mission Support: Earth's goodwill as money. Goals pay it in, the Earth tab spends it"),
-            new("Earned", string.Format(Inv, "{0:0} {1}", s.Ledger.MsEarned, e.Unit)),
-            new("Spent", string.Format(Inv, "{0:0} {1}", s.Ledger.MsSpent, e.Unit)),
+            new("To spend", e.Money(e.MsHeld), Tone.Calm, "Mission Support: Earth's goodwill as money. Goals pay it in, the Earth tab spends it"),
+            new("Earned", e.Money(s.Ledger.MsEarned)),
+            new("Spent", e.Money(s.Ledger.MsSpent)),
             new("Next ship leaves", InSols("in {0:0} sols", Math.Max(0, e.LaunchSol - s.Sol)),
                 e.LaunchHeld ? Tone.Warning : Tone.Calm, e.LaunchHeld ? "A ship waits in orbit: Earth launches nothing at this window" : "What you put on it in the Earth tab (L) goes with it"),
         };
@@ -65,7 +65,7 @@ public static partial class Deck
 
     /// <summary>The words when a goal pays (the log, and a toast while the card has trouble to speak of).</summary>
     public static string GoalPaid(ColonySnapshot s, GoalSnap g)
-        => string.Format(Inv, "Goal met: {0}. Earth pays +{1:0} {2}, {3:0} to spend", g.Label, g.Pays, s.Earth!.Unit, s.Earth.MsHeld);
+        => $"Goal met: {g.Label}. Earth pays +{s.Earth!.Money(g.Pays)}, {s.Earth.Money(s.Earth.MsHeld)} to spend";
 
     /// <summary>The Earth tab's right side: the next window's manifest with Earth's word on its seats, and the fleet.</summary>
 
@@ -74,7 +74,7 @@ public static partial class Deck
         if (s.Earth is not { } e) return Array.Empty<DeckColumn>();
         var man = new List<DeckRow>();
         foreach (var l in e.Manifest)
-            man.Add(new DeckRow($"{l.Count} × {l.Label}", string.Format(Inv, "{0:0} {1}", l.Count * l.Price, e.Unit), Tone.Calm,
+            man.Add(new DeckRow($"{l.Count} × {l.Label}", e.Money(l.Count * l.Price), Tone.Calm,
                 l.Seat ? "Crew seats: permanent colonists, born at the lander, who walk to the base" : string.Format(Inv, "{0:0} kg, crated on the pad when its ship lands", l.Count * l.Kg)));
         if (e.ManifestSeats > 0)
         {
@@ -93,7 +93,7 @@ public static partial class Deck
             fleet.Add(ShipRow(sh));
         return new[]
         {
-            new DeckColumn(string.Format(Inv, "{0:0} {1} TO SPEND", e.MsHeld, e.Unit), LinkLine(s).Concat(DepotRows(s, e)).Concat(man.Prepend(
+            new DeckColumn(e.Money(e.MsHeld) + " TO SPEND", LinkLine(s).Concat(DepotRows(s, e)).Concat(man.Prepend(
                 new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
                     "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
@@ -120,18 +120,18 @@ public static partial class Deck
 
     /// <summary>A depot chip's hover: what one drop carries, its price, how long it takes, what is left.</summary>
     public static string DepotTip(EarthSnap e, DepotSnap d) => string.Format(Inv,
-        "{0}: {1}{2:0} {3} a drop, on the cargo pad {4:0.0} sols after you buy it. The depot holds {5}{6}.{7}",
-        d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", d.Price, e.Unit, e.DropSols, d.Left,
+        "{0}: {1}{2} a drop, on the cargo pad {3:0.0} sols after you buy it. The depot holds {4}{5}.{6}",
+        d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", e.Money(d.Price), e.DropSols, d.Left,
         d.NextSol >= 0 ? string.Format(Inv, "; {0} more with the ship of sol {1:0}", d.NextCount, d.NextSol) : "", d.Left > 0 ? "\nClick buys one now." : "");
 
-    /// <summary>What a building of two halves takes, in one go: "Needs a solar cell pack from Earth (2 MS) and 150 kg of regolith from your digger."
+    /// <summary>What a building of two halves takes, in one go: "Needs a solar cell pack from Earth ($2M) and 150 kg of regolith from your digger."
     /// Price: what that half costs now, or null when nobody sells it.</summary>
-    public static string BothHalves(GameData data, BuildingDef def, double? price, string unit)
+    public static string BothHalves(GameData data, BuildingDef def, double? price, EarthSnap? earth)
     {
         var mars = def.Cost.Local.ToList();
         var needs = mars.Select(l => string.Format(Inv, "{0:#,0} kg of {1}", l.Value, data.Resources[l.Key].Name.ToLowerInvariant())
             + (mars.Count == 1 && data.Resources[l.Key].From is { Length: > 0 } from ? " from " + from : "")).ToList();
-        needs.Insert(0, $"{AKit(data, def.Id)} from Earth" + (price is { } p ? string.Format(Inv, " ({0:0} {1})", p, unit) : ""));
+        needs.Insert(0, $"{AKit(data, def.Id)} from Earth" + (price is { } p && earth != null ? $" ({earth.Money(p)})" : ""));
         return $"Needs {string.Join(", ", needs.SkipLast(1))} and {needs[^1]}" + (mars.Count > 1 ? ", all made here" : "") + ".";
     }
 
@@ -144,12 +144,12 @@ public static partial class Deck
     public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
         e.CutOff ? "Earth cannot hear an order now"
         : d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} now" + (d.NextSol >= 0 ? string.Format(Inv, "; the ship of sol {0:0} leaves {1}", d.NextSol, d.NextCount) : "")
-        : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1:0} {2}; the account holds {3:0}. Goals met pay into it (G)", d.Label, d.Price, e.Unit, e.MsHeld)
+        : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1}; the account holds {2}. Goals met pay into it (G)", d.Label, e.Money(d.Price), e.Money(e.MsHeld))
         : null;
 
     /// <summary>The toast after a buy.</summary>
     public static string DepotBought(ColonySnapshot s, EarthSnap e, DepotSnap d) => string.Format(Inv,
-        "Drop bought: {0} for {1:0} {2}. Its capsule lands by the cargo pad {3}", d.Label, d.Price, e.Unit, SolClock(s, s.Sol + e.DropSols));
+        "Drop bought: {0} for {1}. Its capsule lands by the cargo pad {2}", d.Label, e.Money(d.Price), SolClock(s, s.Sol + e.DropSols));
 
 
     static DeckRow ShipRow(ShipSnap sh)

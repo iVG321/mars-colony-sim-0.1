@@ -57,6 +57,7 @@ Header fields for placing and building (all optional except `name`, `footprint`,
 | `build_note` | Where the cost and ring numbers came from. |
 | `menu` | Build-menu group (`food`, `power`, ...). No menu: not in the build menu. |
 | `blurb` | One line for the build menu card. |
+| `waits` | `{ "say", "until": [...], "works" }`: the line on its build menu card about what it needs from the rest of the colony before it is any use, shown until one of `until` is here (a resource in store, or a kind that stands). `works: true`: it is of use at once and the line says where it comes in the chain, so it is not a warning. |
 | `marked` | `true`: a spot the player marks, not a building raised (the slag heap): placed and cleared at once, free. A heap of what has no limit goes to the newest one first. |
 | `pile` | `{ "resource", "at": [x, y], "max_r_m", "density_kg_m3" }`: a heap of what it stores, drawn there and growing with the amount up to that radius. |
 | `card_note` | A line its card always says, standing or going up, after what it is doing ("It stands on its own..."). For what looks like a room but docks to nothing. |
@@ -213,6 +214,7 @@ no news by itself. Every list needs more lines than `week_sols`, and no line may
   `power_kw`, `compressor_efficiency`, `separation_cop`, `delivery_kpa`: Mars air in, buffer gas (`n2_bottled`) out, the spent air
   vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
 - In `resources.json`, `from` says who makes a Mars material ("your digger"): the build card's "150 kg of regolith from your digger".
+- In `resources.json`, the `unit` of a `points` store is how an amount is written, `#` for the number: `"$#M"` makes 12 "$12M" everywhere the player reads it.
 - In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
   its row points at) put a forecast clock on that stock at the site holding least of it; Needs you shows it within twice the horizon.
 

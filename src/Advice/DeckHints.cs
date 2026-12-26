@@ -196,15 +196,15 @@ public static partial class Deck
         // washing kit waits on its tier) he offers it all the same: the money is wanted soon enough. Only the one that can be done again and again waits for a reason
         var wanted = purse.Unpaid?.Line;
         if (Earns(s, again: wanted != null) is { } exp)
-            Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1:0} {2}", exp.Label, exp.Points * s.Tech!.PointsToMs, e!.Unit),
-                (wanted != null ? string.Format(Inv, "towards the {0}, {1:0} of {2:0} saved; ", wanted.Label.ToLowerInvariant(), e.MsHeld, wanted.Price) : "")
+            Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1}", exp.Label, e!.Money(exp.Points * s.Tech!.PointsToMs)),
+                (wanted != null ? string.Format(Inv, "towards the {0}, {1} of {2} saved; ", wanted.Label.ToLowerInvariant(), e.Money(e.MsHeld), e.Money(wanted.Price)) : "")
                 + (exp.ResultGb > 0 && s.Link != null ? string.Format(Inv, "it pays once its {0} GB are home", Gb(exp.ResultGb)) : string.Format(Inv, "{0:0} kg of clean water used up", exp.LostKg)), Tone.Notice, "ms", null)
                 { Verb = EarnVerb(exp), Press = "lab:exp:" + exp.Id });
         Tell("bunks");
         // the first of the rest that is not paid for, or that a ship is about to bring to the depot (air, water and bunks have their own rows)
         if (purse.Wants.FirstOrDefault(w => w.For is not ("air" or "water" or "bunks" or "shelter" or "comfort") && w.Line is { } x && (x.Price > e!.MsHeld || x.Left <= 0)) is { Line: { } sf }
             && (sf.Left > 0 || sf.NextSol - s.Sol <= data.Hale.RowAheadSols))
-            Add(new Need(string.Format(Inv, e!.MsHeld >= sf.Price ? "{0}: {2:0} {3} ready" : "{0}: {1:0} of {2:0} {3} saved", sf.Label, e.MsHeld, sf.Price, e.Unit),
+            Add(new Need(string.Format(Inv, e!.MsHeld >= sf.Price ? "{0}: {2} ready" : "{0}: {1} of {2} saved", sf.Label, e.Money(e.MsHeld), e.Money(sf.Price)),
                 e.MsHeld >= sf.Price && sf.Left <= 0 ? string.Format(Inv, "the ship of sol {0:0} brings it to the depot: keep the money for it", sf.NextSol)
                 : sf.Left > 0 ? "it waits at the depot; goals met pay for it" : string.Format(Inv, "the ship of sol {0:0} brings it to the depot; goals met pay for it", sf.NextSol), Tone.Notice, "ms", null)
                 { Verb = "See the depot", Press = "tab:earth", Of = sf.Item.StartsWith("kit:", StringComparison.Ordinal) ? "lead:" + sf.Item[4..] : null, Joins = true });

@@ -97,7 +97,7 @@ public sealed partial class Colony
     [NotSaved] int[] _mHaulers = null!, _mWaiting = null!;      // per material, this tick: walking to its source for it, waiting at the source
     [NotSaved] double[] _mInflight = null!;                     // per material: carried towards its site (kg)
     [NotSaved] bool[] _mKitOk = null!;                          // per material: a kit the pad holds whole for this site (Build.cs CountWork)
-    [NotSaved] double[] _kitClaim = null!;                      // per net: kit kg older sites claimed this tick
+    [NotSaved] double[] _kitClaim = null!;                      // per net: kit kg the sites before it in the queue claimed this tick
     [NotSaved] double[] _siteDO2 = null!, _siteDWater = null!, _siteDFood = null!;   // per site, this tick: what its people's air, water and food needs move by
     [NotSaved] double[] _siteO2Pa = Array.Empty<double>(), _siteCo2Pa = Array.Empty<double>(); // this tick's cabin readings, for a death's why
     int _spillVent => Array.IndexOf(M.VentLabels, "spill");
@@ -281,7 +281,7 @@ public sealed partial class Colony
         _genWBy = new double[M.GBuilding.Length]; _levelBefore = new double[M.StoreCount];
         CopyHomes(o);
         CopyPowerPicture(o);
-        CopyWalk(o);
+        CopyWalk(o); _firstSeen = o._firstSeen;
         CopySurvey(o);
         CopyRhythm(o);
         CopyOrders(o);
@@ -399,6 +399,7 @@ public sealed partial class Colony
             if (o is VerdictOrder vo) VerdictTaken(vo);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
+            if (o is VehicleMorningOrder wait) TripWaits(wait.VehicleId);
             if (o is SurveyDueOrder due) SurveyDue(due.VehicleId);
             if (o is LabOrder lo) LabOrderTaken(lo);
             if (o is TroubleOrder tr) TroubleOrderTaken(tr);
@@ -407,6 +408,7 @@ public sealed partial class Colony
         if (layout != null) Relayout(layout);
         SeatsFromPlan();
         PostsFromPlan();
+        FirstFromPlan();
     }
 
     /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>

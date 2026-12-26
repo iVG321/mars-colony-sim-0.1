@@ -40,15 +40,21 @@ public sealed partial class Hud
             string many = all ? $"All {sel.Alike}: " : "";
             DeckKey off = Deck.RoomLever(b) is { } room && picked.All(x => Deck.RoomLever(x) != null) ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
                 : sel.SwitchedOn is { } on ? new("switch", on ? "Switch off" : "Switch on", "X", many + (on ? "Switch off: the parts stop asking for anything" : "Switch back on"))
-                : new("switch", "Switch off", "X", site ? "It is still being built" : "This one has no switch", false);
+                : new("switch", "Switch off", "X", "This one has no switch", false);
+            if (b.Work != null)
+            {
+                // it has nothing to switch yet: its place in the queue instead
+                var (lit, may, says) = Deck.FirstKey(picked);
+                off = new("first", site ? "Build first" : "Do first", "F", many + says, may, lit);
+            }
             var (tip, can) = all && !site ? (many + "take them down. You see what comes back before you say yes", Deck.CanDismantle(s, picked).Count > 0) : standing ? Deck.DismantleLever(s, b, _data) : ("It is coming down already", false);
             return (card, new DeckKey?[]
             {
                 off,
                 new("alike", "Select all similar", "2x click", all ? $"{sel.Alike} picked. Press for this one alone" : $"Every {b.Name}{(site ? " site" : "")} on the screen, as a double click on it does. Every key then goes to all of them; Shift and a click adds one", true, all),
                 CopyKey(s, b),
-                new("up", "Priority up", "PgUp", sel.CanUp ? many + "Power and materials go to it before others of its kind" : Deck.NoBandUp(b), sel.CanUp),
-                new("down", "Priority down", "PgDn", sel.CanDown ? many + "Power and materials go to it after others of its kind" : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
+                new("up", "Priority up", "PgUp", sel.CanUp ? many + (b.Work != null ? "Up the building queue, past the sites you did not move, and power and materials go to it before them" : "Power and materials go to it before others of its kind") : Deck.NoBandUp(b), sel.CanUp),
+                new("down", "Priority down", "PgDn", sel.CanDown ? many + (b.Work != null ? "Down the building queue, behind the sites you did not move, and power and materials go to it after them" : "Power and materials go to it after others of its kind") : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
                 site ? new("remove", all ? "Cancel sites" : "Cancel site", "Del", many + (all ? "take the sites away" : "Take the site away") + ": its kit, delivered or in the crew's hands, goes back to the cargo pad. Ctrl+Z lays it out again")
                     : new("remove", "Take down", "Del", tip, can),
             });
@@ -97,9 +103,9 @@ public sealed partial class Hud
             return (card, new DeckKey?[]
             {
                 new("survey", "Survey", "I", !surveys ? blind : v.Trip == VehicleTrip.Survey ? "It is out on a survey already"
-                    : "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat", surveys && v.Trip != VehicleTrip.Survey),
+                    : (v.WaitsForNext ? "It is dark: planned now, it leaves at first light. " : "") + "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat", surveys && v.Trip != VehicleTrip.Survey),
                 new("route", "Draw route", "T", (radar ? "Draw a survey route out from the base: its radar maps ice along the way." : "Draw a route for it to drive (no radar: it maps nothing).") + " Click or drag; a right click takes the last step back; a double click, or a click on the base, sends it"),
-                new("home", "Come home", "H", v.Docked ? "It is home" : "Drive home now (its own pad, else a free one)", !v.Docked),
+                v.Docked && v.Trip != VehicleTrip.None && !v.Moving ? new("home", "Stay home", "H", "Call off the trip it waits to go on") : new("home", "Come home", "H", v.Docked ? "It is home" : "Drive home now (its own pad, else a free one)", !v.Docked),
                 new("follow", "Follow", "F", "The camera follows it until you pan", true, sel.Following),
                 new("keepsurvey", "Keep going", "", !surveys ? blind : v.KeepSurvey ? "On: by day it goes round the orbital hints one after the other. Press to stop that"
                     : "Let it go round the orbital hints by itself, one after the other, by day, home between them", surveys, v.KeepSurvey),
@@ -115,7 +121,7 @@ public sealed partial class Hud
                 new("next:site", "Next site", "", s.Sites.Count > 1 ? "Pick the next known site and go to it" : "It is the only one known", s.Sites.Count > 1),
             }, new DeckKey?[]
             {
-                new("site:" + known.Id, "Send a rover", "", no ?? "A crew member drives there, works the site on foot and brings home what it holds", no == null),
+                new("site:" + known.Id, "Send a rover", "", no ?? (Deck.SiteVehicle(s, _data, known) == null ? "Too late today: it leaves at first light. " : "") + "A crew member drives there, works the site on foot and brings home what it holds", no == null),
                 known.VehicleId is { } sv ? new("veh:" + sv, "The rover", "", "Pick the rover that is on this trip") : new("", "The rover", "", "No rover is on its way there", false),
                 null, null, null, null,
             });

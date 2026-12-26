@@ -197,22 +197,29 @@ public sealed class ColonyHost
     public RouteCostSnap RouteCost(string vehicleId, IReadOnlyList<(double X, double Y)> points) => RouteCost(Data, World, Snapshot(), vehicleId, points);
 
     /// <summary>The survey loop HALE-9's samples button and the Survey button send vehicleId on: three points round the
-    /// nearest orbital hint not yet settled, within hints.json survey_reach_share of the vehicle's reach now. Null: none in reach. Off the
+    /// nearest orbital hint not yet settled, within hints.json survey_reach_share of the vehicle's reach now (morning: tomorrow's, from first light). Null: none in reach. Off the
     /// sim tick, a pure function of a snapshot, the map and data.</summary>
-    public static List<(double X, double Y)>? SurveyLoop(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
+    public static List<(double X, double Y)>? SurveyLoop(GameData data, WorldMap world, ColonySnapshot s, string vehicleId, bool morning = false)
     {
         if (s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { } v || s.Scout is not { } fog) return null;
         var h = data.Hints;
         var found = new HashSet<int>(fog.Found.Select(f => f.Index));
-        var loop = world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
+        var loop = world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, (morning ? Math.Min(v.DawnBatteryM, v.DawnDarkM) : Math.Min(v.ReachBatteryM, v.ReachDarkM)) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
         // the first drive of all goes over the pale patch beside the base on its way out
         if (loop != null && Array.TrueForAll(fog.Radar, x => x == 0) && s.Ground.Count > 0 && s.Ground.MinBy(g => (g.X - v.X) * (g.X - v.X) + (g.Y - v.Y) * (g.Y - v.Y)) is { Id: not null } near) loop.Insert(0, (near.X, near.Y));
         return loop;
     }
 
-    /// <summary>The Survey button: the loop vehicleId would go round now and what it would cost, or null with none in reach. For a worker thread: it plans the drive.</summary>
+    /// <summary>The Survey button: the loop vehicleId goes round now, or, when it could not be back from any before dark, the one it goes round from first light
+    /// (Cost.Morning), and what it costs. Null with none in reach either way. For a worker thread: it plans the drive.</summary>
     public static (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Survey(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
-        => SurveyLoop(data, world, s, vehicleId) is { } loop ? (loop, RouteCost(data, world, s, vehicleId, loop)) : null;
+    {
+        (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Plan(bool morning)
+            => SurveyLoop(data, world, s, vehicleId, morning) is { } loop ? (loop, RouteCost(data, world, s, vehicleId, loop, morning)) : null;
+        var now = Plan(false);
+        return now is { Cost.Fits: true } || s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { Aboard: false } ? now
+            : Plan(true) is { } then && (then.Cost.Fits || now == null) ? then : now;
+    }
 
     /// <summary>Where vehicleId can drive, for the route tool's line: ground open to it at (x, y), or rocks, a rim, a slope or a building. For a worker thread
     /// the first time for a layout (it makes the driving map); the answer itself is one look in a grid.</summary>
@@ -229,7 +236,7 @@ public sealed class ColonyHost
         double? Nearest(double reachM) => world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, reachM, h.SurveyDoneShare, h.SurveyRadarDoneShare) is { } l
             ? Math.Sqrt((l[0].X - v.X) * (l[0].X - v.X) + (l[0].Y - v.Y) * (l[0].Y - v.Y)) : null;
         if (Nearest(v.ReachBatteryM * h.SurveyReachShare) is { } today)
-            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The next orbital hint is {today / 1000:0.0} km out: too far to be back before dark. Send the {v.Name.ToLowerInvariant()} in the morning");
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The next orbital hint is {today / 1000:0.0} km out: too far to be back before dark, even from first light");
         const string Dig = "a dig site's loads bring samples home too";
         return Nearest(double.MaxValue) is { } far
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Every orbital hint within a charge's drive is scanned; the next is {far / 1000:0.0} km out. Draw a route by hand (T), or build a dig site: {Dig}")
@@ -238,11 +245,11 @@ public sealed class ColonyHost
 
     /// <summary>The route card from any thread (the view's, while the player drags): a pure function of a snapshot, the map and data. The
     /// driving map for the snapshot's layout is kept between calls while the layout stays the same.</summary>
-    public static RouteCostSnap RouteCost(GameData data, WorldMap world, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points)
+    public static RouteCostSnap RouteCost(GameData data, WorldMap world, ColonySnapshot s, string vehicleId, IReadOnlyList<(double X, double Y)> points, bool morning = false)
     {
         var vs = s.Vehicles.FirstOrDefault(x => x.Id == vehicleId);
         if (vs == null || !data.Vehicles.TryGetValue(vs.Kind, out var def)) return RouteCostSnap.None;
-        return Colony.RouteCost(data, LandOf(s, world), s, vehicleId, points, RouteMap(data, world, s, def.Drive.Need("max_slope_deg")));
+        return Colony.RouteCost(data, LandOf(s, world), s, vehicleId, points, RouteMap(data, world, s, def.Drive.Need("max_slope_deg")), morning);
     }
 
     static DriveMap RouteMap(GameData data, WorldMap world, ColonySnapshot s, double slope)

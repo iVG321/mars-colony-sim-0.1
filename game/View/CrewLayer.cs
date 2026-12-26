@@ -455,7 +455,7 @@ public sealed partial class CrewLayer : Node3D
             bool outside = !within && (c.Outside || onRing), inCycle = !onRing && !within && (LockLayer.Current?.Hidden(c) == true || c.Doing == CrewDoing.Driving || Rooms.OtherDeck(c));   // aboard a vehicle, or on another deck: not drawn
             Drawn[i] = _feet[i] = xf.Origin; DrawnAlive[i] = c.Alive; DrawnOutside[i] = outside;
             if ((uint)c.Index >= (uint)_bed.Length) continue;
-            _acting.Step(c, walking ? onRing ? Motions.Book.Careful : strolls && c.CarryKg <= 0 ? Motions.Book.Stroll : Acting.Style(outside, c.CarryKg > 0) : null, phase / Mathf.Tau, walking ? null : Rooms.Of(c.Index)?.Spot, goes, onRing ? Motions.Book.Stand : null);
+            _acting.Step(c, Acting.Holds(c, t), walking ? onRing ? Motions.Book.Careful : strolls && c.CarryKg <= 0 ? Motions.Book.Stroll : Acting.Style(outside, c.CarryKg > 0) : null, phase / Mathf.Tau, walking ? null : Rooms.Of(c.Index)?.Spot, goes, onRing ? Motions.Book.Stand : null);
             // into bed and out of it: they swing over, they do not flip
             ref var bed = ref _bed[c.Index];
             bool lies = xf.Basis.Y.Y < 0.5f;

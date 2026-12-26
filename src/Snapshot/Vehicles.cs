@@ -110,6 +110,14 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, double X, 
     public double ReachBatteryM { get; init; }
     public double ReachDarkM { get; init; }
     public double ToDarkS { get; init; }
+    /// <summary>Tomorrow: the daylight a driver has (s), and how far out it gets and back again on its charge by then (full on a pad) and before dark.</summary>
+    public double DayS { get; init; }
+    public double DawnBatteryM { get; init; }
+    public double DawnDarkM { get; init; }
+    /// <summary>The trip it has waits for first light.</summary>
+    public bool WaitsForLight { get; init; }
+    /// <summary>A trip given to it now would wait for first light: it is dark, and nobody is aboard.</summary>
+    public bool WaitsForNext => ToDarkS <= 0 && HasSeat && !DrivesAtNight && !Aboard;
     public double OdometerM { get; init; }
     /// <summary>The pad it belongs to (a building's id).</summary>
     public string HomePad { get; init; } = "";
@@ -143,8 +151,12 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, double X, 
 public sealed record RouteCostSnap(bool Ok, double LengthM, double DurationS, double BatteryLeftFrac, bool KeepsReserve, bool BeforeDark, bool Through, int Reached, DrivePath? Path)
 {
     public double ToDarkS { get; init; }
+    /// <summary>Worked out for tomorrow: it leaves at first light.</summary>
+    public bool Morning { get; init; }
     /// <summary>The share of it on a compacted track or a road.</summary>
     public double TrackShare { get; init; }
+    /// <summary>It gets there and back in time with its reserve.</summary>
+    public bool Fits => BeforeDark && KeepsReserve && Through;
     public static readonly RouteCostSnap None = new(false, 0, 0, 1, true, true, true, 0, null);
 }
 

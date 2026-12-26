@@ -94,6 +94,7 @@ internal sealed class Model
     public readonly double CommonRepairKg;
     public readonly bool[] WDown;
     public int WorkCount => WBuilding.Length;
+    public readonly int BuildFirstBand;   // what a site marked "Build first" ranks as against a plant's seat (spine band_of.build_first)
     public readonly int[] SiteWorkStart, SiteWorkList; // per site: its works in layout order
 
     // tend seats: standing buildings with a work seat (the grow module's racks)
@@ -420,6 +421,7 @@ internal sealed class Model
         double gasR = data.Law("gas_constant"), tempK = data.Law("cabin_temp");
         int Vent(string label) { int i = vents.IndexOf(label); if (i < 0) { i = vents.Count; vents.Add(label); } return i; }
 
+        BuildFirstBand = Spine.BandIndex(Spine.BandOf["build_first"]);
         int construction = Spine.BandIndex(Spine.BandOf.TryGetValue("construction", out var bc) ? bc : "industry");
         var hsS = new List<int>(); var hsB = new List<int>();
         var plB = new List<int>(); var plJ = new List<double>(); var plW = new List<double>(); var plM = new List<double>(); var plS = new List<double>();

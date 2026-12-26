@@ -192,6 +192,10 @@ public sealed record WorkSnap(
     public IReadOnlyList<MaterialSnap> Materials { get; init; } = Array.Empty<MaterialSnap>();
     /// <summary>Coming down: cut up for material and spares (else its kit is kept), and what it gives back when the crew are done.</summary>
     public bool Strip { get; init; }
+    /// <summary>Its place in the building queue, from 1 (0: too far to walk to, a driver's), of how many, and whether the player said to build it first.</summary>
+    public int Place { get; init; }
+    public int Queue { get; init; }
+    public bool First { get; init; }
     public Dismantled? Back { get; init; }
     /// <summary>An underground site (habitats): ground it moves (m3) and the spoil it leaves over its whole work and so far (kg); 0 for the rest.
     /// The digging is part of NeedS (DigS of it).</summary>
@@ -222,7 +226,7 @@ public sealed record MaterialSnap(string Resource, string Name, bool IsKit, doub
     public double LoadKg { get; init; }
     /// <summary>An upgraded room's extra air: piped in, nobody carries it; it holds up the opening, not the work. SourceKg is what it may draw on.</summary>
     public bool Piped { get; init; }
-    /// <summary>A kit on the pad that an older site of the same kind claims first: this site waits for the next one.</summary>
+    /// <summary>A kit on the pad that a site of the same kind before it in the queue claims: this site waits for the next one.</summary>
     public bool KitClaimed { get; init; }
 }
 
@@ -324,6 +328,8 @@ public sealed record CrewMemberSnap(
     /// <summary>Kit in their hands (kg), and the building their job is for (a site, or what they tend).</summary>
     public double CarryKg { get; init; }
     public string? JobFor { get; init; }
+    /// <summary>They are still loading what they are to carry, where it lay: when (sim s) they are done and walk off. NaN: not loading.</summary>
+    public double LoadedS { get; init; } = double.NaN;
     /// <summary>Warmth: 1 fine, drains past the cold or hot harm line of their home's air, 0 dead.</summary>
     public double Warm { get; init; } = 1;
     /// <summary>The temperature of their home's air (K), or NaN with no home volume.</summary>
@@ -647,7 +653,11 @@ public sealed record DropSnap(string Item, string Label, double LandSol, bool Do
 /// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
 public sealed class EarthSnap
 {
+    /// <summary>How an amount of it is written: "$#M", with the number for the # (data/resources.json).</summary>
     public required string Unit { get; init; }
+    /// <summary>An amount of it in words, as money: "$12M".</summary>
+    public string Money(double ms) => Written(Unit, ms);
+    public static string Written(string unit, double ms) => unit.Replace("#", ms.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
     public required double MsHeld { get; init; }
     /// <summary>If nothing ever came from Earth again: the sols the food and the clean water would last at today's pace (infinity: what is made here keeps up), and the resource that goes first.</summary>
     public double QuietSols { get; init; } = double.PositiveInfinity;
