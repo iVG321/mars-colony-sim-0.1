@@ -328,6 +328,8 @@ public sealed record CrewMemberSnap(
     /// <summary>Kit in their hands (kg), and the building their job is for (a site, or what they tend).</summary>
     public double CarryKg { get; init; }
     public string? JobFor { get; init; }
+    /// <summary>They are still loading what they are to carry, where it lay: when (sim s) they are done and walk off. NaN: not loading.</summary>
+    public double LoadedS { get; init; } = double.NaN;
     /// <summary>Warmth: 1 fine, drains past the cold or hot harm line of their home's air, 0 dead.</summary>
     public double Warm { get; init; } = 1;
     /// <summary>The temperature of their home's air (K), or NaN with no home volume.</summary>
