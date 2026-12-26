@@ -346,9 +346,6 @@ public static partial class Deck
             }
             stores.Add(Store(x));
         }
-        foreach (var l in s.Labels.Values.Where(l => l.PieceKg > 0))   // what comes in whole pieces from Earth, while there are any
-            if (st.TryGetValue(l.Id, out var x) && Math.Floor(x.Level / l.PieceKg + 1e-6) is var n && n >= 1)
-                stores.Add(new DeckRow(Cap(l.Pieces), n.ToString("0", Inv), Tone.Calm, $"{Cap(Why.Amount(s.Labels, l.Id, x.Level))}. {l.Tip}") { Bar = Math.Clamp(x.Level / x.Capacity, 0, 1) });
         var plants = new List<DeckRow>();
         foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0 && l.PieceKg <= 0))
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
@@ -359,6 +356,9 @@ public static partial class Deck
         if (QuietRow(s, data) is { } quiet) earth.Add(quiet);
         earth.AddRange(LinkLine(s));
         earth.Add(new DeckRow("Forecast", f == null ? "running…" : $"{f.HorizonSols:0} sols ahead", Tone.Calm, "The game played ahead on a copy, as things stand"));
+        foreach (var l in s.Labels.Values.Where(l => l.PieceKg > 0))   // what comes in whole pieces from Earth, while there are any
+            if (st.TryGetValue(l.Id, out var x) && Math.Floor(x.Level / l.PieceKg + 1e-6) is var n && n >= 1)
+                earth.Add(new DeckRow(Cap(l.Pieces), n.ToString("0", Inv), Tone.Calm, $"{Cap(Why.Amount(s.Labels, l.Id, x.Level))}. {l.Tip}"));
         cols.Add(new DeckColumn("EARTH AND AHEAD", earth));
         if (plants.Count > 0) cols.Add(new DeckColumn("MARS-MADE", plants));
         var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
