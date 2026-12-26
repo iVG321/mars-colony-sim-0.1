@@ -34,6 +34,8 @@ colony, the build menu says what is true, and buildings open in tiers. The save 
 - The tight start has no ice drill or melter on its pad. Those two steps are passed over, and Water 2 stays shut until both are bought.
 - At night the core step makes room for the ice drill, so the drill may stand before the core is tested. It is an order, not a lock.
 - The smelter waits for 1,500 kg of dirt, so the workshop is mostly asked for before it.
+- 300 sols, goals met of 49 (task/ui-2-crew, then this branch): normal 36, 36; tight 35, 33; seed 2 35, 35; seed 3 36, 36. Nobody died, 16 crew each. On tight the
+  test player researched machine upgrades on sol 106 but fitted none by sol 300 (before: sol 151), and ends with 2.8 t of food, not 3.6 t. Cause not found.
 - "Find the rich ice deposit" still comes back nearly every sol until it is found, as before.
 
 ## Recipes
