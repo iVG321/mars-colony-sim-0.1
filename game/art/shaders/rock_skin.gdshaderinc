@@ -7,6 +7,13 @@ uniform vec2 rock_faces = vec2(0.55, 0.4);   // how far its broken faces lean, t
 uniform float rock_cracks = 0.3;     // how dark the edges between them are
 uniform float rock_most_m = 0.35;     // a bigger rock's broken faces are no bigger than on one of this radius
 uniform float rock_grit = 0.25;      // and how rough the grain on it
+// a rock of a wider radius than rock_big_m is broken big (boulder_skin)
+uniform float rock_big_m = 0.45;
+uniform vec4 boulder_crack = vec4(0.62, 0.022, 0.55, 0.5);   // its few long cracks: how many cross a radius, how wide against it, how much of them is there, how dark
+uniform vec3 boulder_beds = vec3(5.0, 0.16, 0.30);           // its layers: how many to a radius, how much they differ in tone, how far they stand out of its sides
+uniform vec2 boulder_faces = vec2(0.10, 0.10);               // how far the blocks between the cracks lean, and how uneven they are
+uniform vec2 boulder_chips = vec2(0.055, 0.30);              // how wide its edges are chipped, against its radius, and how pale the fresh rock is there
+uniform float boulder_dust = 0.8;                            // how thick the dust lies on what looks up
 
 float skin_hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 // smooth noise and its slope
@@ -54,4 +61,39 @@ void rock_skin(inout vec3 c, inout vec3 n, vec3 p, vec3 beds, float r, float px,
     // dust, on what looks up and in patches
     float up = smoothstep(0.5, 0.95, mix(was.y, n.y, 0.6)) * smoothstep(0.35, 0.62, wave.x);
     c = mix(c, rock_dust * (0.92 + 0.16 * grit.x), rock_dusty * mix(0.55, up, seen));
+}
+
+// The skin of a big rock: it breaks big. A few long cracks that run out in the rock, calm faces between them, its layers right through it, worn pale edges, dust on what looks up.
+// rim: how far off the three edges of the face it is on are, in its radii.
+void boulder_skin(inout vec3 c, inout vec3 n, vec3 p, vec3 beds, float r, float px, float own, vec3 rim) {
+    float fp = px / r, seen = 1.0 - smoothstep(0.03, 0.14, fp), flat_up = smoothstep(0.45, 0.9, n.y);
+    if (seen <= 0.0) { c = mix(c, rock_dust, boulder_dust * 0.6 * flat_up); return; }
+    vec3 was = n, v = p / r + own * vec3(37.0, 91.0, 53.0);
+    vec4 bend = skin_noise(v * 1.3), rough = skin_noise(v * 4.1 + 7.0);
+    // layers: uneven, bent a little, and only on what is cut across them
+    float across = dot(p, beds) / r + 0.22 * (bend.x - 0.5) + 0.05 * (rough.x - 0.5), cut = 1.0 - smoothstep(0.55, 0.92, abs(dot(was, beds)));
+    float at = across * boulder_beds.x + 1.7 * own, k = floor(at), f = at - k, thick = 0.25 + 0.5 * skin_hash(vec3(k, own * 91.0, 3.0));
+    float sharp = 1.0 - smoothstep(0.03, 0.10, fp), step_ = smoothstep(thick - 0.10, thick, f) - smoothstep(0.90, 1.0, f);
+    float bedded = cut * sharp * smoothstep(0.30, 0.60, rough.x * 0.5 + bend.x * 0.6);   // here and there they are worn smooth
+    float tone = 1.0 + boulder_beds.y * cut * ((skin_hash(vec3(k, own * 57.0, 1.0)) - 0.5) + 0.7 * (step_ - 0.5));
+    float under = smoothstep(thick - 0.18, thick - 0.02, f) * (1.0 - smoothstep(thick - 0.02, thick + 0.05, f));   // the shade under a ledge
+    // the cracks: few, so the blocks between them are big
+    float gap; vec3 w = v + beds * dot(v, beds) * 0.35 + (rough.x - 0.5) * 0.16 + (bend.x - 0.5) * 0.5;
+    vec4 block = skin_faces(w * boulder_crack.x, gap); gap /= boulder_crack.x;
+    float wide = max(boulder_crack.y * (0.5 + rough.x), 0.9 * fp), there = smoothstep(0.46, 0.60, mix(bend.x, block.w, 0.5) + boulder_crack.z - 0.5);
+    float open = there * (1.0 - smoothstep(0.35 * wide, wide, gap)) * min(1.0, boulder_crack.y * 1.3 / wide), lip = there * smoothstep(wide, 1.4 * wide, gap) * (1.0 - smoothstep(1.4 * wide, 3.5 * wide, gap));
+    // its edges, broken off here and there
+    float fine = 1.0 - smoothstep(0.0025, 0.012, px);
+    vec4 grit = fine > 0.0 ? skin_noise(p * 60.0 + own * 71.0) : vec4(0.5, 0.0, 0.0, 0.0);
+    float e = min(rim.x, min(rim.y, rim.z)), chip_w = boulder_chips.x * (0.15 + 2.2 * rough.x * rough.x), chip = (1.0 - smoothstep(0.55 * chip_w, max(chip_w, 0.55 * chip_w + 1.5 * fp), e)) * sharp;
+    vec3 g = boulder_faces.x * block.xyz + boulder_faces.y * rough.yzw + beds * (boulder_beds.z * bedded * (under * 1.6 - 0.5 * step_)) + 0.35 * chip * rough.yzw + rock_grit * 0.7 * fine * grit.yzw;
+    n = normalize(n + seen * (g - n * dot(g, n)));
+    float dark = tone * (1.0 - 0.35 * bedded * under) * (1.0 + boulder_chips.y * chip * (0.6 + 0.8 * grit.x)) * (1.0 + 0.08 * lip) * (0.93 + 0.14 * grit.x);
+    vec3 own_tone = mix(vec3(1.05, 0.97, 0.92), vec3(0.93, 0.98, 1.03), smoothstep(0.3, 0.7, bend.x)) * (0.94 + 0.12 * block.w);
+    c *= mix(vec3(1.0), own_tone * dark, seen);
+    // dust lies on what looks up, thick in its hollows and cracks, thin over the edges
+    float lies = flat_up * smoothstep(0.30, 0.62, 0.55 * bend.x + 0.35 * rough.x + 0.12 + 0.3 * open) * (1.0 - 0.8 * chip);
+    c = mix(c, rock_dust * (0.92 + 0.16 * grit.x), boulder_dust * mix(0.6 * flat_up, lies, seen));
+    n = normalize(mix(n, was, 0.5 * lies));
+    c *= 1.0 - boulder_crack.w * open * seen * (1.0 - 0.45 * lies);
 }

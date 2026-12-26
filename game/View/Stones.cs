@@ -13,6 +13,62 @@ namespace MarsColony.View;
 /// </summary>
 static class Stones
 {
+    const float SharpCos = 0.97f;   // two faces that turn by less than 14 degrees are one
+
+    /// <summary>
+    /// A stone with what lies about its foot, as further surfaces of one mesh, so that they come and go together in one piece: its shadow (the same shape with its corners shared, for
+    /// stone_shade.gdshader to press flat), and the seam (a ring round where it meets the ground: UV.x 1 at the stone, 0 at its outer edge; seam.gdshader).
+    /// </summary>
+    public static ArrayMesh Seated(ArrayMesh stone, float wide, int corners, Material skin, Material? shade, Material seam)
+    {
+        var points = (Vector3[])stone.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex];
+        stone.SurfaceSetMaterial(0, skin);
+        if (shade != null)
+        {
+            var once = new List<Vector3>(); var at = new Dictionary<Vector3, int>();
+            var turns = points.Select(p => { if (!at.TryGetValue(p, out int k)) { at[p] = k = once.Count; once.Add(p); } return k; }).ToArray();
+            Add(stone, once.ToArray(), null, turns, shade);
+        }
+        Ring(stone, points, wide, corners, seam);
+        return stone;
+    }
+
+    /// <summary>The seam of a stone alone (the map's rocks have it as a node of its own: it stops nearer than they do).</summary>
+    public static ArrayMesh Seam(ArrayMesh stone, float wide, int corners, Material seam) { var ring = new ArrayMesh(); Ring(ring, (Vector3[])stone.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex], wide, corners, seam); return ring; }
+
+    static void Ring(ArrayMesh to, Vector3[] stone, float wide, int corners, Material seam)
+    {
+        // how far out it reaches each way, about where the ground is
+        float high = stone.Max(p => p.Y), mean = 0; var reach = new float[corners];
+        for (int k = 0; k < corners; k++)
+        {
+            float a = k * Mathf.Tau / corners; var way = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+            foreach (var p in stone) if (p.Y < 0.45f * high) reach[k] = Math.Max(reach[k], p.Dot(way));
+            mean += reach[k] / corners;
+        }
+        var points = new Vector3[2 * corners]; var uv = new Vector2[2 * corners]; var turns = new List<int>();
+        for (int k = 0; k < corners; k++)
+        {
+            float a = k * Mathf.Tau / corners, r = 0.5f * (reach[k] + 0.5f * (reach[(k + 1) % corners] + reach[(k + corners - 1) % corners])); var way = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+            points[2 * k] = way * (0.80f * r); points[2 * k + 1] = way * (r + wide * mean);
+            uv[2 * k] = new(1, 0);
+            int m = (k + 1) % corners;
+            turns.AddRange([2 * k, 2 * k + 1, 2 * m + 1, 2 * k, 2 * m + 1, 2 * m]);
+        }
+        Add(to, points, uv, turns.ToArray(), seam);
+    }
+
+    static void Add(ArrayMesh to, Vector3[] points, Vector2[]? uv, int[] turns, Material look)
+    {
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points;
+        if (uv != null) arrays[(int)Mesh.ArrayType.TexUV] = uv;
+        arrays[(int)Mesh.ArrayType.Index] = turns;
+        to.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        to.SurfaceSetMaterial(to.GetSurfaceCount() - 1, look);
+    }
+
     /// <summary>A stone of about <paramref name="radius"/>, its own shape per seed: 0 splits for a pebble (about 15 triangles), 1 for a rock (about 65).</summary>
     public static ArrayMesh Make(ulong seed, float radius, int splits, int cuts)
     {
@@ -31,12 +87,25 @@ static class Stones
         var points = new List<Vector3>();
         var normals = new List<Vector3>();
         var colours = new List<Color>();
-        foreach (var (a, b, c) in faces)
+        // how far each corner is off the sharp edges of its own face (1: that side is no edge), for the skin to chip them (rock_skin.gdshaderinc, boulder_skin)
+        var rims = new List<Vector2>(); var rims2 = new List<Vector2>();
+        static (int, int) Edge(int i, int j) => (Math.Min(i, j), Math.Max(i, j));
+        var sides = faces.SelectMany(f =>
         {
+            var n = (verts[f.Item2] - verts[f.Item1]).Cross(verts[f.Item3] - verts[f.Item1]).Normalized();
+            if (n.Dot(verts[f.Item1] + verts[f.Item2] + verts[f.Item3]) < 0) n = -n;
+            return new[] { (Edge(f.Item1, f.Item2), n), (Edge(f.Item2, f.Item3), n), (Edge(f.Item3, f.Item1), n) };
+        }).ToLookup(e => e.Item1, e => e.n);
+        float Off(int corner, int i, int j) => sides[Edge(i, j)].First().Dot(sides[Edge(i, j)].Last()) > SharpCos ? 1 : (verts[corner] - verts[i]).Cross((verts[j] - verts[i]).Normalized()).Length();
+        foreach (var (a, first, second) in faces)
+        {
+            int b = first, c = second;
             Vector3 va = verts[a], vb = verts[b], vc = verts[c];
             var n = (vb - va).Cross(vc - va).Normalized();
-            if (n.Dot(va + vb + vc) < 0) { n = -n; (vb, vc) = (vc, vb); }
+            if (n.Dot(va + vb + vc) < 0) { n = -n; (vb, vc) = (vc, vb); (b, c) = (c, b); }
             if (n.Y < -0.6f) continue;   // the underside
+            float ha = Off(a, b, c), hb = Off(b, c, a), hc = Off(c, a, b);
+            foreach (int k in new[] { 0, 2, 1 }) { rims.Add(new(k == 0 || ha == 1 ? ha : 0, k == 1 || hb == 1 ? hb : 0)); rims2.Add(new(k == 2 || hc == 1 ? hc : 0, 0)); }
             var shade = ViewStyle.StoneSide.Lerp(Colors.White, Mathf.SmoothStep(0.35f, 0.9f, n.Y)).Darkened((float)rng.Uniform(0, 0.12));
             foreach (var p in new[] { va, vc, vb })   // Godot's front faces wind clockwise
             {
@@ -50,6 +119,8 @@ static class Stones
         arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = colours.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = rims.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = rims2.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

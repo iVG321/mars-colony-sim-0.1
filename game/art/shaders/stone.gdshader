@@ -3,6 +3,7 @@
 shader_type spatial;
 #include "res://art/shaders/stones.gdshaderinc"
 #include "res://art/shaders/rock_skin.gdshaderinc"
+#include "res://art/shaders/seat.gdshaderinc"
 
 #ifdef LAMPLIT
 #include "res://art/shaders/lamplight.gdshaderinc"
@@ -16,6 +17,7 @@ varying vec3 face_w;
 varying flat vec3 beds_w;
 varying flat vec2 slope;
 varying flat vec4 is;      // its radius, how high its middle lies, its number, metres a pixel
+varying vec3 rim;          // how far off the three edges of its face are, in its radii (Stones.Make)
 
 void vertex() {
     vec3 at = MODEL_MATRIX[3].xyz;
@@ -29,6 +31,7 @@ void vertex() {
 #ifdef LAMPLIT
     at_w = at.xz;
 #endif
+    rim = vec3(UV, UV2.x);
     is = vec4(r, INSTANCE_CUSTOM.z * left, INSTANCE_CUSTOM.w, 1.0 / px_a_m);
 }
 
@@ -38,13 +41,15 @@ void fragment() {
     float lie = is.w < 0.15 * r ? skin_noise(vec3(off_w.xz * 4.0 / r, is.z * 50.0)).x : 0.5, line = r * mix(sand.x, sand.y, lie);
     if (up < line) discard;
     float side = 1.0 - smoothstep(0.25, 0.75, n.y), over = (up - line) / r;
-    rock_skin(c, n, off_w, beds_w, r, is.w, is.z);
-    // sand on the lowest of it, and little light under its steep sides
-    c = mix(c, rock_dust, 0.75 * (1.0 - smoothstep(0.0, 0.10, over)) * (1.0 - 0.6 * side));
-    c *= 1.0 - 0.40 * side * (1.0 - smoothstep(0.0, 0.22, over));
+    if (r > rock_big_m) boulder_skin(c, n, off_w, beds_w, r, is.w, is.z, rim);
+    else rock_skin(c, n, off_w, beds_w, r, is.w, is.z);
+    // sand on the lowest of it
+    c = mix(c, rock_dust, 0.5 * (1.0 - smoothstep(0.0, 0.10, over)) * (1.0 - side));
+    float sky; EMISSION = seat(c, n, over, sky);
+    AO = sky;
     ALBEDO = c;
 #ifdef LAMPLIT
-    EMISSION = lamplight(c, at_w);
+    EMISSION += lamplight(c, at_w);
 #endif
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
     ROUGHNESS = 1.0;
