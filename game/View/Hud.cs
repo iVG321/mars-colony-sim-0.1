@@ -280,11 +280,11 @@ public sealed partial class Hud : CanvasLayer
     List<BuildChip> BuildChips(ColonySnapshot s, OneCard asks)
     {
         string? hint = asks.Press;
-        var up = new Dictionary<string, (int On, int Off, int Sites)>(StringComparer.Ordinal);   // what stands or is going up already
+        var up = new Dictionary<string, (int On, int Off, int Sites, int Runs)>(StringComparer.Ordinal);   // what stands or is going up already
         foreach (var b in s.Buildings)
         {
             var n = up.GetValueOrDefault(b.Kind);
-            up[b.Kind] = b.Work is { Down: true } ? n : b.Work != null ? n with { Sites = n.Sites + 1 } : b.Off ? n with { Off = n.Off + 1 } : n with { On = n.On + 1 };
+            up[b.Kind] = b.Work is { Down: true } ? n : b.Work != null ? n with { Sites = n.Sites + 1 } : b.Off ? n with { Off = n.Off + 1 } : n with { On = n.On + 1, Runs = n.Runs + (b.Parts.Count == 0 || b.Parts.Any(p => p.Run > 0) ? 1 : 0) };
         }
         var held = new Dictionary<string, double>(StringComparer.Ordinal); // every resource in the colony's stores
         foreach (var st in s.Stores) held[st.Resource] = held.GetValueOrDefault(st.Resource) + st.Level;
@@ -360,7 +360,7 @@ public sealed partial class Hud : CanvasLayer
             var here = up.GetValueOrDefault(def.Id);
             if (state == BuildState.NoKit && here.On + here.Off + here.Sites > 0)
             {
-                badge = here.On > 0 ? $"{here.On} running" : here.Sites > 0 ? "Being built" : $"{here.Off} switched off";
+                badge = here.Runs > 0 ? $"{here.Runs} running" : here.On > 0 ? $"{here.On} here, idle" : here.Sites > 0 ? "Being built" : $"{here.Off} switched off";
                 says = (here.On + here.Off > 0 ? $"{here.On + here.Off} stand{(here.On + here.Off == 1 ? "s" : "")} here" : "One is being built") + $". For another: {says[..1].ToLowerInvariant()}{says[1..]}";
             }
             bool asked = hint == "place:" + def.Id;

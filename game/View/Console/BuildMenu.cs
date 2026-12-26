@@ -134,7 +134,7 @@ public sealed partial class BuildMenu : Control
 
     IEnumerable<BuildChip> Members(string group)
         => group == ReadyGroup ? _groups.Skip(1).SelectMany(g => _all.Where(c => c.Group == g.Group && (c.State == BuildState.Ready || c.Kits > 0))).OrderByDescending(c => c.Hinted).ThenBy(c => c.State)
-            : _all.Where(c => c.Group == group).OrderBy(c => c.Tier);
+            : _all.Where(c => c.Group == group).OrderBy(c => c.Tier == 0 ? 1.5f : c.Tier);
 
     /// <summary>Every kind in the menu that answers to all the words typed: by its name first, then by what people call it (data/console.json), its group, and last by what is said of it.
     /// Of two that answer as well, one that can go up now stands first.</summary>
@@ -416,7 +416,7 @@ public sealed partial class BuildCard : Control
         // what HALE-9 asks for says why, not that it is ready: its key is lit
         foreach (var line in c.Hinted && c.State == BuildState.Ready && c.HintWhy.Length > 0 ? new List<string>() : MetalPaint.Wrap(MetalPaint.Face, c.Says, 13, room, 6))
         {
-            Say(MetalPaint.Face, new Vector2(x, y), line, 13, c.State == BuildState.Locked ? new Color(0.56f, 0.74f, 0.92f) : BuildMenu.StateInk(c.State));
+            Say(MetalPaint.Face, new Vector2(x, y), line, 13, c.State == BuildState.Locked ? new Color(0.56f, 0.74f, 0.92f) : c.Stands && c.State == BuildState.NoKit ? MetalPaint.InkDim : BuildMenu.StateInk(c.State));
             y += 15;
         }
         if (c.Hinted)

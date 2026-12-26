@@ -35,6 +35,11 @@ public static class Spots
         var by = def.NearKind != null ? s.Buildings.FirstOrDefault(b => b.Kind == def.NearKind) : null;
         var same = by ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
         double cx = same?.X ?? home?.X ?? 0, cy = same?.Y ?? home?.Y ?? 0;
+        // the ports a home could still dock at: a plant beside one would leave the next crew without a room
+        var ports = def.Docks.Count > 0 ? new List<(double X, double Y, double R)>() : data.Hints.HomeKinds.Where(k => data.Buildings.TryGetValue(k, out var hd) && hd.Docks.Count > 0 && hd.Cost.Local.Count == 0)
+            .SelectMany(k => ColonyHost.HatchTurns(data, s, k).SelectMany(t => ColonyHost.FreeDocks(data, s, k, t).Select(p => (p.X, p.Y, t))).Where(p => ColonyHost.CheckPlace(data, s, k, p.X, p.Y, p.t, world).Ok)
+                .Select(p => (p.X, p.Y, Math.Max(data.Buildings[k].FootprintW, data.Buildings[k].FootprintD) / 2 + Math.Max(def.FootprintW, def.FootprintD) / 2 + Math.Max(def.Clearance.Rooms, def.Clearance.Homes)))).Distinct().ToList();
+        bool OnPort(double x, double y) => ports.Any(p => (p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y) < p.Item3 * p.Item3);
         // level ground first; if none is near, the spot with the least levelling seen
         (double X, double Y, double Rot)? least = null;
         double leastS = double.MaxValue;
@@ -48,6 +53,7 @@ public static class Spots
                 double a = -Math.PI / 2 + 2 * Math.PI * k / n;
                 double x = Math.Round((cx + r * Math.Cos(a)) * 2) / 2, y = Math.Round((cy + r * Math.Sin(a)) * 2) / 2;
                 double rot = 0;
+                if (OnPort(x, y)) continue;
                 // turned as the ghost turns by itself: in line with a neighbour, else to face the base
                 if (world != null && def.Digs == null && def.Docks.Count == 0 && ColonyHost.LineUp(data, s, kind, x, y, 0, world.Turns) is { } own) (x, y, rot) = own;
                 var c = ColonyHost.CheckPlace(data, s, kind, x, y, rot, world);
