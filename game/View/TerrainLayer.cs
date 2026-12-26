@@ -55,6 +55,7 @@ public sealed partial class TerrainLayer : Node3D
     LooseStones _stones = null!;
     Bedrock _bed = null!;
     GroundSheets _sheets = null!;
+    FarStones _farStones = null!;
     readonly Mesh[] _rubbleMeshes = new Mesh[4], _rockMeshes = new Mesh[4], _bigMeshes = new Mesh[4];   // each chunk takes one of the four: turned, tilted and stretched, no two stones on it look alike
     List<Rect2> _keepClear = new();   // map metres: building footprints, no pebbles on them
     readonly ConcurrentQueue<Built> _done = new();
@@ -113,6 +114,8 @@ public sealed partial class TerrainLayer : Node3D
         _chunks = new Chunk[_chunksX * _chunksY];
         _sheets = new GroundSheets(rules, map, _stones, _bed, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
         foreach (var m in Soils.Append(_skirtMaterial)) { _sheets.On(m); m.SetShaderParameter("storm_aloft", ViewStyle.StormAloft); }
+        _farStones = new FarStones(rules, _stones, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
+        foreach (var m in Soils) _farStones.On(m);
         var coarse = new MeshData[_chunks.Length][];
         Parallel.For(0, _chunks.Length, k => coarse[k] = Coarser(land, k % _chunksX, k / _chunksX));
         _sheets.Lay();
@@ -128,6 +131,7 @@ public sealed partial class TerrainLayer : Node3D
         }
         int rocks = AddBoulders();
         AddSkirt();
+        _farStones.Begin(_keepClear.Count > 0 ? _keepClear.Aggregate(Vector2.Zero, (sum, r) => sum + r.GetCenter()) / _keepClear.Count : new Vector2((float)map.WidthM, (float)map.DepthM) / 2, UnderStones());
         GD.Print($"terrain: seed {map.Seed}, {_chunks.Length} chunks, {rocks} rocks, built in {(Time.GetTicksUsec() - startUsec) / 1000} ms (sim bake {map.BakeMs:0} ms)");
     }
 
@@ -212,6 +216,8 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>True when every chunk near the camera has its near level (screenshots wait for it).</summary>
     public bool Settled { get; private set; }
 
+    public override void _ExitTree() => _farStones?.Dispose();
+
     public override void _Process(double delta)
     {
         if (_chunks.Length == 0 || GetViewport().GetCamera3D() is not { } camera) return;
@@ -236,7 +242,10 @@ public sealed partial class TerrainLayer : Node3D
         }
         _stones.Follow(eye, _lens);
         _sheets.Follow(delta);
-        Settled = wanted.Count == 0 && _inFlight == 0 && _done.IsEmpty && _stones.Settled;
+        var ahead = -camera.GlobalBasis.Z;   // where the middle of the picture meets the plain
+        var looks = eye + ahead * Math.Min(4000, ahead.Y < -0.05f ? eye.Y / -ahead.Y : 0);
+        _farStones.Follow(delta, new Vector2(looks.X, looks.Z), UnderStones());
+        Settled = wanted.Count == 0 && _inFlight == 0 && _done.IsEmpty && _stones.Settled && _farStones.Left == 0;
         foreach (var (_, c) in wanted.OrderBy(x => x.D))
         {
             if (_inFlight >= 4) break;

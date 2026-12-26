@@ -29,6 +29,9 @@ public sealed class StoneRules
     public readonly BrokenRule Broken;
     public readonly CrumbRule Crumbs;
     public readonly FamilyRule Families;
+    /// <summary>The picture of them for far off (FarStones). Pixels: along a chunk, 0 for none; Seen: metres a pixel, from where to where it comes in; Keep: how its contrast is held as it shrinks.</summary>
+    public readonly BakeRule Bake;
+    public sealed record BakeRule(int Pixels, float LeastM, float HighM, Vector2 Seen, Vector3 Tone, Vector2 Stands, Vector2 Keep, Vector3 Lag, Vector2 LagFrom, Vector3 LagSeen, Vector3 Bare, float LateS, float ComesInS);
     /// <summary>Where the wind's ripples lie (GroundSheets), and which of the two strengths is drawn.</summary>
     public readonly RippleRule Ripples;
     public sealed record RippleRule(float OpenFrom, float OpenTo, float Floor, float Sand, float Lee, float LeeFromM, float LeeLong, Vector2 BaseM);
@@ -50,10 +53,13 @@ public sealed class StoneRules
         static JsonElement Need(JsonElement of, string key) => of.TryGetProperty(key, out var v) ? v : throw new InvalidDataException($"stones.json: {key} is missing");
         static float F(JsonElement of, string key) => Need(of, key).GetSingle();
         static (float A, float B) Two(JsonElement of, string key) { var v = Need(of, key); return (v[0].GetSingle(), v[1].GetSingle()); }
+        static Vector2 V2(JsonElement of, string key) { var (x, y) = Two(of, key); return new(x, y); }
+        static Vector3 V3(JsonElement of, string key) { var v = Need(of, key); return new(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle()); }
         static SlabRule Slabs(JsonElement r) { Color C(string key) { var c = Need(r, key); return new(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()); } return new(F(r, "clump_m"), F(r, "flat"), F(r, "steep"), Two(r, "high_m").A, Two(r, "high_m").B, F(r, "face_m"), F(r, "along"), Mathf.DegToRad(F(r, "lean_deg")), C("rgb"), C("dust")); }
         var all = doc.RootElement;
+        var det = Need(all, "detail"); string pick = Need(det, "pick").GetString()!; var level = Need(Need(det, "levels"), pick); float reach = F(level, "reach");
         Sizes = Need(all, "sizes").EnumerateArray().Select(s => new Size(Need(s, "name").GetString()!, F(s, "patch_m"), Two(s, "radius_m").A, Two(s, "radius_m").B, F(s, "steep"), F(s, "per_m2"), F(s, "bare"),
-            Need(s, "corners").GetInt32(), F(s, "reach_m"), Need(s, "shapes").GetInt32(), s.TryGetProperty("rock", out var r) ? Slabs(r) : null, Two(s.TryGetProperty("tall", out _) ? s : Need(all, "lie"), "tall"), s.TryGetProperty("tone", out var tone) ? tone.GetSingle() : 1, s.TryGetProperty("block", out var bl) && bl.GetBoolean())).ToArray();
+            Need(s, "corners").GetInt32(), reach * F(s, "reach_m"), Need(s, "shapes").GetInt32(), s.TryGetProperty("rock", out var r) ? Slabs(r) : null, Two(s.TryGetProperty("tall", out _) ? s : Need(all, "lie"), "tall"), s.TryGetProperty("tone", out var tone) ? tone.GetSingle() : 1, s.TryGetProperty("block", out var bl) && bl.GetBoolean())).ToArray();
         foreach (var s in Sizes)
             if (ViewStyle.TerrainChunkM % s.PatchM != 0) throw new InvalidDataException($"stones.json: patch_m of {s.Name} does not divide {ViewStyle.TerrainChunkM} m");
         JsonElement d = Need(all, "drifts"), b = Need(all, "broken"), l = Need(all, "lie"), k = Need(all, "look");
@@ -62,6 +68,7 @@ public sealed class StoneRules
         Lie = new(Two(l, "tall").A, Two(l, "tall").B, F(l, "tall_steep"), Two(l, "narrow").A, Two(l, "narrow").B, F(l, "skew"), Mathf.DegToRad(F(l, "lean_deg")), Two(l, "sunk").A, Two(l, "sunk").B);
         var w = Need(all, "crumbs"); Crumbs = new(F(w, "every_m"), F(w, "share"), F(w, "bare"), Two(w, "radius_m").A, Two(w, "radius_m").B, F(w, "steep"), F(w, "reach"), F(w, "thick"));
         var fam = Need(all, "families"); Families = new(F(fam, "every_m"), F(fam, "share"), F(fam, "bare"), (int)Two(fam, "members").A, (int)Two(fam, "members").B, Two(fam, "biggest_m").A, Two(fam, "biggest_m").B, F(fam, "steep"), F(fam, "smallest_m"), F(fam, "falls"), Two(fam, "spread_m").A, Two(fam, "spread_m").B, F(fam, "along"));
+        var far = Need(all, "from_far"); Bake = new(Need(level, "far_pixels").GetInt32(), F(far, "least_m"), F(far, "high_m"), V2(far, "seen_m_a_pixel"), V3(far, "tone"), V2(far, "stands"), V2(far, "keep"), V3(far, "lag"), V2(far, "lag_from"), V3(far, "lag_seen"), V3(far, "bare"), F(far, "late_ms") / 1000, F(far, "comes_in_s"));
         var skin = Need(all, "skin"); Vector3 Dust = new(Need(skin, "dust")[0].GetSingle(), Need(skin, "dust")[1].GetSingle(), Need(skin, "dust")[2].GetSingle());
         Skin = [("rock_dust", new Color(Dust.X, Dust.Y, Dust.Z)), ("rock_dusty", F(skin, "dusty")), ("rock_beds", F(skin, "beds")), ("rock_faces", new Vector2(Two(skin, "faces").A, Two(skin, "faces").B)), ("rock_cracks", F(skin, "cracks")), ("rock_grit", F(skin, "grain")), ("rock_most_m", F(skin, "most_m")), ("sand", new Vector2(Two(skin, "sand").A, Two(skin, "sand").B))];
         var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
@@ -350,30 +357,32 @@ public sealed partial class LooseStones : Node3D
         return (t, skirts);
     }
 
-    /// <summary>A patch's stones as the card takes them, 20 numbers each, and each one's own number, negated: the biggest first.</summary>
-    (float[] Buffer, float[] Own) Strew(int size, (int I, int J) at, Under under)
+    /// <summary>
+    /// Where the stones of one size lie in a patch: each one's place in it, its radius, and the numbers its shape is drawn from. By the map's seed alone, so what is drawn close by
+    /// (<see cref="Strew"/>) and what is pressed into the picture of the plain for far off (<see cref="FarStones"/>) are the same stones.
+    /// </summary>
+    void Places(int size, (int I, int J) at, Under under, Action<float, float, float, SplitMix64> one)
     {
-        var s = _q.Sizes[size]; var d = _q.Drifts; var lie = _q.Lie;
+        var s = _q.Sizes[size]; var d = _q.Drifts;
         var box = BoxOf(size, at);
-        var rng = new SplitMix64(Mix(_seed + 11 + (ulong)size, at.I, at.J));
+        var rng = Numbered(size, at);
         int n = (int)Math.Ceiling(box.Size.X) + 1;
         var (drifts, skirts) = Thick(box, n, under);
-        float cell = box.Size.X / (n - 1), whole = _q.Colours.Sum(c => c.Share);
-        bool fine = under.FineChunk((int)(box.GetCenter().X / ViewStyle.TerrainChunkM), (int)(box.GetCenter().Y / ViewStyle.TerrainChunkM));
-        float grid = ViewStyle.TerrainChunkM / (fine ? ViewStyle.TerrainPadCells[0] : ViewStyle.TerrainLodCells[0]);
-        var clear = under.KeepClear.Where(c => c.Grow(s.MaxM).Intersects(box)).ToArray();
-        var land = under.Land;
-        var big = s.Rock == null ? Crumbled(box.Grow(Math.Max(_q.Crumbs.MaxM, _q.Families.MaxM) * (1 + 3 * _q.Crumbs.Reach))) : [];
-        var all = new List<(float Own, float[] Row)>(1024);
+        float cell = box.Size.X / (n - 1), far = 1 + 3 * _q.Crumbs.Reach;
+        var big = Crumbled(box.Grow(Math.Max(_q.Crumbs.MaxM, _q.Families.MaxM) * far));
+        // which of the big ones reach a square of the patch
+        int squares = Math.Max(1, (int)(box.Size.X / 2.5f)); float square = box.Size.X / squares;
+        var near = new List<int>?[squares * squares];
+        for (int b = 0; b < big.Count; b++)
+        {
+            float bx = big[b].X - box.Position.X, bz = big[b].Z - box.Position.Y, reach = big[b].R * far;
+            for (int gj = Math.Max(0, (int)((bz - reach) / square)); gj < squares && gj * square <= bz + reach; gj++)
+                for (int gi = Math.Max(0, (int)((bx - reach) / square)); gi < squares && gi * square <= bx + reach; gi++) (near[gj * squares + gi] ??= []).Add(b);
+        }
         for (int left = (int)(s.PerM2 * box.Area); left > 0; left--)
         {
             float x = (float)rng.Uniform(0, box.Size.X), z = (float)rng.Uniform(0, box.Size.Y);
             float mx = box.Position.X + x, mz = box.Position.Y + z, chance = (float)rng.Uniform(0, 1);
-            if (s.Rock is { } slab)
-            {
-                if (Slab(s, slab, x, z, mx, mz, chance, rng, under, grid, clear) is { } row) all.Add(row);
-                continue;
-            }
             // the field, read between its points: the drifts with their flecks, or a skirt
             int gi = Math.Min(n - 2, (int)(x / cell)), gj = Math.Min(n - 2, (int)(z / cell));
             float fu = x / cell - gi, fv = z / cell - gj, drift = 0, skirt = 0;
@@ -385,26 +394,73 @@ public sealed partial class LooseStones : Node3D
             }
             float much = Mathf.SmoothStep(d.From, d.To, drift + d.Fleck * Noise(_seed + 4, mx / d.FleckM, mz / d.FleckM)), crumbs = 0;
             bool under1 = false;
-            foreach (var (px, pz, pr, _) in big)
-            {
-                float dx = px - mx, dz = pz - mz, off = dx * dx + dz * dz, reach = pr * (1 + 3 * _q.Crumbs.Reach);
-                if (off > reach * reach) continue;
-                off = Mathf.Sqrt(off) / pr - 1;
-                if (off < -0.25f) { under1 = true; break; }
-                crumbs = Math.Max(crumbs, _q.Crumbs.Thick * Mathf.Exp(-Math.Max(0, off) / _q.Crumbs.Reach));
-            }
+            if (near[Math.Min(squares - 1, (int)(z / square)) * squares + Math.Min(squares - 1, (int)(x / square))] is { } about)
+                foreach (int b in about)
+                {
+                    var (px, pz, pr, _) = big[b];
+                    float dx = px - mx, dz = pz - mz, off = dx * dx + dz * dz, reach = pr * far;
+                    if (off > reach * reach) continue;
+                    off = Mathf.Sqrt(off) / pr - 1;
+                    if (off < -0.25f) { under1 = true; break; }
+                    crumbs = Math.Max(crumbs, _q.Crumbs.Thick * Mathf.Exp(-Math.Max(0, off) / _q.Crumbs.Reach));
+                }
             if (under1 || chance > Math.Max(Math.Max(s.Bare + (1 - s.Bare) * much, skirt), crumbs)) continue;
-            One(x, z, s.MinM + (s.MaxM - s.MinM) * Mathf.Pow((float)rng.Uniform(0, 1), s.Steep), rng);
+            one(x, z, s.MinM + (s.MaxM - s.MinM) * Mathf.Pow((float)rng.Uniform(0, 1), s.Steep), rng);
         }
         foreach (var (px, pz, pr, own) in big)
-            if (pr >= s.MinM && pr < s.MaxM && box.HasPoint(new Vector2(px, pz))) One(px - box.Position.X, pz - box.Position.Y, pr, own);
+            if (pr >= s.MinM && pr < s.MaxM && box.HasPoint(new Vector2(px, pz))) one(px - box.Position.X, pz - box.Position.Y, pr, own);
+    }
+
+    SplitMix64 Numbered(int size, (int I, int J) at) => new(Mix(_seed + 11 + (ulong)size, at.I, at.J));
+
+    /// <summary>The first numbers of a stone: its shape against its radius, and which way round it lies.</summary>
+    (float Narrow, float Tall, float Skew, float Yaw) Shape(StoneRules.Size s, SplitMix64 rng)
+    {
+        var lie = _q.Lie;
+        return ((float)rng.Uniform(lie.NarrowM, lie.WideM), s.Tall.Low + (s.Tall.High - s.Tall.Low) * Mathf.Pow((float)rng.Uniform(0, 1), lie.TallSteep), (float)rng.Uniform(-lie.Skew, lie.Skew), (float)rng.Uniform(0, Mathf.Tau));
+    }
+
+    /// <summary>Every stone from least radius up in a square of the map a whole number of patches wide: place (map metres), radius, narrow, tall, yaw. For FarStones' worker.</summary>
+    public void Lying(Rect2 square, float least, Under under, Action<float, float, float, float, float, float> one)
+    {
+        for (int k = 0; k < _q.Sizes.Length; k++)
+        {
+            var s = _q.Sizes[k]; float m = s.PatchM;
+            if (s.Rock != null || s.MinM < least) continue;
+            for (int j = Mathf.RoundToInt(square.Position.Y / m); j < Mathf.RoundToInt(square.End.Y / m); j++)
+                for (int i = Mathf.RoundToInt(square.Position.X / m); i < Mathf.RoundToInt(square.End.X / m); i++)
+                    Places(k, (i, j), under, (x, z, r, rng) => { var (narrow, tall, _, yaw) = Shape(s, rng); one(i * m + x, j * m + z, r, narrow, tall, yaw); });
+        }
+    }
+
+    /// <summary>A patch's stones as the card takes them, 20 numbers each, and each one's own number, negated: the biggest first.</summary>
+    (float[] Buffer, float[] Own) Strew(int size, (int I, int J) at, Under under)
+    {
+        var s = _q.Sizes[size]; var lie = _q.Lie;
+        var box = BoxOf(size, at);
+        float whole = _q.Colours.Sum(c => c.Share);
+        bool fine = under.FineChunk((int)(box.GetCenter().X / ViewStyle.TerrainChunkM), (int)(box.GetCenter().Y / ViewStyle.TerrainChunkM));
+        float grid = ViewStyle.TerrainChunkM / (fine ? ViewStyle.TerrainPadCells[0] : ViewStyle.TerrainLodCells[0]);
+        var clear = under.KeepClear.Where(c => c.Grow(s.MaxM).Intersects(box)).ToArray();
+        var land = under.Land;
+        var all = new List<(float Own, float[] Row)>(1024);
+        if (s.Rock is { } slab)
+        {
+            var rng = Numbered(size, at);
+            for (int left = (int)(s.PerM2 * box.Area); left > 0; left--)
+            {
+                float x = (float)rng.Uniform(0, box.Size.X), z = (float)rng.Uniform(0, box.Size.Y);
+                if (Slab(s, slab, x, z, box.Position.X + x, box.Position.Y + z, (float)rng.Uniform(0, 1), rng, under, grid, clear) is { } row) all.Add(row);
+            }
+        }
+        else Places(size, at, under, One);
 
         // one stone of radius r at a place in the patch
         void One(float x, float z, float r, SplitMix64 rng)
         {
             float mx = box.Position.X + x, mz = box.Position.Y + z;
-            float narrow = (float)rng.Uniform(lie.NarrowM, lie.WideM), tall = s.Tall.Low + (s.Tall.High - s.Tall.Low) * Mathf.Pow((float)rng.Uniform(0, 1), lie.TallSteep), skew = (float)rng.Uniform(-lie.Skew, lie.Skew);
-            var turn = new Basis(Vector3.Up, (float)rng.Uniform(0, Mathf.Tau)) * new Basis(new Vector3((float)rng.Uniform(-1, 1), 0, (float)rng.Uniform(-1, 1) + 0.01f).Normalized(), (float)rng.Uniform(-lie.Lean, lie.Lean));
+            var (narrow, tall, skew, yaw) = Shape(s, rng);
+            var turn = new Basis(Vector3.Up, yaw) * new Basis(new Vector3((float)rng.Uniform(-1, 1), 0, (float)rng.Uniform(-1, 1) + 0.01f).Normalized(), (float)rng.Uniform(-lie.Lean, lie.Lean));
             float sunk = (float)rng.Uniform(lie.SunkFrom, lie.SunkTo), pick = (float)rng.Uniform(0, whole), light = (float)rng.Uniform(0, _q.Lighter), own = 0.5f * ((float)rng.Uniform(0, 1) + Mathf.Clamp((r - s.MinM) / (s.MaxM - s.MinM), 0, 1));
             var here = new Vector2(mx, mz);
             if (clear.Any(c => c.Grow(r).HasPoint(here)) || land.LevelledShare(_map.SimX(mx), _map.SimY(mz)) > 0.5) return;
