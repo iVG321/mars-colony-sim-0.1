@@ -83,7 +83,10 @@ public static partial class Deck
                 double need = StepNeed(s, d);
                 var now = Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows, upToHere);
                 // short of what is still being dug: the site can be laid out all the same, and takes the rest as it comes
-                yield return now.Step == GoalStep.Do && now.Row?.Press == "place:" + kind && ComesLater(s, data, data.Buildings[kind]) is { } later ? now with { Why = Said(data.Steps.Words["early"], ("what", later)) } : now;
+                // (in the one line the card always shows, with the machine that has to keep going meanwhile)
+                string? later = now.Step == GoalStep.Do && now.Row?.Press == "place:" + kind ? ComesLater(s, data, data.Buildings[kind]) : null, seat = later != null || now.Step == GoalStep.Going ? Unseated(s, data, kind) : null;
+                yield return seat != null ? now with { Why = Said(data.Steps.Words[later != null ? "early_seat" : "keep_seat"], ("kind", KindWord(data, seat).Split(' ')[^1])) }
+                    : later != null ? now with { Why = Said(data.Steps.Words["early"], ("what", later)) } : now;
             }
             else if (d.Do == "check")
             {
@@ -123,7 +126,6 @@ public static partial class Deck
     {
         if (!IsStep(now.Goal)) return "";
         var w = data.Steps.Words;
-        if (now.Step is GoalStep.Do or GoalStep.Going && data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == now.Goal.Id)?.Place is { } put && Unseated(s, data, put) is { } empty) return Said(w["keep_seat"], ("kind", KindWord(data, empty)));
         foreach (var g in board.Open)
         {
             if (g == now || g.Step != GoalStep.Wait || !IsStep(g.Goal) || data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == g.Goal.Id)?.Place is not { } kind || !data.Buildings.TryGetValue(kind, out var def)) continue;

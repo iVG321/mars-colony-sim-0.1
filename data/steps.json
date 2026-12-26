@@ -14,7 +14,7 @@
     "core_in": "Lab first. Nobody drinks space worms.", "core_no_lab": "The ice core needs a lab. Worms, you know.", "core_lab_built": "The ice core waits till the lab is up.",
     "core_busy": "{job} first, then the ice core.", "core_test": "We check the ice core. No worms so far.",
     "soil_verb": "Test the soil", "soil_here": "The ice core came up with soil. Use that.",
-    "early": "Place it now. The {what} can come later.", "keep_seat": "Keep one person at the {kind}, or it stops.",
+    "early": "Place it now. The {what} can come later.", "early_seat": "Place it now. Keep one person at the {kind}.", "keep_seat": "Keep one person at the {kind}, or it stops.",
     "waits": "The {kind} waits: {have} of {need} kg of {what}.",
     "turns": "{people} people, {seats} machines to man. They take turns.",
     "robot_title": "Who gets a robot?",
