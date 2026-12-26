@@ -15,17 +15,23 @@ internal sealed class SitePlan
     public required int CrewCount;
     /// <summary>The buildings the colony started with, by id, in the scenario's order: older than any placed since.</summary>
     public required string[] StartIds;
-    /// <summary>Ground patches (icy fields) in world metres: every copy of a site brings its own.</summary>
+    /// <summary>Ground patches (icy fields) in world metres: every copy of a site brings its own. In a colony that hunts for its ice (<see cref="Bake"/>), the patch on each find
+    /// near the base instead, known or not: GroundOf says which deposit it lies on.</summary>
     public required GroundPatch[] Ground;
+    /// <summary>Per ground patch: the map deposit it lies on, -1 for one the scenario laid out (known from the start).</summary>
+    public int[] GroundOf = Array.Empty<int>();
     /// <summary>The scenario's goal_counts.</summary>
     public IReadOnlyDictionary<string, double> GoalCounts = new Dictionary<string, double>();
     /// <summary>The map (World layer), drawn from the colony's seed round the scenario's sites: set once by <see cref="Bake"/>, never changed.
     /// Like the sites, rebuilt on load (from the saved seed), never saved.</summary>
     public WorldMap World { get; private set; } = null!;
 
+    const string IcySoil = "icy_soil";   // data/ground.json: what an ice drill stands on
+
     /// <summary>Draws the map for a seed round the sites as the scenario lays them out (not what the player builds later, so the map never
-    /// moves under a colony): per site, the box round its origin, its starting buildings and its ground patches.</summary>
-    public void Bake(GameData data, ulong seed, IReadOnlyList<LayoutEntry> entries)
+    /// moves under a colony): per site, the box round its origin, its starting buildings and its ground patches.
+    /// hunt: the colony has to find its first ice (scenario ice_hunt): the land is the same, the scenario's patch is not there.</summary>
+    public void Bake(GameData data, ulong seed, IReadOnlyList<LayoutEntry> entries, bool hunt)
     {
         var boxes = new SiteBox[Id.Length];
         for (int s = 0; s < Id.Length; s++) boxes[s] = new SiteBox(X[s], Y[s], X[s], Y[s]);
@@ -44,7 +50,17 @@ internal sealed class SitePlan
             things.Add(new SiteBox(g.X - g.W / 2, g.Y - g.D / 2, g.X + g.W / 2, g.Y + g.D / 2));
             boxes[s] = Grow(boxes[s], g.X - g.W / 2, g.Y - g.D / 2, g.X + g.W / 2, g.Y + g.D / 2);
         }
-        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things, data.StonesJson);
+        NearIce? near = null;
+        if (hunt && data.Ground.TryGetValue(IcySoil, out var icy))
+            near = new NearIce(things.Take(things.Count - Ground.Length).ToList(), icy.Num["depth_m"] * icy.Num["soil_density_kg_m3"] * icy.Num["ice_share"], icy.Num["ice_share"]);
+        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things, data.StonesJson, near);
+        if (near != null)
+        {
+            var at = Enumerable.Range(0, World.Scout.Deposits.Count).Where(k => World.Scout.Deposits[k].Family == Scouting.ShallowIce).ToArray();
+            Ground = at.Select((k, n) => new GroundPatch($"near-{n + 1}", IcySoil, World.Scout.Deposits[k].X, World.Scout.Deposits[k].Y, World.Scout.NearPatchW, World.Scout.NearPatchD)).ToArray();
+            GroundOf = at;
+        }
+        else { GroundOf = new int[Ground.Length]; Array.Fill(GroundOf, -1); }
     }
 
     /// <summary>

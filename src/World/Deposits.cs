@@ -114,6 +114,9 @@ public sealed class DepositMap
         NumberHints();
     }
 
+    /// One more body, placed by the caller (Scouting's first ice near the base).
+    public void Add(WaterDeposit d) => _deposits.Add(d);
+
     /// Up to 1 for a spot far from the deposits already placed (600 m or more): spreads them round the base, so each direction has some ice.
     private double Spread(double x, double y)
     {

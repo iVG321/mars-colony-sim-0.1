@@ -74,7 +74,7 @@
       { "id": "work", "name": "AT WORK",  "ink": "ECEAE2", "light": "68D870", "dim": "FFFFFF", "weight": 1.6, "rows": [
         { "name": "BUILD",  "who": ["Building", "/Build"] },
         { "name": "REPAIR", "who": ["Repairing", "Patching", "Cleaning", "FetchingSpares", "/Repair", "/Patch", "/Spares"] },
-        { "name": "RUN",    "who": ["Operating", "Tending", "Chore", "/Operate", "/Tend"] },
+        { "name": "RUN",    "who": ["Operating", "Tending", "Chore", "/Operate", "/Tend", "/Go"] },
         { "name": "HAUL",   "who": ["Hauling", "/Haul"] },
         { "name": "DRIVE",  "who": ["Driving", "/Drive"] },
         { "name": "DIG",    "who": ["dig"] }

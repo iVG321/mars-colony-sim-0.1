@@ -76,7 +76,7 @@ public sealed partial class Colony
             _cSurveyFrom[i] = double.PositiveInfinity;
             int who = i;   // its own variable: the loop's would be kept on the heap for every tick
             if (sc.Disc(_fogMapped, true, x, y, sc.SurveyRadiusM, c => FindIn(c, who)) > 0) _fogVersion++;
-            if (_cSpot[i] && _cJob[i] == JobGo) CoreIn(x, y, who);
+            if (_cSpot[i] && _cJob[i] == JobGo) { CoreIn(x, y, who); CoreNear(x, y, who); }
         }
     }
 
@@ -87,13 +87,44 @@ public sealed partial class Colony
         var (x, y) = sc.SurveyedCentre(c);
         for (int k = 0; k < _depFound.Length; k++)
         {
-            if (_depFound[k]) continue;
+            if (_depFound[k] || sc.Deposits[k].Family == MarsColony.World.Scouting.ShallowIce) continue;   // near the base only a core proves it (CoreIn), not boots passing by
             var d = sc.Deposits[k];
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;
             _depFound[k] = true; _depFoundSol[k] = _time / M.SolS;
             if (_time > 0) { SamplesFromSurvey(); NoteBy(LogKind.Found, d.Family, who); }   // the crew bring its cores in (Tech.cs); the start's mapped disc is no find of theirs
         }
+    }
+
+    /// <summary>Somebody sent to look for ice near the base has stood their time: a core from any find in reach of the spot proves it, and its patch is there for a drill.
+    /// A circle with nothing under it is crossed off, as if the radar had been round.</summary>
+    void CoreNear(double x, double y, int who)
+    {
+        var sc = Scout;
+        if (sc.NearPatchW <= 0) return;
+        for (int k = 0; k < _depFound.Length; k++)
+        {
+            var d = sc.Deposits[k];
+            if (_depFound[k] || d.Family != MarsColony.World.Scouting.ShallowIce || (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > sc.SurveyRadiusM * sc.SurveyRadiusM) continue;
+            _depFound[k] = true; _depFoundSol[k] = _time / M.SolS;
+            _fogVersion++;
+            SamplesFromSurvey();
+            NoteBy(LogKind.Found, d.Family + ", proved by a core", who);
+        }
+        foreach (var h in sc.Hints)
+            if (h.Near && h.DepositIndex < 0 && (h.X - x) * (h.X - x) + (h.Y - y) * (h.Y - y) <= h.RadiusM * h.RadiusM && sc.Disc(_fogRadar, true, h.X, h.Y, h.RadiusM) > 0) _fogVersion++;
+    }
+
+    [NotSaved] MarsColony.Data.GroundPatch[]? _groundKnown;
+    [NotSaved] int _groundKnownN = -1;
+
+    /// <summary>The ground patches on the player's map: the scenario's, and those on finds a core has proved.</summary>
+    MarsColony.Data.GroundPatch[] KnownGround()
+    {
+        int n = 0;
+        foreach (int k in _sites.GroundOf) if (k < 0 || _depFound[k]) n++;
+        if (_groundKnown == null || n != _groundKnownN) { _groundKnownN = n; _groundKnown = _sites.Ground.Where((_, p) => _sites.GroundOf[p] < 0 || _depFound[_sites.GroundOf[p]]).ToArray(); }
+        return _groundKnown;
     }
 
     /// <summary>How far colonist i's survey of their spot has come: -1 not surveying, 0 to 1 under way, 1 mapped.</summary>
@@ -131,14 +162,19 @@ public sealed partial class Colony
         {
             if (!_depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg));
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { Near = d.Family == MarsColony.World.Scouting.ShallowIce });
         }
         for (int k = 0; k < _depRadar.Length; k++)
         {
             if (!_depRadar[k] || _depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { ByRadar = true, Confidence = VR.Need("radar_confidence") });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { Near = d.Family == MarsColony.World.Scouting.ShallowIce, ByRadar = true, Confidence = VR.Need("radar_confidence") });
         }
-        return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) { Radar = (ulong[])_fogRadar.Clone() };
+        return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) {
+            Radar = (ulong[])_fogRadar.Clone(), NearHints = sc.Hints.Count(h => h.Near),
+            NearLeft = sc.Hints.Count(h => h.Near && !sc.Settled(h, _fogMapped, _fogRadar, FoundSet(), M.Data.Hints.SurveyDoneShare, M.Data.Hints.SurveyRadarDoneShare)),
+        };
+
+        HashSet<int> FoundSet() => new(found.Select(f => f.Index));
     }
 }

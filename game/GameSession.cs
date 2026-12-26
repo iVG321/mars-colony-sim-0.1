@@ -801,10 +801,27 @@ public partial class GameSession : Node3D
                 else if ((id.StartsWith("fit:", StringComparison.Ordinal) || id.StartsWith("unfit:", StringComparison.Ordinal)) && id.Split(':') is { Length: 3 } fit)
                 {
                     // an upgrade's button: on the card, or HALE-9's
+                    if (_hud.Dismantle.Open) CloseAsk();   // it was the card with the robots
                     if (s.Buildings.FirstOrDefault(x => x.Id == fit[1]) is { } onto && Deck.UpgradeRows(s, _data, onto).FirstOrDefault(r => r.Def.Id == fit[2]) is { } row)
                     {
                         if (row.No == null) _live.Order(new FitOrder(fit[1], fit[2], fit[0] == "fit"));
                         Said?.Invoke(row.No ?? (fit[0] == "fit" ? $"{row.Def.Label} for the {onto.Name}: the crew carry over {row.Takes}" : $"{row.Def.Label} comes out of the {onto.Name}; its parts go back to the stores"));
+                    }
+                    _hudDirty = true;
+                }
+                else if (id == "robots:")
+                {
+                    // HALE-9's step: which machine gets the kit from Earth
+                    CloseAsk();
+                    if (Deck.RobotOffer(s, _data) is { } robots) _hud.Dismantle.Show(robots); else Said?.Invoke("No kit to give, or no machine that could take it now");
+                }
+                else if (id.StartsWith("refit:", StringComparison.Ordinal) && id.Split(':') is { Length: 4 } move)
+                {
+                    // a kit from one machine to another: out there, on here (the new site waits till it is carried over)
+                    if (s.Buildings.FirstOrDefault(x => x.Id == move[1]) is { } to && s.Buildings.FirstOrDefault(x => x.Id == move[3]) is { } off && Deck.UpgradeRows(s, _data, to).FirstOrDefault(r => r.Press == id) is { } row)
+                    {
+                        if (row.No == null) { _live.Order(new FitOrder(move[3], move[2], false)); _live.Order(new FitOrder(move[1], move[2], true)); }
+                        Said?.Invoke(row.No ?? Deck.RefitToast(row.Def, to, off));
                     }
                     _hudDirty = true;
                 }
@@ -835,6 +852,15 @@ public partial class GameSession : Node3D
                         Said?.Invoke(Deck.HandsToast(up, hands));
                         Select(up.Id);
                     }
+                    _hudDirty = true;
+                }
+                else if (id == "clean:") { CleanPanels(s); _hudDirty = true; }
+                else if (id.StartsWith("check:", StringComparison.Ordinal))
+                {
+                    // the life support check-ups: one person to each stop, the ordinary "go there"
+                    var trip = Deck.CheckTrip(s, _data, id);
+                    foreach (var (who, at) in trip) _live.Order(new CrewOrder(who.Index, at.Id));
+                    Said?.Invoke(Deck.CheckToast(trip));
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("core:", StringComparison.Ordinal))
@@ -877,7 +903,14 @@ public partial class GameSession : Node3D
     /// <summary>A building that stands on a deposit out on the map (an ice well): the camera goes to the biggest one found, unless it is in view already.</summary>
     void ShowWhereItGoes(ColonySnapshot s)
     {
-        if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def) || def.DigsFamily is not { } family) return;
+        if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def) ) return;
+        if (def.SitsOn is { } on && s.Ground.Where(g => g.Kind == on).Select(g => (MarsColony.Data.GroundPatch?)g).FirstOrDefault() is { } patch)
+        {
+            var there = new Vector3((float)patch.X, 0, (float)-patch.Y);
+            if (_rig.Focus.DistanceTo(there) >= patch.W / 2 + 40) { _rig.Focus = there; _rig.ZoomTo(Mathf.Max(90f, (float)patch.W)); }
+            return;
+        }
+        if (def.DigsFamily is not { } family) return;
         if (s.Scout?.Found.Where(f => f.Family == family).OrderByDescending(f => f.WaterKg).FirstOrDefault() is not { } spot) return;
         var at = new Vector3((float)spot.X, 0, (float)-spot.Y);
         if (_rig.Focus.DistanceTo(at) < spot.RadiusM + 40) return;
@@ -1113,6 +1146,7 @@ public partial class GameSession : Node3D
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
             _world.Apply(s);
+            _world.Ground(s.Ground);
             _pipes.Apply(s);
             _power.Apply(s, _data);
             _holes.Apply(s);

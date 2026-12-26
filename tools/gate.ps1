@@ -1,6 +1,7 @@
 # The check before a merge (ARCHITECTURE.md section 7): builds the runner and the game (either failing fails), then runs side by side
 #   - the hint-following bot on the normal start: nobody may die
 #   - the same on the tight start, which only pushes the systems (Ivo, 2026-12-21): deaths are reported, a crash or a broken ledger fails
+#   - the beginner on the normal start: the same hints, four looks a sol, now and then the wrong button (Ivo, 2026-12-26); nobody may die
 #   - the build check and the save check
 #   - the solver's rules on random problems, only when the solver or that check changed
 # How far the bot goes follows from what changed since the branch left origin/main, uncommitted and new files too (Ivo, 2026-12-25):
@@ -54,6 +55,7 @@ try {
     $checks = [ordered]@{
         'hints-normal' = "--sols $Sols --every 30 --horizon 5 --follow-hints"
         'hints-tight'  = "--scenario data/scenarios/start_tight.json --sols $Sols --every 30 --horizon 5 --follow-hints"
+        'hints-beginner' = "--sols $Sols --every 30 --horizon 5 --beginner"
         'build-check'  = '--check-build'
         'save-check'   = '--check-saves 20 --sols 60'
     }

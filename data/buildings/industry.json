@@ -294,7 +294,8 @@
       { "part": "store", "resource": "n2_bottled", "capacity_kg": 300, "note": "Buffer gas cylinders off the landers (placeholder size)" },
       { "part": "store", "resource": "mission_support", "capacity": 100000, "note": "The Mission Support account (data/earth.json), kept with the cargo it buys. Not a size: no account runs full" },
       { "part": "store", "resource": "scrap", "capacity_kg": 2000, "note": "The scrap bin: worn parts out of repairs, swarf from the shops. Placeholder size" },
-      { "part": "store", "resource": "patch_kit", "capacity_kg": 10, "note": "A locker of hull patch kits by the crates: twenty of 0.5 kg (placeholder size)" }
+      { "part": "store", "resource": "patch_kit", "capacity_kg": 10, "note": "A locker of hull patch kits by the crates: twenty of 0.5 kg (placeholder size)" },
+      { "part": "store", "resource": "robotics", "capacity_kg": 1000, "joined": 2, "note": "The robotics kits from Earth in their crates: ten of 100 kg (placeholder size)" }
     ]
   },
 

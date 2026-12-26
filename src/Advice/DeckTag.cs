@@ -61,7 +61,7 @@ public static partial class Deck
         if (b.Work is { } w)
         {
             string site = Why.Site(b, s);
-            string done = PlaceMark(w.Place, w.Place, w.Queue) + string.Format(Inv, "{0} {1:0}%", b.Name, Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100));
+            string done = PlaceMark(w.Place, w.Place, w.Queue) + string.Format(Inv, "{0}{1} {2:0}%", b.Name, w.Levelling ? ", levelling" : "", Math.Floor(w.Done * 100));
             if (!site.StartsWith("waiting: ", StringComparison.Ordinal)) return (done, Tone.Calm);
             return ($"{done}, waiting for {WaitsFor(site)}", Tone.Notice);
         }

@@ -30,6 +30,7 @@ public static class Cards
         foreach (var st in b.Stores)
             lines.Add(st.Resource == "power"
                 ? string.Format(Inv, "Holds {0:0.0} of {1:0} kWh ({2:0}%)", st.Level / 3.6e6, st.Capacity / 3.6e6, st.Capacity > 0 ? st.Level / st.Capacity * 100 : 0)
+                : s.Labels.TryGetValue(st.Resource, out var lb) && lb.PieceKg > 0 ? "Holds " + Why.Amount(s.Labels, st.Resource, st.Level)
                 : double.IsPositiveInfinity(st.Capacity) ? string.Format(Inv, "Holds {0:0.0} kg {1}", st.Level, Why.Res(s.Labels, st.Resource))
                 : string.Format(Inv, "Holds {0:0.0} of {1:0} kg {2}", st.Level, st.Capacity, Why.Res(s.Labels, st.Resource)));
         if (b.Flows.Count == 0 && b.Stores.Count == 0 && !b.Off) lines.Add("Nothing flowing this tick");
@@ -65,7 +66,7 @@ public static class Cards
         var byId = s.Buildings.ToDictionary(b => b.Id);
         string Name(string id) => byId.TryGetValue(id, out var b) ? b.Name : id;
         string jobFor = Name(c.JobFor ?? c.GoalId);
-        string doing = Deck.FetchDoing(s, c) is { } errand ? errand + " (suited)" : c.Doing switch
+        string doing = Deck.ErrandDoing(s, c) is { } errand ? errand + (c.Outside ? " (suited)" : "") : c.Doing switch
         {
             CrewDoing.Driving => Deck.VehicleOf(s, c) is { } ride ? $"Aboard the {ride.Name} (suited): pick it to give it orders" : "Aboard a vehicle (suited)",
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
@@ -159,7 +160,7 @@ public static class Cards
             return (c.ByYou ? "Ordered by you, waiting: " : "Waiting at the pad: ") + wait;
         }
         if (c.Doing == CrewDoing.Driving) return Deck.VehicleOf(s, c) is { } ride ? $"At the wheel of the {ride.Name}: pick it to drive it or send it on a route" : "Aboard a vehicle";
-        if (c.ByYou) return OrderLine(c, jobFor);
+        if (c.ByYou) return OrderLine(s, c);
         if (!double.IsNaN(c.BadDayEndS) && c.Job is CrewJob.None or CrewJob.Use or CrewJob.Eat)
             return $"Having a bad day ({Deck.MoodReasons(s, c, 2)}): off work until {Deck.SolClock(s, c.BadDayEndS / s.SolS)}. Life support repairs and your orders still come first";
         if (c.Child && c.Job is CrewJob.None) return string.Format(System.Globalization.CultureInfo.InvariantCulture, "A child: they eat, sleep and play indoors, and join the work sol {0:0}", c.GrownSol);
@@ -189,6 +190,7 @@ public static class Cards
     public static string OrderLine(ColonySnapshot s, CrewMemberSnap c)
     {
         if (Deck.FetchDoing(s, c) != null) return "Out for a sample for the lab";
+        if (c.Job == CrewJob.Go && c.Checks is { } what) return $"Ordered by you: check {what}";
         var byId = s.Buildings.ToDictionary(b => b.Id);
         string id = c.JobFor ?? c.GoalId;
         return OrderLine(c, byId.TryGetValue(id, out var b) ? b.Name : id);
