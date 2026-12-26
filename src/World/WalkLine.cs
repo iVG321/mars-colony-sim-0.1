@@ -23,7 +23,7 @@ public static class WalkLine
 {
     const double Fine = 0.42, FineShare = 0.35;   // a second, quicker drift on the slow one: no two bends alike
     const double RoundM = 5;                      // a corner is walked round in an arc begun and ended this far from it
-    const double MostTurn = 0.3;                  // a way pushed back by a wall eases back: this much of the bend from one corner to the next
+    const double EaseBack = 0.3;                  // a way with no room for its bend eases back to the straight one: at most this many metres aside a metre
 
     /// <summary>How far the land pushes a way at (x, y), in metres.</summary>
     public static (double X, double Y) Drift(WorldMap map, double x, double y)
@@ -93,30 +93,47 @@ public static class WalkLine
             (wasX, wasY) = (tx[k], ty[k]);
             if (free(nx, ny)) (tx[k], ty[k]) = (nx, ny);
         }
-        // how much of it there is room for, point by point, and no sudden step aside where a wall takes it away
+        // how much of it there is room for, point by point
+        much[0] = much[last] = 0;
         for (int k = 1; k < last; k++)
         {
             much[k] = 0;
-            for (double f = 1; f > 0.1; f -= 0.25) if (free(px[k] + (tx[k] - px[k]) * f, py[k] + (ty[k] - py[k]) * f)) { much[k] = f; break; }
+            for (double f = 1; f > 0.1; f -= 0.125) if (free(px[k] + (tx[k] - px[k]) * f, py[k] + (ty[k] - py[k]) * f)) { much[k] = f; break; }
         }
-        much[0] = much[last] = 1;
-        for (int k = 2; k < last; k++) much[k] = Math.Min(much[k], much[k - 1] + MostTurn);
-        for (int k = last - 2; k > 0; k--) much[k] = Math.Min(much[k], much[k + 1] + MostTurn);
-        // then piece by piece from the start. From wherever they are the next point of the straight way is in plain sight, so there is always a way on
-        double ax = x0, ay = y0;
-        for (int k = 1; k < last; k++)
+        // then piece by piece from the start. From wherever they are the next point of the straight way is in plain sight, so there is always a way on.
+        // Where a piece has to give way, the ones about it are eased back to it and all of it is tried again: no hook in front of a wall
+        for (int go = 0; go < Goes; go++)
         {
-            double f = much[k], bx = px[k], by = py[k];
-            for (; f > 0.05; f -= 0.25)
+            for (int k = 1; k < last; k++) much[k] = Math.Min(much[k], Most(k, k - 1, px, py, tx, ty, much));
+            for (int k = last - 1; k > 0; k--) much[k] = Math.Min(much[k], Most(k, k + 1, px, py, tx, ty, much));
+            double ax = x0, ay = y0;
+            bool gave = false;
+            for (int k = 1; k < last; k++)
             {
-                double cx = px[k] + (tx[k] - px[k]) * f, cy = py[k] + (ty[k] - py[k]) * f;
-                if (!free(cx, cy) || !clear(ax, ay, cx, cy) || !clear(cx, cy, px[k + 1], py[k + 1])) continue;
-                (bx, by) = (cx, cy);
-                break;
+                double f = much[k], bx = px[k], by = py[k];
+                for (; f > 0.02; f -= 0.15)
+                {
+                    double cx = px[k] + (tx[k] - px[k]) * f, cy = py[k] + (ty[k] - py[k]) * f;
+                    if (!free(cx, cy) || !clear(ax, ay, cx, cy) || !clear(cx, cy, px[k + 1], py[k + 1])) continue;
+                    (bx, by) = (cx, cy);
+                    break;
+                }
+                if (f < much[k]) { much[k] = Math.Max(0, f); gave = true; }
+                via[2 * k - 2] = ax = bx; via[2 * k - 1] = ay = by;
             }
-            via[2 * k - 2] = ax = bx; via[2 * k - 1] = ay = by;
+            if (!gave) break;
         }
         return last - 1;
+    }
+
+    const int Goes = 4;
+
+    /// <summary>The share of its bend point k may have beside point by, so the way does not step aside quicker than EaseBack.</summary>
+    static double Most(int k, int by, ReadOnlySpan<double> px, ReadOnlySpan<double> py, ReadOnlySpan<double> tx, ReadOnlySpan<double> ty, ReadOnlySpan<double> much)
+    {
+        double Off(ReadOnlySpan<double> x, ReadOnlySpan<double> y, ReadOnlySpan<double> u, ReadOnlySpan<double> v, int q) => Math.Sqrt((u[q] - x[q]) * (u[q] - x[q]) + (v[q] - y[q]) * (v[q] - y[q]));
+        double dx = px[k] - px[by], dy = py[k] - py[by], off = Off(px, py, tx, ty, k);
+        return off < 1e-6 ? 1 : (much[by] * Off(px, py, tx, ty, by) + EaseBack * Math.Sqrt(dx * dx + dy * dy)) / off;
     }
 
     static double Len(ReadOnlySpan<double> p, int k)

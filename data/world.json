@@ -192,10 +192,10 @@
   "walks": {
     "_about": "How people's ways outside bend (World/WalkLine.cs). Ivo, 26 Dec 2026: 'Real people really curve their paths and walk in a random way not the exact same line'. A drift that belongs to the land pushes every way through a spot the same way, so feet still wear one path and every path has its own shape; each walk strays a little on top. A bent way is walked, worn and printed on one line, and takes as long as it is. Vehicles have their own turns. A save holds the walks under way as they are; these numbers may change under any save.",
     "bend": {
-      "value": 2.2,
+      "value": 3.0,
       "unit": "m",
       "status": "lever",
-      "note": "How strong the bends are: the push at its most, about; a third of it on the average. 0: only the stray"
+      "note": "How strong the bends are: the push at its most, about; a third of it on the average. Half of this is shown beside it in docs/shots/curved-paths. 0: only the stray"
     },
     "bend_scale": {
       "value": 13,

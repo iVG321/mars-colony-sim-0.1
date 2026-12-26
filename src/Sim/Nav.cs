@@ -73,7 +73,7 @@ internal sealed class NavMap
         var crew = m.Data.Crew;
         _cell = crew.Need("nav_cell_m"); _body = crew.Need("nav_body_m"); _pass = crew.Need("nav_pass_m"); _margin = crew.Need("nav_margin_m"); _dockGap = crew.Need("nav_dock_gap_m");
         _farMargin = crew.Need("nav_far_margin_m");
-        _free = Free; _clear = (ax, ay, bx, by) => Clear(_on, _box.AsSpan(0, _boxN), ax, ay, bx, by) && Free((ax + bx) / 2, (ay + by) / 2);
+        _free = Free; _clear = (ax, ay, bx, by) => Clear(_on, _box.AsSpan(0, _boxN), ax, ay, bx, by) && Free((ax * 2 + bx) / 3, (ay * 2 + by) / 3) && Free((ax + bx * 2) / 3, (ay + by * 2) / 3);
         int S = m.SiteId.Length;
         _grid = new Grid?[S];
         _inherit = old != null && old._grid.Length == S ? (Grid?[])old._grid.Clone() : new Grid?[S];
