@@ -38,7 +38,7 @@ public sealed partial class Hud
                 Details(sel, "Every part, flow and store, with the numbers"),
             };
             string many = all ? $"All {sel.Alike}: " : "";
-            DeckKey off = Deck.RoomLever(b) is { } room ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
+            DeckKey off = Deck.RoomLever(b) is { } room && picked.All(x => Deck.RoomLever(x) != null) ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
                 : sel.SwitchedOn is { } on ? new("switch", on ? "Switch off" : "Switch on", "X", many + (on ? "Switch off: the parts stop asking for anything" : "Switch back on"))
                 : new("switch", "Switch off", "X", site ? "It is still being built" : "This one has no switch", false);
             var (tip, can) = all && !site ? (many + "take them down. You see what comes back before you say yes", Deck.CanDismantle(s, picked).Count > 0) : standing ? Deck.DismantleLever(s, b, _data) : ("It is coming down already", false);

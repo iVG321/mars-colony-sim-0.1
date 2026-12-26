@@ -927,11 +927,12 @@ public partial class GameSession : Node3D
             if (_nightOf != night) { _nightOf = night; _nightWords = Deck.NightWords(s, _live.Forecast, _data, def.Id) is { Length: > 0 } n ? "\n" + n : ""; }
             words += _nightWords;
         }
-        // how many are left; with none of its kits a click places nothing, only a drag does, on purpose
-        var kits = carried ? null : KitsNow(s, def);
-        bool none = kits is { Limit: true, Left: 0 } && _placeCheck.Ok;
+        // how many are left, by the pointer; with none of its kits a click places nothing, only a drag does, on purpose
+        var kits = KitsNow(s, def);
+        (_kitWords, _kitsNone) = kits is { } k ? (k.Words, k.Left == 0) : ("", false);
+        bool none = !carried && kits is { Limit: true, Left: 0 } && _placeCheck.Ok;
+        _noKit = none;
         if (none) words = $"no {kits!.Value.Word} left: drag to plan {(def.Pressurised ? "one" : "a row")} without";
-        else if (kits is { } k && _placeCheck.Ok) words = k.Words + (words.StartsWith('\n') || words.Length == 0 ? "" : ". ") + words;
         if (!carried && Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = !carried && _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
@@ -1182,7 +1183,7 @@ public partial class GameSession : Node3D
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         Undo(s, ordersIn);
-        if (_ghost.Visible && _placing != null && _street == null && _row == null && _ghostPinned == null && !_frozen && _hud.Visible) _turnHint.Show(_mouse, _hud.StripBottomY, _hud.DeckTopY, _hatch != null, _data.Buildings[_placing].Bend != null, Rows(_data.Buildings[_placing]));
+        if (_ghost.Visible && _placing != null && _street == null && _row == null && _ghostPinned == null && !_frozen && _hud.Visible) _turnHint.Show(_mouse, _hud.StripBottomY, _hud.DeckTopY, _hatch != null, _data.Buildings[_placing].Bend != null, Rows(_data.Buildings[_placing]), _kitWords, _kitsNone);
         else _turnHint.Visible = false;
         PlaceMarker(s, now);
         FrameTimes.Mark("crates, ships, rovers");
@@ -1196,7 +1197,7 @@ public partial class GameSession : Node3D
             _hudAt = wall;
             ConfirmWords(s);
             _hud.Tools = Tools(s);
-            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok, _jobsLit, TabOver, _scout.IceView);
+            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok && (_row != null || _street != null || !_noKit), _jobsLit, TabOver, _scout.IceView);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) { AutoSlow(_hud.Needs); _sound?.Needs(_hud.Needs, _speedIndex > 0); }
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
@@ -1441,7 +1442,7 @@ public partial class GameSession : Node3D
     Dictionary<string, MapTag> Tags(ColonySnapshot s)
     {
         _tagHover = _hoverBuilding;
-        var focus = new[] { _hoverBuilding, _selected }.OfType<string>().ToArray();
+        var focus = new[] { _hoverBuilding, Alike == null ? _selected : null }.OfType<string>().ToArray();
         if (s.Buildings.Count > 60) return Deck.FieldTags(s, _data, focus);
         if (_overlay != null) return Deck.OverlayTags(s, _data, _overlay, focus);
         return Deck.Tags(s, _data, focus);
@@ -1484,7 +1485,8 @@ public partial class GameSession : Node3D
         var (canUp, canDown) = CanBump(s, b);
         var same = PickedBuildings(s);
         if (same.Count > 1) { canUp = same.Any(x => CanBump(s, x).Up); canDown = same.Any(x => CanBump(s, x).Down); }
-        bool? on = same.Any(x => x.Switchable) ? same.Any(x => x.Switchable && !x.Off) : null;
+        var levers = same.Count > 1 ? same.Where(x => x.Switchable && Deck.RoomLever(x) == null).ToList() : same.Where(x => x.Switchable).ToList();
+        bool? on = levers.Count > 0 ? levers.Any(x => !x.Off) : null;
         return new Selection(b, null, canUp, canDown, on, _moreOpen) { Many = same.Count > 1 ? same : Array.Empty<BuildingSnap>() };
     }
 

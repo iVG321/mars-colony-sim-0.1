@@ -210,6 +210,8 @@ public partial class GameSession
         return k with { Left = Math.Max(0, k.Left - coming) };
     }
 
+    string _kitWords = ""; bool _kitsNone, _noKit;   // the same, by the pointer; and a click here would place nothing for want of a kit
+
     bool NoKitFor(ColonySnapshot s, BuildingDef def) => KitsNow(s, def) is { Limit: true, Left: 0 };
 
     void RowTo(ColonySnapshot s, BuildingDef def, double x, double y)
@@ -245,7 +247,8 @@ public partial class GameSession
     void Lay(IReadOnlyList<StreetPiece> pieces)
     {
         var def = _data.Buildings[_placing!];
-        string name = pieces.Count == 1 ? def.Name : $"{pieces.Count} × {def.Name}", kits = RowKits(_live.Latest, def, pieces.Count);
+        string name = pieces.Count == 1 ? def.Name : $"{pieces.Count} × {def.Name}", kits = KitsNow(_live.Latest, def) is not { } k || k.Left >= pieces.Count ? "" : k.Left == 0 ? $"; {(pieces.Count == 1 ? "it waits" : "they wait")} for {(k.Limit ? k.Word + (pieces.Count == 1 ? "" : "s") : "materials")}"
+            : $"; {k.Left} {(k.Limit ? "have a " + k.Word : "have materials")}, {pieces.Count - k.Left} wait";
         SoundDesk.Current?.Ui("place");
         foreach (var p in pieces) _live.Order(new PlaceOrder(p.Kind, p.X, p.Y, p.Rot));
         Did(true, name, pieces.Select(p => new Spot(p.Kind, p.X, p.Y, p.Rot)));
@@ -340,7 +343,8 @@ public partial class GameSession
         CloseAsk();
     }
 
-    /// <summary>X with many picked: all off, or all on if every one of them is off. Power sources ask first; rooms close as far as there are bunks.</summary>
+    /// <summary>X with many picked: all off, or all on if every one of them is off. Power sources and homes ask first, with the forecast without them; rooms that can be
+    /// closed up close as far as there are bunks, when nothing else is picked with them.</summary>
     void SwitchMany(ColonySnapshot s, List<BuildingSnap> all)
     {
         var rooms = all.Where(b => Deck.RoomLever(b) != null).ToList();
@@ -353,11 +357,11 @@ public partial class GameSession
             Said?.Invoke(go.Count == 0 ? "None can close: there are no free bunks for who sleeps there" : $"{Deck.ManyNames(go)}: {(open ? "opening" : "closing up")}" + (stay > 0 ? $"; {stay} stay open, no free bunks for who sleeps there" : ""));
             return;
         }
-        var can = all.Where(b => b.Switchable).ToList();
+        var can = all.Where(b => b.Switchable && Deck.RoomLever(b) == null).ToList();
         if (can.Count == 0) return;
         bool on = can.All(b => b.Off);
         can.RemoveAll(b => b.Off != on);
-        if (!on && can.Any(IsPowerSource))
+        if (!on && can.Any(b => b.Beds > 0 || IsPowerSource(b)))
         {
             var (title, body, tone) = Deck.PowerLoss(s, can, false, _live.Forecast, null);
             _hud.Confirm.Show(title, body, tone, "Switch off");
@@ -365,7 +369,7 @@ public partial class GameSession
             return;
         }
         foreach (var b in can) _live.Order(new SwitchOrder(b.Id, on));
-        Said?.Invoke($"{Deck.ManyNames(can)}: switched {(on ? "on" : "off")}");
+        Said?.Invoke($"{Deck.ManyNames(can)}: switched {(on ? "on" : "off")}" + (rooms.Count > 0 ? $"; {rooms.Count} to close up by themselves" : ""));
     }
 
     // ---- "Go here" from the pad: the next left click is the right click

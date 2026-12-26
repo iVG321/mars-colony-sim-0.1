@@ -310,7 +310,7 @@ public sealed partial class Ghost : Node3D
                 if (node.Multimesh.InstanceCount < at.Count) node.Multimesh.InstanceCount = at.Count + 8;
                 for (int i = 0; i < at.Count; i++) node.Multimesh.SetInstanceTransform(i, at[i] * own);
                 node.Multimesh.VisibleInstanceCount = at.Count;
-                node.MaterialOverride = ok ? _okModel : _badModel;
+                node.MaterialOverride = def.Pressurised ? ok ? _okModel : _badModel : ok ? _okFlat : _badFlat;
                 node.Visible = true;
             }
         }

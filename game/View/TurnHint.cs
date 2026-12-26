@@ -11,14 +11,15 @@ public sealed partial class TurnHint : Control
     static readonly (string Key, string Does)[] OnHatch = [("R", "next way that fits")];
     static readonly (string Key, string Does)[] Bends = [("Q  E", "or"), ("Ctrl + wheel", "bend"), ("R", "next way that fits")];
     (string Key, string Does)[] _rows = Loose;
+    string _left = ""; bool _none;
 
     public TurnHint() { MouseFilter = MouseFilterEnum.Ignore; Visible = false; }
 
-    /// <summary>By the pointer, kept between the strip and the console. Hatch: it hangs on one, which sets its turn; bends: a passage there bends; row: a drag lays a row.</summary>
-    public void Show(Vector2 pointer, float top, float bottom, bool hatch, bool bends, bool row)
+    /// <summary>By the pointer, kept between the strip and the console. Hatch: it hangs on one, which sets its turn; bends: a passage there bends; row: a drag lays a row. Left: how many more there are kits for, said first.</summary>
+    public void Show(Vector2 pointer, float top, float bottom, bool hatch, bool bends, bool row, string left, bool none)
     {
         var rows = !hatch ? row ? InRows : Loose : bends ? Bends : OnHatch;
-        if (rows != _rows || Size.X < 1) { _rows = rows; Size = new Vector2(Walk(false), Tall); QueueRedraw(); }
+        if (rows != _rows || left != _left || none != _none || Size.X < 1) { (_rows, _left, _none) = (rows, left, none); Size = new Vector2(Walk(false), Tall); QueueRedraw(); }
         float wide = GetViewportRect().Size.X;
         var at = pointer + new Vector2(26, 30);
         if (at.X + Size.X > wide - 6) at.X = pointer.X - 16 - Size.X;
@@ -37,6 +38,11 @@ public sealed partial class TurnHint : Control
     float Walk(bool draw)
     {
         float x = Pad + 1;
+        if (_left.Length > 0)
+        {
+            if (draw) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, Pad + 13), _left, Size1, _none ? MetalPaint.Amber : MetalPaint.Green);
+            x += MetalPaint.Width(MetalPaint.Bold, _left, Size1) + 14;
+        }
         foreach (var (key, does) in _rows)
         {
             float kw = MetalPaint.Width(MetalPaint.Bold, key, Size1) + 12;

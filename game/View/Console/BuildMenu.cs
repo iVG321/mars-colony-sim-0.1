@@ -350,7 +350,7 @@ public sealed partial class BuildMenu : Control
         float kx = x, ky = Mathf.Min(Size.Y - 8, pic - 4);
         foreach (var (key, what) in p.Chip.Bends
             ? new[] { ("Click", "place it"), ("Drag", "lay a street, round curves too"), ("Q  E", "or"), ("Ctrl + wheel", "bend it left or right"), ("R", "turn it"), ("Shift + click", "place more"), ("Right click", "back to the menu") }
-            : new[] { ("Click", "place it"), ("Q  E", "or"), ("Ctrl + wheel", "turn it"), ("R", "quarter turn"), ("Ctrl", "no lining up"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
+            : new[] { ("Click", "place it"), ("Q  E", "or"), ("Ctrl + wheel", "turn it"), ("R", "quarter turn"), ("Ctrl", "no lining up"), ("Drag", "a row"), ("Shift + click", "place more"), ("Right click", "back to the menu") })
         {
             float kw = MetalPaint.Width(MetalPaint.Bold, key, 12) + 12, tw = MetalPaint.Width(MetalPaint.Face, what, 13);
             if (kx + kw + 6 + tw > Size.X) break;

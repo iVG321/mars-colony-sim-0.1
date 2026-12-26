@@ -7,7 +7,7 @@ namespace MarsColony.Advice;
 /// is a limit (a kit from Earth) or only what the stores pay for now (Mars materials: more are made here, so a site may wait for them).</summary>
 public readonly record struct KitCount(int Left, string Word, bool Limit)
 {
-    public string Words => Limit ? $"{Left} {Word}{(Left == 1 ? "" : "s")} left" : $"materials for {Left} in store";
+    public string Words => Limit ? $"{(Left == 0 ? "no" : Left)} {Word}{(Left == 1 ? "" : "s")} left" : $"materials for {Left} in store";
 }
 
 /// <summary>Many things at once: what is left to place, one key for all that are picked, the tools for the whole base (the pad with nothing picked), and one
@@ -203,9 +203,19 @@ public static partial class Deck
             var at = field.Where(b => !focus.Contains(b.Id)).MinBy(b => (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y));
             foreach (var b in field) if (!focus.Contains(b.Id)) tags.Remove(b.Id);
             if (at == null) continue;
-            string? waits = WaitsFor(Why.Site(at, s));
-            tags[at.Id] = new MapTag($"{field.Count} × {at.Name}" + (waits != null ? $", waiting for {waits}" : ", to be built"), waits != null ? Tone.Notice : Tone.Calm);
+            // what is not here for some of them before what the middle one waits for
+            var lack = field.Select(Lacks).OfType<string>().ToList();
+            string? waits = lack.Count == field.Count ? lack[0] : lack.Count == 0 ? WaitsFor(Why.Site(at, s)) : null;
+            tags[at.Id] = new MapTag($"{field.Count} × {at.Name}" + (waits != null ? $", waiting for {waits}" : lack.Count > 0 ? $", {lack.Count} without {lack[0]}" : ", to be built"), waits != null || lack.Count > 0 ? Tone.Notice : Tone.Calm);
         }
+    }
+
+    /// <summary>What a site needs that is not here for it: no more of it in the stores, or what lies there goes to an older site first. Null: all of it is.</summary>
+    static string? Lacks(BuildingSnap b)
+    {
+        foreach (var m in b.Work!.Materials)
+            if (!m.Piped && m.HaveKg + m.CarriedKg < m.NeedKg - 1e-6 && (m.KitClaimed || m.SourceKg <= 1e-6)) return m.Word;
+        return null;
     }
 
     /// <summary>What a site's words say it waits for, in a word or two ("crew", "solar cell pack"); null: it does not wait.</summary>

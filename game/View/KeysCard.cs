@@ -17,7 +17,7 @@ public sealed partial class KeysCard : Control
         ("VEHICLES", [("Right click", "Drive there"), ("I", "Survey: round the nearest orbital hint"), ("T", "Draw a route; double click sends it"), ("Right click", "Drawing: take the last step back"), ("H", "Come home")]),
         ("OPEN", [("B  /", "Build, and search it"), ("N", "HALE-9's list: all that needs you"), ("C  G", "Colony, Goals"), ("L  K", "Earth, tech map"), ("U  J", "Crew: workplaces, job order"), ("Y  F2", "The log, the photo album")]),
     ];
-    const float Row = 24, Head = 30, ColW = 430, DoesX = 108;
+    const float Row = 23, Head = 27, ColW = 430, DoesX = 108;
 
     public KeysCard() { MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(ColW * 2 + 30, Mathf.Max(Tall(Left), Tall(Right))); }
 
@@ -34,7 +34,7 @@ public sealed partial class KeysCard : Control
         float y = 0;
         foreach (var (head, rows) in groups)
         {
-            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, y + 21), head, 12, MetalPaint.Teal);
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, y + 19), head, 12, MetalPaint.Teal);
             y += Head;
             foreach (var (key, does) in rows)
             {
