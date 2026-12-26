@@ -794,11 +794,11 @@ void fragment() {
             float lod = max(0.0, log2(mpx * 1.15 / far_stones_px));
             float al = length(sky_sun.xz), step_m = 0.55 * far_stones_px * exp2(lod);
             vec2 sun = al > 1e-3 ? sky_sun.xz / al : vec2(0.0), off = sun * step_m / far_stones_m;
-            vec2 to_sun = textureLod(far_stones, at + off, lod).rg, from_sun = textureLod(far_stones, at - off, lod).rg, about = textureLod(far_stones, at, lod + 3.0).rg;
+            vec2 to_sun = textureLod(far_stones, at + off, lod).rg, from_sun = textureLod(far_stones, at - off, lod).rg, about = textureLod(far_stones, at, clamp(4.6, lod + 1.5, lod + 3.0)).rg;
             // as the picture shrinks its stones melt together: what is left of them against the ground about them is raised again
             float raise = min(1.0 + far_stones_keep.x * lod, far_stones_keep.y);
             float cover = clamp(about.r + (0.5 * (to_sun.r + from_sun.r) - about.r) * raise, 0.0, 1.0), rises = (to_sun.g - from_sun.g) * raise / (2.0 * step_m);
-            c *= mix(vec3(1.0), mix(far_stones_bare, far_stones_lag, smoothstep(far_stones_lag_from.x, far_stones_lag_from.y, about.r * (0.55 + 0.9 * fine(p * 0.23 + 7.0, mpx * 0.23)))), there * mix(far_stones_lag_seen.z, 1.0, smoothstep(far_stones_lag_seen.x, far_stones_lag_seen.y, mpx)));
+            c *= mix(vec3(1.0), mix(far_stones_bare, far_stones_lag, smoothstep(far_stones_lag_from.x, far_stones_lag_from.y, about.r * (1.0 + 0.35 * smoothstep(1.0, 2.3, lod)) * (0.55 + 0.9 * fine(p * 0.23 + 7.0, mpx * 0.23)))), there * mix(far_stones_lag_seen.z, 1.0, smoothstep(far_stones_lag_seen.x, far_stones_lag_seen.y, mpx)));
             c *= mix(vec3(1.0), far_stones_tone, there * cover);
             c *= clamp(1.0 - rises * (rises > 0.0 ? far_stones_stand.y : far_stones_stand.x) * there * (1.0 - night), 0.35, 1.5);
         }

@@ -165,10 +165,11 @@ public sealed partial class LooseStones : Node3D
 
     Rect2 BoxOf(int size, (int I, int J) at) { float m = _q.Sizes[size].PatchM; return new Rect2(at.I * m, at.J * m, m, m); }
 
-    /// <summary>Each frame, the camera's place in map metres and how much nearer things must come for its lens.</summary>
-    public void Follow(Vector3 eye, float lens)
+    /// <summary>Each frame, the camera's place in map metres and how much nearer things must come for its lens. spare: false when the ground itself had work in this frame.</summary>
+    public void Follow(Vector3 eye, float lens, bool spare)
     {
-        for (int n = 0; n < _q.Uploads && _done.TryDequeue(out var r); n++) Lay(r);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int n = 0, most = spare ? _q.Uploads : 1; n < most && (n == 0 || clock.ElapsedMilliseconds < 1) && _done.TryDequeue(out var r); n++) Lay(r);
         if (lens != _lens) { _lens = lens; Stone.SetShaderParameter("lens", lens); Slabs.SetShaderParameter("lens", lens); Shade.SetShaderParameter("lens", lens); }
         var under = _under();
         bool all = true;
@@ -443,14 +444,14 @@ public sealed partial class LooseStones : Node3D
         float grid = ViewStyle.TerrainChunkM / (fine ? ViewStyle.TerrainPadCells[0] : ViewStyle.TerrainLodCells[0]);
         var clear = under.KeepClear.Where(c => c.Grow(s.MaxM).Intersects(box)).ToArray();
         var land = under.Land;
-        var all = new List<(float Own, float[] Row)>(1024);
+        var all = new List<(float Own, int Row)>(1024); var rows = new List<float>(20 * 1024);   // one long row of numbers: a heap of small ones kept the memory's clean-up busy
         if (s.Rock is { } slab)
         {
             var rng = Numbered(size, at);
             for (int left = (int)(s.PerM2 * box.Area); left > 0; left--)
             {
                 float x = (float)rng.Uniform(0, box.Size.X), z = (float)rng.Uniform(0, box.Size.Y);
-                if (Slab(s, slab, x, z, box.Position.X + x, box.Position.Y + z, (float)rng.Uniform(0, 1), rng, under, grid, clear) is { } row) all.Add(row);
+                if (Slab(s, slab, x, z, box.Position.X + x, box.Position.Y + z, (float)rng.Uniform(0, 1), rng, under, grid, clear) is { } row) { all.Add((row.Own, rows.Count)); rows.AddRange(row.Row); }
             }
         }
         else Places(size, at, under, One);
@@ -474,14 +475,17 @@ public sealed partial class LooseStones : Node3D
             var leans = new Vector3(-sx, 1, -sz).Normalized();
             if (leans.Y < 0.9999f) turn = new Basis(new Vector3(leans.Z, 0, -leans.X).Normalized(), Mathf.Acos(leans.Y)) * turn;
             var m = turn * new Basis(new Vector3(r, 0, 0), new Vector3(0, tall * r, 0), new Vector3(skew * r, 0, narrow * r));
-            all.Add((-own, [m.X.X, m.Y.X, m.Z.X, x, m.X.Y, m.Y.Y, m.Z.Y, h + up, m.X.Z, m.Y.Z, m.Z.Z, z, colour.R, colour.G, colour.B, s.ReachM / 1000, sx, sz, up, own]));
+            all.Add((-own, rows.Count));
+            rows.AddRange([m.X.X, m.Y.X, m.Z.X, x, m.X.Y, m.Y.Y, m.Z.Y, h + up, m.X.Z, m.Y.Z, m.Z.Z, z, colour.R, colour.G, colour.B, s.ReachM / 1000, sx, sz, up, own]);
         }
         all.Sort((a, b) => a.Own.CompareTo(b.Own));
-        return (all.SelectMany(a => a.Row).ToArray(), all.Select(a => a.Own).ToArray());
+        var from = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(rows); var buffer = new float[rows.Count]; var owns = new float[all.Count];
+        for (int k = 0; k < all.Count; k++) { from.Slice(all[k].Row, 20).CopyTo(buffer.AsSpan(20 * k)); owns[k] = all[k].Own; }
+        return (buffer, owns);
     }
 
     /// <summary>One broken slab of bedrock: it lies as the rock was laid down, level and the same way round as its neighbours, whatever the slope under it: on a knob's side its foot stands clear as a ledge.</summary>
-    (float, float[])? Slab(StoneRules.Size s, StoneRules.SlabRule q, float x, float z, float mx, float mz, float chance, SplitMix64 rng, Under under, float grid, Rect2[] clear)
+    (float Own, float[] Row)? Slab(StoneRules.Size s, StoneRules.SlabRule q, float x, float z, float mx, float mz, float chance, SplitMix64 rng, Under under, float grid, Rect2[] clear)
     {
         float bed = under.Bed.At(mx, mz); var land = under.Land;
         if (bed < 0.3f) return null;
