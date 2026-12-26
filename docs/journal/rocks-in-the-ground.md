@@ -35,6 +35,16 @@ A look only: no stone moved, nothing in the sim, nothing in the save.
 A stone, its shadow and its seam are one piece now (one mesh of three parts) where stone and shadow were two, and the shadow shares its corners (15 where it had 63). The map's rocks
 have their seams as pieces of their own, and only as near as a seam can be seen.
 
+**Frame times at 1,000 people are still to be measured.** Another game was drawing on the same card during the only run of the new build (26 December), so its averages count for
+nothing. For what it is worth, its first pass, before the numbers began to jump, against the old build's first pass, in ms a frame:
+
+| view | 20 m | 60 m | 150 m | 500 m | 1,200 m |
+|---|---|---|---|---|---|
+| before | 4.0 | 5.8 | 4.9 | 6.3 | 7.7 |
+| after | 4.0 | 5.7 | 4.9 | 6.7 | 7.9 |
+
+To be done again with every game closed; over about 0.5 ms it does not go in. 500 m is the one to look at.
+
 ## Pictures
 
 `docs/shots/rocks`, before on the left: `day.jpg` (dawn, noon, dusk, night), `pile-dusk.jpg`, `boulders.jpg`, `far-dusk.jpg` (330 m and 1,000 m), `zoom.mp4` (dusk, boots to the whole
