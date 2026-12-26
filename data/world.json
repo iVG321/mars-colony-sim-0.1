@@ -222,10 +222,10 @@
       "note": "How far one walk strays from the next, to either side: soft edges. Under vehicles.json look_boot_aside_m, or one path would wear as several"
     },
     "step": {
-      "value": 1.6,
+      "value": 1.3,
       "unit": "m",
       "status": "assumption",
-      "note": "A bent way is a string of straight pieces about this long; a walk has at most 32 of them (Sim/Walk.cs ViaMax), so on a walk over 50 m they are longer"
+      "note": "A bent way is a string of straight pieces about this long; a walk has at most 32 of them (Sim/Walk.cs ViaMax), so on a walk over 40 m they are longer"
     }
   },
   "rng_offsets": {

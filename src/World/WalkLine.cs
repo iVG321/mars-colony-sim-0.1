@@ -22,6 +22,7 @@ public sealed record WalkRules(double BendM, double ScaleM, double DoorM, double
 public static class WalkLine
 {
     const double Fine = 0.42, FineShare = 0.35;   // a second, quicker drift on the slow one: no two bends alike
+    const double RoundM = 5;                      // a corner is walked round in an arc begun and ended this far from it
     const double MostTurn = 0.3;                  // a way pushed back by a wall eases back: this much of the bend from one corner to the next
 
     /// <summary>How far the land pushes a way at (x, y), in metres.</summary>
@@ -35,21 +36,20 @@ public static class WalkLine
     }
 
     /// <summary>Bends the way (x0, y0), the corners in via, (x1, y1) and writes the new corners over the old ones; returns how many. via's length is
-    /// the most there may be. side (-1 to 1) and sway (0 to 1): this walk's own straying. free: may somebody walk at a point; clear: along a
+    /// the most there may be. stray (m), side (-1 to 1) and sway (0 to 1): this walk's own straying. free: may somebody walk at a point; clear: along a
     /// straight line. Every piece that would not be stays on the straight way, which the caller has found walkable.</summary>
-    public static int Bend(WorldMap map, double x0, double y0, double x1, double y1, Span<double> via, int corners, double side, double sway,
-        Func<double, double, bool> free, Func<double, double, double, double, bool> clear, bool fromDoor = true)
+    public static int Bend(WorldMap map, double x0, double y0, double x1, double y1, Span<double> via, int corners, double stray, double side, double sway,
+        Func<double, double, bool> free, Func<double, double, double, double, bool> clear)
     {
         var r = map.Walks;
         int most = via.Length / 2;
-        if (r.BendM <= 0 && r.StrayM <= 0 || corners >= most) return corners;
+        if (r.BendM <= 0 && stray <= 0 || corners >= most) return corners;
         // the straight way
         Span<double> old = stackalloc double[2 * corners + 4];
         old[0] = x0; old[1] = y0; via[..(2 * corners)].CopyTo(old[2..]); old[^2] = x1; old[^1] = y1;
         double all = 0;
         for (int k = 0; k <= corners; k++) all += Len(old, k);
-        double first = fromDoor ? r.DoorM : 0;
-        if (all <= first + r.DoorM + r.StepM) return corners;
+        if (all <= 2 * r.DoorM + r.StepM) return corners;
         // cut into pieces about a step long: a long way has longer ones, so all of it fits. px: the point, s: how far along, on: a corner of the old way
         double step = Math.Max(r.StepM, all / (most - corners));
         Span<double> px = stackalloc double[most + 2], py = stackalloc double[most + 2], at = stackalloc double[most + 2], tx = stackalloc double[most + 2], ty = stackalloc double[most + 2], much = stackalloc double[most + 2];
@@ -59,13 +59,17 @@ public static class WalkLine
         for (int k = 0; k <= corners; k++)
         {
             double len = Len(old, k); int cut = Math.Max(1, (int)Math.Ceiling(len / step - 1e-9));
+            double before = k > 0 ? Arc(old, k - 1) : 0, after = k < corners ? Arc(old, k) : 0, round = Math.Min(RoundM, len / 2);
+            double sideX = len > 1e-9 ? -(old[2 * k + 3] - old[2 * k + 1]) / len : 0, sideY = len > 1e-9 ? (old[2 * k + 2] - old[2 * k]) / len : 0;
             for (int q = 1; q <= cut; q++)
             {
                 double f = q / (double)cut, s = gone + len * f;
                 bool corner = q == cut;
-                if (!corner && (s < first || s > all - r.DoorM)) continue;   // straight in and out of a door
+                if (!corner && (s < r.DoorM || s > all - r.DoorM)) continue;   // straight in and out of a door
                 if (n > most && !(corner && k == corners)) continue;
-                px[n] = old[2 * k] + (old[2 * k + 2] - old[2 * k]) * f; py[n] = old[2 * k + 1] + (old[2 * k + 3] - old[2 * k + 1]) * f; at[n] = s; n++;
+                px[n] = old[2 * k] + (old[2 * k + 2] - old[2 * k]) * f; py[n] = old[2 * k + 1] + (old[2 * k + 3] - old[2 * k + 1]) * f; at[n] = s;
+                double wide = Bulge(before, len * f, round) + Bulge(after, len * (1 - f), round);
+                tx[n] = px[n] + sideX * wide; ty[n] = py[n] + sideY * wide; n++;
             }
             gone += len;
         }
@@ -75,19 +79,19 @@ public static class WalkLine
         tx[0] = x0; ty[0] = y0; tx[last] = x1; ty[last] = y1;
         for (int k = 1; k < last; k++)
         {
-            double w = Smooth(Math.Min(fromDoor ? at[k] : ease, all - at[k]) / ease);
+            double w = Smooth(Math.Min(at[k], all - at[k]) / ease);
             var (dx, dy) = Drift(map, px[k], py[k]);
             double hx = px[k + 1] - px[k - 1], hy = py[k + 1] - py[k - 1], h = Math.Sqrt(hx * hx + hy * hy);
-            double own = h > 1e-9 ? r.StrayM * (0.6 * side + 0.4 * Math.Sin(2 * Math.PI * (sway + at[k] / (2.5 * r.ScaleM)))) / h : 0;
-            tx[k] = px[k] + w * (dx - hy * own); ty[k] = py[k] + w * (dy + hx * own);
+            double own = h > 1e-9 ? stray * (0.6 * side + 0.4 * Math.Sin(2 * Math.PI * (sway + at[k] / (2.5 * r.ScaleM)))) / h : 0;
+            tx[k] += w * (dx - hy * own); ty[k] += w * (dy + hx * own);
         }
-        // corners rounded: each point a little toward the middle of its neighbours
+        // smoother still: each point a little toward the middle of its neighbours, where that does not cut a wall's corner
         double wasX = tx[0], wasY = ty[0];
         for (int k = 1; k < last; k++)
         {
             double nx = (wasX + 2 * tx[k] + tx[k + 1]) / 4, ny = (wasY + 2 * ty[k] + ty[k + 1]) / 4;
             (wasX, wasY) = (tx[k], ty[k]);
-            tx[k] = nx; ty[k] = ny;
+            if (free(nx, ny)) (tx[k], ty[k]) = (nx, ny);
         }
         // how much of it there is room for, point by point, and no sudden step aside where a wall takes it away
         for (int k = 1; k < last; k++)
@@ -120,6 +124,19 @@ public static class WalkLine
         double dx = p[2 * k + 2] - p[2 * k], dy = p[2 * k + 3] - p[2 * k + 1];
         return Math.Sqrt(dx * dx + dy * dy);
     }
+
+    /// <summary>How sharp the turn between leg k and the next is, for the arc round it: the tangent of half of it, below 0 for a turn to the left.
+    /// The arc swings out to the far side of the corner, away from what stands in it.</summary>
+    static double Arc(ReadOnlySpan<double> p, int k)
+    {
+        double a = Len(p, k), b = Len(p, k + 1);
+        if (a < 1e-6 || b < 1e-6) return 0;
+        double ux = (p[2 * k + 2] - p[2 * k]) / a, uy = (p[2 * k + 3] - p[2 * k + 1]) / a, vx = (p[2 * k + 4] - p[2 * k + 2]) / b, vy = (p[2 * k + 5] - p[2 * k + 3]) / b;
+        return -Math.Clamp((ux * vy - uy * vx) / Math.Max(1e-6, 1 + ux * vx + uy * vy), -1, 1);
+    }
+
+    /// <summary>How far aside the arc is at s from its corner: it leaves the corner at half the turn and has run into the straight way at round.</summary>
+    static double Bulge(double arc, double s, double round) => s >= round || s <= 0 ? 0 : arc * s * (1 - s / round) * (1 - s / round);
 
     static double Smooth(double t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 }

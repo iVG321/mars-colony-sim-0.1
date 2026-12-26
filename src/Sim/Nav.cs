@@ -73,7 +73,7 @@ internal sealed class NavMap
         var crew = m.Data.Crew;
         _cell = crew.Need("nav_cell_m"); _body = crew.Need("nav_body_m"); _pass = crew.Need("nav_pass_m"); _margin = crew.Need("nav_margin_m"); _dockGap = crew.Need("nav_dock_gap_m");
         _farMargin = crew.Need("nav_far_margin_m");
-        _free = Free; _clear = (ax, ay, bx, by) => Clear(_on, _box.AsSpan(0, _boxN), ax, ay, bx, by);
+        _free = Free; _clear = (ax, ay, bx, by) => Clear(_on, _box.AsSpan(0, _boxN), ax, ay, bx, by) && Free((ax + bx) / 2, (ay + by) / 2);
         int S = m.SiteId.Length;
         _grid = new Grid?[S];
         _inherit = old != null && old._grid.Length == S ? (Grid?[])old._grid.Clone() : new Grid?[S];
@@ -261,7 +261,7 @@ internal sealed class NavMap
             int n = Corners(g, x0, y0, x1, y1, shared, sx, sy, via);
             Near(g, x0, y0, x1, y1, via[..(2 * n)]);
             double side = who * 0.7548776662 % 1 * 2 - 1, sway = (who * 0.5698402910 + when * 0.0137) % 1;   // neighbours in the list far apart
-            return WalkLine.Bend(_m.World, x0, y0, x1, y1, via, n, side, sway, _free, _clear);
+            return WalkLine.Bend(_m.World, x0, y0, x1, y1, via, n, _m.World.Walks.StrayM, side, sway, _free, _clear);
         }
     }
 
@@ -297,7 +297,7 @@ internal sealed class NavMap
             if (x < _box[k] - more || x > _box[k + 1] + more || y < _box[k + 2] - more || y > _box[k + 3] + more) continue;
             if (_box[k + 9] == 0 || new TurnedBox(_box[k + 4], _box[k + 5], _box[k + 6], _box[k + 7], _box[k + 8], _box[k + 9]).Holds(x, y, more)) return false;
         }
-        return !OnGrid(_on, x, y) || _on.Rough is not { } rough || !rough[CellX(_on, x) + CellY(_on, y) * _on.W];
+        return _on.Rough is not { } rough || !(OnGrid(_on, x, y) && rough[CellX(_on, x) + CellY(_on, y) * _on.W]) && !_m.Land.WalkBlocked(x, y);
     }
 
     /// <summary>The corners of the straight way round what stands there.</summary>
