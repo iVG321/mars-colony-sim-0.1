@@ -51,7 +51,7 @@ public static partial class Deck
             if (coming) return new OrderIntent(OrderVerb.Build, $"Build {b.Name} (what it still needs is on the way)" + who, true);
             var short1 = lacking.FirstOrDefault();
             string why = short1 == null ? w.Materials.Any(m => m.Piped && m.HaveKg < m.NeedKg - 1e-6) ? "the work is done, it is filling with air" : "it has all it needs" :
-                short1.KitClaimed ? $"the {short1.Word} on the pad goes to an older site first" :
+                short1.KitClaimed ? $"the {short1.Word} on the pad goes to a site before it in the queue" :
                 short1.IsKit ? $"no {short1.Word} here or on the cargo pad" :
                 $"no {Low(short1.Name)} here or in the {short1.SourceName ?? "stores"}";
             return Refuse($"Can't build {b.Name}: {why}");

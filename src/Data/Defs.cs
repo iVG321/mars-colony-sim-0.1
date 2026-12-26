@@ -21,7 +21,7 @@ public sealed class ResourceDef
     public string From { get; init; } = "";
     /// <summary>data "no_limit": heaped on open ground, so no store of it is ever full (slag).</summary>
     public bool NoLimit { get; init; }
-    /// <summary>The unit a point store counts in ("MS"); "kg" for the rest.</summary>
+    /// <summary>How an amount in a point store is written, # for the number ("$#M"); "kg" for the rest.</summary>
     public string Unit { get; init; } = "kg";
     /// <summary>Its row's hover in the Colony tab's Mars chain; a resource with one is in that list.</summary>
     public string Tip { get; init; } = "";
@@ -99,6 +99,10 @@ public sealed record Clearance(double All, double Homes, double Same)
 /// between rows (their depths, the cleaning path). Where the two are the same the turn does not matter.</summary>
 public sealed record RowGap(string Group, double SideM, double EndM);
 
+/// <summary>Header waits: Say on its build menu card until one of Until (a resource in store, or a kind that stands) is here. Works: it is of use at once
+/// and the line says where it comes in the chain, so it does not warn.</summary>
+public sealed record WaitsDef(string Say, IReadOnlyList<string> Until, bool Works);
+
 /// <summary>Header pile: the resource heaped, where (m from the middle, before turning; x east, y north), the widest it is drawn and its loose density.</summary>
 public sealed record PileDef(string Resource, double X, double Y, double MaxRadiusM, double DensityKgM3);
 
@@ -151,6 +155,8 @@ public sealed class BuildingDef
     public string Unlock { get; init; } = "";
     /// <summary>Header: the one line the build menu shows.</summary>
     public string Blurb { get; init; } = "";
+    /// <summary>Header waits: what it needs from the rest of the colony before it is any use, for its build menu card. Null: nothing worth a word.</summary>
+    public WaitsDef? Waits { get; init; }
     /// <summary>Header marked: a spot the player marks on the ground, not a building raised: it stands at once, costs nothing and is cleared at once.
     /// Its build_cost only finishes a site an older save left half built. A heap of what has no limit goes to the newest one first.</summary>
     public bool Marked { get; init; }
@@ -204,7 +210,7 @@ public sealed class BuildingDef
     internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special) => new()
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = Cost, Menu = Menu, Unlock = Unlock,
-        Blurb = Blurb, CardNote = CardNote, Marked = Marked, Pile = Pile, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
+        Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 

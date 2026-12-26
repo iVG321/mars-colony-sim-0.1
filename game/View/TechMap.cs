@@ -207,7 +207,7 @@ public sealed partial class TechMap : Control
         if (b.Pays > 0) Pays(b);
     }
 
-    void Pays(TreeBox b) => _side.AddChild(Line(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Earth pays {0:0.#} million.", b.Pays), MetalPaint.Green, 15, true));
+    void Pays(TreeBox b) { if (_s?.Earth is { } e) _side.AddChild(Line($"Earth pays {e.Money(b.Pays)}.", MetalPaint.Green, 15, true)); }
 
     /// <summary>The key that starts it, why it cannot, and for a walk outside: who may go.</summary>
     void Start(TreeBox b, TechSnap t, ColonySnapshot s, GameData data, string word)

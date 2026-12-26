@@ -61,6 +61,9 @@ public static partial class Loader
             foreach (var (id, family, e) in raw) buildings[id] = ParseBuilding(id, family, e, resources, day, sol);
             foreach (var b in buildings.Values) if (b.BendOf is { } straight) buildings[straight].Bend = b.Id;
             foreach (var b in buildings.Values)
+                foreach (var u in b.Waits?.Until ?? Array.Empty<string>())
+                    if (!buildings.ContainsKey(u) && !resources.ContainsKey(u)) throw new DataException($"{b.Id}: waits.until '{u}' is no resource and no building");
+            foreach (var b in buildings.Values)
             {
                 if (b.Upgrades == null) continue;
                 // the step up takes the old one's place and all it holds: same ground, same hatches, the old stores first and in their order
@@ -400,6 +403,7 @@ public static partial class Loader
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
             Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+            Waits = !h.TryGetProperty("waits", out var wt) ? null : new WaitsDef(Str(wt, "say"), wt.GetProperty("until").EnumerateArray().Select(u => u.GetString()!).ToList(), wt.TryGetProperty("works", out var wk) && wk.ValueKind == JsonValueKind.True),
             Marked = h.TryGetProperty("marked", out var mk) && mk.ValueKind == JsonValueKind.True,
             Pile = !h.TryGetProperty("pile", out var pl) ? null : new PileDef(Str(pl, "resource"), pl.GetProperty("at")[0].GetDouble(), pl.GetProperty("at")[1].GetDouble(),
                 pl.GetProperty("max_r_m").GetDouble(), pl.GetProperty("density_kg_m3").GetDouble()),

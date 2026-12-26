@@ -53,12 +53,12 @@ public static partial class Deck
         var lines = kinds.Where(k => s.Tech?.Locks.ContainsKey(k) != true && data.Buildings.TryGetValue(k, out var bd) && bd.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value))
             .Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k && d.Left > 0)).Where(d => d != null).Select(d => d!).ToList();
         if (lines.FirstOrDefault(d => DepotRefusal(e, d) == null) is { } buy)
-            return new Offer("depot:" + buy.Item, string.Format(Inv, "Buy {0} · {1:0} {2}", buy.Label.ToLowerInvariant(), buy.Price, e.Unit),
+            return new Offer("depot:" + buy.Item, string.Format(Inv, "Buy {0} · {1}", buy.Label.ToLowerInvariant(), e.Money(buy.Price)),
                 string.Format(Inv, "the depot sells one, {0:0.0} sols to the pad", e.DropSols));
         var words = new List<string>();
         if (lines.OrderBy(d => d.Price).FirstOrDefault() is { } dear)
             words.Add(dear.Price <= e.MsHeld ? $"the depot sells the {dear.Label.ToLowerInvariant()}, but Earth cannot hear an order now"
-                : string.Format(Inv, "the depot sells the {0} for {1:0} {2} (you have {3:0})", dear.Label.ToLowerInvariant(), dear.Price, e.Unit, e.MsHeld));
+                : string.Format(Inv, "the depot sells the {0} for {1} (you have {2})", dear.Label.ToLowerInvariant(), e.Money(dear.Price), e.Money(e.MsHeld)));
         var ship = e.Ships.Where(x => x.State == ShipState.Flying && !x.CargoDown && x.Cargo.Any(c => kinds.Contains(KitOf(c.Item)))).OrderBy(x => x.LandSol).FirstOrDefault();
         if (ship != null)
             words.Add(string.Format(Inv, "the {0} brings {1} sol {2:0}", ship.Label.ToLowerInvariant(), AKit(data, KitOf(ship.Cargo.First(c => kinds.Contains(KitOf(c.Item))).Item)), ship.LandSol));
@@ -83,10 +83,10 @@ public static partial class Deck
         // a reactor HALE-9 leads to is at the depot or near it: the money is for that, not for one more tile that does not carry the night
         if (big != null && s.Earth is { } e && !kinds.Any(k => CanRaise(s, data, st, k) || e.Drops.Any(x => !x.Down && x.Item == "kit:" + k)))
             return DepotRefusal(e, big) == null && s.Tech?.Locks.ContainsKey(big.Item[4..]) != true
-                ? new Offer("depot:" + big.Item, string.Format(Inv, "Buy {0} · {1:0} {2}", big.Label.ToLowerInvariant(), big.Price, e.Unit),
+                ? new Offer("depot:" + big.Item, string.Format(Inv, "Buy {0} · {1}", big.Label.ToLowerInvariant(), e.Money(big.Price)),
                     string.Format(Inv, "the depot sells one, {0:0.0} sols to the pad", e.DropSols))
                 : e.MsHeld >= big.Price && big.Left == 0 ? new Offer(null, null, string.Format(Inv, "the money for the {0} is ready: the ship of sol {1:0} brings it to the depot", big.Label.ToLowerInvariant(), big.NextSol))
-                : Saving(string.Format(Inv, "saving for the {0}: {1:0} of {2:0} {3}", big.Label.ToLowerInvariant(), e.MsHeld, big.Price, e.Unit), e.MsHeld < big.Price ? Earns(s) : null);
+                : Saving(string.Format(Inv, "saving for the {0}: {1} of {2}", big.Label.ToLowerInvariant(), e.Money(e.MsHeld), e.Money(big.Price)), e.MsHeld < big.Price ? Earns(s) : null);
 
         // the way to get there sooner, when the lab stands idle: a paid experiment
         Offer Saving(string words, ExperimentSnap? x) => x == null ? new Offer(null, null, words)
@@ -323,7 +323,7 @@ public static partial class Deck
     {
         if (s.Earth is not { } e || e.Depot.FirstOrDefault(d => d.Resource == resource) is not { } line) return new Offer(null, null, "");
         if (DepotRefusal(e, line) is { } no) return new Offer(null, null, char.ToLowerInvariant(no[0]) + no[1..]);
-        return new Offer("depot:" + line.Item, string.Format(Inv, "Buy {0} · {1:0} {2}", line.Label.ToLowerInvariant(), line.Price, e.Unit),
+        return new Offer("depot:" + line.Item, string.Format(Inv, "Buy {0} · {1}", line.Label.ToLowerInvariant(), e.Money(line.Price)),
             string.Format(Inv, "a drop from the depot lands in {0:0.0} sols", e.DropSols));
     }
 
@@ -337,7 +337,7 @@ public static partial class Deck
         var plant = none.Count > 0 ? KindOffer(s, data, st, none) : null;
         if (plant?.Press?.StartsWith("place:", StringComparison.Ordinal) == true) return plant;
         if (StockWant(s, f, data, st, resource)?.Line is { } line && line.Price > s.Earth!.MsHeld && StockOutSols(s, f, data, resource).Sols > data.Hints.StockLeadSols / 2)
-            return new Offer(null, null, string.Format(Inv, "saving for the {0}: {1:0} of {2:0} {3}", line.Label.ToLowerInvariant(), s.Earth.MsHeld, line.Price, s.Earth.Unit));
+            return new Offer(null, null, string.Format(Inv, "saving for the {0}: {1} of {2}", line.Label.ToLowerInvariant(), s.Earth.Money(s.Earth.MsHeld), s.Earth.Money(line.Price)));
         if (plant?.Press != null) return plant;
         if (crate.Press != null) return crate;
         if (s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && kinds.Contains(b.Kind)) is { } up) return new Offer(null, null, $"the {Low(up.Name)} is being built");

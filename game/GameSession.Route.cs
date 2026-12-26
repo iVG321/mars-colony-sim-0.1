@@ -139,8 +139,8 @@ public partial class GameSession
         _hudDirty = true;
     }
 
-    /// <summary>The Survey button: straight off round the nearest orbital hint nobody has settled. One it could not be back from in time is only
-    /// drawn, for the player to look at.</summary>
+    /// <summary>The Survey button: straight off round the nearest orbital hint nobody has settled. In the dark, or too late to be back,
+    /// it is drawn at once and leaves at first light. One it could not be back from even then is only drawn, for the player to look at.</summary>
     void SendSurvey(string vid, ColonySnapshot s)
     {
         if (_surveyBusy) return;
@@ -157,16 +157,17 @@ public partial class GameSession
                 _surveyBusy = false;
                 if (_live.Latest.Vehicles.FirstOrDefault(x => x.Id == vid) is not { } v) return;
                 if (go is not { } w) Said?.Invoke($"{v.Name}: {no}");
-                else if (w.Cost is { BeforeDark: true, KeepsReserve: true, Through: true })
+                else if (w.Cost.Fits)
                 {
                     _live.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(w.Loop)));
+                    if (w.Cost.Morning) _live.Order(new VehicleMorningOrder(vid));
                     _vehicles.Sent(vid, w.Cost.Path);
                     Said?.Invoke(Deck.RouteSent(v, w.Cost, true));
                 }
                 else if (PickedVehicle == vid)
                 {
                     _route = w.Loop; _routeSteps.Clear(); _routeSteps.AddRange(Enumerable.Range(0, w.Loop.Count));
-                    Said?.Invoke($"{v.Name}: the next hint is a hard drive now · have a look: double click sends it, Esc puts it away");
+                    Said?.Invoke($"{v.Name}: the next hint is a hard drive · have a look: double click sends it, Esc puts it away");
                 }
                 _hudDirty = true;
             }).CallDeferred();
@@ -185,7 +186,7 @@ public partial class GameSession
         if (v.KeepSurvey) _live.Order(KeepSurveyOrder.For(_data, v.Id, false, s.SolS));   // or it would be off again within the hour
         _live.Order(new VehicleHomeOrder(v.Id));
         DropRoute();
-        Said?.Invoke($"{v.Name}: coming home{(v.KeepSurvey ? " · Keep surveying is off" : "")}");
+        Said?.Invoke($"{v.Name}: {(v.Docked && !v.Moving ? "its trip is called off, it stays home" : "coming home")}{(v.KeepSurvey ? " · Keep surveying is off" : "")}");
     }
 
     /// <summary>The route card's numbers for the route being drawn: worked out off the frame (a plan takes tens of ms), the newest draft wins.</summary>

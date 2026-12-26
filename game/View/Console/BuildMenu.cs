@@ -14,6 +14,9 @@ public sealed record BuildChip(string Kind, string Name, string Group, string? T
     public int Tier { get; init; }
     public bool Shut { get; init; }
     public string HintWhy { get; init; } = "";
+    /// <summary>What it needs from the colony before it is any use (data: a building's waits), or empty; Warns: it does nothing till then.</summary>
+    public string Waits { get; init; } = "";
+    public bool WaitsWarns { get; init; }
 }
 
 /// <summary>The kind being placed: its card, what the ghost says about the spot under the mouse (empty: the mouse is off the ground) and whether it fits there.</summary>
@@ -251,12 +254,12 @@ public sealed partial class BuildMenu : Control
         _row.AddKey(k);
     }
 
-    /// <summary>The card over the strip: the key under the mouse, else the one that is lit; while searching the first find, which Enter takes.</summary>
+    /// <summary>The card over the strip: the key under the mouse, and nothing without one (a lit key glows, its card waits for the mouse); while searching the first find, which Enter takes.</summary>
     void Look()
     {
         if (_overLater && _later.Visible) { Looks?.Invoke(Later(), _later.Position.X); return; }
         int at = _over != null ? _shown.FindIndex(c => c.Kind == _over) : -1;
-        if (at < 0) at = Searching ? (_find.Text.Length > 0 && _shown.Count > 0 ? 0 : -1) : _shown.FindIndex(c => c.Hinted);
+        if (at < 0) at = Searching ? (_find.Text.Length > 0 && _shown.Count > 0 ? 0 : -1) : -1;
         bool on = _row.Visible && at >= _first && at < _first + _fit;
         Looks?.Invoke(on ? _shown[at] : null, on ? _keys[at - _first].Position.X : 0);
     }
@@ -425,6 +428,11 @@ public sealed partial class BuildCard : Control
             Say(MetalPaint.Face, new Vector2(x + 11, y), MetalPaint.Fit(MetalPaint.Face, "HALE-9: build this next.", 13, room - 11), 13, MetalPaint.Amber);
             y += 15;
             foreach (var line in MetalPaint.Wrap(MetalPaint.Face, c.HintWhy, 13, room, 3)) { Say(MetalPaint.Face, new Vector2(x, y), line, 13, MetalPaint.Ink); y += 15; }
+        }
+        if (c.Waits.Length > 0)
+        {
+            y += 3;
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, c.Waits, 13, room, 4)) { Say(MetalPaint.Bold, new Vector2(x, y), line, 13, c.WaitsWarns ? MetalPaint.Amber : MetalPaint.Green); y += 15; }
         }
         if (!wide) { x = r.Position.X + pad; room = r.Size.X - 2 * pad; y = Mathf.Max(y - 8, well.End.Y + 4); }
         else y -= 10;

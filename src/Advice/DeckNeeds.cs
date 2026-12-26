@@ -100,7 +100,7 @@ public static partial class Deck
             : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null
                 && !(d.Item.StartsWith("kit:", StringComparison.Ordinal) && S.Tech is { } tk && tk.Locks.TryGetValue(d.Item[4..], out var dl) && (!dl.NeedsResearch || dl.Kit)));
         public Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
-            { Verb = string.Format(Inv, "Buy {0} · {1:0} {2}", d.Label.ToLowerInvariant(), d.Price, S.Earth!.Unit), Press = "depot:" + d.Item };
+            { Verb = string.Format(Inv, "Buy {0} · {1}", d.Label.ToLowerInvariant(), S.Earth!.Money(d.Price)), Press = "depot:" + d.Item };
         public Need Place(string title, string detail, Tone tone, string kind, string cell) => new(title, detail, tone, cell, null)
             { Verb = "Place " + Low(Name(kind)), Press = "place:" + kind };
     }
@@ -197,7 +197,7 @@ public static partial class Deck
                 if (bunks.Line is { } home && DepotRefusal(s.Earth!, home) == null && purse.MayBuy("bunks", home.Price))
                     return One(at.Buy(title, "nothing here or in flight adds one in time", Tone.Notice, home, "crew"));
                 if (f?.CrowdedShip == far.Label) return One(null);   // its own row speaks for it (one row, one sol)
-                return One(new Need(title, "nothing here or in flight adds one in time; " + (bunks.Line is { } l ? string.Format(Inv, "saving for the {0}, {1:0} of {2:0} {3}", l.Label.ToLowerInvariant(), Math.Min(s.Earth!.MsHeld, l.Price), l.Price, s.Earth.Unit)
+                return One(new Need(title, "nothing here or in flight adds one in time; " + (bunks.Line is { } l ? string.Format(Inv, "saving for the {0}, {1} of {2}", l.Label.ToLowerInvariant(), s.Earth!.Money(Math.Min(s.Earth.MsHeld, l.Price)), s.Earth.Money(l.Price))
                     : "the depot has no home kit left"), Tone.Notice, "crew", null));
             },
         };
@@ -380,7 +380,7 @@ public static partial class Deck
                 // a storm still ahead that a drop beats down: its picks first, and the line says so
                 var storming = s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned && s.Sol + e.DropSols < x.StartSol);
                 return One(at.Buyable(storming != null ? h.DepotPickStorm.Concat(h.DepotPick) : h.DepotPick) is { } d && purse.MayBuy("spare", d.Price)
-                    ? at.Buy(string.Format(Inv, "{0:0} {1} to spend", e.MsHeld, e.Unit),
+                    ? at.Buy(e.Money(e.MsHeld) + " to spend",
                         string.Format(Inv, "{0} from the orbital depot lands {1}{2}; {3} left", d.Label, SolClock(s, s.Sol + e.DropSols),
                             storming != null && h.DepotPickStorm.Contains(d.Item) ? $", before the {storming.Label.ToLowerInvariant()}" : "", d.Left), Tone.Good, d, "ms") : null);
             },

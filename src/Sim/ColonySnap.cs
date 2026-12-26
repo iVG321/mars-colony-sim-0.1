@@ -205,6 +205,7 @@ public sealed partial class Colony
                 a >= 0 ? m.BId[m.ABuilding[a]] : null)
             {
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
+                LoadedS = _cCarry[i] > 0 && _cPhase[i] == AtPlace && _cFor[i] >= 0 && _cAt[i] != _cFor[i] ? _cNext[i] : double.NaN,
                 CarryKg = _cCarry[i] > 0 ? _cCarry[i] : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
                 HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !OwnNight(i, _time), ShiftH = _cNight[i] ? _nightShiftH : 0, DoseMsv = _doseMsv[i],
@@ -351,12 +352,16 @@ public sealed partial class Colony
             mats.Add(new MaterialSnap(r, m.Data.Resources[piped ? m.ResId[m.MAir[k]] : r].Name, m.MIsKit[k], _mHave[k], m.MCap[k], at, m.MSource[k] >= 0, m.MSource[k] >= 0 ? m.BName[m.MSource[k]] : null,
                 _mHaulers[k], _mWaiting[k], _mInflight[k]) { Piped = piped, LoadKg = Load(k), KitClaimed = m.MIsKit[k] && !_mKitOk[k] && at > KitEps });
         }
+        var queue = WorkQueue();
+        int lined = 0;
+        for (int k = m.SiteWorkStart[m.WSite[w]]; k < m.SiteWorkStart[m.WSite[w] + 1]; k++) if (_workPlace[queue[k]] > 0) lined++;
         bool inflight = false;
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > 0) inflight = true;
         return new WorkSnap(m.WDown[w], have, need, crate, _bDone[b], m.WNeedS[w],
             _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
             m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
         {
+            Place = _workPlace[w], Queue = lined, First = _workFirst[w],
             Materials = mats, Ride = m.BRide[b], Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,

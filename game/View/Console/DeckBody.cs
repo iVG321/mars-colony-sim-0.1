@@ -89,7 +89,7 @@ public sealed partial class DeckBody : Control
         Resized += Arrange;
     }
 
-    /// <summary>The right end of the tab row: the goals met with the money in the account, and the lab's job. "Goals 2 of 49 · 10 MS" stands on two lines, broken at its first dot.</summary>
+    /// <summary>The right end of the tab row: the goals met with the money in the account, and the lab's job. "Goals 2 of 49 · $10M" stands on two lines, broken at its first dot.</summary>
     public void Chips(string goals, string? lab)
     {
         if (_goalsSaid == goals && _labSaid == (lab ?? "")) return;

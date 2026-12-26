@@ -48,8 +48,8 @@
       { "kinds": ["water_works"], "from": ["ice_well", "ice_pipeline"] }
     ],
     "air": [
-      { "kinds": ["oxygen_unit", "hamster_wheel"] },
-      { "kinds": ["atmosphere_processor", "gas_tank_farm", "amine_scrubber"], "from": ["oxygen_unit", "hamster_wheel"], "ran": true, "by_sol": 25, "note": "The tight start lands an atmosphere processor and no oxygen unit: from sol 25 it is open whatever stands, like Habitat 2, or that kit stays in its crate and buffer gas is bought from Earth for good" },
+      { "kinds": ["oxygen_unit", "hamster_wheel", "atmosphere_processor"], "note": "The atmosphere processor takes nitrogen and argon out of Mars air: it needs no oxygen maker, so it is open from the start (Ivo, 2026-12-26). Tier 2 opens from any of the three once it has run" },
+      { "kinds": ["gas_tank_farm", "amine_scrubber"], "from": ["oxygen_unit", "hamster_wheel", "atmosphere_processor"], "ran": true, "by_sol": 25, "note": "Open from sol 25 whatever stands, like Habitat 2" },
       { "kinds": ["oxygen_plant", "atmosphere_processor_mk2", "gas_works"], "from": ["atmosphere_processor", "amine_scrubber"], "ran": true },
       { "kinds": ["oxygen_works", "air_plant", "gas_plant"], "from": ["oxygen_plant", "atmosphere_processor_mk2", "gas_works"], "ran": true }
     ],

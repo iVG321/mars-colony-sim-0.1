@@ -48,6 +48,8 @@
     "construction": "industry",
     "power_construction": "life_support",
     "power_construction_note": "The tools at the site of a power source (a generator or a battery) and nothing else there. In the industry band an empty battery stopped the turbine that would have filled it, for a month (play findings 12-24)",
+    "build_first": "homes",
+    "build_first_note": "What a site the player marked Build first ranks as when a colonist chooses between it and a plant's seat: right under life support. Which site comes first is never a matter of bands: marked sites, then the player's priority up or down, then the oldest. Repairs still go before building",
     "heating": "life_support",
     "comfort_heat": "homes",
     "cooling": "life_support",

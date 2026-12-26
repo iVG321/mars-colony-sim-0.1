@@ -19,7 +19,7 @@ public sealed class Acting
         public uint Dice;
         public Key Key;
     }
-    readonly record struct Key(CrewDoing Doing, IndoorSpot? Spot, bool Outside, bool Carrying, string? At);
+    readonly record struct Key(CrewDoing Doing, IndoorSpot? Spot, bool Outside, bool Carrying, bool Loading, string? At);
 
     Player[] _players = Array.Empty<Player>();
     /// <summary>Seconds of the game going, for whoever is not on foot (a driver).</summary>
@@ -50,6 +50,10 @@ public sealed class Acting
         return Fast ? own.Fast ?? own : own;
     }
 
+    /// <summary>What they carry is in their arms at sim time t. The sim hands it over when they start loading; until the last moments of that
+    /// they are at the straps with empty hands.</summary>
+    public static bool Holds(CrewMemberSnap c, double t) => c.CarryKg > 0 && !(t < c.LoadedS - Book.LiftS);
+
     /// <summary>The game runs fast: they take the walks' long steps.</summary>
     public static bool Fast;
 
@@ -59,7 +63,7 @@ public sealed class Acting
     {
         string? kind = k.At != null && s_kinds.TryGetValue(k.At, out var v) ? v : k.At;
         foreach (var r in Book.Acts)
-            if ((r.Doing == null || r.Doing.Contains(k.Doing)) && (r.Seated ?? Seated(k.Spot)) == Seated(k.Spot) && (r.Spot ?? k.Spot) == k.Spot && (r.Outside ?? k.Outside) == k.Outside && (r.Carrying ?? k.Carrying) == k.Carrying
+            if ((r.Doing == null || r.Doing.Contains(k.Doing)) && (r.Seated ?? Seated(k.Spot)) == Seated(k.Spot) && (r.Spot ?? k.Spot) == k.Spot && (r.Outside ?? k.Outside) == k.Outside && (r.Carrying ?? k.Carrying) == k.Carrying && (r.Loading ?? k.Loading) == k.Loading
                 && (r.At == null || kind != null && r.At.Contains(kind))) return r;
         return Book.Acts[^1];
     }
@@ -75,8 +79,8 @@ public sealed class Acting
         return pick;
     }
 
-    /// <summary>A frame for colonist c. walk: the way they are walking (null: they stand or sit), and turn how far through its two steps (0 to 1). spot: the place they have in the room. must: this clip and no other. dt: the game's time (s), 0 on pause.</summary>
-    public void Step(CrewMemberSnap c, WalkStyle? walk, float turn, IndoorSpot? spot, float dt, Clip? must = null)
+    /// <summary>A frame for colonist c. walk: the way they are walking (null: they stand or sit), and turn how far through its two steps (0 to 1). holds: they have a load in their arms (Holds). spot: the place they have in the room. must: this clip and no other. dt: the game's time (s), 0 on pause.</summary>
+    public void Step(CrewMemberSnap c, bool holds, WalkStyle? walk, float turn, IndoorSpot? spot, float dt, Clip? must = null)
     {
         if ((uint)c.Index >= (uint)_players.Length) return;
         ref var p = ref _players[c.Index];
@@ -86,7 +90,7 @@ public sealed class Acting
         if (walk != null || must != null) { want = walk?.Clip ?? must!; p.Rule = null; }
         else
         {
-            var key = new Key(c.Doing, spot, c.Outside, c.CarryKg > 0, c.Scoops ? "scoop" : c.AtId);
+            var key = new Key(c.Doing, spot, c.Outside, holds, c.CarryKg > 0 && !holds, c.Scoops ? "scoop" : c.AtId);
             if (p.Rule == null || key != p.Key)
             {
                 p.Key = key;

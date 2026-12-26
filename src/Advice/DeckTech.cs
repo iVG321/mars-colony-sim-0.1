@@ -157,33 +157,6 @@ public static partial class Deck
     /// <summary>The first letter up: a reason that stands as its own line.</summary>
     public static string Sentence(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    /// <summary>The kinds a node's research opens, in words: "Tall wind turbine and Wind plant".</summary>
-    static string ResearchGives(TechNodeSnap n)
-    {
-        var names = n.Kinds.Where(WaitsForLab).Select(k => k.Name).ToList();
-        return names.Count switch { 0 => "Its buildings", 1 => names[0], _ => string.Join(", ", names.SkipLast(1)) + " and " + names[^1] };
-    }
-
     /// <summary>A kind nobody may build before its node is researched: made of Mars materials, or a kit Earth holds back till then.</summary>
     public static bool WaitsForLab(TechKindSnap k) => k.MarsMade || k.KitWaits;
-
-    /// <summary>The lab's last note in words ("Steel researched: ...", "E-3 paid 15 points"), or "".</summary>
-    public static string LabNoteWords(TechSnap t, GameData data)
-    {
-        var parts = t.Note.Split(':');
-        if (parts.Length < 3) return "";
-        if (parts[0] == "done" && data.Tech.StepOf.TryGetValue(parts[1] + ":" + parts[2], out var known) && known.Found.Length > 0) return $"{known.Label}: {known.Found}";
-        string what = parts[1] == "node" ? t.Node(parts[2]) is { ResearchName.Length: > 0 } rn ? rn.ResearchName : NodeLabel(t, parts[2]) : t.Experiments.FirstOrDefault(e => e.Id == parts[2])?.Label ?? parts[2];
-        return parts[0] switch
-        {
-            "done" when parts[1] == "node" => $"{what}: done. {(t.Node(parts[2]) is { } dn ? ResearchGives(dn) : "Its buildings")} can be built now",
-            "done" => t.Experiments.FirstOrDefault(e => e.Id == parts[2]) is { } e
-                ? string.Format(Inv, "{0} done, Earth pays {1:0} million", what, e.Points * t.PointsToMs) : $"{what} done",
-            "started" => $"{what} started",
-            "cancelled" => $"{what} cancelled",
-            "freed" => $"{what} needs no research any more: everything there is yours to build. The lab is free",
-            "refused" when parts.Length > 3 && Enum.TryParse<LabWhy>(parts[3], out var w) => $"{what} refused: {LabWhyWords(w, Array.Empty<string>(), t, data)}",
-            _ => "",
-        };
-    }
 }

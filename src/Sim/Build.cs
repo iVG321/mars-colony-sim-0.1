@@ -168,6 +168,69 @@ public sealed partial class Colony
         }
     }
 
+    // ---- the queue ---------------------------------------------------------------------------------------------------------------
+
+    [NotSaved] int[] _workQueue = Array.Empty<int>(), _workPlace = Array.Empty<int>();   // the works in building order (site by site, as Model.SiteWorkList), and each one's place in its site's line (from 1; 0: too far to walk, a driver's)
+    [NotSaved] bool[] _workFirst = Array.Empty<bool>();                                  // marked "Build first"
+    [NotSaved] int _queueVersion = -1, _firstSeen;
+    [NotSaved] Model? _queueModel;
+
+    /// <summary>The order the crew take the sites in: those the player wants first, then by the player's priority up or down, then the oldest.
+    /// Never by what a building is: the bands rank what it draws, not when it is built (Ivo, 2026-12-26). Made again when the plan or the layout changes.</summary>
+    int[] WorkQueue()
+    {
+        var m = M;
+        if (_queueVersion == Plan.Version && ReferenceEquals(_queueModel, m)) return _workQueue;
+        _queueVersion = Plan.Version; _queueModel = m;
+        var rank = new int[m.WorkCount]; var bump = new int[m.WorkCount];
+        _workFirst = new bool[m.WorkCount]; _workPlace = new int[m.WorkCount];
+        Array.Fill(rank, int.MaxValue);
+        int nth = 0;
+        foreach (var id in Plan.BuildFirst)
+            if (Array.IndexOf(m.BId, id) is var b and >= 0 && m.BWork[b] is var w and >= 0) { rank[w] = nth++; _workFirst[w] = true; }
+        for (int w = 0; w < m.WorkCount; w++) bump[w] = Plan.BumpOf(m.BId[m.WBuilding[w]]);
+        _workQueue = (int[])m.SiteWorkList.Clone();
+        for (int s = 0; s < m.SiteId.Length; s++)
+        {
+            int s0 = m.SiteWorkStart[s], n = m.SiteWorkStart[s + 1] - s0;
+            if (n == 0) continue;
+            _workQueue.AsSpan(s0, n).ToArray().OrderBy(w => rank[w]).ThenBy(w => bump[w]).ToArray().CopyTo(_workQueue, s0);   // stable: layout order is age
+            int place = 0;
+            for (int k = s0; k < s0 + n; k++) if (!m.BRide[m.WBuilding[_workQueue[k]]]) _workPlace[_workQueue[k]] = ++place;
+        }
+        return _workQueue;
+    }
+
+    /// <summary>The sites to build first changed: whoever works or fetches for a site by their own pick looks again (a load in hand is put down first).</summary>
+    void FirstFromPlan()
+    {
+        if (Plan.FirstStamp == _firstSeen) return;
+        _firstSeen = Plan.FirstStamp;
+        for (int i = 0; i < _alive.Length; i++) if (_cJob[i] is JobBuild or JobHaul) Repick(i);
+    }
+
+    /// <summary>The first site in the queue with something for this colonist to do: a seat if the kit there lets the work go on, else a load it has room for.</summary>
+    (byte Job, int W, int Mat) PickSite(int site, bool doBuild, bool doHaul)
+    {
+        var m = M;
+        if (!doBuild && !doHaul) return (JobNone, -1, -1);
+        var queue = WorkQueue();
+        for (int k = m.SiteWorkStart[site]; k < m.SiteWorkStart[site + 1]; k++)
+        {
+            int w = queue[k], b = m.WBuilding[w];
+            if (SiteHeld(b) || m.BRide[b]) continue;
+            if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
+            if (m.WDown[w] || !doHaul) continue;
+            // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
+            int pick = HaulPick(w, -1);
+            if (pick >= 0 && !SiteHeld(m.MSource[pick])) return (JobHaul, w, pick);
+        }
+        return (JobNone, -1, -1);
+    }
+
+    /// <summary>The band site work ranks at against a repair: construction's, moved by the player's bump.</summary>
+    int SiteBand(int w) => Math.Clamp(M.BBand[M.WBuilding[w]] + Plan.BumpOf(M.BId[M.WBuilding[w]]), 1, M.Bands - 1);
+
     // ---- the work, each tick -----------------------------------------------------------------------------------------------------
 
     /// <summary>Who is at each work this tick, from the colonists' own state: at the seat, on their way to it, waiting at a material's
@@ -197,10 +260,11 @@ public sealed partial class Colony
             }
         }
         CountFieldWork();   // drivers at far sites, kits on trailers (FieldWork.cs)
-        // a kit is one thing: it goes whole to one site, the oldest first. A site hauls its kit only while the pad holds all it still
-        // needs past what older sites of the same kit claimed (two sites placed on one kit once split it 3,100 + 100 kg and both stalled)
+        // a kit is one thing: it goes whole to one site, the first in the queue. A site hauls its kit only while the pad holds all it still
+        // needs past what sites of the same kit before it claimed (two sites placed on one kit once split it 3,100 + 100 kg and both stalled)
         Array.Clear(_kitClaim);
-        for (int k = 0; k < m.MatCount; k++)
+        foreach (int w in WorkQueue())
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
         {
             if (!m.MIsKit[k]) continue;
             double rest = m.MCap[k] - _mHave[k] - _mInflight[k];
@@ -564,6 +628,7 @@ public sealed partial class Colony
         SetLayout(layout);
         _ventLabels = m.VentLabels;
         _layoutVersion++;
+        Plan.KeepFirst(id => Array.IndexOf(m.BId, id) is var b and >= 0 && m.BWork[b] >= 0);
         VehiclesRelayout();
     }
 
