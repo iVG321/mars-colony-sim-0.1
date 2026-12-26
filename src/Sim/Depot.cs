@@ -48,7 +48,7 @@ public sealed partial class Colony
         DepotFit();
         if (_dpLeft[at] <= 0) { _dpNote = $"The depot has no {item.Label.ToLowerInvariant()} left"; return; }
         int n = MsNet;
-        if (n < 0 || NetLevelNow(n) < line.Price - 1e-9) { _dpNote = $"{item.Label}: {line.Price:0} MS, the account holds {(n < 0 ? 0 : NetLevelNow(n)):0}"; return; }
+        if (n < 0 || NetLevelNow(n) < line.Price - 1e-9) { _dpNote = $"{item.Label}: {Money(line.Price)}, the account holds {Money(n < 0 ? 0 : NetLevelNow(n))}"; return; }
         TakeFromNet(n, line.Price); _msOut += line.Price;
         _dpLeft[at]--;
         // the capsule comes down beside the pad, a few metres apart from the last ones
@@ -58,11 +58,13 @@ public sealed partial class Colony
         double px = pad >= 0 ? m.BX[pad] : 0, py = pad >= 0 ? m.BY[pad] : 0;
         _drItem = Grow(_drItem, 1, line.Item); _drLandS = Grow(_drLandS, 1, _time + _e.DepotDropS); _drDown = Grow(_drDown, 1, false);
         _drX = Grow(_drX, 1, px - 6 - (k0 % 3) * 2.5); _drY = Grow(_drY, 1, py + 3 + (k0 / 3 % 3) * 2.5);
-        _dpNote = $"{item.Label} bought for {line.Price:0} MS: its capsule lands on the pad sol {(_time + _e.DepotDropS) / m.SolS:0.0}";
+        _dpNote = $"{item.Label} bought for {Money(line.Price)}: its capsule lands on the pad sol {(_time + _e.DepotDropS) / m.SolS:0.0}";
     }
 
     /// <summary>Data grew since the save: the new lines start empty.</summary>
     void DepotFit() { if (_dpLeft.Length < _e.Depot.Count) _dpLeft = Grow(_dpLeft, _e.Depot.Count - _dpLeft.Length, 0); }
+
+    string Money(double ms) => EarthSnap.Written(M.Data.Resources[_e.MsResource].Unit, ms);
 
     /// <summary>A ship came by (its place in its window): what it leaves at the depot (earth.json depot.restock).</summary>
     void DepotRestock(int wave)

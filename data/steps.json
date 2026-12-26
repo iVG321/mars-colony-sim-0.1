@@ -5,7 +5,7 @@
   "core_hours": { "value": [7, 14], "unit": "h", "status": "lever", "source": "the scout check (Runner ScoutBot)", "note": "They set out between these hours, so they are back before dark" },
   "words": { "value": { "count": "Step {n} of {all}", "then": "After that: {step}" }, "unit": "", "status": "lever", "note": "The card's small words for a step" },
   "steps": [
-    { "id": "panels", "label": "Stand up the four solar panels", "verb": "Place panel", "place": "solar_tile", "count_goal": "tiles", "why": "The base is fine. The battery wants more sun." },
+    { "id": "panels", "label": "Stand up the four solar panels", "verb": "Place panel", "place": "solar_tile", "count_goal": "tiles", "why": "The base runs fine. What we build next wants power." },
     { "id": "survey", "label": "Look for ice with the scout rover", "do": "survey", "why": "The white patch may be ice. Radar will tell." },
     { "id": "digger", "label": "Place the digger", "verb": "Place digger", "place": "regolith_digger", "why": "Steel starts as red dirt. This digs it." },
     { "id": "core", "label": "Pull a core from the ice", "do": "core", "why": "Radar says ice. Bring me a piece of it." },

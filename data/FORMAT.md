@@ -214,6 +214,7 @@ no news by itself. Every list needs more lines than `week_sols`, and no line may
   `power_kw`, `compressor_efficiency`, `separation_cop`, `delivery_kpa`: Mars air in, buffer gas (`n2_bottled`) out, the spent air
   vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
 - In `resources.json`, `from` says who makes a Mars material ("your digger"): the build card's "150 kg of regolith from your digger".
+- In `resources.json`, the `unit` of a `points` store is how an amount is written, `#` for the number: `"$#M"` makes 12 "$12M" everywhere the player reads it.
 - In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
   its row points at) put a forecast clock on that stock at the site holding least of it; Needs you shows it within twice the horizon.
 

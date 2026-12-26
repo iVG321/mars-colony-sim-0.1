@@ -7,12 +7,12 @@ namespace MarsColony.Advice;
 /// vehicle to the next one. A trip there is the ordinary "drive there"; every number is the snapshot's.</summary>
 public static partial class Deck
 {
-    /// <summary>What a site brings, in words: "80 kg of spare parts, 3 samples for the lab, +6 MS".</summary>
+    /// <summary>What a site brings, in words: "80 kg of spare parts, 3 samples for the lab, +$6M".</summary>
     public static string SiteBrings(ColonySnapshot s, ExpeditionSnap x)
     {
         var parts = x.Gives.Select(g => g.Resource == "patch_kit" ? "hull patch kits" : string.Format(Inv, "{0:0.#} kg of {1}", g.Kg, Why.Res(s.Labels, g.Resource))).ToList();
         if (x.Samples > 0) parts.Add($"{Plural(x.Samples, "sample")} for the lab");
-        if (x.Pays > 0) parts.Add(string.Format(Inv, "+{0:0} {1} from Earth", x.Pays, s.Earth?.Unit ?? "MS"));
+        if (x.Pays > 0 && s.Earth != null) parts.Add($"+{s.Earth!.Money(x.Pays)} from Earth");
         return string.Join(", ", parts);
     }
 
@@ -68,7 +68,7 @@ public static partial class Deck
         };
         var brings = x.Gives.Select(g => new DeckRow(Cap(Why.Res(s.Labels, g.Resource)), string.Format(Inv, "{0:0.#} kg", g.Kg))).ToList();
         if (x.Samples > 0) brings.Add(new DeckRow("Samples", x.Samples.ToString(Inv), Tone.Calm, "For research in the science lab"));
-        if (x.Pays > 0) brings.Add(new DeckRow("Earth pays", string.Format(Inv, "+{0:0} {1}", x.Pays, s.Earth?.Unit ?? "MS")));
+        if (x.Pays > 0 && s.Earth != null) brings.Add(new DeckRow("Earth pays", "+" + s.Earth!.Money(x.Pays)));
         return new DeckCard(x.Label, "Known from orbit", Sentence(SiteStatus(x)), tone, x.Words, "Site", new List<DeckColumn> { new("THE SITE", site), new("WHAT COMES HOME", brings) });
     }
 

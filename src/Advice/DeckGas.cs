@@ -65,8 +65,8 @@ public static partial class Deck
         var lines = e?.Depot.Where(d => d.Resource == "n2_bottled" && d.Left > 0).OrderBy(d => d.Kg).ToList() ?? new List<DepotSnap>();
         var can = lines.Where(d => DepotRefusal(e!, d) == null).ToList();
         if ((can.FirstOrDefault(d => d.Kg >= kg - coming) ?? can.LastOrDefault()) is { } buy)
-            return new Offer("depot:" + buy.Item, string.Format(Inv, "Buy {0} · {1:0} {2}", buy.Label.ToLowerInvariant(), buy.Price, e!.Unit), string.Format(Inv, "the depot sells {0:0} kg, {1:0.0} sols to the pad", buy.Kg, e.DropSols));
-        return new Offer(null, null, lines.Count > 0 ? string.Format(Inv, "the depot sells {0:0} kg for {1:0} {2}", lines[0].Kg, lines[0].Price, e!.Unit) : "the depot has none left");
+            return new Offer("depot:" + buy.Item, string.Format(Inv, "Buy {0} · {1}", buy.Label.ToLowerInvariant(), e!.Money(buy.Price)), string.Format(Inv, "the depot sells {0:0} kg, {1:0.0} sols to the pad", buy.Kg, e.DropSols));
+        return new Offer(null, null, lines.Count > 0 ? string.Format(Inv, "the depot sells {0:0} kg for {1}", lines[0].Kg, e!.Money(lines[0].Price)) : "the depot has none left");
     }
 
     static string Article(string word) => (word[0] is 'a' or 'e' or 'i' or 'o' or 'u' ? "an " : "a ") + word;

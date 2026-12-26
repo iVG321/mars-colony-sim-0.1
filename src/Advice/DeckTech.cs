@@ -209,7 +209,7 @@ public static partial class Deck
     }
 
     /// <summary>The lab's last note in words ("Steel researched: ...", "E-3 paid 15 points"), or "".</summary>
-    public static string LabNoteWords(TechSnap t, GameData data)
+    public static string LabNoteWords(TechSnap t, GameData data, EarthSnap? earth)
     {
         var parts = t.Note.Split(':');
         if (parts.Length < 3) return "";
@@ -218,7 +218,7 @@ public static partial class Deck
         {
             "done" when parts[1] == "node" => $"{what}: done. {(t.Node(parts[2]) is { } dn ? ResearchGives(dn) : "Its buildings")} can be built now",
             "done" => t.Experiments.FirstOrDefault(e => e.Id == parts[2]) is { } e
-                ? string.Format(Inv, "{0} done, it paid {1:0} Mission Support", what, e.Points * t.PointsToMs) : $"{what} done",
+                ? string.Format(Inv, "{0} done, it paid {1}", what, earth?.Money(e.Points * t.PointsToMs)) : $"{what} done",
             "started" => $"{what} started",
             "cancelled" => $"{what} cancelled",
             "freed" => $"{what} needs no research any more: everything there is yours to build. The lab is free",

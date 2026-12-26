@@ -653,7 +653,11 @@ public sealed record DropSnap(string Item, string Label, double LandSol, bool Do
 /// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
 public sealed class EarthSnap
 {
+    /// <summary>How an amount of it is written: "$#M", with the number for the # (data/resources.json).</summary>
     public required string Unit { get; init; }
+    /// <summary>An amount of it in words, as money: "$12M".</summary>
+    public string Money(double ms) => Written(Unit, ms);
+    public static string Written(string unit, double ms) => unit.Replace("#", ms.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
     public required double MsHeld { get; init; }
     /// <summary>If nothing ever came from Earth again: the sols the food and the clean water would last at today's pace (infinity: what is made here keeps up), and the resource that goes first.</summary>
     public double QuietSols { get; init; } = double.PositiveInfinity;

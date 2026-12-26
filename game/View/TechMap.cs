@@ -141,18 +141,18 @@ public sealed partial class TechMap : Control
             _side.AddChild(Act("Cancel", "", true, j.IsNode ? "Stop it: the samples stay spent" : "Stop it: the water drawn stays used"));
         }
         else _side.AddChild(Line(t.Labs == 0 ? "Not built yet. It is in the build menu, under Research." : "Nothing running. Pick a box with a LAB tag, or run an experiment.", MetalPaint.InkDim));
-        if (Deck.LabNoteWords(t, data) is { Length: > 0 } note) _side.AddChild(Line(Deck.Sentence(note), MetalPaint.InkFaint, 13));
+        if (Deck.LabNoteWords(t, data, _s?.Earth) is { Length: > 0 } note) _side.AddChild(Line(Deck.Sentence(note), MetalPaint.InkFaint, 13));
 
         // the experiments still to do; the finished ones are one line
         var left_ = t.Experiments.Where(e => e.Why != LabWhy.Done).ToList();
         _side.AddChild(Head("EXPERIMENTS"));
         int done = t.Experiments.Count - left_.Count;
-        _side.AddChild(Line(left_.Count == 0 ? $"All {done} done." : "Each pays Mission Support (MS) once its result is home." + (done > 0 ? $" {done} done." : ""), MetalPaint.InkDim, 13));
+        _side.AddChild(Line(left_.Count == 0 ? $"All {done} done." : "Earth pays for each once its result is home." + (done > 0 ? $" {done} done." : ""), MetalPaint.InkDim, 13));
         foreach (var e in left_)
         {
             var row = new HBoxContainer();
             string water = (e.WaterKg > 0 ? $", {e.WaterKg:0} kg water" : "") + (e.Samples > 0 ? $", {e.Samples} sample{(e.Samples == 1 ? "" : "s")}" : "") + (e.ResultGb > 0 ? $", {e.ResultGb:0.#} GB to send" : "") + (e.Repeat ? ", any number of times" : "");
-            var l = Line($"{e.Label}: pays {e.Points * t.PointsToMs:0} MS\n{H(e.LabS)}{water}", e.Why == LabWhy.Ok ? MetalPaint.Ink : MetalPaint.InkDim, 14);
+            var l = Line($"{e.Label}: pays {_s?.Earth?.Money(e.Points * t.PointsToMs)}\n{H(e.LabS)}{water}", e.Why == LabWhy.Ok ? MetalPaint.Ink : MetalPaint.InkDim, 14);
             l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(l);
             if (e.Why == LabWhy.Running) row.AddChild(new Label { Text = "running", Modulate = MetalPaint.Amber });

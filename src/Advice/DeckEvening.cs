@@ -138,7 +138,7 @@ public static partial class Deck
                         var new1 = s.Colonists.FirstOrDefault(c => c.Alive && Math.Abs(c.LandedSol - x.Sol) < 0.05);
                         if (new1 == null) continue;
                         return new[] { ("who", Called(s, new1)), ("people", People(x.N)) };
-                    case LogKind.Goal: return new[] { ("what", x.What), ("pay", $"{x.N} {s.Earth?.Unit}") };
+                    case LogKind.Goal: return new[] { ("what", x.What), ("pay", s.Earth?.Money(x.N) ?? "") };
                     case LogKind.Built or LogKind.Repaired or LogKind.Patched or LogKind.Tended or LogKind.Cleaned or LogKind.Drove or LogKind.Found or LogKind.SiteHome or LogKind.Researched or LogKind.Experiment:
                         // somebody did it: their name or nothing (an older save's log does not know them)
                         if (x.N < 1 || x.N > s.Colonists.Count || !s.Colonists[x.N - 1].Alive) continue;
