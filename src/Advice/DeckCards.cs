@@ -346,8 +346,11 @@ public static partial class Deck
             }
             stores.Add(Store(x));
         }
+        foreach (var l in s.Labels.Values.Where(l => l.PieceKg > 0))   // what comes in whole pieces from Earth, while there are any
+            if (st.TryGetValue(l.Id, out var x) && Math.Floor(x.Level / l.PieceKg + 1e-6) is var n && n >= 1)
+                stores.Add(new DeckRow(Cap(l.Pieces), n.ToString("0", Inv), Tone.Calm, $"{Cap(Why.Amount(s.Labels, l.Id, x.Level))}. {l.Tip}") { Bar = Math.Clamp(x.Level / x.Capacity, 0, 1) });
         var plants = new List<DeckRow>();
-        foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0))
+        foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0 && l.PieceKg <= 0))
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
 
         var cols = new List<DeckColumn> { new("CREW", crew), Standards(s), new("POWER", power), new("STORES", stores) };
