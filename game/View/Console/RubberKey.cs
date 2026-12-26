@@ -59,6 +59,9 @@ public sealed partial class RubberKey : Button
     /// <summary>The word is in <see cref="Print"/> too, not only what stands beside or under it.</summary>
     public bool PrintWord { get; set; }
     public int FontPx { get; set; } = 14;
+    /// <summary>The size of the line under the word (0: a touch smaller than the word), and how far both lines stand above the middle, for something at the key's foot.</summary>
+    public int UnderPx { get; set; }
+    public float Lift { get; set; }
     public float SignPx { get; set; } = 18;     // 0: no room for one
     bool HasSign => Sign != null && SignPx > 0;
     /// <summary>From the word's sign to the word, and from the word to its count.</summary>
@@ -129,7 +132,7 @@ public sealed partial class RubberKey : Button
             // nobody saw it move
             if (_primed && down == _down) return;
             _primed = true; _down = down; _spark = _flash = 0;
-            _sink.Snap(down ? 1 : 0); _lamp.Snap(down ? 1 : 0);
+            _sink.Snap(down ? 1 : 0); _lamp.Snap(down || _lit ? 1 : 0);
             QueueRedraw(); GlowChanged?.Invoke();
             if (down && heard) Thunk(1);
             return;
@@ -239,8 +242,8 @@ public sealed partial class RubberKey : Button
         if (Under != null)
         {
             // two lines, in the middle, cut to the pad if they must be
-            float most = well.Size.X - (Even ? 8 : 12), first = mid - 1, second = mid + FontPx + 0.5f;
-            int px2 = Even ? FontPx : FontPx - 1;
+            float most = well.Size.X - (Even ? 8 : 12), first = mid - 1 - Lift, second = mid + (UnderPx > 0 ? UnderPx + 3 : FontPx) + 0.5f - Lift;
+            int px2 = UnderPx > 0 ? UnderPx : Even ? FontPx : FontPx - 1;
             if (s is 0 or 1) (first, second) = (Mathf.Round(first), Mathf.Round(second));
             foreach (var (text, size, y, ink) in new[] { (Word, FontPx, first, rest), (Under, px2, second, Print ?? rest) })
             {

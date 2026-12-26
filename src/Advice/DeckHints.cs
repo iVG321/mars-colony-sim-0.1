@@ -196,7 +196,7 @@ public static partial class Deck
         // washing kit waits on its tier) he offers it all the same: the money is wanted soon enough. Only the one that can be done again and again waits for a reason
         var wanted = purse.Unpaid?.Line;
         if (Earns(s, again: wanted != null) is { } exp)
-            Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1}", exp.Label, e!.Money(exp.Points * s.Tech!.PointsToMs)),
+            Add(new Need(string.Format(Inv, "The lab is idle: {0} pays {1}", StepLabel(data, "exp:" + exp.Id), e!.Money(exp.Points * s.Tech!.PointsToMs)),
                 (wanted != null ? string.Format(Inv, "towards the {0}, {1} of {2} saved; ", wanted.Label.ToLowerInvariant(), e.Money(e.MsHeld), e.Money(wanted.Price)) : "")
                 + (exp.ResultGb > 0 && s.Link != null ? string.Format(Inv, "it pays once its {0} GB are home", Gb(exp.ResultGb)) : string.Format(Inv, "{0:0} kg of clean water used up", exp.LostKg)), Tone.Notice, "ms", null)
                 { Verb = EarnVerb(exp), Press = "lab:exp:" + exp.Id });

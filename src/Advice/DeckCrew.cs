@@ -93,7 +93,7 @@ public static partial class Deck
     {
         string The(string? id) => id != null && byId.TryGetValue(id, out var b) ? "the " + Low(b.Name) : "it";
         string at = The(c.AtId), job = The(c.JobFor ?? c.GoalId);
-        return c.Doing switch
+        return FetchDoing(s, c) is { } errand ? errand : c.Doing switch
         {
             CrewDoing.Sleeping => c.Napping ? "Catching up on sleep" : "Asleep",
             CrewDoing.Building => byId.TryGetValue(c.AtId, out var site) && site.Work is { Down: true } ? $"Taking down {at}" : $"Building {at}",
