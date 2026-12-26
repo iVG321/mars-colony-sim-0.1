@@ -7,7 +7,7 @@ using MarsColony.World;
 namespace MarsColony.View;
 
 /// <summary>
-/// The map's ground (World layer, vehicles design step 1): the old game's TerrainView, ported. 250 m chunks with three levels of detail
+/// The map's ground (World layer, vehicles design step 1): the old game's TerrainView, ported. 250 m chunks with four levels of detail
 /// chosen by distance (Godot's visibility ranges; the near level built on a worker thread when the camera comes close), skirts so the seams
 /// don't open, colour by feature (<see cref="Terrain.SurfaceAt"/>) and by slope in the ground shader, and boulders, outcrop rocks and the
 /// relief's rubble as one MultiMesh per chunk. Heights are the sim's own baked grid (<see cref="WorldMap.HeightAtMap"/>), so a colonist
@@ -23,7 +23,9 @@ public sealed partial class TerrainLayer : Node3D
     {
         public int I, J;
         public Vector3 Centre;
-        public MeshInstance3D? Lod0, Lod1, Lod2;
+        public MeshInstance3D? Lod0;                       // the near level, only close to the camera
+        public MeshInstance3D? Fine;                       // and with levelled ground on it, closer still
+        public MeshInstance3D[] Further = Array.Empty<MeshInstance3D>();   // the coarser ones, always there
         public bool Requested, Stale, Shaping;
         public int Gen;
         public Rock[] Rocks = Array.Empty<Rock>();
@@ -34,7 +36,7 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>Rock: the triangles with open bedrock in them, drawn with a shader of their own.</summary>
     sealed record MeshData(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, Vector2[] Uv, Vector2[] Uv2, int[] Indices, MeshData? Rock = null);
     /// <summary>A chunk's meshes from a worker: the near level when the camera is close, the others and the rocks when its ground changed.</summary>
-    sealed record Built(Chunk Chunk, MeshData? Near, MeshData? Mid, MeshData? Far, (Transform3D, Color, bool)[]? Rocks, int Gen);
+    sealed record Built(Chunk Chunk, MeshData? Fine, MeshData? Near, MeshData[]? Further, (Transform3D, Color, bool)[]? Rocks, int Gen);
     /// <summary>A rock: its place in its chunk, how far it stands off the ground, when it goes as its ground is levelled (0 to 1),
     /// and whether it is one of the great boulders, which take a finer shape.</summary>
     readonly record struct Rock(Transform3D At, Color Colour, float Up, float Goes, bool Big);
@@ -44,7 +46,7 @@ public sealed partial class TerrainLayer : Node3D
     Terrain _terrain = null!;
     Chunk[] _chunks = Array.Empty<Chunk>();
     int _chunksX, _chunksY;
-    ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _bedMaterial = null!, _ringMaterial = null!;
+    ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _bedMaterial = null!, _farMaterial = null!, _farOwnMaterial = null!, _ringMaterial = null!;
     StandardMaterial3D _rockMaterial = null!;
     ShaderMaterial _rockLook = null!;
     /// <summary>What lies loose on the ground: it leaves the ways wheels and boots wear (WearLayer and BaseSheet set their maps on these).</summary>
@@ -52,6 +54,7 @@ public sealed partial class TerrainLayer : Node3D
     public ShaderMaterial[] Loose { get; private set; } = Array.Empty<ShaderMaterial>();
     LooseStones _stones = null!;
     Bedrock _bed = null!;
+    GroundSheets _sheets = null!;
     readonly Mesh[] _rubbleMeshes = new Mesh[4], _rockMeshes = new Mesh[4], _bigMeshes = new Mesh[4];   // each chunk takes one of the four: turned, tilted and stretched, no two stones on it look alike
     List<Rect2> _keepClear = new();   // map metres: building footprints, no pebbles on them
     readonly ConcurrentQueue<Built> _done = new();
@@ -64,7 +67,8 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>The same ground heaped up (Banks): its own shader, as the plain would pay for the banks' few lines on every pixel, with no bank about.</summary>
     public ShaderMaterial BankMaterial => _bankMaterial;
     /// <summary>The same ground where bedrock lies open: its own shader, drawn on the triangles that have some. In the plain's shader its lines cost every pixel of the plain close to a
-    /// millisecond, with no rock about. Soils is all three: what the light, the weather and the overlays do to the plain they do to open rock and banks too.</summary>
+    /// millisecond, with no rock about. The levels past the near one have theirs too (FAR): without what only shows close up, and with the land read from a sheet (GroundSheets).
+    /// Soils is all of them: what the light, the weather and the overlays do to the plain they do to all of it.</summary>
     public ShaderMaterial[] Soils { get; private set; } = Array.Empty<ShaderMaterial>();
 
     public void Build(WorldMap map, Land land, IEnumerable<Rect2> footprintsSim)
@@ -81,7 +85,9 @@ public sealed partial class TerrainLayer : Node3D
         _skirtMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled, shadows_disabled;") } };
         _bankMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define BANK") } };
         _bedMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define BEDROCK") } };
-        Soils = [_material, _bedMaterial, _bankMaterial];
+        _farMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define FAR") } };
+        _farOwnMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define FAR\n#define OWN_CORNERS") } };
+        Soils = [_material, _bedMaterial, _bankMaterial, _farMaterial, _farOwnMaterial];
         foreach (var m in Soils.Append(_skirtMaterial))
         {
             m.SetShaderParameter("rock_colour", ViewStyle.TerrainRock);
@@ -95,32 +101,30 @@ public sealed partial class TerrainLayer : Node3D
         _rockLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
         foreach (var (name, value) in rules.Skin) _rockLook.SetShaderParameter(name, value);
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
-        foreach (var m in Soils.Append(_skirtMaterial)) { m.SetShaderParameter("drift_numbers", _stones.DriftNumbers); m.SetShaderParameter("map_corner", new Vector2(Position.X, Position.Z)); }
         Loose = [_rockLook, _stones.Stone, _stones.Slabs, _stones.Shade];
         for (int i = 0; i < _rubbleMeshes.Length; i++) _rubbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3);
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
         for (int i = 0; i < _bigMeshes.Length; i++) _bigMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14);
 
         _bed = new Bedrock(rules, map);
+        _ripplesEnd = rules.Ripples.BaseM;
         _chunksX = (int)Math.Ceiling(map.WidthM / ViewStyle.TerrainChunkM);
         _chunksY = (int)Math.Ceiling(map.DepthM / ViewStyle.TerrainChunkM);
         _chunks = new Chunk[_chunksX * _chunksY];
-        var coarse = new MeshData[_chunks.Length * 2];
-        Parallel.For(0, _chunks.Length, k =>
-        {
-            int i = k % _chunksX, j = k / _chunksX;
-            bool pads = HasPads(land, i, j);
-            coarse[2 * k] = ChunkMesh(land, i, j, pads ? ViewStyle.TerrainPadCells[1] : ViewStyle.TerrainLodCells[1]);
-            coarse[2 * k + 1] = ChunkMesh(land, i, j, ViewStyle.TerrainLodCells[2]);
-        });
+        _sheets = new GroundSheets(rules, map, _stones, _bed, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
+        foreach (var m in Soils.Append(_skirtMaterial)) { _sheets.On(m); m.SetShaderParameter("storm_aloft", ViewStyle.StormAloft); }
+        var coarse = new MeshData[_chunks.Length][];
+        Parallel.For(0, _chunks.Length, k => coarse[k] = Coarser(land, k % _chunksX, k / _chunksX));
+        _sheets.Lay();
+        Camp(land);
         float half = ViewStyle.TerrainChunkM / 2;
         for (int k = 0; k < _chunks.Length; k++)
         {
             int i = k % _chunksX, j = k / _chunksX;
             var c = _chunks[k] = new Chunk { I = i, J = j };
             c.Centre = new Vector3(i * ViewStyle.TerrainChunkM + half, map.HeightAtMap(i * ViewStyle.TerrainChunkM + half, j * ViewStyle.TerrainChunkM + half), j * ViewStyle.TerrainChunkM + half);
-            c.Lod1 = AddMesh(c, coarse[2 * k], 0, ViewStyle.TerrainLodRangeM[1]);
-            c.Lod2 = AddMesh(c, coarse[2 * k + 1], ViewStyle.TerrainLodRangeM[1], 0);
+            c.Further = Further(land, c, coarse[k]);
+            Ranges(c);
         }
         int rocks = AddBoulders();
         AddSkirt();
@@ -137,7 +141,7 @@ public sealed partial class TerrainLayer : Node3D
         }
         void Meshes(string name, Action<GeometryInstance3D> off, Action<GeometryInstance3D> on)
         {
-            void Do(Action<GeometryInstance3D> a) { foreach (var c in _chunks) foreach (var n in new[] { c.Lod0, c.Lod1, c.Lod2 }) if (n != null) a(n); }
+            void Do(Action<GeometryInstance3D> a) { foreach (var c in _chunks) foreach (var n in c.Further.Append(c.Lod0).Append(c.Fine)) if (n != null) a(n); }
             t.Step(name, () => Do(off), () => Do(on));
         }
         t.Hide("no ground", this);
@@ -162,8 +166,8 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>For --frame-times fair: the ground's few suspects.</summary>
     public void FairKnobs(FrameTimes t)
     {
-        void Near(Action<MeshInstance3D> a) { foreach (var c in _chunks) if (c.Lod0 != null) a(c.Lod0); }
-        void Middle(Action<MeshInstance3D> a) { foreach (var c in _chunks) if (c.Lod0 != null) a(c.Lod1!); }
+        void Near(Action<MeshInstance3D> a) { foreach (var c in _chunks) foreach (var n in new[] { c.Lod0, c.Fine }) if (n != null) a(n); }
+        void Middle(Action<MeshInstance3D> a) { foreach (var c in _chunks) if (c.Lod0 != null) a(c.Further[0]); }
         var plain = new StandardMaterial3D { AlbedoColor = ViewStyle.Ground, Roughness = 1 };
         t.Step("middle level instead", () => { Near(n => n.Visible = false); Middle(n => n.VisibilityRangeBegin = 0); }, () => { Near(n => n.Visible = true); foreach (var c in _chunks) Ranges(c); });
         t.Step("plain colour", () => Near(n => n.MaterialOverride = plain), () => Near(n => n.MaterialOverride = null));
@@ -186,6 +190,7 @@ public sealed partial class TerrainLayer : Node3D
     }
 
     float _storm = -1f;
+    Vector2 _blown;
 
     /// <summary>The dust storm on the ground (0 to 1, from the snapshot's insolation): streaks drift along the wind. A look only.</summary>
     public void SetStorm(float storm)
@@ -193,6 +198,15 @@ public sealed partial class TerrainLayer : Node3D
         if (Mathf.Abs(storm - _storm) < 0.002f) return;
         _storm = storm;
         foreach (var m in Soils.Append(_skirtMaterial)) m.SetShaderParameter("storm", storm);
+    }
+
+    /// <summary>The storm blows on for this long (s): its streaks and plumes are where the wind has carried them, so they stand still while the game does and never jump when its speed changes.</summary>
+    public void Blow(float seconds)
+    {
+        if (_storm <= 0.01f) { _blown = Vector2.Zero; return; }
+        if (seconds <= 0) return;
+        _blown += ViewStyle.StormWindMps * seconds;
+        foreach (var m in Soils.Append(_skirtMaterial)) m.SetShaderParameter("storm_blown", _blown);
     }
 
     /// <summary>True when every chunk near the camera has its near level (screenshots wait for it).</summary>
@@ -221,6 +235,7 @@ public sealed partial class TerrainLayer : Node3D
             else if (d > 2 * near && c.Lod0 != null) Drop(c);
         }
         _stones.Follow(eye, _lens);
+        _sheets.Follow(delta);
         Settled = wanted.Count == 0 && _inFlight == 0 && _done.IsEmpty && _stones.Settled;
         foreach (var (_, c) in wanted.OrderBy(x => x.D))
         {
@@ -234,9 +249,14 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>How far each part of a chunk is drawn. The metre squares of levelled ground stop sooner: far off they are smaller than a few pixels, which costs the card more than anything else in the picture.</summary>
     void Ranges(Chunk c)
     {
-        float near = c.Lod0 == null ? 0 : (c.Pads ? ViewStyle.TerrainPadRangeM : ViewStyle.TerrainLodRangeM[0]) * _lens;
-        if (c.Lod0 != null) c.Lod0.VisibilityRangeEnd = near;
-        c.Lod1!.VisibilityRangeBegin = near;
+        float near = c.Lod0 == null ? 0 : ViewStyle.TerrainLodRangeM[0] * _lens, fine = c.Fine == null ? 0 : ViewStyle.TerrainPadRangeM * _lens;
+        if (c.Fine != null) c.Fine.VisibilityRangeEnd = fine;
+        if (c.Lod0 != null) (c.Lod0.VisibilityRangeBegin, c.Lod0.VisibilityRangeEnd) = (fine, near);
+        for (int k = 0; k < c.Further.Length; k++)
+        {
+            c.Further[k].VisibilityRangeBegin = k == 0 ? near : ViewStyle.TerrainLodRangeM[k] * _lens;
+            c.Further[k].VisibilityRangeEnd = k + 1 < c.Further.Length ? ViewStyle.TerrainLodRangeM[k + 1] * _lens : 0;
+        }
         if (c.RockNode != null) c.RockNode.VisibilityRangeEnd = ViewStyle.BoulderRangeM;
         if (c.BigNode != null) c.BigNode.VisibilityRangeEnd = ViewStyle.BoulderRangeM;
         if (c.RubbleNode != null) c.RubbleNode.VisibilityRangeEnd = ViewStyle.BoulderRangeM * _lens;
@@ -246,6 +266,7 @@ public sealed partial class TerrainLayer : Node3D
     public void Reshape(Land land, IReadOnlyList<MarsColony.Data.LevelPad> changed)
     {
         _land = land;
+        Camp(land);
         const double reach = 14;   // how far a pad's bank can run (World/Land.cs)
         float size = ViewStyle.TerrainChunkM;
         foreach (var p in changed)
@@ -261,6 +282,8 @@ public sealed partial class TerrainLayer : Node3D
             _stones.Changed(new Rect2((float)(_map.MapX(p.X0) - reach), (float)(_map.MapY(p.Y1) - reach), (float)(p.X1 - p.X0 + 2 * reach), (float)(p.Y1 - p.Y0 + 2 * reach)));
         }
     }
+
+    void Camp(Land land) => _sheets.Camp(land.Pads.Select(p => new Rect2((float)_map.MapX(p.X0), (float)_map.MapY(p.Y1), (float)(p.X1 - p.X0), (float)(p.Y1 - p.Y0))), _ripplesEnd);
 
     bool HasPads(Land land, int ci, int cj)
     {
@@ -287,9 +310,9 @@ public sealed partial class TerrainLayer : Node3D
         {
             bool pads = HasPads(land, c.I, c.J);
             _done.Enqueue(new Built(c,
-                near ? ChunkMesh(land, c.I, c.J, pads ? ViewStyle.TerrainPadCells[0] : ViewStyle.TerrainLodCells[0]) : null,
-                ground ? ChunkMesh(land, c.I, c.J, pads ? ViewStyle.TerrainPadCells[1] : ViewStyle.TerrainLodCells[1]) : null,
-                ground ? ChunkMesh(land, c.I, c.J, ViewStyle.TerrainLodCells[2]) : null,
+                near && pads ? ChunkMesh(land, c.I, c.J, ViewStyle.TerrainPadCells[0]) : null,
+                near ? ChunkMesh(land, c.I, c.J, ViewStyle.TerrainLodCells[0]) : null,
+                ground ? Coarser(land, c.I, c.J) : null,
                 ground ? RocksOn(land, c) : null, gen));
             Interlocked.Decrement(ref _inFlight);
         });
@@ -299,37 +322,51 @@ public sealed partial class TerrainLayer : Node3D
     {
         var c = r.Chunk;
         if (r.Gen != c.Gen) return;
-        if (r.Mid != null)
+        if (r.Further != null)
         {
-            c.Lod1?.QueueFree();
-            c.Lod2?.QueueFree();
-            c.Lod1 = AddMesh(c, r.Mid, 0, ViewStyle.TerrainLodRangeM[1]);
-            c.Lod2 = AddMesh(c, r.Far!, ViewStyle.TerrainLodRangeM[1], 0);
+            foreach (var m in c.Further) m.QueueFree();
+            c.Further = Further(_land, c, r.Further);
             SetRocks(c, r.Rocks!);
             c.Shaping = false;
             Ranges(c);
         }
         if (r.Near == null || !c.Requested) return;
         c.Lod0?.QueueFree();
-        c.Lod0 = AddMesh(c, r.Near, 0, ViewStyle.TerrainLodRangeM[0]);
-        c.Pads = HasPads(_land, c.I, c.J);
+        c.Fine?.QueueFree();
+        c.Lod0 = AddMesh(c, r.Near, near: true);
+        c.Fine = r.Fine == null ? null : AddMesh(c, r.Fine, near: true);
+        c.Pads = r.Fine != null;
         Ranges(c);
     }
+
+    MeshInstance3D[] Further(Land land, Chunk c, MeshData[] made) => [.. made.Select((m, k) => AddMesh(c, m, own: k == 0 && HasPads(land, c.I, c.J)))];
 
     void Drop(Chunk c)
     {
         c.Lod0?.QueueFree();
+        c.Fine?.QueueFree();
         c.Gen++;
         if (c.Shaping) c.Stale = true;   // a rebuild on its way is dropped with the near level: it runs again
-        c.Lod0 = null;
+        c.Lod0 = c.Fine = null;
         c.Requested = false;
         Ranges(c);
     }
 
-    MeshInstance3D AddMesh(Chunk c, MeshData m, float begin, float end)
+    /// <summary>A chunk's levels past the near one, from fine to coarse. With levelled ground on it the first is finer.</summary>
+    MeshData[] Coarser(Land land, int i, int j)
+    {
+        var levels = ViewStyle.TerrainLodCells.Skip(1).ToArray();
+        if (HasPads(land, i, j)) levels[0] = ViewStyle.TerrainPadCells[1];
+        var made = Array.ConvertAll(levels, cells => ChunkMesh(land, i, j, cells, whole: true));
+        _sheets.Take(i, j, levels[0], made[0].Normals, made[0].Colours, made[0].Uv);
+        return made;
+    }
+
+    /// <summary>How far it is drawn is for Ranges to say.</summary>
+    MeshInstance3D AddMesh(Chunk c, MeshData m, bool near = false, bool own = false)
     {
         var mesh = new ArrayMesh();
-        Lay(mesh, m, _material);
+        Lay(mesh, m, near ? _material : own ? _farOwnMaterial : _farMaterial);
         if (m.Rock != null) Lay(mesh, m.Rock, _bedMaterial);
         var node = new MeshInstance3D
         {
@@ -337,15 +374,14 @@ public sealed partial class TerrainLayer : Node3D
             Position = new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM),
             CustomAabb = new Aabb(new Vector3(0, -ViewStyle.TerrainBoxHalfHeightM, 0),
                 new Vector3(ViewStyle.TerrainChunkM, 2 * ViewStyle.TerrainBoxHalfHeightM, ViewStyle.TerrainChunkM)),
-            VisibilityRangeBegin = begin,
-            VisibilityRangeEnd = end,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
         AddChild(node);
         return node;
     }
 
-    MeshData ChunkMesh(Land land, int ci, int cj, int cells)
+    /// <summary>whole: open bedrock stays in it (the levels further out read that from the sheet).</summary>
+    MeshData ChunkMesh(Land land, int ci, int cj, int cells, bool whole = false)
     {
         float size = ViewStyle.TerrainChunkM, step = size / cells;
         double x0 = ci * (double)size, y0 = cj * (double)size;
@@ -422,7 +458,8 @@ public sealed partial class TerrainLayer : Node3D
                 idx.AddRange(new[] { a, b, c, b, d, c });
             }
         }
-        return Parted(new MeshData(verts, normals, colours, uv, uv2, idx.ToArray()));
+        var made = new MeshData(verts, normals, colours, uv, uv2, idx.ToArray());
+        return whole ? made : Parted(made);
     }
 
     static void Lay(ArrayMesh mesh, MeshData m, ShaderMaterial look)
@@ -475,6 +512,7 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>The ground as the loose stones are laid on it now.</summary>
     LooseStones.Under UnderStones() => _under is { } u && u.Land == _land ? u : _under = new LooseStones.Under(_land, RocksIn, PadsOn(_land), _keepClear, _bed);
     LooseStones.Under? _under;
+    Vector2 _ripplesEnd;
     Func<int, int, bool> PadsOn(Land land) => (i, j) => HasPads(land, i, j);
 
     IEnumerable<(float X, float Z, float D)> RocksIn(Rect2 box)

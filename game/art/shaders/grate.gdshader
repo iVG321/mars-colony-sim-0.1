@@ -34,6 +34,7 @@ float boot(vec2 q, float fine) {
 }
 
 void vertex() {
+    VERTEX *= 1.0;   // as parts.gdshader: no holes from high up
     p = VERTEX.xz;
     vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     eye = transpose(mat3(MODEL_MATRIX)) * (CAMERA_POSITION_WORLD - w);

@@ -6,6 +6,7 @@ shader_type spatial;
 varying flat float power;
 
 void vertex() {
+    VERTEX *= 1.0;   // as parts.gdshader: no holes from high up
     power = burning(INSTANCE_CUSTOM.xy);
 }
 

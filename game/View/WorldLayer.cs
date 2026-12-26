@@ -93,8 +93,18 @@ public sealed partial class WorldLayer : Node3D
     /// <summary>What the sky alone throws on the ground now, linear.</summary>
     public Vector3 Fill { get { var e = _env.Environment; var c = e.AmbientLightColor.SrgbToLinear() * e.AmbientLightEnergy; return new(c.R, c.G, c.B); } }
 
-    /// <summary>The shadows reach as far as the camera sees and no further, so close in they stay sharp.</summary>
-    public void ShadowReach(float cameraDistanceM) => _sun.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistanceM * 2.6f, 60f, 1500f);
+    /// <summary>The shadows reach as far as the camera sees and no further, so close in they stay sharp. From where not even the nearest ground in the picture is within their
+    /// longest reach the sun has none at all: every pixel would look for one in vain, a millisecond a frame. The corner shade goes once it is a few pixels wide: for it
+    /// the card draws the ground twice.</summary>
+    public void ShadowReach(Camera3D eye, float eyeHighM, float cameraDistanceM)
+    {
+        _sun.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistanceM * 2.6f, 60f, ViewStyle.ShadowLongestM);
+        float down = Mathf.Min(Mathf.Asin(Mathf.Clamp(eye.GlobalBasis.Z.Y, 0f, 1f)) + Mathf.DegToRad(eye.Fov) / 2, Mathf.Pi / 2);   // the steepest line of sight
+        _sun.ShadowEnabled = eyeHighM / Mathf.Max(0.05f, Mathf.Sin(down)) < ViewStyle.ShadowLongestM;
+        float corner = 1f - Mathf.SmoothStep(ViewStyle.SsaoFadeM.X, ViewStyle.SsaoFadeM.Y, cameraDistanceM);
+        _env.Environment.SsaoEnabled = corner > 0f;
+        _env.Environment.SsaoIntensity = ViewStyle.SsaoIntensity * corner;
+    }
 
     static Vector3 Direction(float elevationDeg, float azimuthRad)
     {

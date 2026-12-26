@@ -107,6 +107,9 @@ public sealed partial class CameraRig : Node3D
     /// narrow preset lens (which stands further back) shows them as the free one does at the same zoom.</summary>
     public float ViewDistance => Camera == null ? Distance : Distance * Mathf.Tan(Mathf.DegToRad(Camera.Fov) / 2) / Mathf.Tan(Mathf.DegToRad(FreeFovDeg) / 2);
 
+    /// <summary>How far the lens stands over the ground at the middle of the picture (m).</summary>
+    public float HighM => Camera.GlobalPosition.Y - (float.IsNaN(_groundY) ? 0 : _groundY);
+
     /// <summary>Jump to a distance (no easing back to an old wheel target).</summary>
     public void ZoomTo(float distance) { Distance = _wantDistance = Mathf.Clamp(distance, MinDistance, MaxDistance); Place(); }
 
