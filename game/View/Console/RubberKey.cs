@@ -277,7 +277,7 @@ public sealed partial class RubberKey : Button
         int name = MetalPaint.Wrap(MetalPaint.Bold, Word, FontPx, room, 9).Count > 2 ? FontPx - 1 : FontPx, small = FontPx - 1;
         var lines = MetalPaint.Wrap(MetalPaint.Bold, Word, name, room, 2);
         // a name of one line leaves room for two of the state
-        var says = MetalPaint.Wrap(MetalPaint.Bold, card.State, small, room - (card.Locked ? 13 : 0), Math.Max(1, 3 - lines.Count));
+        var says = MetalPaint.Wrap(MetalPaint.Bold, card.State, small, room - (card.Locked ? 13 : 0), Math.Max(pad.Size.Y >= 2 * (name + 3) + 2 * (small + 1) + 8 ? 2 : 1, 3 - lines.Count));
         float pitch = name + 3, high = lines.Count * pitch + says.Count * (small + 1), y = Mathf.Round(pad.Position.Y + (pad.Size.Y - high) / 2 + name - 1);
         foreach (var line in lines) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, name, card.Locked || card.Dim ? ink with { A = 0.6f } : ink); y += pitch; }
         if (card.Locked) { MetalPaint.Padlock(this, new Vector2(x + 4, y - 5), card.StateInk); x += 13; }

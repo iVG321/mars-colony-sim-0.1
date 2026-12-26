@@ -19,7 +19,7 @@ public static partial class Deck
     /// press now. A lesson never stands over the next step or over trouble: it waits, or makes room. Null: none.</summary>
     public static LessonDef? Lesson(ColonySnapshot s, GameData data, IReadOnlySet<string> learnt, string? up, Voice voice)
     {
-        if (voice.Card.Press != null || voice.Card.Kind == CardKind.Trouble) return null;
+        if (voice.Card.Press != null || voice.Card.Kind is CardKind.Trouble or CardKind.News) return null;
         bool Can(LessonDef l) => !learnt.Contains(l.Id) && (!l.First || s.Sol <= data.LessonsUntilSol);
         return data.Lessons.FirstOrDefault(l => l.Id == up && Can(l)) ?? data.Lessons.FirstOrDefault(l => Can(l) && Now(l.When, s, voice));
     }

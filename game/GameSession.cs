@@ -830,7 +830,8 @@ public partial class GameSession : Node3D
                 {
                     // the tech map holds the kind back: say why and open the map on its node
                     Said?.Invoke(Deck.LockWords(tm, lk, _data));
-                    _hud.Tech.Show(lk.Node); _hudDirty = true;
+                    if (!lk.ByTier) _hud.Tech.Show(lk.Node);   // a tier opens by itself: nothing to do there
+                    _hudDirty = true;
                 }
                 else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;

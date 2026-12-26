@@ -26,11 +26,17 @@ public static partial class Deck
         if (lk.Wants.Length > 0)
         {
             var names = lk.Wants.Select(k => "a " + Low(KindName(data, k))).Select(n => n.Length > 2 && "aeio".Contains(n[2]) ? "an" + n[1..] : n).ToList();
-            return names.Count <= 2 ? string.Join(" or ", names) : $"{string.Join(", ", names.Take(2))} or something like it";
+            return names.Count == 1 ? names[0] : names.Count <= 3 ? $"{string.Join(", ", names.SkipLast(1))} or {names[^1]}" : $"{string.Join(", ", names.Take(2))} or something like it";
         }
         if (lk.Makes.Length == 0) return "what you have in " + lk.Group + " to run first";
         return string.Join(" and ", lk.Makes.Select(m => "the first " + (data.Resources.TryGetValue(m.Split('|')[0], out var r) ? r.Name.ToLowerInvariant() : m)));
     }
+
+    /// <summary>The same for a key of the build menu: "Needs a workshop", "Needs steel, spares". Only the first of several that would do: the card names them all.</summary>
+    public static string LockBadge(KindLockSnap lk, GameData data)
+        => lk.Wants.Length > 0 ? "Needs " + Low(KindName(data, lk.Wants[0]))
+            : lk.Makes.Length == 0 ? "Not yet"
+            : "Needs " + string.Join(", ", lk.Makes.Select(m => data.Resources.TryGetValue(m.Split('|')[0], out var r) ? r.Name.ToLowerInvariant() : m));
 
     /// <summary>The whole of it, a sentence each: what opens the tier, or the kind.</summary>
     public static string TierWords(KindLockSnap lk, GameData data)

@@ -295,6 +295,7 @@ public sealed partial class Hud : CanvasLayer
             var cost = def.Cost;
             if (def.Marked)
             {
+                if (s.Tech?.Locks.ContainsKey(def.Id) == true) continue;   // a slag heap: nothing to say about it before there is slag
                 chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), BuildState.Ready, "Free", "Mark it where you want it. No kit, no work: it is there at once.", def.Blurb,
                     new List<DeckRow> { new("Cost", "nothing", Tone.Good), new("Ground", $"{def.FootprintW:0.#} × {def.FootprintD:0.#} m") }, hint == "place:" + def.Id, 0, false));
                 continue;
@@ -328,7 +329,7 @@ public sealed partial class Hud : CanvasLayer
                 // the tech map holds it back: a click opens the map there
                 state = BuildState.Locked;
                 var first = (lk.NeedsResearch ? new[] { lk.Node } : lk.DarkParents).Select(id => tm.Node(id)?.Label ?? id).ToList();
-                if (lk.ByTier) (badge, says) = (Deck.Sentence(Deck.LockShort(tm, lk, _data)), Deck.TierWords(lk, _data));
+                if (lk.ByTier) (badge, says) = (Deck.LockBadge(lk, _data), Deck.TierWords(lk, _data));
                 else (badge, says) = (lk.NeedsResearch ? $"Research {first[0]}" : $"Needs {first.FirstOrDefault()}" + (first.Count > 1 ? $" +{first.Count - 1}" : ""),
                     (lk.NeedsResearch ? $"Research {first[0]} in the science lab first." : $"Needs {string.Join(" and ", first)} on the tech map first.") + " Click to see it there.");
             }
@@ -360,7 +361,7 @@ public sealed partial class Hud : CanvasLayer
             var here = up.GetValueOrDefault(def.Id);
             if (state == BuildState.NoKit && here.On + here.Off + here.Sites > 0)
             {
-                badge = here.Runs > 0 ? $"{here.Runs} running" : here.On > 0 ? $"{here.On} here, idle" : here.Sites > 0 ? "Being built" : $"{here.Off} switched off";
+                badge = here.Runs > 0 ? $"{here.Runs} running" : here.On > 0 ? $"{here.On} here" : here.Sites > 0 ? "Being built" : $"{here.Off} switched off";
                 says = (here.On + here.Off > 0 ? $"{here.On + here.Off} stand{(here.On + here.Off == 1 ? "s" : "")} here" : "One is being built") + $". For another: {says[..1].ToLowerInvariant()}{says[1..]}";
             }
             bool asked = hint == "place:" + def.Id;

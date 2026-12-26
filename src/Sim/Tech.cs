@@ -45,7 +45,7 @@ public sealed partial class Colony
     [NotSaved] readonly HashSet<string> _tStanding = new(StringComparer.Ordinal);
     [NotSaved] (int Layout, int Done, int Made) _tKey = (-1, -1, -1);
     [NotSaved] TechSnap? _techSnap;
-    [NotSaved] (int Layout, int Done, int Made, string Job, int Samples, int XDone) _techSnapKey;
+    [NotSaved] (int Layout, int Done, int Made, string Job, int Samples, int XDone, int Needs) _techSnapKey;
 
     TechDef Tk => M.Data.Tech;
 
@@ -159,10 +159,10 @@ public sealed partial class Colony
     {
         if (!Tk.On || _techAll) return null;
         int at = Tk.NodeOf(kind);
-        if (at < 0) return null;
         TechRefresh();
+        if (TierLock(kind, at < 0 ? "" : Tk.Nodes[at].Id) is { } held) return held;
+        if (at < 0) return null;
         var node = Tk.Nodes[at];
-        if (TierLock(kind, node.Id) is { } held) return held;
         if (M.Data.Buildings.TryGetValue(kind, out var mark) && mark.Marked) return null;   // nothing to research about a spot on the ground
         if (!_tOpen[at])
         {
@@ -448,7 +448,7 @@ public sealed partial class Colony
     {
         if (!Tk.On) return null;
         TechRefresh();
-        var key = (_tKey.Layout, _tKey.Done, _tKey.Made, _labJob, _samples, _xDone.Length);
+        var key = (_tKey.Layout, _tKey.Done, _tKey.Made, _labJob, _samples, _xDone.Length, Tk.KindNeeds.Values.Sum(n => n.Made.Count(WasMade)));
         List<TechNodeSnap> nodes;
         Dictionary<string, KindLockSnap> locks;
         if (_techSnap != null && key == _techSnapKey) { nodes = (List<TechNodeSnap>)_techSnap.Nodes; locks = (Dictionary<string, KindLockSnap>)_techSnap.Locks; }
