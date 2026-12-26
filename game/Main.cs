@@ -257,6 +257,9 @@ public partial class Main : Node3D
         else if (_shot == null) _frames++;
     }
 
+    /// <summary>Where a click script's target is, in window pixels: faked input counts those, the camera the points of the interface scale.</summary>
+    Vector2? InWindow(string target) => _session?.ScreenOf(target) * GetTree().Root.ContentScaleFactor;
+
     /// <summary>One step of a --press script: a button by its first words, Esc (through the real input), or a wait.</summary>
     void Press(string step)
     {
@@ -298,7 +301,7 @@ public partial class Main : Node3D
         }
         if (step.StartsWith("dragon:", StringComparison.Ordinal))   // dragon:TARGET a drag that is held moves on to there (a street is drawn frame by frame)
         {
-            if (_session?.ScreenOf(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            if (InWindow(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
             Input.ParseInputEvent(new InputEventMouseMotion { Position = _held = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left });
             _pressAt = _frames + 2;
             return;
@@ -306,7 +309,7 @@ public partial class Main : Node3D
         if (step.StartsWith("drag:", StringComparison.Ordinal) || step == "drop")
         {
             // drag:T1>T2>... the left button down at T1 and moved on to the others, still held; drop lets it go there (real input)
-            var path = step == "drop" ? new List<Vector2> { _held } : step[5..].Split('>').Select(t => _session?.ScreenOf(t)).Where(q => q != null).Select(q => q!.Value).ToList();
+            var path = step == "drop" ? new List<Vector2> { _held } : step[5..].Split('>').Select(t => InWindow(t)).Where(q => q != null).Select(q => q!.Value).ToList();
             for (int i = 0; i < path.Count; i++)
             {
                 Input.ParseInputEvent(new InputEventMouseMotion { Position = path[i], GlobalPosition = path[i], ButtonMask = i > 0 || step == "drop" ? MouseButtonMask.Left : 0 });
@@ -321,7 +324,7 @@ public partial class Main : Node3D
         {
             // lclick:TARGET / rclick:TARGET a click on crew:N, building:ID or a ground point X,Y, wherever the camera shows it now (real input)
             bool right = step[0] == 'r';
-            if (_session?.ScreenOf(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            if (InWindow(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
             var button = right ? MouseButton.Right : MouseButton.Left;
             Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = button, ButtonMask = right ? MouseButtonMask.Right : MouseButtonMask.Left, Pressed = true });
@@ -331,7 +334,7 @@ public partial class Main : Node3D
         }
         if (step.StartsWith("dclick:", StringComparison.Ordinal))   // dclick:TARGET a double click there (real input)
         {
-            if (_session?.ScreenOf(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            if (InWindow(step[7..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
             Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             for (int i = 0; i < 4; i++)
                 Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, ButtonMask = i % 2 == 0 ? MouseButtonMask.Left : 0, Pressed = i % 2 == 0, DoubleClick = i == 2 });
@@ -352,7 +355,7 @@ public partial class Main : Node3D
         if (step.StartsWith("box:", StringComparison.Ordinal))   // box:TARGET|TARGET a left drag from one to the other (a box round colonists)
         {
             var ends = step[4..].Split('|');
-            if (_session?.ScreenOf(ends[0]) is not { } a || _session.ScreenOf(ends[1]) is not { } b) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            if (InWindow(ends[0]) is not { } a || InWindow(ends[1]) is not { } b) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
             Input.ParseInputEvent(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Pressed = true });
             Input.ParseInputEvent(new InputEventMouseMotion { Position = (a + b) / 2, GlobalPosition = (a + b) / 2, ButtonMask = MouseButtonMask.Left });
             Input.ParseInputEvent(new InputEventMouseMotion { Position = b, GlobalPosition = b, ButtonMask = MouseButtonMask.Left });
@@ -363,7 +366,7 @@ public partial class Main : Node3D
         if (step.StartsWith("boxhold:", StringComparison.Ordinal))   // boxhold:TARGET|TARGET a left drag held open (release: let go), for shots mid-drag
         {
             var ends = step[8..].Split('|');
-            if (_session?.ScreenOf(ends[0]) is not { } a || _session.ScreenOf(ends[1]) is not { } b) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            if (InWindow(ends[0]) is not { } a || InWindow(ends[1]) is not { } b) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
             _held = b;
             Input.ParseInputEvent(new InputEventMouseButton { Position = a, GlobalPosition = a, ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Pressed = true });
             Input.ParseInputEvent(new InputEventMouseMotion { Position = (a + b) / 2, GlobalPosition = (a + b) / 2, ButtonMask = MouseButtonMask.Left });
@@ -387,7 +390,7 @@ public partial class Main : Node3D
         }
         if (step.StartsWith("hover:", StringComparison.Ordinal))   // hover:TARGET the mouse over it (a ghost follows)
         {
-            if (_session?.ScreenOf(step[6..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
+            if (InWindow(step[6..]) is not { } at) { GD.Print($"press: {step} NOT ON SCREEN"); return; }
             Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             GD.Print($"press: {step}");
             return;
