@@ -72,7 +72,8 @@ public static partial class Deck
             var g = new GoalSnap(StepMark + d.Id, d.Label, 0, GoalState.Open, double.NaN, 0, 1, "");
             GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
             GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
-            if (d.Place is { } kind)
+            if (d.After is { } first && !StepDone(at, data.Steps.Steps.First(x => x.Id == first))) yield return Is(GoalStep.Later);
+            else if (d.Place is { } kind)
             {
                 double need = StepNeed(s, d);
                 yield return Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows);

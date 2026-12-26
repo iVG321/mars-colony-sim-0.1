@@ -398,10 +398,11 @@ public sealed partial class Colony
         {
             double padSpares = m.SiteSparesPad[site] >= 0 ? NetLevelNow(m.SiteNet[site, m.ResSpares]) : 0;
             int bestJ = -1, bestBand = int.MaxValue; byte jobKind = JobNone;
+            bool leaveDust = DustWaits();
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
             {
                 int j = m.SiteJobList[k];
-                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j) || m.BRide[m.JBuilding[j]]) continue;   // too far to walk: a driver's (FieldWork.cs)
+                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j) || leaveDust && m.JWear[j] < 0 || m.BRide[m.JBuilding[j]]) continue;   // too far to walk: a driver's (FieldWork.cs)
                 bool fetch = SparesShort(j) > KitEps;
                 if (fetch && (padSpares <= KitEps || HeldOutside(m.SiteSparesPad[site], m.JBand[j]))) continue;
                 bestJ = j; bestBand = m.JBand[j]; jobKind = fetch ? JobSpares : JobRepair;
@@ -431,6 +432,15 @@ public sealed partial class Colony
         }
         if (bestJob == JobBuild) _wBuilders[bestW]++; else { _mHaulers[bestMat]++; _cMat[i] = bestMat; }
         return (bestJob, m.WBuilding[bestW]);
+    }
+
+    /// <summary>The panels a colony lands to stand under old dust: on the first sols (spine.json wear clean_first_order_sols) the crew leave them till the player sends somebody. Once one is clean they do the rest by themselves.</summary>
+    bool DustWaits()
+    {
+        var m = M;
+        if (_time > m.Spine.Wear.CleanFirstOrderSols * m.SolS) return false;
+        for (int g = 0; g < _dust.Length; g++) if (m.GDustPerSol[g] > 0 && _dust[g] >= m.Spine.Wear.CleanBelow) return false;
+        return true;
     }
 
     (byte Job, int For) PickOperate(int site, int ownO, int bandAtMost, int mask)

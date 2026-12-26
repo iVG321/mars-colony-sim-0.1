@@ -665,6 +665,7 @@ public static partial class Loader
         {
             var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
             {
+                After = Opt(e, "after"),
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "said"))).ToList() : Array.Empty<(string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
@@ -674,6 +675,7 @@ public static partial class Loader
             if (s.CountGoal != null && !earth.Goals.Any(g => g.Id == s.CountGoal)) throw new DataException($"steps.json {s.Id}: earth.json has no goal '{s.CountGoal}'");
             steps.Add(s);
         }
+        foreach (var s in steps) if (s.After != null && !steps.Any(x => x.Id == s.After)) throw new DataException($"steps.json {s.Id}: after names no step '{s.After}'");
         var h = Val("core_hours");
         var d = new StepsDef
         {
@@ -825,7 +827,7 @@ public static partial class Loader
                 if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
                     throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
             string when = Str(e, "when");
-            if (!LessonMoments.Contains(when)) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows ({string.Join(", ", LessonMoments)})");
+            if (!LessonMoments.Contains(when) && !(when.StartsWith("stands:", StringComparison.Ordinal) && buildings.ContainsKey(when[7..]))) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows ({string.Join(", ", LessonMoments)}, stands:<building kind>)");
             list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done)
                 { When = when, First = e.TryGetProperty("first", out var fi) && fi.GetBoolean(), Verb = e.TryGetProperty("verb", out var vb) ? vb.GetString() : null, Press = e.TryGetProperty("press", out var pr) ? pr.GetString() : null });
         }
@@ -833,7 +835,7 @@ public static partial class Loader
     }
 
     /// <summary>What a lesson can wait for (src/Advice/DeckLessons.cs).</summary>
-    static readonly string[] LessonMoments = { "start", "work", "wait", "list", "air", "night", "paid", "money", "storm", "suitport", "lab", "compost", "soil", "black_soil" };
+    static readonly string[] LessonMoments = { "start", "work", "wait", "list", "air", "night", "paid", "money", "storm", "suitport", "lab", "ice", "compost", "soil", "black_soil" };
 
     /// <summary>The facts a line of the evening report can wait for, beside "log:KIND" (src/Advice/DeckEvening.cs).</summary>
     static readonly string[] EveningFacts = { "bad_day", "up_two", "up_one", "battery", "content", "all_in", "all_runs", "ship", "sky", "goal" };
@@ -1096,7 +1098,7 @@ public static partial class Loader
         {
             Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k") },
             Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),
-            Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below") },
+            Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below"), CleanFirstOrderSols = V(wear, "clean_first_order_sols") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),

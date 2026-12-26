@@ -265,7 +265,7 @@ public sealed partial class Colony
         M = o.M;
         _sites = o._sites;
         Plan = o.Plan.Clone();
-        _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed;
+        _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed; _iceHunt = o._iceHunt;
         _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _lField = o._lField; _lFit = o._lFit; _upAll = o._upAll; _oldPads = o._oldPads; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;

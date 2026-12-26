@@ -277,6 +277,8 @@ public sealed class WearRules
     public required double WornOutputAtZero { get; init; }
     /// <summary>A panel whose dust leaves less than this share of its output posts a cleaning job.</summary>
     public required double CleanBelow { get; init; }
+    /// <summary>How long the crew leave the dust they landed to until the player sends somebody.</summary>
+    public double CleanFirstOrderSols { get; init; }
 }
 
 /// <summary>Work seats (data/spine.json work). Curve: the crew share's power at a plant unless its seat says its own. Care*: buildings that run on
@@ -679,6 +681,8 @@ public sealed class HaleDef
 /// or something to do: "check" (its Stops), "clean", "survey" or "test" (the experiment Exp).</summary>
 public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb)
 {
+    /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
+    public string? After { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
     public IReadOnlyList<(string Kind, string Said)> Stops { get; init; } = Array.Empty<(string, string)>();
 }

@@ -52,7 +52,7 @@ public static partial class Deck
         GoalNow? First(GoalStep step) => open.FirstOrDefault(g => g.Step == step);
         bool busy = sitesBusy && First(GoalStep.Going) != null;
         var now = (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault();
-        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later) ?? open.FirstOrDefault(g => g != now);
+        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later && !(g.BuildingId != null && g.BuildingId == now?.BuildingId)) ?? open.FirstOrDefault(g => g != now);
         return new GoalBoard(open, now, then, busy);
     }
 
@@ -64,13 +64,15 @@ public static partial class Deck
         return workS > data.Hale.BusySols * data.Hale.WorkHPerSol * 3600 * Math.Max(1, s.Crew.Alive - s.Crew.Children);
     }
 
-    /// <summary>In a new colony every pair of hands counts: those at a machine and those the sites ask for are all there are, so a new job would only take them off the last one.</summary>
+    /// <summary>In a new colony every pair of hands counts. Those at a machine, out in a rover, wiping a panel or gone where the player sent them, and those the sites ask for, are all there are:
+    /// a new job would only take them off the last one.</summary>
     static bool HandsFull(ColonySnapshot s, GameData data)
     {
-        int free = s.Crew.Alive - s.Crew.Children;
+        int free = 0;
+        foreach (var c in s.Colonists)
+            if (c.Alive && !c.Child && !(c.Job is CrewJob.Operate or CrewJob.Drive or CrewJob.Repair or CrewJob.Spares || c.HasOrder && c.SeatId == null && c.OrderForId == null)) free++;
         foreach (var b in s.Buildings)
-            if (b.Work is { Down: false } w) { if (Supplied(w) && data.Buildings.TryGetValue(b.Kind, out var d)) free -= d.Cost.Crew; }
-            else if (b.Work == null) free -= b.Operating;
+            if (b.Work is { Down: false } w && Supplied(w) && data.Buildings.TryGetValue(b.Kind, out var d)) free -= d.Cost.Crew;
         return free <= 0;
     }
 

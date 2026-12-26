@@ -1,0 +1,24 @@
+# The opening order (26 December 2026)
+
+Ivo played the first sols, then pinned the order: check-ups, clean panels, oxygen unit, buffer gas plant, wind turbine,
+second battery, digger, lab, workshop, survey for ice, ice drill and melter, smelter. The grow module and the crew
+quarters after that stand as they were till he has played there. A plain skeleton: no story in it yet.
+
+**HALE-9 follows the colony** (`data/steps.json`, `src/Advice/DeckSteps.cs`)
+- He ticks off what stands, in whatever order. A step with two later ones done was passed over: it goes to the end, and
+  check-ups and cleaning are dropped.
+- He asks for nothing new while everybody has a job (`HandsFull`): at a machine, in the rover, sent somewhere, or wanted at a site.
+- While a step only waits for material, he moves on and says what waits ("The smelter waits: 296 of 1,500 kg").
+- `after`: a step that waits for another one (the melter for the ice).
+
+**First jobs.** Three check-ups, one person each: kept as `check:KIND` beside the tech map's marks, so the save format is the same.
+The panels start at 65% (`panel_dust`), and the crew leave that dust alone for a sol, till the player sends somebody
+(`clean_first_order_sols`).
+
+**The first ice** (`ice_hunt` in the scenario, `deposits.near_*` in `data/world.json`). Three circles 110 to 240 m out, one or two real.
+The rover's radar says which. A core pulled on foot proves it, and a patch a drill can stand on appears. Old saves keep the patch
+they had: a colony remembers whether it hunts (`_iceHunt`), and the old patch stays in the scenario file because the land is drawn round it.
+
+**Tutorial cards** (`data/lessons.json`): `stands:KIND` tells one when the first of a building stands, in the same order.
+
+**A bug this found.** Somebody sent to a building with nothing to do there never came back, and wore themselves out. They come back now.

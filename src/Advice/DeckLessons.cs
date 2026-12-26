@@ -21,10 +21,10 @@ public static partial class Deck
     {
         if (voice.Card.Press != null || voice.Card.Kind is CardKind.Trouble or CardKind.News) return null;
         bool Can(LessonDef l) => !learnt.Contains(l.Id) && (!l.First || s.Sol <= data.LessonsUntilSol);
-        return data.Lessons.FirstOrDefault(l => l.Id == up && Can(l)) ?? data.Lessons.FirstOrDefault(l => Can(l) && Now(l.When, s, voice));
+        return data.Lessons.FirstOrDefault(l => l.Id == up && Can(l)) ?? data.Lessons.FirstOrDefault(l => Can(l) && Now(l.When, s, data, voice));
     }
 
-    static bool Now(string moment, ColonySnapshot s, Voice voice) => moment switch
+    static bool Now(string moment, ColonySnapshot s, GameData data, Voice voice) => moment switch
     {
         "start" => true,
         "work" => s.Colonists.Any(c => c.Outside && c.Alive) && s.Buildings.Any(b => b.Work is { Down: false }),
@@ -37,9 +37,10 @@ public static partial class Deck
         "storm" => StormNow(s) != null,
         "suitport" => s.Buildings.Any(b => b.Lock is { Cycling: > 0 }) && s.Colonists.Any(c => c.Doing == CrewDoing.WaitingLock && !c.Outside),
         "lab" => s.Tech is { AllOpen: false, Labs: > 0 },
+        "ice" => s.Scout is { NearHints: > 0 } && IceKnown(s, data),
         "compost" => s.Stores.Any(x => x.Resource == "compost" && x.Level > 0.5),
         "soil" => s.Buildings.Any(b => b.Soil != null && b.Work == null),
         "black_soil" => s.Buildings.Any(b => b.Soil is { Share: >= BlackSoil }),
-        _ => false,
+        _ => moment.StartsWith("stands:", StringComparison.Ordinal) && s.Buildings.Any(b => b.Kind == moment[7..] && b.Work == null),
     };
 }

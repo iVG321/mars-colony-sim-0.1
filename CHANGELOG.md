@@ -1,5 +1,12 @@
 # What changed
 
+## Next
+
+- A new opening: check the life support, wipe the panels, then build in the order that plays best. HALE-9 skips what you did or did not want.
+- No more free ice by the front door. Find it: rover first, then a core on foot, then the drill.
+- Tutorial cards for the first buildings, as each one stands.
+- People you send to look at a building come back from it.
+
 ## v0.2 (26 December 2026)
 
 The first numbered version of the rebuild. The headline: Mars looks like a place now.
