@@ -3,6 +3,7 @@
 ## Next
 
 - People walk in curves, not along a ruler, and step round the bigger stones.
+- Going and coming use the same path, and a well worn one is now up to 25% quicker to walk (was 15%).
 - A new opening: check the life support, wipe the panels, then build in the order that plays best. HALE-9 skips what you did or did not want.
 - No more free ice by the front door. Find it: rover first, then a core on foot, then the drill.
 - Tutorial cards for the first buildings, as each one stands.
