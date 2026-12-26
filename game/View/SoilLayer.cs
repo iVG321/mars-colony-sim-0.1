@@ -8,13 +8,13 @@ namespace MarsColony.View;
 /// soil, 12-23): red dust with a few pale sprouts at the start, near black under a full crop at the end. How good the soil is is the snapshot's; the
 /// look is all that is here. One MultiMesh a kind for the crop close by, one for the crop further off and one for the soil, none of which throws a shadow.
 /// </summary>
-public sealed partial class SoilLayer : Node3D
+public sealed partial class SoilLayer : Node3D, Roofs.ILayer
 {
     sealed class Kind
     {
         public readonly List<int> Buildings = new();   // snapshot indices
         public readonly List<SeenMesh> Crop = new();
-        public readonly List<ShaderMaterial> Looks = new();
+        public readonly Dictionary<SeenMesh, ShaderMaterial> LookOf = new();
         public SeenMesh? Soil;
         public (float Share, float Lit, float Bright)[] Drawn = Array.Empty<(float, float, float)>();
     }
@@ -53,7 +53,7 @@ public sealed partial class SoilLayer : Node3D
 
     public override void _Process(double delta)
     {
-        Visible = _buildings is { Cutaway: true };   // asked here, not with a snapshot: the roofs come off while the game is paused too
+        Visible = _buildings is { Cutaway: true };   // asked here, not with a snapshot: the roofs come off while the game is paused too. One that is open by itself is drawn by Roofs
         if (!Visible) return;
         foreach (var kind in _kinds.Values) { foreach (var crop in kind.Crop) crop.See(); kind.Soil?.See(); }
     }
@@ -69,7 +69,7 @@ public sealed partial class SoilLayer : Node3D
     void Build(ColonySnapshot s, GameData data)
     {
         _layout = s.LayoutVersion; _count = s.Buildings.Count;
-        _all.Clear();
+        _all.Clear(); Made++;
         foreach (var c in GetChildren()) c.QueueFree();
         _kinds.Clear();
         for (int i = 0; i < s.Buildings.Count; i++)
@@ -88,7 +88,7 @@ public sealed partial class SoilLayer : Node3D
             kind.Crop.Add(Drawn(look.Crop, soil: false, look.Soil == null, kind, (0, LeavesToM)));
             kind.Crop.Add(Drawn(look.CropFar, soil: false, look.Soil == null, kind, (LeavesToM, float.MaxValue)));
             if (look.Soil is { } soil) kind.Soil = Drawn(soil, soil: true, false, kind, (0, float.MaxValue));
-            if (Inside.Book.Rooms.ContainsKey(def.Model)) foreach (var mat in kind.Looks) mat.SetShaderParameter("roomlit", 1f);   // no sun comes into a room that is cut open
+            if (Inside.Book.Rooms.ContainsKey(def.Model)) foreach (var mat in kind.LookOf.Values) mat.SetShaderParameter("roomlit", 1f);   // no sun comes into a room that is cut open
             kind.Drawn = new (float, float, float)[kind.Buildings.Count];
             for (int k = 0; k < kind.Buildings.Count; k++)
             {
@@ -100,18 +100,31 @@ public sealed partial class SoilLayer : Node3D
         }
     }
 
+    public int Made { get; private set; }
+
+    public void PiecesOf(int building, List<Roofs.Piece> into)
+    {
+        foreach (var kind in _kinds.Values)
+        {
+            int k = kind.Buildings.IndexOf(building);
+            if (k < 0) continue;
+            foreach (var mesh in kind.Soil == null ? kind.Crop : kind.Crop.Append(kind.Soil))
+                into.Add(new Roofs.Piece(mesh, k, kind.LookOf[mesh], GeometryInstance3D.ShadowCastingSetting.Off, false, false));
+        }
+    }
+
     const int Stride = 20;
 
     SeenMesh Drawn(ArrayMesh mesh, bool soil, bool racks, Kind kind, (float, float) range)
     {
         var mat = new ShaderMaterial { Shader = _shader ??= GD.Load<Shader>("res://art/shaders/leaf.gdshader") };
         mat.SetShaderParameter("soil", soil ? 1f : 0f);
-        kind.Looks.Add(mat);
         if (racks) mat.SetShaderParameter("lamp_colour", new Color(1f, 0.80f, 0.95f));   // under their LEDs
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh };
         AddChild(new MultiMeshInstance3D { Multimesh = many, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         var seen = new SeenMesh(many, Transform3D.Identity) { Range = range };
         seen.Resize(kind.Buildings.Count);
+        kind.LookOf[seen] = mat;
         return seen;
     }
 

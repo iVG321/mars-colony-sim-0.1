@@ -15,7 +15,7 @@ namespace MarsColony.View;
 /// </list>
 /// Cost: the queue is sorted once per snapshot into reused lists; per frame each colonist does a lookup and a few multiplies, no allocations.
 /// </summary>
-public sealed partial class LockLayer : Node3D
+public sealed partial class LockLayer : Node3D, Roofs.ILayer
 {
     /// <summary>The session's lock layer, for <see cref="CrewLayer.Place"/> (every place a colonist is drawn, picked or followed agrees).</summary>
     public static LockLayer? Current { get; set; }
@@ -166,6 +166,16 @@ public sealed partial class LockLayer : Node3D
     }
     const float PadTopM = 0.06f, PadLiftM = 0.3f;
 
+    public int Made { get; private set; }
+
+    public void PiecesOf(int building, List<Roofs.Piece> into)
+    {
+        foreach (var L in _locks)
+            if (L.BIndex == building)
+                for (int at = L.PortStart; at < L.PortStart + L.Drawn && at < _lidOf.Length; at++)
+                    if (_lidOf[at] is { Mesh: { } lid, At: var k }) into.Add(new Roofs.Piece(lid, k, _mat, GeometryInstance3D.ShadowCastingSetting.Off, false, false));
+    }
+
     /// <summary>With the roofs off one sees the lids of the ports from inside.</summary>
     public void SetCutaway(bool on) { if (_cut == on) return; _cut = on; foreach (var (_, node) in _lids.Values) node.Visible = on; }
 
@@ -280,7 +290,7 @@ public sealed partial class LockLayer : Node3D
         _covers.Resize(_portRing.Length); _lamps.Resize(_portRing.Length);
         _leaves.Resize(2 * _locks.Count);
         Fill(_frames, _locks.Select(l => l.RoomDoor).ToList());
-        _for = null;
+        _for = null; Made++;
         Apply(s);
     }
 

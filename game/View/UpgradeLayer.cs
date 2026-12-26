@@ -10,7 +10,7 @@ namespace MarsColony.View;
 /// that kind of building. One MultiMesh a part for every building that has it, drawn only where the camera looks, so a big colony costs what a
 /// small one does. While the crew fit it, it goes up like a building site; it comes out the same way. What moves on it moves while its building runs.
 /// </summary>
-public sealed partial class UpgradeLayer : Node3D
+public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
 {
     sealed class Fitted
     {
@@ -169,6 +169,20 @@ public sealed partial class UpgradeLayer : Node3D
     }
 
     bool? _cut;
+
+    public int Made => Version;
+
+    public void PiecesOf(int building, List<Roofs.Piece> into)
+    {
+        foreach (var set in _sets.Values)
+        {
+            if (set.Sealed) continue;
+            for (int k = 0; k < set.At.Count; k++)
+                if (set.At[k].Host == building)
+                    foreach (var (mesh, node, part) in set.Parts)
+                        if (Shows(part, true) != Shows(part, false)) into.Add(new Roofs.Piece(mesh, k, node.MaterialOverride, node.CastShadow, part.Layer != PartLayer.Floor, false));
+        }
+    }
 
     /// <summary>Once a frame, before the picture: what moves runs on (dt: view seconds, 0 on pause), and only what is in view is drawn.</summary>
     public void See(float dt, bool cutaway)

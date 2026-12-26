@@ -154,6 +154,7 @@ uniform float plan_on = 0.0;
 // of the building. Cut down where a wall is cut open
 #ifdef BANK
 uniform float bank_cut = 0.0;
+instance uniform float bank_open = 0.0;   // its own building's roof is off
 uniform float bank_cut_m = 0.24;
 uniform vec2 bank_turns = vec2(0.05, 0.30);
 #endif
@@ -406,7 +407,7 @@ vec3 lay_rock(vec2 p, mat2 so, float slab_m, float high_m, float whole, float le
 
 void vertex() {
 #ifdef BANK
-    VERTEX.y -= bank_cut * smoothstep(bank_turns.x, bank_turns.y, dot(UV2, INV_VIEW_MATRIX[2].xz)) * max(0.0, UV.x - bank_cut_m);
+    VERTEX.y -= max(bank_cut, bank_open) * smoothstep(bank_turns.x, bank_turns.y, dot(UV2, INV_VIEW_MATRIX[2].xz)) * max(0.0, UV.x - bank_cut_m);
 #endif
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef BANK

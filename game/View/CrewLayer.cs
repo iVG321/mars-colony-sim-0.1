@@ -388,7 +388,7 @@ public sealed partial class CrewLayer : Node3D
     }
     static int Mix(int i) => (int)((uint)(i * 2654435761u) >> 8);   // so neighbours in the list do not run through the colours in order
 
-    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night, bool roofsOff, double viewS)
+    public void Draw(IReadOnlyList<CrewMemberSnap> crew, double t, float indoorY, Vector3 focus, float viewM, float night, Roofs roofs, double viewS)
     {
         int n = crew.Count;
         bool drawnBefore = n == _count;
@@ -472,7 +472,7 @@ public sealed partial class CrewLayer : Node3D
                 var (clip, grip) = _acting.Hands(c.Index, outside);
                 Grip[i] = xf * grip; Sparks[i] = clip.Sparks && !walking;
             }
-            if (!inCycle && (outside || roofsOff) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
+            if (!inCycle && (outside || roofs.Shows(xf.Origin)) && SeenMesh.Sees(xf.Origin, 1, 1.8f))
             {
                 var b = xf.Basis;
                 bool near = xf.Origin.DistanceSquaredTo(eyeAt) < nearM * nearM;

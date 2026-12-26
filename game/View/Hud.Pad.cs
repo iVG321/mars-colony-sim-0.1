@@ -13,7 +13,7 @@ public sealed partial class Hud
     /// <summary>The bottom row of the pad: how the world is looked at.</summary>
     static DeckKey[] LookKeys(bool roofsOff, bool ice) => new[]
     {
-        new DeckKey("roofs", "Roofs", "R", "Roofs off to see inside, or on. Every game starts with them on", true, roofsOff),
+        new DeckKey("roofs", "Roofs", "R", "All roofs off to see inside, or on. Close up, the one you look at opens by itself", true, roofsOff),
         new DeckKey("camera", "Camera", "Tab", "Camera: at an angle, or from above"),
         new DeckKey("ice", "Ice view", "V", "Ice under the ground your crew have surveyed", true, ice),
     };

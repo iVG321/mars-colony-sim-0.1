@@ -43,6 +43,7 @@ public sealed class SeenMesh
     int[] _shown = Array.Empty<int>();
     int _count = -1, _seenAt = -1;
     bool _dirty;
+    readonly List<int> _left = new();   // copies something else draws for now
 
     /// <summary>Only the copies that look this far off are drawn: a mesh made with detail for close by, and a plain one for the rest.</summary>
     public (float FromM, float ToM) Range { get; init; } = (0, float.MaxValue);
@@ -64,10 +65,29 @@ public sealed class SeenMesh
     {
         if (_mesh.InstanceCount != copies) _mesh.InstanceCount = copies;
         All = new float[copies * _stride]; _packed = new float[copies * _stride]; _shown = new int[copies];
-        _count = -1; _dirty = true;
+        _count = -1; _left.Clear(); Changed();
     }
 
-    public void Changed() => _dirty = true;
+    public void Changed() { _dirty = true; Version++; }
+
+    /// <summary>Another number: the floats are other ones.</summary>
+    public int Version { get; private set; }
+    public MultiMesh Mesh => _mesh;
+    public int Stride => _stride;
+
+    /// <summary>This copy is drawn elsewhere for now (Roofs), or here again.</summary>
+    public void Leave(int copy, bool left) { if (left) _left.Add(copy); else _left.Remove(copy); _dirty = true; }
+
+    /// <summary>Would this copy be drawn now: is it in view, and as far off as it is made for?</summary>
+    public bool Shown(int copy)
+    {
+        int o = copy * _stride;
+        var at = new Vector3(All[o + 3], All[o + 7], All[o + 11]);
+        if (!Sees(at, _radius, _height)) return false;
+        if (Range.ToM == float.MaxValue && Range.FromM <= 0) return true;
+        float away = Away(at, _radius);
+        return away >= Range.FromM && away < Range.ToM;
+    }
 
     /// <summary>Once a frame: packs the copies in view, when what is in view or a copy itself has changed.</summary>
     public void See()
@@ -78,10 +98,7 @@ public sealed class SeenMesh
         bool same = !_dirty;
         for (int i = 0; i < _shown.Length; i++)
         {
-            int o = i * _stride;
-            var at = new Vector3(All[o + 3], All[o + 7], All[o + 11]);
-            if (!Sees(at, _radius, _height)) continue;
-            if (Range.ToM < float.MaxValue || Range.FromM > 0) { float away = Away(at, _radius); if (away < Range.FromM || away >= Range.ToM) continue; }
+            if (!Shown(i) || _left.Count > 0 && _left.Contains(i)) continue;
             if (same && (n >= _count || _shown[n] != i)) same = false;
             _shown[n++] = i;
         }

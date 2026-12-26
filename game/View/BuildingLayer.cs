@@ -11,7 +11,7 @@ namespace MarsColony.View;
 /// instance's custom data, rewritten only for a kind whose state changed. A site stands at its real size and
 /// fills in as its work goes on: pad, frame, panels, lights (parts.gdshader, SITE; a building coming down goes the other way); the layer builds itself again when the snapshot's layout version moves.
 /// </summary>
-public sealed partial class BuildingLayer : Node3D
+public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
 {
     static Shader? _shader;
     static Shader? _siteShader;
@@ -158,6 +158,7 @@ public sealed partial class BuildingLayer : Node3D
             foreach (int i in set.Buildings)
                 foreach (var (at, r) in set.Model.Vents) Vents.Add((WorldOf(s.Buildings[i]) * at, r, i));
         SetCutaway(_cutaway);
+        Made++;
     }
 
     /// <summary>Half a room's hull across and along, and its top (m): where the frost hangs from.</summary>
@@ -269,6 +270,28 @@ public sealed partial class BuildingLayer : Node3D
         part.Pad != 0 || (rise >= ClosedFrom - 0.001f ? UpgradeLayer.Shows(part, cut) : !part.CutWall && part.Room == null);
 
     public bool Cutaway => _cutaway;
+
+    public int Made { get; private set; }
+
+    /// <summary>The buildings one can look into with their roofs off (snapshot indices): they stand, and there is something under their roof.</summary>
+    public IReadOnlyList<int> WithInside() =>
+        _kinds.Values.Where(set => !set.Site && !set.Sealed && set.Parts.Any(p => p.Part.Layer == PartLayer.Floor)).SelectMany(set => set.Buildings).ToList();
+
+    public void PiecesOf(int building, List<Roofs.Piece> into)
+    {
+        foreach (var set in _kinds.Values)
+        {
+            int k = set.Site || set.Sealed ? -1 : set.Buildings.IndexOf(building);
+            if (k < 0) continue;
+            foreach (var (mesh, node, part) in set.Parts)
+            {
+                bool roof = part.Layer is PartLayer.Roof or PartLayer.RoofTrim;   // as in SetCutaway
+                if (UpgradeLayer.Shows(part, true) == UpgradeLayer.Shows(part, false)) continue;
+                into.Add(new Roofs.Piece(mesh, k, node.MaterialOverride, roof ? GeometryInstance3D.ShadowCastingSetting.On : node.CastShadow, part.Layer != PartLayer.Floor, roof && set.Docked.Length > 0));
+            }
+            return;
+        }
+    }
 
     /// <summary>Once a frame: only the buildings in view are drawn.</summary>
     public void See()
