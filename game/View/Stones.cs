@@ -19,14 +19,14 @@ static class Stones
     /// A stone with what lies about its foot, as further surfaces of one mesh, so that they come and go together in one piece: its shadow (the same shape with its corners shared, for
     /// stone_shade.gdshader to press flat), and the seam (a ring round where it meets the ground: UV.x 1 at the stone, 0 at its outer edge; seam.gdshader).
     /// </summary>
-    public static ArrayMesh Seated(ArrayMesh stone, float wide, int corners, Material skin, Material shade, Material seam)
+    public static ArrayMesh Seated(ArrayMesh stone, float wide, int corners, Material skin, Material shade, Material? seam)
     {
         var points = (Vector3[])stone.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex];
         stone.SurfaceSetMaterial(0, skin);
         var once = new List<Vector3>(); var at = new Dictionary<Vector3, int>();
         var turns = points.Select(p => { if (!at.TryGetValue(p, out int k)) { at[p] = k = once.Count; once.Add(p); } return k; }).ToArray();
         Add(stone, once.ToArray(), null, turns, shade);
-        Ring(stone, points, wide, corners, seam);
+        if (seam != null) Ring(stone, points, wide, corners, seam);
         return stone;
     }
 

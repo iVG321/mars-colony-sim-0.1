@@ -37,7 +37,7 @@ public sealed class StoneRules
     /// <summary>How a stone sits in the ground: its dark foot and the ground's light on it (seat.gdshaderinc), the seam round it (seam.gdshader), and how much of a low sky its shadow takes.</summary>
     public readonly (string Name, Variant Value)[] Seat, Seam;
     public readonly SeatRule Sits;
-    public sealed record SeatRule(float Wide, int LeastCorners, float LowSky, Vector3 Far, Vector4 Now);
+    public sealed record SeatRule(float Wide, int LeastCorners, float FromM, float LowSky, Vector3 Far, Vector4 Now);
     /// <summary>The ground's own grit and its small ups and downs, each as ground.gdshader names it.</summary>
     public readonly (string Name, Variant Value)[] Ground;
 
@@ -66,7 +66,7 @@ public sealed class StoneRules
         var soil = Need(Need(all, "grain"), "dusty");
         Seat = [("seat_foot", V3(seat, "foot")), ("seat_bounce", F(seat, "bounce")), ("seat_stain", V2(seat, "stain")), ("seat_splash", F(seat, "splash_m")), ("seat_soil", new Vector3(soil[0].GetSingle(), soil[1].GetSingle(), soil[2].GetSingle()))];
         Seam = [("seam", F(seat, "seam")), ("seam_tone", V3(seat, "seam_tone")), ("seam_lee", F(seat, "seam_lee")), ("seam_px", V2(seat, "seam_px")), ("far_stones_seen", Bake.Seen), ("lift_m", F(k, "shade_lift_m"))];
-        Sits = new(F(seat, "seam_wide"), Need(seat, "seam_corners").GetInt32(), F(seat, "low_sky"), V3(seat, "far"), new(now[0].GetSingle(), now[1].GetSingle(), now[2].GetSingle(), now[3].GetSingle()));
+        Sits = new(F(seat, "seam_wide"), Need(seat, "seam_corners").GetInt32(), F(seat, "seam_from_m"), F(seat, "low_sky"), V3(seat, "far"), new(now[0].GetSingle(), now[1].GetSingle(), now[2].GetSingle(), now[3].GetSingle()));
         var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
         Bed = new(F(bed, "slab_m"), F(bed, "whole"), F(bed, "high_m"),
             new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), new Vector2(Two(bed, "seen_m_a_pixel").A, Two(bed, "seen_m_a_pixel").B));
@@ -133,7 +133,7 @@ public sealed partial class LooseStones : Node3D
         Mesh[][] All(Func<StoneRules.Size, ArrayMesh, Mesh> with) => rules.Sizes.Select((s, k) => Enumerable.Range(0, s.Shapes).Select(i => with(s, Shape(s, k, i))).ToArray()).ToArray();
         _bare = All((s, m) => { m.SurfaceSetMaterial(0, s.Rock != null ? Slabs : Stone); return m; });
         // the slabs are big enough for the sun's own shadows, and lie on rock
-        _shapes = All((s, m) => { if (s.Rock == null) return Stones.Seated(m, rules.Sits.Wide, Math.Max(rules.Sits.LeastCorners, s.Corners), Stone, Shade, Seam); m.SurfaceSetMaterial(0, Slabs); return m; });
+        _shapes = All((s, m) => { if (s.Rock == null) return Stones.Seated(m, rules.Sits.Wide, Math.Max(rules.Sits.LeastCorners, s.Corners), Stone, Shade, s.MaxM > rules.Sits.FromM ? Seam : null); m.SurfaceSetMaterial(0, Slabs); return m; });
         _patches = rules.Sizes.Select(_ => new Dictionary<(int, int), Patch>()).ToArray();
         foreach (var (name, value) in rules.Skin) Stone.SetShaderParameter(name, value);
         foreach (var (name, value) in rules.Skin) Slabs.SetShaderParameter(name, value);
