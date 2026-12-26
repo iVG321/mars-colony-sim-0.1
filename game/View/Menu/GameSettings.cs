@@ -24,8 +24,17 @@ public static class GameSettings
     public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 2x, down to 1x (the old game's rule)
     /// <summary>F3: the frame line on screen.</summary>
     public static bool FrameLine { get; private set; }
-    /// <summary>Frames wait for the monitor (no tearing, a cooler card). Off: as many as the card can make.</summary>
+    /// <summary>Frames wait for the monitor (no tearing, a cooler card). Off: as many as the card can make, up to FrameCapHz.</summary>
     public static bool Vsync { get; private set; } = true;
+    /// <summary>Never more frames a second than this, whatever vsync does (data/display.json).</summary>
+    public static int FrameCapHz { get; private set; }
+    /// <summary>Holds the cap from here on. A lower one from the command line (Godot's --max-fps) stays.</summary>
+    public static void HoldFrameCap(string dataDir)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dataDir, "display.json")));
+        FrameCapHz = doc.RootElement.GetProperty("frame_cap_hz").GetProperty("value").GetInt32();
+        if (Engine.MaxFps <= 0 || Engine.MaxFps > FrameCapHz) Engine.MaxFps = FrameCapHz;
+    }
     /// <summary>0 to 1: everything, then the world (wind, machines, boots), HALE-9's signals and the console's clicks.</summary>
     public static float Volume { get; private set; } = 1f;
     public static float WorldVolume { get; private set; } = 1f;

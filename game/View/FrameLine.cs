@@ -155,8 +155,8 @@ public sealed partial class FrameLine : Control
         _top.Add((string.Format(Inv, "{0:0.0} ms", cost), Big, "a frame", MetalPaint.Ink));
         _top.Add((string.Format(Inv, "{0:0.0} ms", Math.Abs(room)), Big, string.Format(Inv, room < 0 ? "over for {0:0} Hz" : "left at {0:0} Hz", _hz),
             room < 0 ? MetalPaint.Red : room < TightShare * 1000 / _hz ? MetalPaint.Amber : MetalPaint.Green));
-        _below = string.Format(Inv, "graphics card {0:0.0}   processor {1:0.0} (game {2:0.0}, drawing {3:0.0})   vsync {4}", _card, processor, _game, _draw,
-            DisplayServer.WindowGetVsyncMode() == DisplayServer.VSyncMode.Disabled ? "off" : "on");
+        _below = string.Format(Inv, "graphics card {0:0.0}   processor {1:0.0} (game {2:0.0}, drawing {3:0.0})   vsync {4}, {5}", _card, processor, _game, _draw,
+            DisplayServer.WindowGetVsyncMode() == DisplayServer.VSyncMode.Disabled ? "off" : "on", Engine.MaxFps > 0 ? $"cap {Engine.MaxFps}" : "no cap");
         var rows = more.Split('\n');
         _colony = string.Format(Inv, "tick {0:0.00} ms   ", tick) + rows[0];
         _colonyMore = rows.Length > 1 ? rows[1] : "";

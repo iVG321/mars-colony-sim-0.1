@@ -1,0 +1,4 @@
+{
+  "_about": "How often the picture is drawn. View only. Vsync itself is the player's, in the settings menu (on as the game comes: one frame for each of the monitor's, the coolest the card can run).",
+  "frame_cap_hz": { "value": 240, "unit": "1/s", "status": "lever", "note": "Ivo, 2026-12-26: \"a global cap of 240hz\". Never more frames a second than this, in play, in the menus, vsync on or off; only --frame-times lifts it, to measure. On a 60 Hz monitor vsync holds the game at 60 long before it" }
+}
