@@ -112,6 +112,15 @@ public sealed partial class Hud
                 null,
             });
         }
+        if (sel.Ice is { } ice)
+        {
+            var next = Deck.NextOnIce(s, _data, ice);
+            return (new DeckKey?[]
+            {
+                next != null ? new(next.Press ?? "", next.Verb, "", next.Why, next.Press != null) : null,
+                new("look", "Look there", "", "The camera goes to it"),
+            }, NoKeys);
+        }
         if (sel.Site is { } known)
         {
             string? no = Deck.SiteRefusal(s, _data, known);

@@ -36,3 +36,12 @@ The battery's low in the first storm: 28% keen, 22% beginner (one run each).
 
 **From his first new colony** (26 December, evening). `Deck.ErrandDoing` is the one place that says what somebody sent out is doing; the crew list and the
 person's card both read it, and somebody on the player's order counts as at work. A site shows one share of its whole job (`WorkSnap.Done`), levelling included.
+
+## Ice spots you can pick (26 December 2026)
+
+Ivo: "Would be nice if it is its own selectable object and a clear path forward, for example a 'take sample' button on its card." And, after sending one person by right click: "nothing happens? Where do i click". It had worked, an hour later, without a word.
+
+- Ids: `ice:K` a find (its deposit), `ice:hN` an orbital hint. A picked hint turns into its find when the radar finds it. Picked last: a person, a rover, a building there wins. A second click on the same ground picks nothing.
+- One rule for HALE-9's button and the card: `CoreNo` (why nobody can go for a core now) and `SurveyVehicle`. The card is `Deck.Ice`, its key `Deck.NextOnIce`.
+- A core counts anywhere in the circle orbit drew round the ice, not only within 60 m of its middle.
+- Click scripts: the step `picked` prints what is picked, its card and the ids there are.

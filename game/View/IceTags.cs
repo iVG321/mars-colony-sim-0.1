@@ -16,6 +16,8 @@ public sealed class IceTags
         public IceWords Words = null!;
         /// <summary>Sure: a full drop. Maybe: amber, nobody has looked. Rich: the one great deposit, a bigger plate.</summary>
         public bool Sure, Maybe, Rich;
+        /// <summary>How far somebody at work on it has come, 0 to 1; below 0: nobody is.</summary>
+        public float Share = -1;
         internal Rect2 Box;
         internal Vector2 Foot;
         internal float StemTo;        // where the stem ends: the spot, or the roof that stands on it
@@ -24,6 +26,10 @@ public sealed class IceTags
 
     public readonly List<Mark> Marks = new();
     public Mark? Hovered { get; private set; }
+    /// <summary>The pointer is on its plate, not on its dot.</summary>
+    public bool OnPlate { get; private set; }
+    /// <summary>The one whose card is open.</summary>
+    public Mark? Picked { get; set; }
 
     // the buildings, as upright boxes: where each stands, how wide and how high it is
     readonly List<(Vector3 At, float R, float High)> _base = new();
@@ -42,7 +48,7 @@ public sealed class IceTags
     /// <summary>Finds every tag its place on the screen. free: the map between the console's strips; corner: HALE-9's; pointer: null while it is not on the map.</summary>
     public void Place(Camera3D cam, Vector2 screen, Rect2 free, Rect2 corner, IReadOnlyList<Rect2> words, Vector2? pointer)
     {
-        Hovered = null;
+        Hovered = null; OnPlate = false;
         (_free, _corner) = (free, corner);
         if (Marks.Count == 0) return;
         var toCam = cam.GlobalTransform.AffineInverse();
@@ -74,7 +80,7 @@ public sealed class IceTags
             if (m.Shown) _taken.Add(m.Box);
         }
         if (pointer is { } mouse)
-            Hovered = Marks.FirstOrDefault(m => m.Shown && m.Box.Grow(3).HasPoint(mouse)) ?? Marks.FirstOrDefault(m => m.Dot && m.Foot.DistanceTo(mouse) < 9);
+            Hovered = Marks.FirstOrDefault(m => m.Shown && m.Box.Grow(3).HasPoint(mouse)) is { } plate && (OnPlate = true) ? plate : Marks.FirstOrDefault(m => m.Dot && m.Foot.DistanceTo(mouse) < 9);
     }
 
     /// <summary>Above the spot, as high as it takes to be clear of everything; else below it; else only the dot.</summary>
@@ -134,7 +140,7 @@ public sealed class IceTags
         {
             if (!m.Shown) continue;
             int px = PxOf(m);
-            bool over = ReferenceEquals(m, Hovered);
+            bool over = ReferenceEquals(m, Hovered) || ReferenceEquals(m, Picked);
             on.DrawStyleBox(over ? m.Maybe ? _litMaybe : _lit : _plate, m.Box);
             float x = m.Box.Position.X + 7, baseY = Mathf.Round(m.Box.GetCenter().Y + px * 0.36f);
             if (!m.Maybe)
@@ -144,7 +150,15 @@ public sealed class IceTags
             }
             MetalPaint.Text(on, MetalPaint.Face, new Vector2(x, baseY), m.Words.Tag, px, m.Maybe ? ConsoleLook.IceMaybeInk : MetalPaint.Ink);
         }
-        if (Hovered is { } h) Card(on, h);
+        foreach (var m in Marks)
+        {
+            if (m.Share < 0 || !m.Shown && !m.Dot) continue;
+            // the bar of the people at work on it, on its tag, or over its dot
+            var bar = m.Shown ? new Rect2(m.Box.Position.X, m.Box.Position.Y - 9, m.Box.Size.X, 6) : new Rect2(m.Foot.X - 24, m.Foot.Y - 16, 48, 6);
+            on.DrawRect(bar.Grow(1), new Color(0.035f, 0.045f, 0.055f, 0.93f));
+            on.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * Mathf.Clamp(m.Share, 0.02f, 1), bar.Size.Y)), ConsoleLook.IceInk);
+        }
+        if (Hovered is { } h && !ReferenceEquals(h, Picked)) Card(on, h);   // the picked one has its whole card on the console
     }
 
     void Card(CanvasItem on, Mark m)

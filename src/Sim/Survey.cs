@@ -97,7 +97,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Somebody sent to look for ice near the base has stood their time: a core from any find in reach of the spot proves it, and its patch is there for a drill.
-    /// A circle with nothing under it is crossed off, as if the radar had been round.</summary>
+    /// So does one from anywhere in the circle orbit drew round it. A circle with nothing under it is crossed off, as if the radar had been round.</summary>
     void CoreNear(double x, double y, int who)
     {
         var sc = Scout;
@@ -105,7 +105,10 @@ public sealed partial class Colony
         for (int k = 0; k < _depFound.Length; k++)
         {
             var d = sc.Deposits[k];
-            if (_depFound[k] || d.Family != MarsColony.World.Scouting.ShallowIce || (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > sc.SurveyRadiusM * sc.SurveyRadiusM) continue;
+            if (_depFound[k] || d.Family != MarsColony.World.Scouting.ShallowIce) continue;
+            bool reached = (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) <= sc.SurveyRadiusM * sc.SurveyRadiusM;
+            foreach (var h in sc.Hints) reached |= h.Near && h.DepositIndex == k && (h.X - x) * (h.X - x) + (h.Y - y) * (h.Y - y) <= h.RadiusM * h.RadiusM;
+            if (!reached) continue;
             _depFound[k] = true; _depFoundSol[k] = _time / M.SolS;
             _fogVersion++;
             SamplesFromSurvey();
@@ -171,7 +174,7 @@ public sealed partial class Colony
             found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { Near = d.Family == MarsColony.World.Scouting.ShallowIce, ByRadar = true, Confidence = VR.Need("radar_confidence") });
         }
         return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) {
-            Radar = (ulong[])_fogRadar.Clone(), NearHints = sc.Hints.Count(h => h.Near),
+            Radar = (ulong[])_fogRadar.Clone(), CoreReachM = sc.SurveyRadiusM, NearHints = sc.Hints.Count(h => h.Near),
             NearLeft = sc.Hints.Count(h => h.Near && !sc.Settled(h, _fogMapped, _fogRadar, FoundSet(), M.Data.Hints.SurveyDoneShare, M.Data.Hints.SurveyRadarDoneShare)),
         };
 

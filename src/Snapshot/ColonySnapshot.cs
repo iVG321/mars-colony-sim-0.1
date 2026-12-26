@@ -728,6 +728,8 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
     /// <summary>The circles near the base that may hold the first ice: how many orbit marked (0: this colony had its ice from the start), and how many nobody has looked at yet.</summary>
     public int NearHints { get; init; }
     public int NearLeft { get; init; }
+    /// <summary>A core pulled this close to the middle of a find proves it (m).</summary>
+    public double CoreReachM { get; init; }
 }
 
 public sealed class ColonySnapshot
