@@ -26,7 +26,7 @@ public sealed class GroundSheets
     bool _stale;
     double _sinceS;
 
-    public GroundSheets(StoneRules q, WorldMap map, LooseStones stones, Bedrock bed, Vector2 corner, int chunksX, int chunksY)
+    public GroundSheets(StoneRules q, WorldMap map, Bedrock bed, Vector2 corner, int chunksX, int chunksY)
     {
         (_landW, _landH) = (chunksX * LandCells, chunksY * LandCells);
         _lookData = new byte[_landW * _landH * 4];
@@ -35,7 +35,7 @@ public sealed class GroundSheets
         float past = ViewStyle.TerrainSkirtM;
         _size = Math.Max(chunksX, chunksY) * ViewStyle.TerrainChunkM + 2 * past;
         _corner = corner - new Vector2(past, past);
-        Patterns(q, map, stones, bed, corner);
+        Patterns(q, map, bed, corner);
     }
 
     /// <summary>Both of them for one of the ground's materials.</summary>
@@ -68,7 +68,7 @@ public sealed class GroundSheets
     static float Step(float a, float b, float v) { v = Math.Clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
     static byte B(float v) => (byte)(Math.Clamp(v, 0, 1) * 255 + 0.5f);
 
-    void Patterns(StoneRules q, WorldMap map, LooseStones stones, Bedrock bed, Vector2 corner)
+    void Patterns(StoneRules q, WorldMap map, Bedrock bed, Vector2 corner)
     {
         const int n = Pixels;
         float px = _size / n;
@@ -105,7 +105,7 @@ public sealed class GroundSheets
                 float ax = x * wind.X + z * wind.Y + 160 * N(x, z, 0.0021f, 4), az = z * wind.X - x * wind.Y + 160 * N(x, z, 0.0021f, 9);
                 tone[k + 3] = B(0.68f * Noise(ax * 0.0021f + 81, az * 0.0078f + 81) + 0.32f * Noise(ax * 0.0055f + 7, az * 0.019f + 7));   // from high up: several hundred metres along the wind
                 // the wind's ripples: open clear ground, crater floors, thick sand and the lee of rocks; none among the stones or on open bedrock
-                float thick = stones.Thickness(mx, mz), open = Step(q.Ripples.OpenFrom, q.Ripples.OpenTo, 0.7f * N(wx, wz, 1 / 95f, 3) + 0.3f * N(wx, wz, 1 / 31f, 19));
+                float thick = map.Stones.Thickness(mx, mz), open = Step(q.Ripples.OpenFrom, q.Ripples.OpenTo, 0.7f * N(wx, wz, 1 / 95f, 3) + 0.3f * N(wx, wz, 1 / 31f, 19));
                 float lies = Math.Max(Math.Max(open, q.Ripples.Floor * Step(0.2f, 0.7f, Floor(mx, mz))), Math.Max(q.Ripples.Sand * Step(0.25f, 0.8f, sand), q.Ripples.Lee * lee[j * n + i]));
                 lie[k] = B(lies * (1 - Step(0.15f, 0.6f, thick)) * (1 - Step(0.05f, 0.3f, bed.At(mx, mz))));
                 lie[k + 1] = B(thick);

@@ -268,7 +268,7 @@ public sealed partial class CrewLayer : Node3D
         return t - behind * Math.Clamp(Math.Min(t - c.T0, c.T1 - t) / over, 0, 1);
     }
 
-    /// <summary>Where they are on the map at time t of their walk (WalkTime): off the airlock's shell (LockLayer), and on their own side of the way.</summary>
+    /// <summary>Where they are on the map at time t of their walk (WalkTime): off the airlock's shell (LockLayer), and inside on their own side of the way.</summary>
     public static (double X, double Y) On(CrewMemberSnap c, double t)
     {
         var (x, y) = OnWay(c, t);
@@ -279,12 +279,12 @@ public sealed partial class CrewLayer : Node3D
     {
         var (x, y) = LockLayer.Current is { } locks ? locks.At(c, t) : c.At(t);
         double span = c.T1 - c.T0;
-        if (span <= 0 || t <= c.T0 || t >= c.T1) return (x, y);
+        if (c.Outside || span <= 0 || t <= c.T0 || t >= c.T1) return (x, y);   // outside every walk strays by itself (World/WalkLine.cs): feet, prints and wear on one line
         double bend = LaneBendM / Stands.WalkMps;   // they cut a corner over this much of the way, or they would hop from side to side of it
         var (ax, ay) = c.Heading(Math.Max(c.T0, t - bend)); var (bx, by) = c.Heading(Math.Min(c.T1, t + bend));
         double a = Math.Sqrt(ax * ax + ay * ay), b = Math.Sqrt(bx * bx + by * by);
         if (a < 1e-6 || b < 1e-6) return (x, y);
-        double side = (c.Index * 0.7548776662 % 1 * 2 - 1) * Motions.Book.LaneM * (c.Outside ? 1 : 0.5) * Math.Clamp(Math.Min(t - c.T0, c.T1 - t) / (4 * bend), 0, 1);
+        double side = (c.Index * 0.7548776662 % 1 * 2 - 1) * Motions.Book.LaneM * Math.Clamp(Math.Min(t - c.T0, c.T1 - t) / (4 * bend), 0, 1);
         double dx = (ax / a + bx / b) / 2, dy = (ay / a + by / b) / 2;
         return (x - dy * side, y + dx * side);
     }

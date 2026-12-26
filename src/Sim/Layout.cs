@@ -53,7 +53,7 @@ internal sealed class SitePlan
         NearIce? near = null;
         if (hunt && data.Ground.TryGetValue(IcySoil, out var icy))
             near = new NearIce(things.Take(things.Count - Ground.Length).ToList(), icy.Num["depth_m"] * icy.Num["soil_density_kg_m3"] * icy.Num["ice_share"], icy.Num["ice_share"]);
-        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things, near);
+        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things, data.StonesJson, near);
         if (near != null)
         {
             var at = Enumerable.Range(0, World.Scout.Deposits.Count).Where(k => World.Scout.Deposits[k].Family == Scouting.ShallowIce).ToArray();
