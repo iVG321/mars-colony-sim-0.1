@@ -12,3 +12,13 @@ Pictures: docs/shots/small-finds.
 4. **Far-off goals stay quiet.** A goal built of Mars materials is on his card, or "after that", only when the machines here can have the rest ready within `goal_reach_sols` (20, data/hale.json) at the pace of the sol ahead. It stands in the goal list all the same.
    This goes for every such goal, not only the tall turbine.
 5. **Missing material.** A site's card and the build card say who makes it and how long that takes, with the words of the deck's upgrade card (DeckUpgrade.cs WhoMakes).
+
+## Checks
+tools/gate.ps1's steps by hand, 100 sols (as asked for this job; the script itself would pick 300): hint bot on the normal start, beginner, tight start: nobody dead on any. `--check-build` and `--check-saves 20 --sols 60` pass. Both projects build.
+After those runs only words and the site card's rows changed; a 13-sol run and `--check-build` were done again.
+Fresh colony: quarters placed sol 25, closed sol 26.5, opened again sol 49. Ivo's sol 19 save: placed 25, closed 26.75, opened 49 (before this branch: placed sol 32.5).
+
+## Weak
+- The offer to close the empty quarters is the first row of his list, not on his card: the next goal has the card.
+- The pace is that of the sol ahead, so the number of sols moves: the tall turbine read 79 sols on sol 25 and 47 on sol 30.
+- 1000 colonists were not timed again: the new rules read a few numbers for each open goal.

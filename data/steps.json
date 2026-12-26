@@ -46,8 +46,8 @@
       "due": { "push_sols_before": 27, "late_sols_before": 22,
         "push": "{n} people land on sol {sol}. They expect a bed.",
         "late_title": "Still no crew quarters",
-        "late": "I did mention it. {n} people land on sol {sol}, and the rooms need days to fill with air and warm up. The floor is not a bed.",
-        "late_going": "At last. {n} people land on sol {sol}, and the rooms still have to fill with air and warm up.",
-        "_about": "Counted back from the landing of the next crew ship with too few free bunks here. Ivo, 26 Dec 2026: started by sol 25, up by sol 30, so it can warm up and fill before the others arrive; the first ship lands on sol 52. From push_sols_before on it is the next step whatever else is open; from late_sols_before on, still not up, it is a warning at the top of his list. Up and empty, he offers to close it (DeckNight.cs CloseHome), and hints.json open_home_sols before the landing he asks for it to be opened again" } }
+        "late": "I did mention it. The floor is not a bed.",
+        "late_going": "At last. The rooms still have to warm up.",
+        "_about": "Words: 45 letters at most; past the late date the days left and the landing stand over them. Counted back from the landing of the next crew ship with too few free bunks here. Ivo, 26 Dec 2026: started by sol 25, up by sol 30, so it can warm up and fill before the others arrive; the first ship lands on sol 52. From push_sols_before on it is the next step whatever else is open; from late_sols_before on, still not up, it is a warning at the top of his list. Up and empty, he offers to close it (DeckNight.cs CloseHome), and hints.json open_home_sols before the landing he asks for it to be opened again" } }
   ]
 }

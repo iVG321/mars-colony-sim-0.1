@@ -526,7 +526,7 @@ public static partial class Deck
         var w = b.Work!;
         string why = Why.Site(b, s);
         bool waiting = why.StartsWith("waiting", StringComparison.Ordinal);
-        if (waiting && data != null && SiteMade(s, f, data, w) is { Length: > 0 } made) why = "waiting: " + made;
+        if (waiting && data != null && SiteMade(s, f, data, w) is { } made) why = "waiting: " + made.Words;
         var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
@@ -550,6 +550,7 @@ public static partial class Deck
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
                         mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? $"{mt.Name}: how much is still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
             }
+        if (waiting && data != null && SiteMade(s, f, data, w) is { Row: { } maker }) kit.Add(maker);
         kit.Add(new DeckRow(w.Down ? "Taken down" : "Done", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
             string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600) + (w.LevelS > 0 ? ", the levelling and the building together" : "")));
         if (w.LevelS > 0)
@@ -580,14 +581,18 @@ public static partial class Deck
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
     }
 
-    /// <summary>What a site waits for that has to be made here first, who makes it and about how long that takes: "Building parts, 0 of 300 kg here. The workshop makes it...". "": it waits for something else.</summary>
-    static string SiteMade(ColonySnapshot s, ForecastSnapshot? f, GameData data, WorkSnap w)
+    /// <summary>What a site waits for that has to be made here first, who makes it and about how long that takes, in the two lines the card has for it, and the pace as a row. Null: it waits for something else.</summary>
+    static (string Words, DeckRow? Row)? SiteMade(ColonySnapshot s, ForecastSnapshot? f, GameData data, WorkSnap w)
     {
-        if (w.Down || w.Levelling) return "";
+        if (w.Down || w.Levelling) return null;
         // the material the work has run into, with none of it left to carry over
-        if (w.Materials.Where(m => m.NeedKg > 0 && !m.Piped).MinBy(m => m.HaveKg / m.NeedKg) is not { IsKit: false } m || w.Built < m.HaveKg / m.NeedKg - 1e-6 || m.Haulers + m.Waiting > 0 || m.CarriedKg > 0 || m.SourceKg >= Math.Max(m.LoadKg, 1e-6)) return "";
-        string who = WhoMakes(s, f, data, m.Resource, Math.Max(0, m.NeedKg - m.HaveKg - m.SourceKg));
-        return who.Length == 0 ? "" : string.Format(Inv, "{0}, {1:0} of {2:0} kg here. {3}", m.Word, m.HaveKg, m.NeedKg, who);
+        if (w.Materials.Where(m => m.NeedKg > 0 && !m.Piped).MinBy(m => m.HaveKg / m.NeedKg) is not { IsKit: false } m || w.Built < m.HaveKg / m.NeedKg - 1e-6 || m.Haulers + m.Waiting > 0 || m.CarriedKg > 0 || m.SourceKg >= Math.Max(m.LoadKg, 1e-6)) return null;
+        double kg = Math.Max(0, m.NeedKg - m.HaveKg - m.SourceKg), sol = PaceKg(f, m.Resource);
+        string who = WhoMakes(s, f, data, m.Resource, kg);
+        if (who.Length == 0) return null;
+        if (MakerOf(s, data, m.Resource) is not { } by) return ($"{m.Word}. {who}", null);
+        string says = f == null ? "makes it" : sol > LeastPaceKg ? string.Format(Inv, "needs about {0:0} {1}", Math.Max(1, Math.Ceiling(kg / sol)), kg <= sol ? "sol" : "sols") : by.Off ? "is switched off" : "makes none now";
+        return ($"{m.Word}: the {Low(by.Name)} {says}", f == null ? null : new DeckRow($"The {Low(by.Name)} makes", string.Format(Inv, "{0:0.0} kg a sol", sol), sol > LeastPaceKg ? Tone.Calm : Tone.Warning, who));
     }
 
     /// <summary>The "Build first" key on these sites' pad: is it lit, can it be pressed, and its hover.</summary>

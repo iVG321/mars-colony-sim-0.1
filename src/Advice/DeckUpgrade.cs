@@ -43,10 +43,8 @@ public static partial class Deck
     /// <summary>Who makes a Mars material, and how long so many kg of it take at the pace of the sol ahead (the forecast's; null: no words about time yet). "": nothing does.</summary>
     static string WhoMakes(ColonySnapshot s, ForecastSnapshot? f, GameData data, string res, double kg)
     {
-        var makers = s.Buildings.Where(b => b.Work == null && Makes(data.Buildings[b.Kind], res)).ToList();
-        if (makers.Count > 0)
+        if (MakerOf(s, data, res) is { } by)
         {
-            var by = makers.FirstOrDefault(b => !b.Off && !b.WornOut) ?? makers[0];
             double sol = PaceKg(f, res);
             string pace = f == null ? "" : sol > LeastPaceKg ? string.Format(Inv, ", {0:0.0} kg a sol now: about {1:0} {2}", sol, Math.Ceiling(kg / sol), kg <= sol ? "sol" : "sols")
                 : by.Off ? ", and it is switched off" : ", and nothing comes of it now: its card says why";
@@ -58,6 +56,10 @@ public static partial class Deck
         string way = s.Tech is { } t && t.Locks.TryGetValue(kind.Id, out var lk) ? (lk.ByTier ? TierWords(lk, data) : LockWords(t, lk, data)) : "You can build one now";
         return $"A {Low(kind.Name)} makes it, and none stands here. {way}";
     }
+
+    /// <summary>The building that makes it here, one that runs before one that is off or worn out. Null: none stands.</summary>
+    static BuildingSnap? MakerOf(ColonySnapshot s, GameData data, string res)
+        => s.Buildings.Where(b => b.Work == null && Makes(data.Buildings[b.Kind], res)).MinBy(b => b.Off || b.WornOut ? 1 : 0);
 
     /// <summary>For the build menu: who makes what this building is still short of, and how long that takes; of several, the one that takes longest. "": it lacks nothing made here.</summary>
     public static string MadeBy(ColonySnapshot s, ForecastSnapshot? f, GameData data, BuildingDef d)
