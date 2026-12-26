@@ -196,8 +196,11 @@ they hold laws `soil_full_kg_m2`, and every crop part of the building then runs 
 nothing in it to 1 at full. A crop building without one (the grow module) uses no soil. `"start": { "soil_kg": 150 }` on a placed building is what
 the beds hold at the start. Taken down, a building's soil goes back to its site as compost. The composter makes `compost` from `waste`.
 `earth.json`: `seat_brings` is what every colonist lands with (cargo lines and counts); `quiet` is how the "without Earth" number is measured; goals can ask
-for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: suitport, lab, compost, soil, black_soil; `verb`, `press`: a
-button on the card and the console key it presses.
+for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: the moment a lesson waits for
+(listed in the file); `first`: over after `until_sol`; `verb`, `press`: a button on the card and the console key it presses.
+
+**What to build next** (`steps.json`): `steps`, in order: `place` a kind (`count` of them, or as many as the goal `count_goal` asks for) or `do` `survey`, `core`, `test`
+(experiment `exp`); `label`, `verb` (its button), `why` (one line, 45 letters). Over after `until_sol`.
 
 **HALE-9's evening report** (`evening.json`): `events`, `good`, `next` are tried in their order; `when` is `log:KIND` (a line of the colony log) or a fact the
 loader names (`bad_day`, `up_two`, `up_one`, `battery`, `content`, `all_in`, `all_runs`, `ship`, `sky`, `goal`). `plain`: nothing light beside it. `small`: ordinary work,
@@ -221,6 +224,8 @@ when it is open and a kind whose header `unlock` names it (or a `lit_by` kind) s
 once a kind of it built from `mars_made` material stands. A node with no kinds and no `lit_by` is drawn as "not in the game yet".
 `for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
 kit never waits for research.
+`tiers`: by group, a list from tier 1 up, each with `kinds`; `from` (one of these stands; `ran`: and has run), `made` (something of each was made here, `a|b` either),
+`by_sol` (open from then whatever stands). A kind on a tier does not wait for its node's parents. `kind_needs`: what one kind asks for besides, `from` and `made`.
 `experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
 dirty tank), `points` (paid once its result is home, see The line to Earth; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
 must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find, per survey stop, per dig trip),

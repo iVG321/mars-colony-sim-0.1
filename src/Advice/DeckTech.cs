@@ -32,11 +32,11 @@ public static partial class Deck
         return string.Join(" and ", lk.Makes.Select(m => "the first " + (data.Resources.TryGetValue(m.Split('|')[0], out var r) ? r.Name.ToLowerInvariant() : m)));
     }
 
-    /// <summary>The same for a key of the build menu: "Needs a workshop", "Needs steel, spares". Only the first of several that would do: the card names them all.</summary>
+    /// <summary>The same for a key of the build menu: "Needs workshop", "Needs steel". Only the first of several that would do: the card names them all.</summary>
     public static string LockBadge(KindLockSnap lk, GameData data)
         => lk.Wants.Length > 0 ? "Needs " + Low(KindName(data, lk.Wants[0]))
             : lk.Makes.Length == 0 ? "Not yet"
-            : "Needs " + string.Join(", ", lk.Makes.Select(m => data.Resources.TryGetValue(m.Split('|')[0], out var r) ? r.Name.ToLowerInvariant() : m));
+            : "Needs " + (data.Resources.TryGetValue(lk.Makes[0].Split('|')[0], out var r) ? r.Name.ToLowerInvariant() : lk.Makes[0]);
 
     /// <summary>The whole of it, a sentence each: what opens the tier, or the kind.</summary>
     public static string TierWords(KindLockSnap lk, GameData data)
