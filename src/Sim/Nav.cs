@@ -261,7 +261,7 @@ internal sealed class NavMap
             int n = Corners(g, x0, y0, x1, y1, shared, sx, sy, via);
             Near(g, x0, y0, x1, y1, via[..(2 * n)]);
             double side = who * 0.7548776662 % 1 * 2 - 1, sway = (who * 0.5698402910 + when * 0.0137) % 1;   // neighbours in the list far apart
-            return WalkLine.Bend(_m.World, x0, y0, x1, y1, via, n, _m.World.Walks.StrayM, side, sway, _free, _clear);
+            return WalkLine.Bend(_m.Land, x0, y0, x1, y1, via, n, _m.World.Walks.StrayM, side, sway, _free, _clear);
         }
     }
 

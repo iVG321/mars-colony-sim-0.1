@@ -226,6 +226,18 @@
       "unit": "m",
       "status": "assumption",
       "note": "A bent way is a string of straight pieces about this long; a walk has at most 32 of them (Sim/Walk.cs ViaMax), so on a walk over 40 m they are longer"
+    },
+    "stone": {
+      "value": 0.3,
+      "unit": "m",
+      "status": "lever",
+      "note": "The radius from which a loose stone (data/stones.json, World/StoneField.cs) is walked round; a smaller one is stepped over. 0.3: 60 cm across and shin high, one every 5 m or so on the plain. A wish, not a wall. 0: nobody minds any stone"
+    },
+    "beside": {
+      "value": 0.35,
+      "unit": "m",
+      "status": "lever",
+      "note": "From the edge of such a stone to the middle of the way round it: half a suit and a hand"
     }
   },
   "rng_offsets": {

@@ -185,7 +185,7 @@ public static class YardPlan
         bool Open(double x, double y) => g.Of(x, y) is var c and >= 0 && !g.Shut[c];
         var via = new double[2 * (way.Count + MostBends)];
         for (int k = 1; k < way.Count - 1; k++) (via[2 * k - 2], via[2 * k - 1]) = way[k];
-        int n = WalkLine.Bend(land.Map, way[0].X, way[0].Y, way[^1].X, way[^1].Y, via, way.Count - 2, 0, 0, 0, Open, (x0, y0, x1, y1) => Sees(g, (x0, y0), (x1, y1)));
+        int n = WalkLine.Bend(land, way[0].X, way[0].Y, way[^1].X, way[^1].Y, via, way.Count - 2, 0, 0, 0, Open, (x0, y0, x1, y1) => Sees(g, (x0, y0), (x1, y1)));
         var bent = new List<(double X, double Y)> { way[0] };
         for (int k = 0; k < n; k++) bent.Add((via[2 * k], via[2 * k + 1]));
         bent.Add(way[^1]);

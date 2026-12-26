@@ -67,36 +67,45 @@ public sealed class StoneField
         _bedRule = new(F(bed, "per_km2"), Two(bed, "size_m").A, Two(bed, "size_m").B, Two(bed, "narrow").A, Two(bed, "narrow").B, F(bed, "apron"), F(bed, "steepest_deg"), F(bed, "soft"), F(bed, "skirt"));
         Bed = new Bedrock(_bedRule, map);
         _rocks = new(RocksByChunk);
-        _big = new ConcurrentDictionary<(int, int, int), BigStone[]>();
+        _big = new ConcurrentDictionary<(int, int, int), BigStone[][]>();
     }
 
     // ---- the big ones, for whoever walks there
 
     /// <summary>A stone to walk round: its place in sim metres and its radius.</summary>
     public readonly record struct BigStone(float X, float Y, float R);
-    readonly ConcurrentDictionary<(int, int, int), BigStone[]> _big;
+    readonly ConcurrentDictionary<(int, int, int), BigStone[][]> _big;
 
-    /// <summary>The stones of at least this radius in a box of sim metres. A patch is worked out the first time anybody comes near (a few ms) and kept.</summary>
-    public void Big(double x0, double y0, double x1, double y1, float least, List<BigStone> into)
+    /// <summary>The stones too big to step over (data/world.json walks.stone) in a box of sim metres. A patch is worked out the first time anybody comes near (a few ms) and kept.</summary>
+    public void Big(double x0, double y0, double x1, double y1, List<BigStone> into)
     {
         float ax = (float)_map.MapX(x0), bx = (float)_map.MapX(x1), az = (float)_map.MapY(y1), bz = (float)_map.MapY(y0);
         for (int k = 0; k < Sizes.Count; k++)
         {
             var s = Sizes[k];
-            if (s.Slabs || s.MaxM <= least) continue;
-            int i1 = Math.Min((int)(bx / s.PatchM), (int)Math.Ceiling(_map.WidthM / s.PatchM) - 1), j1 = Math.Min((int)(bz / s.PatchM), (int)Math.Ceiling(_map.DepthM / s.PatchM) - 1);
-            for (int j = Math.Max(0, (int)(az / s.PatchM)); j <= j1; j++)
-                for (int i = Math.Max(0, (int)(ax / s.PatchM)); i <= i1; i++)
-                    foreach (var one in _big.GetOrAdd((k, i, j), at => Of(at.Item1, at.Item2, at.Item3)))
-                        if (one.R >= least && one.X >= x0 && one.X <= x1 && one.Y >= y0 && one.Y <= y1) into.Add(one);
+            if (s.Slabs || s.MaxM <= _map.Walks.StoneM) continue;
+            int n = Squares(k); float side = s.PatchM / n;
+            int i1 = Math.Min((int)(bx / side), n * (int)Math.Ceiling(_map.WidthM / s.PatchM) - 1), j1 = Math.Min((int)(bz / side), n * (int)Math.Ceiling(_map.DepthM / s.PatchM) - 1);
+            for (int j = Math.Max(0, (int)(az / side)); j <= j1; j++)
+                for (int i = Math.Max(0, (int)(ax / side)); i <= i1; i++)
+                    foreach (var one in _big.GetOrAdd((k, i / n, j / n), static (at, field) => field.Of(at.Item1, at.Item2, at.Item3), this)[i % n + j % n * n])
+                        if (one.X >= x0 && one.X <= x1 && one.Y >= y0 && one.Y <= y1) into.Add(one);
         }
     }
 
-    BigStone[] Of(int size, int i, int j)
+    /// <summary>A patch's big stones lie in squares of about 25 m, this many a side: somebody walking by looks at a few of them.</summary>
+    int Squares(int size) => Math.Max(1, (int)MathF.Round(Sizes[size].PatchM / 25));
+
+    BigStone[][] Of(int size, int i, int j)
     {
-        var found = new List<BigStone>(); float m = Sizes[size].PatchM;
-        Places(size, (i, j), (x, z, r, _) => found.Add(new((float)_map.SimX(i * m + x), (float)_map.SimY(j * m + z), r)));
-        return found.ToArray();
+        float m = Sizes[size].PatchM; int n = Squares(size);
+        var found = new List<BigStone>[n * n];
+        for (int k = 0; k < found.Length; k++) found[k] = new();
+        Places(size, (i, j), (x, z, r, _) =>
+        {
+            if (r >= _map.Walks.StoneM) found[Math.Clamp((int)(x / m * n), 0, n - 1) + Math.Clamp((int)(z / m * n), 0, n - 1) * n].Add(new((float)_map.SimX(i * m + x), (float)_map.SimY(j * m + z), r));
+        });
+        return found.Select(f => f.ToArray()).ToArray();
     }
 
     // ---- the map's own rocks
