@@ -88,6 +88,22 @@ public static partial class Deck
         FetchStage.Walking => "Walking out for a scoop of Mars", FetchStage.Scooping => "Scooping up soil for the lab", FetchStage.Carrying => "Carrying the sample to the lab", _ => null,
     } : null;
 
+    /// <summary>What somebody the player sent out is doing, for every list and card: the lab's errand, a check-up, the ice core, a look at a building; also the way to dusty panels. Null: none of these.</summary>
+    public static string? ErrandDoing(ColonySnapshot s, CrewMemberSnap c)
+    {
+        if (FetchDoing(s, c) is { } fetch) return fetch;
+        bool there = c.Doing is CrewDoing.Chore or CrewDoing.Indoors;
+        if (!there && c.Doing is not (CrewDoing.Walking or CrewDoing.WaitingLock)) return null;
+        if (c.Job == CrewJob.Repair && !there) return s.Buildings.FirstOrDefault(b => b.Id == c.JobFor) is { Cleaning: not null } dusty && !dusty.Wear.Any(x => x.Worn || x.Broken) ? $"Off to clean the {Low(dusty.Name)}" : null;
+        if (c.Job != CrewJob.Go || c.OrderForId != null) return null;
+        if (c.Checks is { } what) return there ? $"Checking {what}" : $"Off to check {what}";
+        if (c.ToSpot)
+            return c.OrderAt is { } o && s.Scout?.Found.Any(f => f.Near && (f.X - o.X) * (f.X - o.X) + (f.Y - o.Y) * (f.Y - o.Y) <= f.RadiusM * f.RadiusM) == true
+                ? !there ? "Off to pull a core from the ice" : c.SurveyShare >= 1 ? "Packing up the ice core" : "Pulling a core from the ice" : null;
+        string name = s.Buildings.FirstOrDefault(b => b.Id == (c.JobFor ?? c.GoalId)) is { } at ? "the " + Low(at.Name) : "it";
+        return there ? $"Looking over {name}" : $"Off to look over {name}";
+    }
+
     /// <summary>What was found out since: the boxes done now that were not then, with something to say.</summary>
     public static IReadOnlyList<TreeBox> NewlyKnown(IReadOnlyList<TreeBox> tree, IReadOnlySet<string> before) => tree.Where(b => b.Look == TreeLook.Done && !before.Contains(b.Job)).ToList();
 

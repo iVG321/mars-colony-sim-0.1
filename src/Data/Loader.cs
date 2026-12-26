@@ -685,7 +685,7 @@ public static partial class Loader
             var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
             {
                 After = Opt(e, "after"),
-                Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "said"))).ToList() : Array.Empty<(string, string)>(),
+                Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
             if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey or test");
@@ -698,7 +698,7 @@ public static partial class Loader
         var h = Val("core_hours");
         var d = new StepsDef
         {
-            Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).Select(x => x.Kind).ToHashSet(StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
+            Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).ToDictionary(x => x.Kind, x => x.What, StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
             Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
         };
         foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "waits", "turns" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");

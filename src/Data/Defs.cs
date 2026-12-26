@@ -684,7 +684,7 @@ public sealed record StepDef(string Id, string Label, string Why, string? Place,
     /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
     public string? After { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
-    public IReadOnlyList<(string Kind, string Said)> Stops { get; init; } = Array.Empty<(string, string)>();
+    public IReadOnlyList<(string Kind, string What, string Said)> Stops { get; init; } = Array.Empty<(string, string, string)>();
 }
 
 /// <summary>What to build next, in order (data/steps.json). Never a lock.</summary>
@@ -696,7 +696,7 @@ public sealed class StepsDef
     /// <summary>With this many later steps done, a step was passed over: it goes to the end.</summary>
     public int PassedAfter { get; init; } = 2;
     /// <summary>The kinds of building the check-ups stop at.</summary>
-    public IReadOnlySet<string> CheckKinds { get; init; } = new HashSet<string>();
+    public IReadOnlyDictionary<string, string> CheckKinds { get; init; } = new Dictionary<string, string>();
     /// <summary>The core sample: how many people go, and between which hours they set out.</summary>
     public int CorePeople { get; init; } = 2;
     public (double From, double To) CoreHours { get; init; } = (7, 14);

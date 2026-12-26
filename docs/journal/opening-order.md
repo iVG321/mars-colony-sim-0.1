@@ -33,3 +33,6 @@ smelter sol 4.4 to 5.0. The beginner (`--beginner`, in the gate too) does none o
 The battery's low in the first storm: 28% keen, 22% beginner (one run each).
 
 **Cards at that pace.** The building cards come in the order of the steps. `rises:KIND` tells one while a building goes up: the smelter's long wait has its own.
+
+**From his first new colony** (26 December, evening). `Deck.ErrandDoing` is the one place that says what somebody sent out is doing; the crew list and the
+person's card both read it, and somebody on the player's order counts as at work. A site shows one share of its whole job (`WorkSnap.Done`), levelling included.

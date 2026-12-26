@@ -201,7 +201,7 @@ for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: the m
 (listed in the file); `first`: over after `until_sol`; `verb`, `press`: a button on the card and the console key it presses.
 
 **What to build next** (`steps.json`): `steps`, in order: `place` a kind (`count` of them, or as many as the goal `count_goal` asks for) or `do`: `check` (somebody walks to each
-of `stops`: a `kind` of building, and `said`, what they read there), `clean` (wipe the dusty panels), `survey` (ice near the base: the rover's radar, then a core on foot, till a drill has
+of `stops`: a `kind` of building, `what` they check there, and `said`, what they read there), `clean` (wipe the dusty panels), `survey` (ice near the base: the rover's radar, then a core on foot, till a drill has
 ground to stand on), `test` (experiment `exp`; one with a `fetch` sends somebody out first); `label`, `verb` (its button), `why` (one line, 45 letters). Over after `until_sol`; passed over once `passed_after` later steps are done.
 A scenario with `ice_hunt` starts with no ice patch by the base: its first ice lies under some of the circles of `world.json` `deposits.near_*`. `panel_dust`: how much light its solar panels let through on landing.
 
