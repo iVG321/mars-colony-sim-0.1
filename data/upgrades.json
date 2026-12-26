@@ -64,8 +64,8 @@
       "look": {
         "model": "robot", "per_min": 5,
         "on": {
-          "smelter": { "x": 0.9, "z": 1.9, "turn": 140 },
-          "regolith_digger": { "x": 1.1, "z": 0.6, "turn": 90 },
+          "smelter": { "x": 0.9, "z": 1.25, "turn": 180 },
+          "regolith_digger": { "x": -1.35, "z": 1.65, "turn": 60, "size": 0.9 },
           "ice_drill": { "x": -1.6, "z": 0.8, "turn": -90 }
         }
       }
@@ -84,8 +84,8 @@
       "look": {
         "model": "robot", "per_min": 5,
         "on": {
-          "smelter": { "x": 0.9, "z": 1.9, "turn": 140 },
-          "regolith_digger": { "x": 1.1, "z": 0.6, "turn": 90 },
+          "smelter": { "x": 0.9, "z": 1.25, "turn": 180 },
+          "regolith_digger": { "x": -1.35, "z": 1.65, "turn": 60, "size": 0.9 },
           "ice_drill": { "x": -1.6, "z": 0.8, "turn": -90 }
         }
       }
