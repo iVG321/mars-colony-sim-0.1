@@ -103,6 +103,7 @@ uniform vec2 land_corner;
 uniform vec2 land_m = vec2(4000.0);
 // from high up (data/stones.json from_high_up): how much of the patches stays, how dark the ways are, the clumps that take over from the grit
 uniform float far_keep = 0.5;
+uniform float cluster_soft = 1.8;
 uniform float far_paths = 0.72;
 uniform vec3 cluster_tile_m = vec3(88.0, 230.0, 600.0);
 uniform vec3 cluster_tone = vec3(0.9, 0.8, 0.65);
@@ -460,7 +461,7 @@ void fragment() {
         {
             float much = mix(grit_much.x, grit_much.y, clamp(lies_.g + 0.35 * wg + 0.5 * wr, 0.0, 1.0)), clumps = 1.0;
             vec3 vis = cluster_tone * vec3(seen(cluster_seen_1, mpx), seen(cluster_seen_2, mpx), seen(cluster_seen_3, mpx)) * (0.55 + 0.45 * lies_.g);
-            vec2 gx = dFdx(p), gy = dFdy(p), rises = vec2(0.0);
+            vec2 gx = cluster_soft * dFdx(p), gy = cluster_soft * dFdy(p), rises = vec2(0.0);   // from a blurrier picture than the grit: nothing in it as small as a pixel, so it holds still as the camera moves
             if (vis.x > 0.0) rises += grit(p, noise(p * 0.031 + 3.0) * 8.0, cluster_tile_m.x, much, gx, gy, vis.x, clumps);
             if (vis.y > 0.0) rises += grit(p, noise(p * 0.012 + 11.0) * 8.0, cluster_tile_m.y, much, gx, gy, vis.y, clumps);
             if (vis.z > 0.0) rises += grit(p, noise(p * 0.0045 + 17.0) * 8.0, cluster_tile_m.z, much, gx, gy, vis.z, clumps);
