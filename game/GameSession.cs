@@ -573,6 +573,15 @@ public partial class GameSession : Node3D
         {
             case "up": foreach (var x in PickedBuildings(s)) if (CanBump(s, x).Up) _live.Order(new BumpOrder(x.Id, -1)); break;
             case "down": foreach (var x in PickedBuildings(s)) if (CanBump(s, x).Down) _live.Order(new BumpOrder(x.Id, +1)); break;
+            case "first":
+            {
+                var sites = PickedBuildings(s).Where(x => x.Work is { Place: > 0 }).ToList();
+                if (sites.Count == 0) break;
+                bool on = !Deck.FirstKey(sites).On;
+                for (int k = sites.Count - 1; k >= 0; k--) _live.Order(new BuildFirstOrder(sites[k].Id, on));   // the last given goes to the front: the picked one
+                Said?.Invoke(Deck.FirstToast(sites, on));
+                break;
+            }
             case "alike": if (b != null) PickAlike(s, b, toggle: true); break;
             case "undo": if (_route != null) UndoRoute(); else _undoAsked = true; break;
             case "cancelsites": Cancelling(!_cancelling); break;
@@ -1601,7 +1610,7 @@ public partial class GameSession : Node3D
                 case Key.J: Press("tab:jobs"); break;
                 case Key.U: Press("tab:workers"); break;
                 case Key.Y: Press("tab:log"); break;
-                case Key.F: Press("follow"); break;
+                case Key.F: Press(PickedBuilding(_live.Latest) is { Work: not null } ? "first" : "follow"); break;
                 case Key.Tab: Press("camera"); break;
                 case Key.V: Press("ice"); break;
                 case Key.Comma: Press("person:-1"); break;

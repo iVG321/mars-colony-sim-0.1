@@ -349,12 +349,16 @@ public sealed partial class Colony
             mats.Add(new MaterialSnap(r, m.Data.Resources[piped ? m.ResId[m.MAir[k]] : r].Name, m.MIsKit[k], _mHave[k], m.MCap[k], at, m.MSource[k] >= 0, m.MSource[k] >= 0 ? m.BName[m.MSource[k]] : null,
                 _mHaulers[k], _mWaiting[k], _mInflight[k]) { Piped = piped, LoadKg = Load(k), KitClaimed = m.MIsKit[k] && !_mKitOk[k] && at > KitEps });
         }
+        var queue = WorkQueue();
+        int lined = 0;
+        for (int k = m.SiteWorkStart[m.WSite[w]]; k < m.SiteWorkStart[m.WSite[w] + 1]; k++) if (_workPlace[queue[k]] > 0) lined++;
         bool inflight = false;
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (_mInflight[k] > 0) inflight = true;
         return new WorkSnap(m.WDown[w], have, need, crate, _bDone[b], m.WNeedS[w],
             _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
             m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
         {
+            Place = _workPlace[w], Queue = lined, First = _workFirst[w],
             Materials = mats, Ride = m.BRide[b], Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,

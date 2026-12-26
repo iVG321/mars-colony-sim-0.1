@@ -40,15 +40,21 @@ public sealed partial class Hud
             string many = all ? $"All {sel.Alike}: " : "";
             DeckKey off = Deck.RoomLever(b) is { } room && picked.All(x => Deck.RoomLever(x) != null) ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
                 : sel.SwitchedOn is { } on ? new("switch", on ? "Switch off" : "Switch on", "X", many + (on ? "Switch off: the parts stop asking for anything" : "Switch back on"))
-                : new("switch", "Switch off", "X", site ? "It is still being built" : "This one has no switch", false);
+                : new("switch", "Switch off", "X", "This one has no switch", false);
+            if (b.Work != null)
+            {
+                // it has nothing to switch yet: its place in the queue instead
+                var (lit, may, says) = Deck.FirstKey(picked);
+                off = new("first", site ? "Build first" : "Do first", "F", many + says, may, lit);
+            }
             var (tip, can) = all && !site ? (many + "take them down. You see what comes back before you say yes", Deck.CanDismantle(s, picked).Count > 0) : standing ? Deck.DismantleLever(s, b, _data) : ("It is coming down already", false);
             return (card, new DeckKey?[]
             {
                 off,
                 new("alike", "Select all similar", "2x click", all ? $"{sel.Alike} picked. Press for this one alone" : $"Every {b.Name}{(site ? " site" : "")} on the screen, as a double click on it does. Every key then goes to all of them; Shift and a click adds one", true, all),
                 CopyKey(s, b),
-                new("up", "Priority up", "PgUp", sel.CanUp ? many + "Power and materials go to it before others of its kind" : Deck.NoBandUp(b), sel.CanUp),
-                new("down", "Priority down", "PgDn", sel.CanDown ? many + "Power and materials go to it after others of its kind" : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
+                new("up", "Priority up", "PgUp", sel.CanUp ? many + (b.Work != null ? "Up the building queue, past the sites you did not move, and power and materials go to it before them" : "Power and materials go to it before others of its kind") : Deck.NoBandUp(b), sel.CanUp),
+                new("down", "Priority down", "PgDn", sel.CanDown ? many + (b.Work != null ? "Down the building queue, behind the sites you did not move, and power and materials go to it after them" : "Power and materials go to it after others of its kind") : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
                 site ? new("remove", all ? "Cancel sites" : "Cancel site", "Del", many + (all ? "take the sites away" : "Take the site away") + ": its kit, delivered or in the crew's hands, goes back to the cargo pad. Ctrl+Z lays it out again")
                     : new("remove", "Take down", "Del", tip, can),
             });

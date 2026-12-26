@@ -206,11 +206,11 @@ public static partial class Deck
             // what is not here for some of them before what the middle one waits for
             var lack = field.Select(Lacks).OfType<string>().ToList();
             string? waits = lack.Count == field.Count ? lack[0] : lack.Count == 0 ? WaitsFor(Why.Site(at, s)) : null;
-            tags[at.Id] = new MapTag($"{field.Count} × {at.Name}" + (waits != null ? $", waiting for {waits}" : lack.Count > 0 ? $", {lack.Count} without {lack[0]}" : ", to be built"), waits != null || lack.Count > 0 ? Tone.Notice : Tone.Calm);
+            tags[at.Id] = new MapTag(PlaceMark(field.Min(b => b.Work!.Place), field.Max(b => b.Work!.Place), at.Work!.Queue) + $"{field.Count} × {at.Name}" + (waits != null ? $", waiting for {waits}" : lack.Count > 0 ? $", {lack.Count} without {lack[0]}" : ", to be built"), waits != null || lack.Count > 0 ? Tone.Notice : Tone.Calm);
         }
     }
 
-    /// <summary>What a site needs that is not here for it: no more of it in the stores, or what lies there goes to an older site first. Null: all of it is.</summary>
+    /// <summary>What a site needs that is not here for it: no more of it in the stores, or what lies there goes to a site before it in the queue. Null: all of it is.</summary>
     static string? Lacks(BuildingSnap b)
     {
         foreach (var m in b.Work!.Materials)

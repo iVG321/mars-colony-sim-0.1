@@ -563,6 +563,9 @@ public static partial class Deck
         kit.AddRange(BackRows(s, w));
         var crew = new List<DeckRow>
         {
+            w.Place > 0 ? new("In the queue", (w.Queue > 1 ? $"{w.Place} of {w.Queue}" : "the only one") + (w.First ? ", first" : ""), w.First ? Tone.Good : Tone.Calm,
+                "The crew carry to and work at the first site that has something for them to do. Build first (F) puts this one in front of the others; Priority up and down move it too; else the oldest goes first. Repairs come before any of them")
+                : new("In the queue", "a driver's", Tone.Calm, "Too far to walk to: whoever drives takes the kit out by rover"),
             new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working on it now, of the most who fit"),
             new("Carrying", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad or a store, waiting there for a load, or carrying one here"),
             new("Power for tools", w.ToolsAskedW > 0 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", w.ToolsGotW / 1000, w.ToolsAskedW / 1000) : "none now",
@@ -573,6 +576,21 @@ public static partial class Deck
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
     }
+
+    /// <summary>The "Build first" key on these sites' pad: is it lit, can it be pressed, and its hover.</summary>
+    public static (bool On, bool Can, string Tip) FirstKey(IReadOnlyList<BuildingSnap> sites)
+    {
+        var works = sites.Select(b => b.Work).OfType<WorkSnap>().Where(w => w.Place > 0).ToList();
+        if (works.Count == 0) return (false, false, "Too far to walk to: whoever drives takes the kit out by rover");
+        bool on = works.All(w => w.First);
+        string what = works.Count > 1 ? "them" : "it", now = works[0].Queue > 1 ? $" It is number {works[0].Place} of {works[0].Queue} now." : "";
+        return (on, true, on ? $"On: the crew carry to and work at {what} before the other sites. Press to put {what} back in the queue"
+            : $"The crew carry to and work at {what} before every other site.{(works.Count > 1 ? "" : now)} Repairs and life support still come first");
+    }
+
+    /// <summary>What the toast says once it is pressed.</summary>
+    public static string FirstToast(IReadOnlyList<BuildingSnap> sites, bool on)
+        => (sites.Count > 1 ? $"{sites.Count} × {sites[0].Name}" : sites[0].Name) + (on ? ": first in the building queue" : ": back in its place in the queue");
 
     /// <summary>The vehicle colonist c sits in now, or null.</summary>
     public static VehicleSnap? VehicleOf(ColonySnapshot s, CrewMemberSnap c)

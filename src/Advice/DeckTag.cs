@@ -51,6 +51,9 @@ public static partial class Deck
         return b.Radiator is not { Capped: true } && b.Cleaning != null && !b.Wear.Any(x => x.Worn) ? "dust" : null;
     }
 
+    /// <summary>A site's place in the building queue, before its name: "Nr 2 · ", a field's "Nr 2-4 · "; nothing with no other site to wait behind.</summary>
+    static string PlaceMark(int from, int to, int of) => of < 2 || from < 1 ? "" : from == to ? $"Nr {from} · " : $"Nr {from}-{to} · ";
+
     /// <summary>A building's tag and its tone, or null when there is nothing the player needs to see from afar.</summary>
     public static (string Text, Tone Tone)? Tag(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot s)
     {
@@ -58,7 +61,7 @@ public static partial class Deck
         if (b.Work is { } w)
         {
             string site = Why.Site(b, s);
-            string done = string.Format(Inv, "{0} {1:0}%", b.Name, Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100));
+            string done = PlaceMark(w.Place, w.Place, w.Queue) + string.Format(Inv, "{0} {1:0}%", b.Name, Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100));
             if (!site.StartsWith("waiting: ", StringComparison.Ordinal)) return (done, Tone.Calm);
             return ($"{done}, waiting for {WaitsFor(site)}", Tone.Notice);
         }
