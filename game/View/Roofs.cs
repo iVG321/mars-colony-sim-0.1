@@ -3,6 +3,9 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.View;
 
+/// <summary>What the player wants of the roofs (R). Auto: the building one looks at close up opens by itself; On: none does; Off: all are open.</summary>
+public enum RoofsAre { Auto, On, Off }
+
 /// <summary>data/inside.json, by_itself: when the roof of the building one looks at goes by itself.</summary>
 public sealed record RoofRules(float OpenM, float ShutM, float FadeS, float SettleS, float ReachM, float HoldM, float HighM);
 

@@ -11,9 +11,9 @@ public sealed partial class Hud
     static readonly DeckKey?[] NoKeys = Array.Empty<DeckKey?>();
 
     /// <summary>The bottom row of the pad: how the world is looked at.</summary>
-    static DeckKey[] LookKeys(bool roofsOff, bool ice) => new[]
+    static DeckKey[] LookKeys(RoofsAre roofs, bool ice) => new[]
     {
-        new DeckKey("roofs", "Roofs", "R", "All roofs off to see inside, or on. Close up, the one you look at opens by itself", true, roofsOff),
+        new DeckKey("roofs", ConsoleLook.Roofs[(int)roofs].Label, "R", ConsoleLook.Roofs[(int)roofs].Tip, true, roofs != RoofsAre.Auto),
         new DeckKey("camera", "Camera", "Tab", "Camera: at an angle, or from above"),
         new DeckKey("ice", "Ice view", "V", "Ice under the ground your crew have surveyed", true, ice),
     };

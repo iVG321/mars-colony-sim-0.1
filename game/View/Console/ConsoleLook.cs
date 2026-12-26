@@ -56,6 +56,14 @@ public static class ConsoleLook
     public static readonly IReadOnlyDictionary<string, SkyLook> Skies = Weather.GetProperty("states").EnumerateObject()
         .ToDictionary(p => p.Name, p => new SkyLook(p.Value.GetProperty("word").GetString()!, p.Value.GetProperty("sign").GetString()!, new Color(p.Value.GetProperty("ink").GetString()!)), StringComparer.Ordinal);
 
+    /// <summary>The roofs' key in each of its three states, in the order of <see cref="RoofsAre"/>.</summary>
+    public static readonly (string Label, string Tip)[] Roofs = new[] { "auto", "on", "off" }.Select(k => Root.GetProperty("roofs").GetProperty(k)).Select(r => (r.GetProperty("label").GetString()!, r.GetProperty("tip").GetString()!)).ToArray();
+
+    // the build menu's arrows
+    static readonly Vector2[] _arrowWide = Points("build", "arrow_wide");
+    public static float ArrowWide(float strip) => At(_arrowWide, strip);
+    public static readonly int ArrowPx = Root.GetProperty("build").GetProperty("arrow_px").GetInt32(), ArrowCountPx = Root.GetProperty("build").GetProperty("arrow_count_px").GetInt32();
+
     // the meters' lights (LedMeter.cs) and the light behind the dark displays (SunkDisplay.cs)
     static readonly JsonElement LedData = Root.GetProperty("led"), Behind = Root.GetProperty("backlight");
     static (double Low, double Bad, double Slack) LedLines(string run) => (LedData.GetProperty(run).GetProperty("amber").GetDouble(), LedData.GetProperty(run).GetProperty("red").GetDouble(), LedData.GetProperty("slack").GetDouble());

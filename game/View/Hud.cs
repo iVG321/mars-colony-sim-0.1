@@ -177,7 +177,7 @@ public sealed partial class Hud : CanvasLayer
     public Voice? Voice { get; private set; }
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
-    public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
+    public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, RoofsAre roofs, Vector2[] cameraGround, double timeNowS,
         string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false, bool iceView = false)
     {
         var voice = Deck.Speak(s, f, _data, Tab == "goals");
@@ -238,7 +238,7 @@ public sealed partial class Hud : CanvasLayer
         if (CrewPage.Is(Tab) && (sel.None || tabOver)) _deck.Body.Crew.Show(s, _data, _faces, sel.Colonist?.Index ?? -1, _pace);
         else _deck.Body.Crew.Prepare(s, _faces);
 
-        _deck.ShowKeys(Enumerable.Range(0, KeyPad.Fixed).Select(i => i < padKeys.Length ? padKeys[i] : null).Concat(LookKeys(roofsOff, iceView)).ToList());
+        _deck.ShowKeys(Enumerable.Range(0, KeyPad.Fixed).Select(i => i < padKeys.Length ? padKeys[i] : null).Concat(LookKeys(roofs, iceView)).ToList());
         _deck.ShowOverlay(overlay);
 
         Minimap(s, overlay, cameraGround, timeNowS);
