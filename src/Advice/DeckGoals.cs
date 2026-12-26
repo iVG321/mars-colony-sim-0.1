@@ -109,7 +109,8 @@ public static partial class Deck
 
         // a row is about it already: a lead of the tech map, the beds of a ship, or simply the same button
         if (Row(n => n.Of == "lead:" + kind) is { } lead) return Do(lead, StepWords(at, lead, kind));
-        if (Row(n => n.Press == "place:" + kind || n.Press == "depot:kit:" + kind) is { } same) return Do(same);
+        // the same button, but no second kit is bought for a goal while one of its own still waits on the pad (the account's "to spend" row offers one)
+        if (Row(n => n.Press == "place:" + kind || n.Press == "depot:kit:" + kind && !at.KitWaits(kind)) is { } same) return Do(same);
         bool kitHome = def.IsHome && def.Cost.Local.Count == 0;
         if (kitHome && Row(n => n.Of == "bunks") is { } bunks)
             return Do(bunks, bunks.Press!.StartsWith("place:", StringComparison.Ordinal) && data.Buildings.TryGetValue(bunks.Press[6..], out var bk) && bk.IsPowerSource ? card["power_first"] : "");

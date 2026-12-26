@@ -254,12 +254,12 @@ public sealed partial class BuildMenu : Control
         _row.AddKey(k);
     }
 
-    /// <summary>The card over the strip: the key under the mouse, else the one that is lit; while searching the first find, which Enter takes.</summary>
+    /// <summary>The card over the strip: the key under the mouse, and nothing without one (a lit key glows, its card waits for the mouse); while searching the first find, which Enter takes.</summary>
     void Look()
     {
         if (_overLater && _later.Visible) { Looks?.Invoke(Later(), _later.Position.X); return; }
         int at = _over != null ? _shown.FindIndex(c => c.Kind == _over) : -1;
-        if (at < 0) at = Searching ? (_find.Text.Length > 0 && _shown.Count > 0 ? 0 : -1) : _shown.FindIndex(c => c.Hinted);
+        if (at < 0) at = Searching ? (_find.Text.Length > 0 && _shown.Count > 0 ? 0 : -1) : -1;
         bool on = _row.Visible && at >= _first && at < _first + _fit;
         Looks?.Invoke(on ? _shown[at] : null, on ? _keys[at - _first].Position.X : 0);
     }
