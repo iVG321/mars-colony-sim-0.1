@@ -25,3 +25,11 @@ they had: a colony remembers whether it hunts (`_iceHunt`), and the old patch st
 
 **The lab.** The soil test (`E-1`, the tech tree's first box) is the step right after the lab. While the smelter waits for dirt or goes up,
 Earth's buildings and the grow module wait too: their builders came off the digger.
+
+**Ivo's pace, and the bots** (`src/Runner/PlayerBot.cs`). His save has the smelter standing on sol 5.4, and he likes that pace. The old hint bot
+pressed four times a sol and never touched the crew, so its digger stood empty and its smelter came on sol 7 to 8. The keen one (`--follow-hints`) now looks
+every hour for the first 15 sols, marks the next step's site "Build first" and seats one person at the machine whose heap the next step waits for:
+smelter sol 4.4 to 5.0. The beginner (`--beginner`, in the gate too) does none of that and sometimes presses the wrong thing: sol 8.1.
+The battery's low in the first storm: 28% keen, 22% beginner (one run each).
+
+**Cards at that pace.** The building cards come in the order of the steps. `rises:KIND` tells one while a building goes up: the smelter's long wait has its own.

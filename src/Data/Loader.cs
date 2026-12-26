@@ -846,7 +846,7 @@ public static partial class Loader
                 if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
                     throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
             string when = Str(e, "when");
-            if (!LessonMoments.Contains(when) && !(when.StartsWith("stands:", StringComparison.Ordinal) && buildings.ContainsKey(when[7..]))) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows ({string.Join(", ", LessonMoments)}, stands:<building kind>)");
+            if (!LessonMoments.Contains(when) && !((when.StartsWith("stands:", StringComparison.Ordinal) || when.StartsWith("rises:", StringComparison.Ordinal)) && buildings.ContainsKey(when[(when.IndexOf(':') + 1)..]))) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows ({string.Join(", ", LessonMoments)}, stands:<building kind>, rises:<building kind>)");
             list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done)
                 { When = when, First = e.TryGetProperty("first", out var fi) && fi.GetBoolean(), Verb = e.TryGetProperty("verb", out var vb) ? vb.GetString() : null, Press = e.TryGetProperty("press", out var pr) ? pr.GetString() : null });
         }
