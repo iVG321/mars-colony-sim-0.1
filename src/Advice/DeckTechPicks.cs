@@ -12,8 +12,17 @@ public static partial class Deck
 {
     const int PicksMost = 2;
 
-    /// <summary>The boxes he marks now: what answers a trouble the colony has (hints.json research_for), then what the leads (unlock_leads) wait for.</summary>
-    public static IReadOnlyList<TechPick> TechPicks(ColonySnapshot s, ForecastSnapshot? f, GameData data) => TechPicks(new Look(s, f, data));
+    /// <summary>The boxes he marks now: what answers a trouble the colony has (hints.json research_for), then what the leads (unlock_leads) wait for.
+    /// In a new colony the building he marks is the next one of his list (data/steps.json), so the map and his card never point at two things; the lab's own pick stays beside it.</summary>
+    public static IReadOnlyList<TechPick> TechPicks(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    {
+        var at = new Look(s, f, data);
+        var picks = TechPicks(at);
+        if (!StepsOn(s, data)) return picks;
+        var lab = picks.Where(p => p.Research).Take(PicksMost - 1);
+        var next = data.Steps.Steps.FirstOrDefault(d => d.Place is { } k && at.Placed.GetValueOrDefault(k) == 0 && !s.Tech!.Locks.ContainsKey(k) && data.Tech.NodeOf(k) >= 0);
+        return next == null ? lab.ToList() : lab.Prepend(new TechPick(data.Tech.Nodes[data.Tech.NodeOf(next.Place!)].Id, next.Why.TrimEnd('.'), next.Verb ?? "", "place:" + next.Place, false)).ToList();
+    }
 
     static IReadOnlyList<TechPick> TechPicks(Look at)
     {
