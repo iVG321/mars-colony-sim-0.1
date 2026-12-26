@@ -422,6 +422,7 @@ public partial class Main : Node3D
         }
         if (step == "count") { _session?.CountTriangles(); return; }   // what the triangles belong to, printed
         if (step == "clock") { GD.Print($"clock: {_session?.ClockText()}  |  {_session?.PerfLine()}"); return; }   // the time and how fast it runs, printed
+        if (step == "picked") { GD.Print($"picked: {_session?.PickedText()}"); return; }   // what is picked, printed, and the ice spots there are to pick
         if (step == "quit") { GetTree().Quit(); return; }
         if (step == "esc")
         {

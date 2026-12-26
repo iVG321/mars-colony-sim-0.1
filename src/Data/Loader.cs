@@ -699,7 +699,7 @@ public static partial class Loader
         var h = Val("core_hours");
         var d = new StepsDef
         {
-            Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).ToDictionary(x => x.Kind, x => x.What, StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
+            Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).ToDictionary(x => x.Kind, x => x.What, StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreWalkM = Val("core_walk_m").GetDouble(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
             Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
         };
         foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "waits", "turns", "robot_title", "robot_lead", "robot_after", "robot_power" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");

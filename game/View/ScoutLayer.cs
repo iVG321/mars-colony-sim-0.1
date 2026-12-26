@@ -247,19 +247,89 @@ public sealed partial class ScoutLayer : Node3D
     }
 
     /// <summary>A survey is being sent (the route tool is open): every spot still to be looked at shows its ground.</summary>
-    public void Sending(bool on, (double X, double Y)? pointer)
+    /// <param name="crew">Colonists are picked: only a spot they could be sent to lights up under the pointer. Else whatever a click would pick.</param>
+    public void Sending(bool on, (double X, double Y)? pointer, bool crew)
     {
         _sending = on;
-        _aimed = pointer is { } p ? _hints.FirstOrDefault(h => (h.Value.X - p.X) * (h.Value.X - p.X) + (h.Value.Y - p.Y) * (h.Value.Y - p.Y) < h.Value.RadiusM * h.Value.RadiusM).Key : null;
+        _aimed = pointer is not { } p ? null : on || !crew ? MarkAt(p.X, p.Y) : _hints.FirstOrDefault(h => (h.Value.X - p.X) * (h.Value.X - p.X) + (h.Value.Y - p.Y) * (h.Value.Y - p.Y) < h.Value.RadiusM * h.Value.RadiusM).Key;
         ShowGround();
     }
     IceTags.Mark? _aimed;
+
+    // ---------------------------------------------------------------- picking one: "ice:K" a find (its deposit), "ice:hN" an orbital hint nobody has settled
+
+    public const string Ice = "ice:";
+    string IdOf(IceTags.Mark m) => _hints.TryGetValue(m, out var h) ? $"{Ice}h{h.Id}" : $"{Ice}{_finds[m]}";
+
+    /// <summary>The smallest spot whose ground (x, y) lies on: inside a find's outline, or a hint's circle.</summary>
+    IceTags.Mark? MarkAt(double x, double y)
+    {
+        IceTags.Mark? best = null; double size = double.MaxValue;
+        foreach (var m in Tags.Marks)
+        {
+            var (cx, cy, r) = _hints.TryGetValue(m, out var h) ? (h.X, h.Y, h.RadiusM) : _sc.Deposits[_finds[m]] is var d ? (d.X, d.Y, d.RadiusM) : default;
+            if (r >= size || (cx - x) * (cx - x) + (cy - y) * (cy - y) > r * r) continue;
+            if (!m.Maybe && DepositMap.Shape(_sc.Deposits[_finds[m]].Shape, _map.MapX(x), _map.MapY(y)) <= 0.02) continue;   // as Scouting.DepositInCell
+            (best, size) = (m, r);
+        }
+        return best;
+    }
+
+    public IEnumerable<string> Ids => Tags.Marks.Select(IdOf);
+
+    /// <summary>The spot somebody sent to (x, y) works on, while it is still to be proved: the nearest whose circle, or a sample's reach of whose middle, holds the point.</summary>
+    public string? OpenNear(double x, double y, double reachM)
+    {
+        IceTags.Mark? best = null; double near = double.MaxValue;
+        foreach (var m in Tags.Marks)
+        {
+            if (m.Sure) continue;
+            var (cx, cy, r) = _hints.TryGetValue(m, out var h) ? (h.X, h.Y, h.RadiusM) : _sc.Deposits[_finds[m]] is var d ? (d.X, d.Y, d.Family == Scouting.ShallowIce ? Math.Max(d.RadiusM, reachM) : d.RadiusM) : default;
+            double q = (cx - x) * (cx - x) + (cy - y) * (cy - y);
+            if (q > r * r || q >= near) continue;
+            (best, near) = (m, q);
+        }
+        return best == null ? null : IdOf(best);
+    }
+
+    /// <summary>How far the people at work on each spot have come: a bar over its tag.</summary>
+    public void Working(IReadOnlyDictionary<string, (int Who, double Share)> at)
+    {
+        foreach (var m in Tags.Marks) m.Share = at.Count > 0 && at.TryGetValue(IdOf(m), out var w) ? (float)w.Share : -1;
+    }
+
+    public string? IdAt(double x, double y) => MarkAt(x, y) is { } m ? IdOf(m) : null;
+    /// <summary>The tag or dot under the pointer.</summary>
+    public string? HoveredId => Tags.Hovered is { } m ? IdOf(m) : null;
+
+    /// <summary>What an id is now: a hint whose ice has been found since is that find.</summary>
+    public string Now(string id, ScoutSnap fog)
+        => HintOf(id) is { DepositIndex: >= 0 } h && fog.Found.Any(f => f.Index == h.DepositIndex) ? $"{Ice}{h.DepositIndex}" : id;
+
+    HintSpot? HintOf(string id) => id.StartsWith(Ice + "h", StringComparison.Ordinal) && int.TryParse(id[(Ice.Length + 1)..], out int n) ? _sc.Hints.FirstOrDefault(h => h.Id == n) : null;
+
+    /// <summary>The picked spot for its card. Null: there is none by this id.</summary>
+    public IceSpot? Spot(string id, ScoutSnap fog)
+    {
+        if (HintOf(id) is { } h)
+        {
+            var m = _hints.FirstOrDefault(p => p.Value.Id == h.Id).Key;
+            return new IceSpot(id, h.X, h.Y, h.RadiusM) { Hint = h.Id, Odds = h.Odds, Mapped = Math.Max(_sc.HintSurveyed(fog.Surveyed, h), _radar.Length > 0 ? _sc.HintSurveyed(_radar, h) : 0), Dry = m == null };
+        }
+        return int.TryParse(id[Ice.Length..], out int k) && fog.Found.FirstOrDefault(f => f.Index == k) is { } find ? new IceSpot(id, find.X, find.Y, find.RadiusM) { Find = find, Rich = RichName(k) } : null;
+    }
+
+    /// <summary>The picked one's tag stays lit and its ground stays shown. Null: none is.</summary>
+    public void Pick(string? id)
+        => Tags.Picked = id == null ? null : Tags.Marks.FirstOrDefault(m => IdOf(m) == id);
+
+    public Vector3? At(string id, ScoutSnap fog) => Spot(id, fog) is { } p ? Local(p.X, p.Y, 0) + Position : null;
 
     void ShowGround()
     {
         foreach (var m in Tags.Marks)
         {
-            bool on = ReferenceEquals(m, Tags.Hovered) || m.Maybe && (_sending || _iceFull || ReferenceEquals(m, _aimed));
+            bool on = ReferenceEquals(m, Tags.Hovered) || ReferenceEquals(m, Tags.Picked) || ReferenceEquals(m, _aimed) || m.Maybe && (_sending || _iceFull);
             if (_ground.TryGetValue(m, out var g)) { if (g.Visible != on) g.Visible = on; }
             else if (on) _marks.AddChild(_ground[m] = Ground(m));
         }

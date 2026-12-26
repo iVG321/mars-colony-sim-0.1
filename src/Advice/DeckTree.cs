@@ -82,8 +82,13 @@ public static partial class Deck
         return press.Contains('@') && int.TryParse(press.Split('@')[1], out int who) && who < s.Colonists.Count ? $"{FirstName(s.Colonists[who].Name)}: off to scoop up some Mars" : $"{d.Label}: the lab is on it";
     }
 
+    /// <summary>The ice find somebody was sent to stand on, or null.</summary>
+    static FoundDepositSnap? IceUnder(ColonySnapshot s, CrewMemberSnap c) => c is { ToSpot: true, OrderAt: { } o }
+        ? s.Scout?.Found.FirstOrDefault(f => (f.Near || f.ByRadar) && FindReach(s, f) is var r && (f.X - o.X) * (f.X - o.X) + (f.Y - o.Y) * (f.Y - o.Y) <= r * r) : null;
+
     /// <summary>What somebody on the lab's errand is doing, or null: they are not on it, or it has not begun.</summary>
-    public static string? FetchDoing(ColonySnapshot s, CrewMemberSnap c) => s.Tech?.Job?.Fetch is { } f && f.Who == c.Index && c.Doing is CrewDoing.Walking or CrewDoing.Chore ? f.Stage switch
+    public static string? FetchDoing(ColonySnapshot s, CrewMemberSnap c) => s.Tech?.Job?.Fetch is { } f && f.Who == c.Index && c.Doing is CrewDoing.Walking or CrewDoing.Chore
+        && IceUnder(s, c) == null && (f.Stage == FetchStage.Carrying ? (c.Job is CrewJob.None or CrewJob.Go) && (!c.ToSpot || c.SurveyShare >= 1) : c.ToSpot) ? f.Stage switch   // not on their way to a meal, or to the ice, with the scoop still in the bag
     {
         FetchStage.Walking => "Walking out for a scoop of Mars", FetchStage.Scooping => "Scooping up soil for the lab", FetchStage.Carrying => "Carrying the sample to the lab", _ => null,
     } : null;
@@ -98,8 +103,9 @@ public static partial class Deck
         if (c.Job != CrewJob.Go || c.OrderForId != null) return null;
         if (c.Checks is { } what) return there ? $"Checking {what}" : $"Off to check {what}";
         if (c.ToSpot)
-            return c.OrderAt is { } o && s.Scout?.Found.Any(f => f.Near && (f.X - o.X) * (f.X - o.X) + (f.Y - o.Y) * (f.Y - o.Y) <= f.RadiusM * f.RadiusM) == true
-                ? !there ? "Off to pull a core from the ice" : c.SurveyShare >= 1 ? "Packing up the ice core" : "Pulling a core from the ice" : null;
+            return IceUnder(s, c) != null
+                ? !there ? "Off to drill an ice core" : c.SurveyShare >= 1 ? "Packing up the ice core" : string.Format(Inv, "Drilling an ice core: {0:0}%", Math.Max(0, c.SurveyShare) * 100)
+                : there && c.SurveyShare is >= 0 and < 1 ? string.Format(Inv, "Looking for ice: {0:0}%", c.SurveyShare * 100) : null;
         string name = s.Buildings.FirstOrDefault(b => b.Id == (c.JobFor ?? c.GoalId)) is { } at ? "the " + Low(at.Name) : "it";
         return there ? $"Looking over {name}" : $"Off to look over {name}";
     }

@@ -710,6 +710,8 @@ public sealed class StepsDef
     /// <summary>The core sample: how many people go, and between which hours they set out.</summary>
     public int CorePeople { get; init; } = 2;
     public (double From, double To) CoreHours { get; init; } = (7, 14);
+    /// <summary>Farther from the base than this nobody walks out for a core (m).</summary>
+    public double CoreWalkM { get; init; } = 300;
     public IReadOnlyDictionary<string, string> Words { get; init; } = new Dictionary<string, string>();
 }
 
