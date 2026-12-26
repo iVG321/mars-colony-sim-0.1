@@ -31,12 +31,34 @@ colony, the build menu says what is true, and buildings open in tiers. The save 
 
 ## Weak
 
-- The tight start has no ice drill or melter on its pad. Those two steps are passed over, and Water 2 stays shut until both are bought.
+- The tight start has no ice drill or melter on its pad. Those two steps are passed over. Water 2 and Air 2 open on sol 25 there (see below).
 - At night the core step makes room for the ice drill, so the drill may stand before the core is tested. It is an order, not a lock.
 - The smelter waits for 1,500 kg of dirt, so the workshop is mostly asked for before it.
-- 300 sols, goals met of 49 (task/ui-2-crew, then this branch): normal 36, 36; tight 35, 33; seed 2 35, 35; seed 3 36, 36. Nobody died, 16 crew each. On tight the
-  test player researched machine upgrades on sol 106 but fitted none by sol 300 (before: sol 151), and ends with 2.8 t of food, not 3.6 t. Cause not found.
+- On the tight start HALE-9 has the lab research machine upgrades because a goal asks for one, then offers none while nothing is in trouble (see below).
 - "Find the rich ice deposit" still comes back nearly every sol until it is found, as before.
+
+## The tight start's food and upgrades (26 Dec, later that night)
+
+The first 300-sol runs of this branch ended the tight start with 2.8 t of food against 3.6 t on main, and no upgrade fitted. Both sides run again on three seeds:
+
+| Tight start, sol 300 | Food, t | Crew | Goals of 49 | Upgrades fitted | MS spent on buffer gas |
+|---|---|---|---|---|---|
+| main, seeds 1, 2, 3 | 3.6, 2.7, 2.6 | 16, 12, 12 | 35, 32, 32 | 3, 0, 0 | 60, 60, 60 |
+| this branch before | 2.8, 2.6, 3.1 | 16, 16, 16 | 33, 34, 33 | 0, 1, 0 | 126, 126, 104 |
+| this branch now | 3.6, 3.6, 3.6 | 16, 16, 16 | 33, 33, 33 | 0, 0, 0 | 82, 82, 82 |
+
+(Seed 1 is the default map.) Normal start, default map: main 36 goals, 3.5 t; before 36, 3.6 t; now 38, 3.5 t. Nobody died in any run.
+
+**Food: two faults of the tiers, both fixed.**
+- **The lab fell silent (from sol 5).** HALE-9 named the lab's paid experiments only while he saved for something. On main that was the wash station. Its tier is shut here, so nothing was
+  saved for: 59 MS earned by sol 20, not 97, and one food pallet fewer by sol 60 on every seed. Now he offers a one-time experiment with nothing to save for too (`DeckHints.cs`).
+- **Two tiers that could not open (from sol 16).** Air 2 waited for an oxygen unit and Water 2 for a melter; the tight start lands neither. Its atmosphere processor stayed in the crate, so buffer
+  gas was bought from Earth with the food money, and no second water recycler could be had: 200 kg of dirty water stood at sol 300. Both now open on sol 25 whatever stands (`by_sol`), as
+  Habitat 2 did already. 25 is that same number, not a tuned one. The first evening is as it was.
+
+**Upgrades: main's seed 1 was luck, nothing changed.** Its steelworks waited for parts from sol 137 to past 228, and that wait is what made HALE-9 offer a hard drive on sol 151. Main's
+seeds 2 and 3 fit none by sol 300. Here the steelworks stands by about sol 155, so nothing is in trouble and he offers none: his rule since the upgrades (docs/journal/upgrades.md).
+The two goals seed 1 has more on main are the two for upgrades. Open, for Ivo: may he offer one just because the goal asks and the parts lie spare?
 
 ## Recipes
 
