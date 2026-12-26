@@ -98,6 +98,8 @@ public static partial class Loader
             var hale = LoadHale(Path.Combine(dataDir, "hale.json"), earth);
             string worldPath = Path.Combine(dataDir, "world.json");
             string world = File.Exists(worldPath) ? File.ReadAllText(worldPath) : throw new DataException($"no {worldPath}: the map's data (World layer)");
+            string stonesPath = Path.Combine(dataDir, "stones.json");
+            string stones = File.Exists(stonesPath) ? File.ReadAllText(stonesPath) : throw new DataException($"no {stonesPath}: where the loose stones lie (World layer)");
             string vehiclesPath = Path.Combine(dataDir, "vehicles.json");
             var (vehicles, vrules) = File.Exists(vehiclesPath) ? LoadVehicles(vehiclesPath, resources, day, sol) : (new Dictionary<string, VehicleDef>(), null);
             if (vehicles.Count > 0 && !buildings.Values.Any(b => b.Special?.Kind == "vehicle_dock"))
@@ -114,7 +116,7 @@ public static partial class Loader
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
             string stepsPath = Path.Combine(dataDir, "steps.json");
             var steps = File.Exists(stepsPath) ? LoadSteps(stepsPath, buildings, earth, tech) : new StepsDef();
-            return new GameData { Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -182,6 +184,7 @@ public static partial class Loader
             RunningS = Num(r, "running_h", 0) * 3600,
             GoalCounts = r.TryGetProperty("goal_counts", out var gc) ? Numbers(gc) : new Dictionary<string, double>(),
             Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
+            IceHunt = r.TryGetProperty("ice_hunt", out var ih) && ih.ValueKind == JsonValueKind.True, PanelDust = Math.Clamp(Num(r, "panel_dust", 1), 0.01, 1),
             TechOpen = r.TryGetProperty("tech", out var tk) && tk.ValueKind == JsonValueKind.String && tk.GetString() == "open",
             Sites = sites, Links = links, Script = script, Scale = scale,
             Seed = r.TryGetProperty("seed", out var sd2) ? sd2.GetUInt64() : null,
@@ -233,8 +236,7 @@ public static partial class Loader
                         { Name = re.TryGetProperty("name", out var rn) ? rn.GetString() ?? "" : Str(e, "label"), Does = re.TryGetProperty("does", out var rd) ? rd.GetString() ?? "" : "" };
                 raw.Add(new TechNodeDef
                 {
-                    Id = n.Name, Label = Str(e, "label"), Row = (int)Num(e, "row", 1), Slot = Num(e, "slot", 0), Chain = e.TryGetProperty("chain", out var ch) ? ch.GetString() ?? "" : "",
-                    Parents = List(e, "parents"), LitBy = List(e, "lit_by"), Words = e.TryGetProperty("words", out var w) ? w.GetString() ?? "" : "", Research = research,
+                    Id = n.Name, Label = Str(e, "label"), Parents = List(e, "parents"), LitBy = List(e, "lit_by"), Words = e.TryGetProperty("words", out var w) ? w.GetString() ?? "" : "", Research = research,
                 });
             }
         var byId = raw.ToDictionary(n => n.Id, StringComparer.Ordinal);
@@ -283,7 +285,7 @@ public static partial class Loader
                 if (lost > water + 1e-9) throw new DataException($"{path}: experiment {x.Name}: water_lost_kg is more than water_kg");
                 exps.Add(new ExperimentDef(x.Name, e.TryGetProperty("label", out var l) ? l.GetString() ?? x.Name : x.Name, Num(e, "lab_hours", 0) * 3600, water, lost,
                     Num(e, "points", 0), req, hidden)
-                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean() });
+                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean(), FetchKg = e.TryGetProperty("fetch", out var fe) ? Num(fe, "kg", 0) : 0 });
             }
         var tiers = new List<TierDef>();
         var kindTier = new Dictionary<string, TierDef>(StringComparer.Ordinal);
@@ -311,7 +313,26 @@ public static partial class Loader
                 if (!k.Name.StartsWith('_')) kindNeeds[buildings.ContainsKey(k.Name) ? k.Name : throw new DataException($"{path}: kind_needs: '{k.Name}' is not a building kind")] = new KindNeedsDef(Kinds(k.Value, "from"), List(k.Value, "made"));
         var samples = r.TryGetProperty("samples", out var sm) ? sm : default;
         var lab = r.TryGetProperty("lab", out var lb) ? lb : default;
-        var fog = r.TryGetProperty("fog", out var fg) ? fg : default;
+        // the tree: each box a job the lab has, after boxes that come before it in the list
+        var tree = new List<TechStepDef>();
+        var stepOf = new Dictionary<string, TechStepDef>(StringComparer.Ordinal);
+        if (r.TryGetProperty("tree", out var tr))
+            foreach (var x in tr.EnumerateObject())
+            {
+                if (x.Name.StartsWith('_')) continue;
+                bool known = x.Name.StartsWith("node:", StringComparison.Ordinal) ? index.TryGetValue(x.Name[5..], out int at) && ordered[at].Research != null
+                    : x.Name.StartsWith("exp:", StringComparison.Ordinal) && exps.Any(e => e.Id == x.Name[4..] && !e.Hidden);
+                if (!known) throw new DataException($"{path}: tree: '{x.Name}' is nothing the lab can do (node:ID with research, or exp:ID)");
+                var after = List(x.Value, "after");
+                if (after.FirstOrDefault(a => !stepOf.ContainsKey(a)) is { } odd) throw new DataException($"{path}: tree: {x.Name} comes after '{odd}', which does not stand before it");
+                var pos = x.Value.GetProperty("at");
+                var step = new TechStepDef(x.Name, Str(x.Value, "label"), pos[0].GetDouble(), pos[1].GetDouble(), after, Str(x.Value, "line"), x.Value.TryGetProperty("found", out var fo) ? fo.GetString() ?? "" : "", x.Value.TryGetProperty("note", out var no) ? no.GetString() ?? "" : "");
+                tree.Add(step); stepOf[x.Name] = step;
+            }
+        if (tree.Count > 0 && ordered.FirstOrDefault(n => n.Research != null && !stepOf.ContainsKey("node:" + n.Id)) is { } off) throw new DataException($"{path}: tree: the research of {off.Id} is not on it, so nobody could ever start it");
+        var fetch = r.TryGetProperty("fetch", out var ft) ? ft : default;
+        bool fetches = fetch.ValueKind == JsonValueKind.Object;
+        if (!fetches && exps.Any(e => e.FetchKg > 0)) throw new DataException($"{path}: an experiment fetches something, and there is no 'fetch' to say how");
         return new TechDef
         {
             Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps, Tiers = tiers, KindTier = kindTier, KindNeeds = kindNeeds,
@@ -323,7 +344,8 @@ public static partial class Loader
             SamplesPerDigTrip = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_dig_trip", 0) : 0,
             FloorSols = lab.ValueKind == JsonValueKind.Object ? V(lab, "floor_sols", 0) : 0,
             PointsToMs = lab.ValueKind == JsonValueKind.Object ? V(lab, "points_to_ms", 0) : 0,
-            FogStepsShown = fog.ValueKind == JsonValueKind.Object ? (int)V(fog, "dark_steps_shown", -1) : -1,
+            Tree = tree, StepOf = stepOf, FetchWalkM = fetches ? V(fetch, "walk_m", 0) : 0, FetchClearM = fetches ? V(fetch, "clear_m", 0) : 0,
+            FetchHours = fetches && fetch.GetProperty("hours").GetProperty("value") is var fh ? (fh[0].GetDouble(), fh[1].GetDouble()) : (0, 24),
         };
     }
 
@@ -615,6 +637,7 @@ public static partial class Loader
                 From = p.Value.TryGetProperty("from", out var whose) ? whose.GetString() ?? "" : "",
                 NoLimit = p.Value.TryGetProperty("no_limit", out var nl) && nl.ValueKind == JsonValueKind.True,
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
+                PieceKg = Num(p.Value, "piece_kg", 0), Pieces = p.Value.TryGetProperty("pieces", out var pcs) ? pcs.GetString() ?? name : name, Joined = (int)Num(p.Value, "joined", 0),
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",
                 Cell = p.Value.TryGetProperty("cell", out var ce) && ce.ValueKind == JsonValueKind.String ? ce.GetString()! : "",
@@ -662,20 +685,26 @@ public static partial class Loader
         var steps = new List<StepDef>();
         foreach (var e in r.GetProperty("steps").EnumerateArray())
         {
-            var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"));
+            var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
+            {
+                After = Opt(e, "after"),
+                Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
+            };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
-            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("survey" or "core" or "test")) throw new DataException($"steps.json {s.Id}: place names a building, or do is survey, core or test");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test or robot");
+            if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");
             if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");
             if (s.CountGoal != null && !earth.Goals.Any(g => g.Id == s.CountGoal)) throw new DataException($"steps.json {s.Id}: earth.json has no goal '{s.CountGoal}'");
             steps.Add(s);
         }
+        foreach (var s in steps) if (s.After != null && !steps.Any(x => x.Id == s.After)) throw new DataException($"steps.json {s.Id}: after names no step '{s.After}'");
         var h = Val("core_hours");
         var d = new StepsDef
         {
-            Steps = steps, UntilSol = Val("until_sol").GetDouble(), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
+            Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).ToDictionary(x => x.Kind, x => x.What, StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreWalkM = Val("core_walk_m").GetDouble(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
             Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
         };
-        foreach (var k in new[] { "count", "then" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
+        foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "waits", "turns", "robot_title", "robot_lead", "robot_after", "robot_power" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
         return d;
     }
 
@@ -820,7 +849,7 @@ public static partial class Loader
                 if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
                     throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
             string when = Str(e, "when");
-            if (!LessonMoments.Contains(when)) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows ({string.Join(", ", LessonMoments)})");
+            if (!LessonMoments.Contains(when) && !((when.StartsWith("stands:", StringComparison.Ordinal) || when.StartsWith("rises:", StringComparison.Ordinal)) && buildings.ContainsKey(when[(when.IndexOf(':') + 1)..]))) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows ({string.Join(", ", LessonMoments)}, stands:<building kind>, rises:<building kind>)");
             list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done)
                 { When = when, First = e.TryGetProperty("first", out var fi) && fi.GetBoolean(), Verb = e.TryGetProperty("verb", out var vb) ? vb.GetString() : null, Press = e.TryGetProperty("press", out var pr) ? pr.GetString() : null });
         }
@@ -828,7 +857,7 @@ public static partial class Loader
     }
 
     /// <summary>What a lesson can wait for (src/Advice/DeckLessons.cs).</summary>
-    static readonly string[] LessonMoments = { "start", "work", "wait", "list", "air", "night", "paid", "money", "storm", "suitport", "lab", "compost", "soil", "black_soil" };
+    static readonly string[] LessonMoments = { "start", "work", "wait", "list", "air", "night", "paid", "money", "storm", "suitport", "lab", "ice", "compost", "soil", "black_soil" };
 
     /// <summary>The facts a line of the evening report can wait for, beside "log:KIND" (src/Advice/DeckEvening.cs).</summary>
     static readonly string[] EveningFacts = { "bad_day", "up_two", "up_one", "battery", "content", "all_in", "all_runs", "ship", "sky", "goal" };
@@ -984,7 +1013,7 @@ public static partial class Loader
                 if (!resources.TryGetValue(res, out var rd) || rd.Kind != ResourceKind.Mass) throw new DataException($"earth.json catalogue {c.Name}: '{res}' is not a mass resource");
                 cat[c.Name] = new CatalogueItem(Str(c.Value, "label"), price, false, res, Num(c.Value, "kg", 0));
             }
-            order.Add(c.Name);
+            if (!(c.Value.TryGetProperty("not_sold", out var ns) && ns.ValueKind == JsonValueKind.True)) order.Add(c.Name);   // it flies on Earth's word only (founding)
         }
         var brings = new List<(string, int)>();
         if (r.TryGetProperty("seat_brings", out var sbr))
@@ -1068,8 +1097,10 @@ public static partial class Loader
         {
             if (t.Value.ValueKind != JsonValueKind.Object) continue;
             var wf = t.Value.TryGetProperty("waits_for", out var wfe) && wfe.ValueKind == JsonValueKind.Object ? wfe : (JsonElement?)null;
+            var du = t.Value.TryGetProperty("drain_unless", out var due) && due.ValueKind == JsonValueKind.Object ? due : (JsonElement?)null;
             targets[t.Name] = new StoreTarget
             {
+                DrainUnless = du is { } d0 ? Str(d0, "resource") : null, DrainUnlessKg = du is { } d1 ? Num(d1, "kg", 0) : 0, BatchH = Num(t.Value, "batch_h", 0),
                 WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
@@ -1091,7 +1122,7 @@ public static partial class Loader
         {
             Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k") },
             Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),
-            Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below") },
+            Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below"), CleanFirstOrderSols = V(wear, "clean_first_order_sols") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),

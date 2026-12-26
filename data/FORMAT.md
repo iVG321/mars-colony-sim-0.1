@@ -5,7 +5,8 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 ## spine.json
 
 The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
-under that much of the other one (parts wait for spares). See the file's own notes.
+under that much of the other one (parts wait for spares). `drain_unless` { `resource`, `kg` }: `drain_to_kg` does not hold while the site has under that much of the other one (steel kept for
+building goes to the lathe when spares run low). `batch_h`: a feed that only trickles in; crew are sent to a plant for it once that many hours of work lie there. See the file's own notes.
 
 ## clock.json
 
@@ -126,7 +127,9 @@ its card shows what is left in its main product's terms, and the forecast names 
   battery.arrival_charge`). A home may carry a generator and a store of power too (the crew quarters' roof): it stays a home, not a power source.
 - **joined** (any part): `"joined": 1` marks a part a building got after saves of it were out there. A save from before is read without it, then gets
   the part, with batteries at the site's charge of the moment, so the save format stays. Put it after the kind's older parts of the same sort
-  (stores and generators are kept by their place in line); the next such change is `2`. A change without it refuses the old saves, as before.
+  (stores and generators are kept by their place in line); the next such change is `3`. A change without it refuses the old saves, as before.
+  A **resource** takes `joined` too (resources.json): it stands after the older ones, so the save still counts them right. A colony from before gets what
+  its start brings of it now (the pad's `"start": { "robotics_kg": 200 }`), set down on its pad through the mass ledger.
 - On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
 - **sensor** with `"law": "hatch"` on a room: a hole in its hull (events.json `hull_strikes`) empties it of people and shuts its hatches, and only
   rooms with one can be holed. A shut room's air is on nets of its own till it is patched and refilled; its machines stay on the site's. The
@@ -200,8 +203,10 @@ the beds hold at the start. Taken down, a building's soil goes back to its site 
 for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: the moment a lesson waits for
 (listed in the file); `first`: over after `until_sol`; `verb`, `press`: a button on the card and the console key it presses.
 
-**What to build next** (`steps.json`): `steps`, in order: `place` a kind (`count` of them, or as many as the goal `count_goal` asks for) or `do` `survey`, `core`, `test`
-(experiment `exp`); `label`, `verb` (its button), `why` (one line, 45 letters). Over after `until_sol`.
+**What to build next** (`steps.json`; `core_walk_m`: how far anybody walks out for an ice core): `steps`, in order: `place` a kind (`count` of them, or as many as the goal `count_goal` asks for) or `do`: `check` (somebody walks to each
+of `stops`: a `kind` of building, `what` they check there, and `said`, what they read there), `clean` (wipe the dusty panels), `survey` (ice near the base: the rover's radar, then a core on foot, till a drill has
+ground to stand on), `test` (experiment `exp`; one with a `fetch` sends somebody out first), `robot` (the robotics kits in store get a machine each: its button opens the card that lays the machines side by side); `label`, `verb` (its button), `why` (one line, 45 letters). Over after `until_sol`; passed over once `passed_after` later steps are done.
+A scenario with `ice_hunt` starts with no ice patch by the base: its first ice lies under some of the circles of `world.json` `deposits.near_*`. `panel_dust`: how much light its solar panels let through on landing.
 
 **HALE-9's evening report** (`evening.json`): `events`, `good`, `next` are tried in their order; `when` is `log:KIND` (a line of the colony log) or a fact the
 loader names (`bad_day`, `up_two`, `up_one`, `battery`, `content`, `all_in`, `all_runs`, `ship`, `sky`, `goal`). `plain`: nothing light beside it. `small`: ordinary work,
@@ -213,6 +218,8 @@ no news by itself. Every list needs more lines than `week_sols`, and no line may
   building's tank, CO vented, power from laws.json `co_to_co2_enthalpy` over the efficiency. `"law": "air_separation"` takes
   `power_kw`, `compressor_efficiency`, `separation_cop`, `delivery_kpa`: Mars air in, buffer gas (`n2_bottled`) out, the spent air
   vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
+- In `resources.json`, `piece_kg` and `pieces`: something that comes in whole pieces is told by the piece everywhere ("2 robotics kits", not 200 kg).
+- In `earth.json` `catalogue`, `not_sold`: true flies only with the ships that name it; it has no line in the shop.
 - In `resources.json`, `from` says who makes a Mars material ("your digger"): the build card's "150 kg of regolith from your digger".
 - In `resources.json`, the `unit` of a `points` store is how an amount is written, `#` for the number: `"$#M"` makes 12 "$12M" everywhere the player reads it.
 - In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
@@ -220,10 +227,10 @@ no news by itself. Every list needs more lines than `week_sols`, and no line may
 
 ## The tech map: `data/tech.json`
 
-Nodes (`label`, `row` from 1 at the bottom, `slot` across, `chain`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples`,
+Nodes (`label`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples`,
 `for_kits`, `name` (what the lab works on: "Taller wind turbines"), `does` (what the work is) }, `words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
 when it is open and a kind whose header `unlock` names it (or a `lit_by` kind) stands, **researched** after its lab job, **made on Mars**
-once a kind of it built from `mars_made` material stands. A node with no kinds and no `lit_by` is drawn as "not in the game yet".
+once a kind of it built from `mars_made` material stands. Nodes say what may be built; the player never sees them as such.
 `for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
 kit never waits for research.
 `tiers`: by group, a list from tier 1 up, each with `kinds`; `from` (one of these stands; `ran`: and has run), `made` (something of each was made here, `a|b` either),
@@ -231,8 +238,12 @@ kit never waits for research.
 `experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
 dirty tank), `points` (paid once its result is home, see The line to Earth; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
 must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find, per survey stop, per dig trip),
-`lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start),
-`fog.dark_steps_shown` (-1 every node shows, the old map; N: a locked node more than N dark steps past the lit frontier is a "?").
+`lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start).
+`tree`: the page the player sees, one box per thing the lab can find out, by its job (`node:ID` for a node's research, `exp:ID` for an experiment): `label`, `at` (column from 0,
+row from 1 at the bottom, 8 by 6), `after` (jobs that must be known first; until then the lab refuses it and the page shows a shape in the dust), `line` (one or two plain sentences),
+`found` (what is known once it is done), `note` (the lab notebook's line). Every node with research and every experiment needs one box; boxes stand after what they follow.
+`fetch` with an experiment's `"fetch": { "kg": 2 }`: it starts outside. Somebody walks `walk_m` out from the lab, at least `clear_m` from any wall, between the `hours`, scoops for as
+long as a survey takes and carries it in; the bench waits. How far the errand is stands in the save's list of marks (`fetch:E-1:g:2`), no new save field.
 A scenario's `"tech": "open"` starts with every node open and researched (the dev colonies).
 
 The lab's parts are converters with the laws `lab_bench` (the bench: runs while a job runs, crewed through an operate seat `of` it),
@@ -259,6 +270,8 @@ a header's `upgrades`, above: the two do not mix.)
 | `slot` | 0: it takes none of the building's `slots` (left out: 1) |
 | `work_as` | The family whose band its fitting job asks in (`research`: after everything else) |
 | `covers` | It is laid over the whole room instead of fitted in a spot (regolith bags): `with` (the material), `thick_m`, `heap_share` (what part of it the crew carry from the heap; the rest they shovel up beside the wall), `crew_hours_t` (hours to fill, lift and lay a tonne). No `build_cost` of materials: the loader works out the tonnes for every kind from its walls and roof (heat `wall_m2` less the footprint) and laws `regolith_bulk_density`. The kind needs a `shield` part; `thick_m` counts on it as mass against radiation and, by laws `regolith_conductivity`, as warmth on walls and roof. When the building steps up a tier it comes off, and a job to lay it again starts with the old material lying there. Look `bags`: sacks on the roof and a bank of dug soil against the walls. Per kind the hull they follow: a box (`half_x`, `half_z`, `lie` of its leaning edge, `decks`, `step`), a barrel (`barrel_r`, `axis_y`, `from_x`, `to_x`, `sacks_from`: the height the sacks start at, `bank_z`: how far out the bank's inner line lies) or a drum (`drum_r`, `top`, `cap`: how much higher its middle is); `bank`: how high the soil gets (m), `clear_x`, `clear_z`, `clear_r`: a spot it stays off. How sacks and soil look is in `data/bags.json` (view only). Windows, hatches and fittings stay clear by themselves. A covering does not count towards goals that ask for fitted upgrades |
+| `rounds` | A robotics kit: the machine runs without crew at `speed` of its full rate, day and night, while somebody drops by: `every_h` a visit is due (`visit_min` of work), from `slow_h` without one it slows, at `stop_h` it stands still. The clock runs only while it has work. Every kind in `fits` needs an operate `work_seat` with no `empty_run`; worker numbers, night shifts and named seats do not apply while it is on. In its words: `{speed}` `{every_h}` `{slow_h}` `{stop_h}` |
+| `from_earth` | Its parts were made on Earth (a resource nobody here makes): no goal counts it, and with none in store the card offers to move one from another machine |
 | `hale_home` | HALE-9's line where people live but do not work |
 
 In the words of a covering these are worked out per kind from the physics: `{flare_now}` `{flare_then}` `{flare_times}` (a flare's dose that gets in), `{dose_now}` `{dose_then}` (cosmic rays, mSv a year), `{heat_kept}`, `{thick_cm}`.

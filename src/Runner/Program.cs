@@ -52,6 +52,7 @@ public static class Program
                 case "--bench": benchTicks = int.Parse(args[++i], Inv); break;
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;
                 case "--horizon": horizon = double.Parse(args[++i], Inv); break;
+                case "--presses": PlayerBot.Presses = int.Parse(args[++i], Inv); break;   // how often a sol the hint follower looks and presses, instead of its own pace
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
@@ -71,7 +72,8 @@ public static class Program
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
                 case "--save-for": SaveFor.AddRange(args[++i].Split(',')); followHints = true; break; // item[,item...]: the hint player saves for these depot lines and buys each the moment the account holds its price
                 case "--evenings": Evenings = true; break; // HALE-9's evening report of every sol, and at the end which line came back within a week
-                case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons: every 6 sim hours, the most pressing hint's button
+                case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons, at Ivo's pace in the opening (PlayerBot.cs)
+                case "--beginner": followHints = PlayerBot.Beginner = true; break; // the same, slow and clumsy: four looks a sol, now and then the wrong button
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
                     break;
@@ -165,6 +167,7 @@ public static class Program
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
 
+
     /// <summary>The hint-following player: the most pressing hint with a button, pressed the way the view would (a "place:" hint's
     /// building where Spots.Find puts it, a "depot:" hint's drop bought). A forecast 10 sols ahead, enough to see a warned storm through.</summary>
     static void FollowHint(ColonyHost host, HashSet<string> failed)
@@ -180,7 +183,7 @@ public static class Program
             return;
         }
         var f = host.Forecast(10);
-        foreach (var h in Deck.Flat(Deck.Needs(s, f, host.Data)))   // every row the player sees, its button and all
+        foreach (var h in PlayerBot.Order(Deck.Flat(Deck.Needs(s, f, host.Data)).ToList(), h => h.Press != null))   // every row the player sees, its button and all
         {
             if (h.Press is not { } press || failed.Contains(press)) continue;
             if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
@@ -205,8 +208,10 @@ public static class Program
             }
             else if (press.StartsWith("crewto:", StringComparison.Ordinal)) { var up = s.Buildings.First(b => b.Id == press[7..]); foreach (var c in Deck.Hands(s, up)) host.Order(new CrewOrder(c.Index, up.Id)); }
             else if (press.StartsWith("core:", StringComparison.Ordinal)) { var trip = Deck.CoreTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var c in trip) host.Order(new GoOrder(c.Colonist, c.X, c.Y)); }
+            else if (press.StartsWith("check:", StringComparison.Ordinal)) { var trip = Deck.CheckTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var (who, at) in trip) host.Order(new CrewOrder(who.Index, at.Id)); }
+            else if (press == "clean:") { var trips = Deck.CleanTrips(s).Trips; if (trips.Count == 0) continue; foreach (var (who, panel) in trips) host.Order(new CrewOrder(who.Index, panel.Id)); }
             else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
-            else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
+            else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(LabOrder.Read(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))
             {
                 // the route tool with the suggested loop, sent as the player would after a look at the route card
@@ -217,6 +222,7 @@ public static class Program
                 host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
             }
             else if (press.StartsWith("fit:", StringComparison.Ordinal) && press.Split(':') is { Length: 3 } fit) host.Order(new FitOrder(fit[1], fit[2], true));
+            else if (press == "robots:") { if (Deck.RobotOffer(s, host.Data) is not { } robots) continue; var first = robots.Choices[0]; var p3 = first.Press.Split(':'); host.Order(new FitOrder(p3[1], p3[2], true)); Console.WriteLine($"  bot sol {s.Sol:0.00}: the kit goes to the {first.Head}"); }
             else if (press.StartsWith("dismantle:", StringComparison.Ordinal)) { PrintDismantle(s, host.Data, s.Buildings.First(b => b.Id == press[10..])); host.Order(new DismantleOrder(press[10..], Strip: true)); }
             else continue;
             host.ApplyOrders();
@@ -414,7 +420,7 @@ public static class Program
                 if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(tickSnap); }
             }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
-            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
+            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * PlayerBot.Pace(host.TimeS / host.SolS));
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
             {
                 needsAt.RemoveAt(0);
@@ -427,6 +433,7 @@ public static class Program
                 lastBotSlot = botSlot;
                 long botT0 = Stopwatch.GetTimestamp();
                 FollowHint(host, failed);
+                PlayerBot.Hands(host);
                 forecastMs += Stopwatch.GetElapsedTime(botT0).TotalMilliseconds;
             }
             if (flowsFrom is { } ff && host.TimeS / host.SolS >= ff)

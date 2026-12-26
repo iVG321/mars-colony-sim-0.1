@@ -549,8 +549,8 @@ public static partial class Deck
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
                         mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? $"{mt.Name}: how much is still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
             }
-        kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100)), Tone.Calm,
-            string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", Math.Max(0, w.DoneS - w.LevelS) / 3600, (w.NeedS - w.LevelS) / 3600)));
+        kit.Add(new DeckRow(w.Down ? "Taken down" : "Done", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
+            string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600) + (w.LevelS > 0 ? ", the levelling and the building together" : "")));
         if (w.LevelS > 0)
             kit.Add(new DeckRow("Levelling", string.Format(Inv, "{0:0}%", Math.Floor(100 * w.Level)), Tone.Calm,
                 string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours: the ground is cut and filled to one level and its rocks are cleared before anything stands on it. It needs no materials, so it can go on while the kit is still coming", Math.Min(w.DoneS, w.LevelS) / 3600, w.LevelS / 3600)));
@@ -568,13 +568,14 @@ public static partial class Deck
             w.Place > 0 ? new("In the queue", (w.Queue > 1 ? $"{w.Place} of {w.Queue}" : "the only one") + (w.First ? ", first" : ""), w.First ? Tone.Good : Tone.Calm,
                 "The crew carry to and work at the first site that has something for them to do. Build first (F) puts this one in front of the others; Priority up and down move it too; else the oldest goes first. Repairs come before any of them")
                 : new("In the queue", "a driver's", Tone.Calm, "Too far to walk to: whoever drives takes the kit out by rover"),
-            new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working on it now, of the most who fit"),
-            new("Carrying", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad or a store, waiting there for a load, or carrying one here"),
+            SiteSeats(b) ? PaceRow(b) : new("At the site", $"{w.Crew} of {w.Seats}", Tone.Calm, "Crew working on it now, of the most who fit"),
+            SiteSeats(b) ? new("", "", Tone.Calm) : new("Carrying", $"{w.Haulers + w.Waiting}", Tone.Calm, "Crew on their way to the pad or a store, waiting there for a load, or carrying one here"),
             new("Power for tools", w.ToolsAskedW > 0 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", w.ToolsGotW / 1000, w.ToolsAskedW / 1000) : "none now",
                 w.ToolsGotW < w.ToolsAskedW * 0.999 ? Tone.Warning : Tone.Calm, "The crew's tools draw this while they work"),
         };
         string sub = PriorityWords(w.Band, b.Bump);
         var siteCols = new List<DeckColumn> { new(w.Strip ? "STRIPPING" : w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new("CREW", crew) };
+        if (SiteSeats(b)) { crew.RemoveAll(r => r.Left.Length == 0); (crew[0], crew[1]) = (crew[1], crew[0]); crew.InsertRange(1, Short(w).Select(x => new DeckRow("Still short", string.Format(Inv, "{0:#,0} kg {1}", x.Kg, x.Word), Tone.Notice, "The work stops there until the stores have it. More people on the site do not help with that"))); siteCols[1] = new("WORK", crew); }
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
     }
@@ -602,7 +603,7 @@ public static partial class Deck
     public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
 
     public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
-        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Strip ? "being stripped" : w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100))
+        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Strip ? "being stripped" : w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor(w.Done * 100))
         : b.Off ? $"{b.Name} · switched off" : b.Name;
 
     /// <summary>The colonist's order from the player: what it is and that it is live (Stop order puts it down).</summary>
@@ -639,7 +640,8 @@ public static partial class Deck
         else if (c.PostId != null)
         {
             var post = s.Buildings.FirstOrDefault(b => b.Id == c.PostId);
-            rows.Add(new DeckRow($"Works at {post?.Name ?? c.PostId}", SeatState(c, post), Tone.Calm, "The colony picked them for the worker number you set there. They stay with it, but for meals, bed, a wash, danger and life support repairs", c.PostId));
+            if (post?.Work != null) rows.Add(new DeckRow($"Builds {post.Name}", SeatState(c, post), Tone.Calm, "The colony picked them for the number you set there. They carry for it and build on it by turns until it stands, and help elsewhere while it waits for material", c.PostId));
+            else rows.Add(new DeckRow($"Works at {post?.Name ?? c.PostId}", SeatState(c, post), Tone.Calm, "The colony picked them for the worker number you set there. They stay with it, but for meals, bed, a wash, danger and life support repairs", c.PostId));
         }
         if (!c.HasOrder && c.LastOrder is { } last && s.Sol - last.Sol < 1)
         {
@@ -717,7 +719,8 @@ public static partial class Deck
         : c.Doing == CrewDoing.Hauling && nowS >= c.T1 ? (c.CarryKg <= 0 ? "waiting for a load" : c.AtId == c.JobFor ? "unloading kit" : "loading the cart")
         : c.Doing switch
     {
-        CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
+        CrewDoing.Sleeping => "asleep", CrewDoing.Chore or CrewDoing.Indoors when c.Job == CrewJob.Go && c.Checks != null => $"checking {c.Checks}",
+        CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
         CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant",
         CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Sheltering => "sheltering", CrewDoing.Patching => "patching the hull", CrewDoing.Washing => "washing", CrewDoing.Meeting => "with the others", CrewDoing.Exercising => "working out", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : !double.IsNaN(c.BadDayEndS) ? "having a bad day" : "off duty",
@@ -732,7 +735,7 @@ public static partial class Deck
         var rows = crew.Take(per * 3).Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + OrderMark(c), c.HasOrder ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
         for (int k = 0; k < rows.Count && cols.Count < 3; k += per) cols.Add(new DeckColumn(k == 0 ? "CREW" : "", rows.Skip(k).Take(per).ToList()));
         if (crew.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{crew.Count - per * 3} more", "")).ToList() };
-        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go or CrewJob.Use));
+        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Use));
         string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.HasOrder)} on your orders. Right click a building, site or the pad: they all go";
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }

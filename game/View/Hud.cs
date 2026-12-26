@@ -55,6 +55,7 @@ public sealed partial class Hud : CanvasLayer
     public LessonCard Lesson { get; } = new();
     /// <summary>And at 22:00 his report of the sol (EveningCard.cs).</summary>
     public EveningCard Evening { get; } = new();
+    public FoundCard Found { get; } = new();
     /// <summary>His one card, top right.</summary>
     public HaleCard Hale { get; } = new();
     string _whoIds = ""; int _whoAt = -1;
@@ -121,13 +122,19 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_keysHelp);
         root.AddChild(Hale);
         root.MoveChild(Hale, _deck.GetIndex() + 1);   // under every window that opens over the world
-        Hale.KeyPressed += id => { if (!id.StartsWith("talk:", StringComparison.Ordinal)) KeyPressed?.Invoke(id); else if (EveningCard.Is(Hale.Talk)) Evening.Done(); else Lesson.Press(id); };
-        Hale.Acted += t => { if (EveningCard.Is(t)) Evening.Done(); };
+        Hale.KeyPressed += id => { if (!id.StartsWith("talk:", StringComparison.Ordinal)) KeyPressed?.Invoke(id); else if (EveningCard.Is(Hale.Talk)) Evening.Done(); else if (FoundCard.Is(Hale.Talk)) Found.Done(); else Lesson.Press(id); };
+        Hale.Acted += t => { if (EveningCard.Is(t)) Evening.Done(); else if (FoundCard.Is(t)) Found.Done(); };
         Hale.Picked += PickNeed;
         Hale.Moved += PlaceMore;
         root.AddChild(Tech);
+        Tech.Faces = _faces;
         Tech.CloseWanted += () => KeyPressed?.Invoke("tech");
-        Tech.Pressed += id => { KeyPressed?.Invoke("tech"); KeyPressed?.Invoke(id); };   // the map makes room: the kit is in the hand, or the route tool is up
+        Tech.Pressed += id =>
+        {
+            // the lab takes it where you stand; a walk outside, a rover's loop or a kit in the hand is something to see, so the map makes room
+            if (!id.StartsWith("lab:", StringComparison.Ordinal) || id.Contains('@')) KeyPressed?.Invoke("tech");
+            KeyPressed?.Invoke(id);
+        };
         root.AddChild(Dismantle);
         root.AddChild(Confirm);
         root.AddChild(_strip.Tip);   // last: a hover card is over everything (Ivo, 25 Dec)
@@ -188,8 +195,9 @@ public sealed partial class Hud : CanvasLayer
         _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible, f != null);
-        Hale.Show(voice.Card, needs, Evening.Now ?? Lesson.Now, _data, DeckTopY);
-        Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk);
+        Found.Refresh(s, _data, FoundCard.Is(Hale.Talk) && Visible, Tech.Open);
+        Hale.Show(voice.Card, needs, Evening.Now ?? Found.Now ?? Lesson.Now, _data, DeckTopY);
+        Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk) && !FoundCard.Is(Hale.Talk);
         _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
 
@@ -212,6 +220,7 @@ public sealed partial class Hud : CanvasLayer
             else if (sel.Group is { Count: > 0 } g) body.ShowSelection(Deck.Group(s, g), null, cardKeys, "Right click a building, a site or the pad: they all go.");
             else if (sel.Vehicle is { } veh) body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), cardKeys, sel.Drawing ? "Right click: one step back. Double click or the base: send it." : "Right click the ground: it drives there.");
             else if (sel.Ship is { } ship) body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), cardKeys, "");
+            else if (sel.Ice is { } ice) body.ShowSelection(Deck.Ice(s, _data, ice), null, cardKeys, "");
             else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
         }
         if (tabOver) SeatFor = null;
@@ -223,6 +232,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Colonist is { } oc ? $"{oc.Name} still selected: right click gives orders. Click here for their card."
             : sel.Group is { Count: > 0 } og ? $"{og.Count} colonists still selected: right click gives orders. Click here for their card."
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
+            : sel.Ice is { } oi ? $"{Deck.Ice(s, _data, oi).Title} still selected. Click here for its card, Esc clears."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, voice.Card) : new List<BuildChip>();
@@ -486,6 +496,8 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
     public VehicleSnap? Vehicle { get; init; }
     /// <summary>A known site (data/expeditions.json).</summary>
     public ExpeditionSnap? Site { get; init; }
+    /// <summary>A spot with ice under it, or maybe.</summary>
+    public IceSpot? Ice { get; init; }
     public RouteCostSnap? Route { get; init; }
     public int RoutePoints { get; init; }
     public bool Drawing { get; init; }
@@ -494,5 +506,5 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
     /// <summary>All the buildings picked together, the one whose card is open first; empty: it alone.</summary>
     public IReadOnlyList<BuildingSnap>? Many { get; init; }
     public int Alike => Many?.Count ?? 0;
-    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null;
+    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null && Ice == null;
 }

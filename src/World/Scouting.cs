@@ -5,7 +5,15 @@ namespace MarsColony.World;
 /// <summary>One orbital hint as the player sees it, in sim metres (x east, y north): a fuzzy circle and the honest odds
 /// that ice lies under it. DepositIndex is the deposit under it (an index into <see cref="Scouting.Deposits"/>),
 /// or -1 for a false hint; the view never shows it until the ground is surveyed.</summary>
-public sealed record HintSpot(int Id, double X, double Y, double RadiusM, double Odds, int DepositIndex);
+public sealed record HintSpot(int Id, double X, double Y, double RadiusM, double Odds, int DepositIndex)
+{
+    /// <summary>One of the "maybe" circles near the base, where a colony's first ice may be. Only a radar strip settles it, or somebody sent to stand there.</summary>
+    public bool Near { get; init; }
+}
+
+/// <summary>What the first ice of a colony that has to look for it (scenario ice_hunt) is made of: the starting buildings it has to lie in reach of (sim metres), and what a
+/// square metre of a drill's patch holds (data/ground.json).</summary>
+public sealed record NearIce(IReadOnlyList<SiteBox> Builds, double WaterKgPerM2, double WaterFraction);
 
 /// <summary>One hidden water deposit in sim metres: its family as the design names it ("icy regolith" near, dug and hauled; "buried
 /// glacier" far, a drill outpost later), the old generator's type, and the old record (map frame) for its shape.</summary>
@@ -20,6 +28,8 @@ public sealed record DepositSpot(double X, double Y, double RadiusM, string Fami
 public sealed class Scouting
 {
     public const string IcyRegolith = "icy regolith", BuriedGlacier = "buried glacier";
+    /// <summary>The small patches near the base that an ice drill works (one patch each, once a core has proved it).</summary>
+    public const string ShallowIce = "shallow ice";
 
     readonly WorldMap _w;
     public DepositMap Map { get; }
@@ -43,7 +53,7 @@ public sealed class Scouting
     public double HubX { get; }
     public double HubY { get; }
 
-    internal Scouting(DataSet d, WorldMap w, Terrain terrain, double hubX, double hubY, ulong seed)
+    internal Scouting(DataSet d, WorldMap w, Terrain terrain, double hubX, double hubY, ulong seed, NearIce? near)
     {
         _w = w;
         (HubX, HubY) = (hubX, hubY);
@@ -92,8 +102,87 @@ public sealed class Scouting
             int di = h.DepositId is int id ? deps.FindIndex(x => x.Shape.Id == id) : -1;
             hints.Add(new HintSpot(h.Id, w.SimX(h.X), w.SimY(h.Y), h.RadiusM, SignalOdds[b], di));
         }
+        if (near != null) AddNear(d, near, seed, deps, hints);
         Hints = hints;
     }
+
+    /// <summary>The size of a drill's patch on a find near the base (m), 0 where there are none.</summary>
+    public double NearPatchW { get; private set; }
+    public double NearPatchD { get; private set; }
+
+    /// <summary>The first ice (Ivo, 2026-12-26: a white patch by the front door is "almost too convenient"): a few small circles round the base that orbit marks as maybes, one or
+    /// two of them with ice under them, on ground a drill can stand on and the base's cables reach. Drawn after all the rest, from a stream of their own, so a map without them is as it was.</summary>
+    void AddNear(DataSet d, NearIce near, ulong seed, List<DepositSpot> deps, List<HintSpot> hints)
+    {
+        double N(string k, string unit) => d.Number("deposits.near_" + k, unit);
+        var rng = new SplitMix64(seed + d.Get("rng_offsets.near_ice").UInt64());
+        int count = d.Get("deposits.near_count").Int32(), min = d.Get("deposits.near_real_min").Int32(), max = d.Get("deposits.near_real_max").Int32();
+        int real = min + (int)Math.Min(max - min, Math.Floor(rng.Uniform(0, max - min + 1)));
+        double from = N("distance_min", "m"), to = N("distance_max", "m"), reach = N("reach", "m"), clear = N("clear", "m"), apart = N("apart", "deg") * Math.PI / 180;
+        double core = N("radius", "m"), radius = N("hint_radius", "m"), error = N("hint_error", "m");
+        (NearPatchW, NearPatchD) = (N("patch_w", "m"), N("patch_d", "m"));
+        var weightsReal = Norm(d.Get("deposits.hint_signal_real").Numbers("1")); var weightsFalse = Norm(d.Get("deposits.hint_signal_false").Numbers("1"));
+        double Gap(double x, double y) => near.Builds.Min(b => Math.Sqrt(Sq(Math.Max(0, Math.Max(b.X0 - x, x - b.X1))) + Sq(Math.Max(0, Math.Max(b.Y0 - y, y - b.Y1)))));
+        static double Sq(double v) => v * v;
+        var turns = new List<double>();
+        var made = new List<HintSpot>();
+        for (int k = 0; k < count; k++)
+        {
+            bool ice = k < real;
+            // the best of the spots drawn: rocks and slopes count against it, and a spot on the same side of the base as another only when there is no other
+            (double X, double Y, double A) best = default; double least = double.MaxValue;
+            for (int t = 0; t < 400; t++)
+            {
+                double r = rng.Uniform(from, to), a = rng.Uniform(0, 2 * Math.PI), x = HubX + r * Math.Cos(a), y = HubY + r * Math.Sin(a), gap = Gap(x, y);
+                double bad = Rough(x, y, NearPatchW, NearPatchD);
+                if (gap > reach) bad += ice ? 100 + gap : 0;
+                if (gap < clear) bad += 100 + clear - gap;
+                foreach (double o in turns) if (Math.Abs(Math.IEEERemainder(a - o, 2 * Math.PI)) is var turn && turn < apart) bad += 10 * (1 + apart - turn);
+                if (bad < least) (best, least) = ((x, y, a), bad);
+                if (least <= 0) break;
+            }
+            turns.Add(best.A);
+            int index = -1;
+            if (ice)
+            {
+                var shape = new WaterDeposit(Map.Deposits.Count + 1, _w.MapX(best.X), _w.MapY(best.Y), core * 1.5 + 1, DepositMap.IcySoil, near.WaterFraction, 0, near.WaterKgPerM2 * NearPatchW * NearPatchD)
+                    { ShapeSeed = rng.NextU64(), CoreM = core, Warp = 0.12 };
+                Map.Add(shape);
+                index = deps.Count;
+                deps.Add(new DepositSpot(best.X, best.Y, shape.RadiusM, ShallowIce, shape.Type, shape.WaterFraction, shape.DepthM, shape.WaterKg, shape));
+            }
+            // orbit is off by a little, and shows a signal: honest odds, as the far hints have
+            double off = error * Math.Sqrt(rng.Uniform(0, 1)), way = rng.Uniform(0, 2 * Math.PI), u = rng.Uniform(0, 1), acc = 0;
+            var weights = ice ? weightsReal : weightsFalse;
+            int b = weights.Length - 1;
+            for (int q = 0; q < weights.Length; q++) { acc += weights[q]; if (u < acc) { b = q; break; } }
+            double expect = (min + max) / 2.0, odds = expect * weightsReal[b] / Math.Max(1e-12, expect * weightsReal[b] + (count - expect) * weightsFalse[b]);
+            made.Add(new HintSpot(0, best.X + off * Math.Cos(way), best.Y + off * Math.Sin(way), radius, odds, index) { Near = true });
+        }
+        int id = hints.Count == 0 ? 0 : hints.Max(h => h.Id);
+        foreach (var h in made.OrderBy(h => h.X)) hints.Add(h with { Id = ++id });   // told apart by where they are, not by which was drawn first
+    }
+
+    /// <summary>How bad a w x h m patch round a point is to stand on: the share of its cells in rocks, and how far its steepest one is past a gentle slope.</summary>
+    double Rough(double x, double y, double w, double h)
+    {
+        int cells = 0, rocks = 0; double steep = 0;
+        for (double oy = -h / 2; oy <= h / 2; oy += _w.CellM)
+            for (double ox = -w / 2; ox <= w / 2; ox += _w.CellM)
+            {
+                int i = (int)Math.Floor(_w.MapX(x + ox) / _w.CellM), j = (int)Math.Floor(_w.MapY(y + oy) / _w.CellM);
+                if (i < 0 || j < 0 || i >= _w.W || j >= _w.D) return 1000;
+                int c = i + j * _w.W;
+                cells++;
+                if (_w.Kind[c] >= (byte)GroundKind.Boulder) rocks++;
+                steep = Math.Max(steep, _w.Slope[c] / 4.0);
+            }
+        return 20.0 * rocks / Math.Max(1, cells) + Math.Max(0, steep - _w.Slopes.BuildMaxDeg / 2);
+    }
+
+    /// <summary>Is a hint done with: its deposit found, its circle surveyed on foot (the far ones; near the base boots go everywhere, so a circle there waits for the radar), or enough of it under a radar strip?</summary>
+    public bool Settled(HintSpot h, ulong[] surveyed, ulong[] radar, ISet<int> foundDeposits, double doneShare, double radarDoneShare)
+        => h.DepositIndex >= 0 && foundDeposits.Contains(h.DepositIndex) || !h.Near && HintSurveyed(surveyed, h) >= doneShare || radar.Length > 0 && HintSurveyed(radar, h) >= radarDoneShare;
 
     static double[] Norm(double[] v)
     {
@@ -192,7 +281,7 @@ public sealed class Scouting
         foreach (var h in Hints)
         {
             double reach = Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy)) + h.RadiusM;
-            if (reach >= best || h.DepositIndex >= 0 && foundDeposits.Contains(h.DepositIndex) || HintSurveyed(surveyed, h) >= doneShare || radar.Length > 0 && HintSurveyed(radar, h) >= radarDoneShare) continue;
+            if (reach >= best || Settled(h, surveyed, radar, foundDeposits, doneShare, radarDoneShare)) continue;
             best = reach;
         }
         return best;
@@ -207,7 +296,7 @@ public sealed class Scouting
     public List<(double X, double Y)>? SurveyLoop(ulong[] surveyed, ulong[] radar, ISet<int> foundDeposits, double vx, double vy, double reachM, double doneShare, double radarDoneShare, int past = 0)
     {
         HintSpot? best = null; double bd = double.MaxValue;
-        bool first = Array.TrueForAll(radar, x => x == 0);
+        bool first = Array.TrueForAll(radar, x => x == 0) && !Hints.Any(h => h.Near);   // the circles near the base are a real hunt: the nearest first, ice or no ice
         if (first && Hints.Where(h => h.DepositIndex >= 0 && Deposits[h.DepositIndex].Family == IcyRegolith && !foundDeposits.Contains(h.DepositIndex) && HintSurveyed(surveyed, h) < doneShare)
             .Select(h => (H: h, D: Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy)))).Where(q => q.D + q.H.RadiusM <= reachM).OrderBy(q => q.D).Skip(past).Select(q => q.H).FirstOrDefault() is { } sure)
         {
@@ -220,15 +309,17 @@ public sealed class Scouting
         {
             double d = Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy));
             if (d + h.RadiusM > reachM || d >= bd) continue;
-            if (h.DepositIndex >= 0 && foundDeposits.Contains(h.DepositIndex)) continue;
-            if (HintSurveyed(surveyed, h) >= doneShare) continue;
-            if (radar.Length > 0 && HintSurveyed(radar, h) >= radarDoneShare) continue;
+            if (Settled(h, surveyed, radar, foundDeposits, doneShare, radarDoneShare)) continue;
             if (past-- > 0) continue;
             bd = d; best = h;
         }
         if (best is not { } hint) return null;
         return Round(hint, vx, vy, radar.Length > 0 && HintSurveyed(radar, hint) > 0);
     }
+
+    /// <summary>The loop round one given hint, from (vx, vy).</summary>
+    public List<(double X, double Y)>? LoopRound(int hintId, ulong[] radar, double vx, double vy)
+        => Hints.FirstOrDefault(h => h.Id == hintId) is { } hint ? Round(hint, vx, vy, radar.Length > 0 && HintSurveyed(radar, hint) > 0) : null;
 
     static List<(double X, double Y)> Round(HintSpot hint, double vx, double vy, bool again)
     {

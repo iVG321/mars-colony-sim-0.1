@@ -176,7 +176,7 @@ public sealed partial class Colony
                 continue;
             }
             int b = Array.IndexOf(m.BId, id);
-            if (b >= 0 && m.BOperate[b] >= 0) seat[c] = b;
+            if (b >= 0 && m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b])) seat[c] = b;
         }
         if (done != null) { Plan.SiteDone(done); _seatVersion = Plan.Version; }
         var oldSite = old != null ? _cSite : null;
@@ -187,7 +187,7 @@ public sealed partial class Colony
     /// <summary>The place the player gave colonist i, for the picture: the plan's own word when it is newer than the last tick (an order given while the game stands still).</summary>
     (string? Plant, string? Site) PlaceNow(int i)
     {
-        if (Plan.Version == _seatVersion) return (SeatOf(i) is var p and >= 0 ? M.BId[p] : null, SiteOf(i) is var s and >= 0 ? M.BId[s] : null);
+        if (Plan.Version == _seatVersion) return (SeatOf(i) is var p and >= 0 ? M.BId[p] : null, _cSite[i] is var s and >= 0 ? M.BId[s] : null);
         if (!Plan.Seats.TryGetValue(i, out var id)) return (null, null);
         bool site = id.StartsWith(ColonyPlan.SiteMark, StringComparison.Ordinal);
         if (site) id = id[ColonyPlan.SiteMark.Length..];
@@ -196,21 +196,28 @@ public sealed partial class Colony
     }
 
     /// <summary>The building whose site colonist i has a place on, -1 if none.</summary>
-    int SiteOf(int i) { SeatOf(i); return _cSite[i]; }
+    int SiteOf(int i) { SeatOf(i); return _cSite[i] >= 0 ? _cSite[i] : SitePostOf(i); }
 
     /// <summary>What there is for colonist i on the site they have a place on: with somebody building and nobody fetching they bring the next load, else they build
-    /// as long as what is there lets them, else they fetch. With the last load in somebody else's hands they wait there; none: nothing for now.</summary>
+    /// as long as what is there lets them, else they fetch. On the site already, with the next load in somebody else's hands, they wait for it; else
+    /// they help elsewhere and look here again after it.</summary>
     (byte Job, int For) SiteStep(int i, int b)
     {
         var m = M;
         int w = m.BWork[b];
         if (w < 0 || SiteHeld(b) || FlareHold || m.BRide[b]) return (JobNone, -1);
-        bool build = CanProgress(w), fetched = false;
-        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) fetched |= _mInflight[k] > KitEps || _mHaulers[k] + _mWaiting[k] > 0;
+        bool build = CanProgress(w), fetched = false, near = false;
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { near |= _mInflight[k] > KitEps; fetched |= near || _mHaulers[k] + _mWaiting[k] > 0; }
+        if (build && _cAt[i] != b && _wBuilders[w] > 0)   // the crew there are through with what the materials allow before this one has walked over
+        {
+            var (x, y) = PositionAt(i, _time);
+            double left = (m.WDown[w] ? m.WNeedS[w] : WorkCap(w)) - _bDone[b];
+            build = left / _wBuilders[w] > Math.Sqrt((x - m.BX[b]) * (x - m.BX[b]) + (y - m.BY[b]) * (y - m.BY[b])) / _walkSpeed;
+        }
         int load = m.WDown[w] || build && (_wBuilders[w] == 0 || fetched) ? -1 : HaulPick(w, -1);
         if (load >= 0 && !SiteHeld(m.MSource[load])) { _mHaulers[load]++; _cMat[i] = load; return (JobHaul, b); }
         if (build) { _wBuilders[w]++; return (JobBuild, b); }
-        return fetched ? (JobGo, b) : (JobNone, -1);
+        return near && _cAt[i] == b && _cPhase[i] == AtPlace ? (JobGo, b) : (JobNone, -1);
     }
 
     /// <summary>Colonist i's assigned seat (a building index), -1 if none; rebuilt if the layout changed since.</summary>
@@ -365,6 +372,7 @@ public sealed partial class Colony
     {
         _cOrderFor[i] = -1;
         _cEndWhy[i] = (byte)why; _cEndJob[i] = job; _cEndFor[i] = b; _cEndName[i] = b >= 0 ? M.BName[b] : ""; _cEndT[i] = _time;
+        if (why == OrderEndWhy.Done && b >= 0) Checked(b);
     }
 
     /// <summary>A standing order, picked up again (after a load was put down, a meal, a night): the next step of the job at its building,

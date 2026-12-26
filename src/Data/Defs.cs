@@ -33,6 +33,11 @@ public sealed class ResourceDef
     public string RunsOutThen { get; init; } = "";
     /// <summary>data "runs_out_cell": the strip cell its run-out row points at ("o2"); else its own cell.</summary>
     public string RunsOutCell { get; init; } = "";
+    /// <summary>data "piece_kg": it comes in whole pieces of this mass and is told by the piece ("2 robotics kits"), Name being one of them and Pieces more; 0 for all that is weighed.</summary>
+    public double PieceKg { get; init; }
+    public string Pieces { get; init; } = "";
+    /// <summary>data "joined": it came into the game after saves were out there; read as a part's (FORMAT.md, "joined").</summary>
+    public int Joined { get; init; }
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;
@@ -255,6 +260,11 @@ public sealed class StoreTarget
     /// <summary>Makers of this resource wait while the site holds under WaitsForKg of that one (parts wait for spares: the steel goes to the lathe first). Null if they never wait.</summary>
     public string? WaitsFor;
     public double WaitsForKg;
+    /// <summary>drain_to_kg does not hold while the site has under UnlessKg of that one (steel kept for building goes to the lathe when spares run low). Null: it always holds.</summary>
+    public string? DrainUnless;
+    public double DrainUnlessKg;
+    /// <summary>How many hours' work of it must lie there (over drain_to_kg, where it has one) before crew are sent to a plant for it.</summary>
+    public double BatchH;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>
@@ -277,6 +287,8 @@ public sealed class WearRules
     public required double WornOutputAtZero { get; init; }
     /// <summary>A panel whose dust leaves less than this share of its output posts a cleaning job.</summary>
     public required double CleanBelow { get; init; }
+    /// <summary>How long the crew leave the dust they landed to until the player sends somebody.</summary>
+    public double CleanFirstOrderSols { get; init; }
 }
 
 /// <summary>Work seats (data/spine.json work). Curve: the crew share's power at a plant unless its seat says its own. Care*: buildings that run on
@@ -497,6 +509,11 @@ public sealed class ScenarioDef
     public double RunningS { get; init; }
     /// <summary>"found" in the scenario: deposit families mapped before sol 0 (the dev looks).</summary>
     public IReadOnlyList<string> Found { get; init; } = Array.Empty<string>();
+    /// <summary>"ice_hunt": true: a new colony's first ice lies hidden near the base (data/world.json deposits.near_*) and the sites' own ground patches are not there. Colonies
+    /// from before it keep their patch.</summary>
+    public bool IceHunt { get; init; }
+    /// <summary>"panel_dust": the share of its output each starting panel gives when the crew land (1: clean).</summary>
+    public double PanelDust { get; init; } = 1;
     /// <summary>"goal_counts" in the scenario: how many of its building a goal of data/earth.json asks for here, by goal id, in place of its own count.</summary>
     public IReadOnlyDictionary<string, double> GoalCounts { get; init; } = new Dictionary<string, double>();
     /// <summary>"tech": "open" in the scenario: every tech map node open and researched from the start (the dev colonies).</summary>
@@ -539,6 +556,8 @@ public sealed class GameData
     /// <summary>The map's data (data/world.json) as text: the World layer reads it (its generators keep the old game's dotted-path reader);
     /// the Data layer only carries it, so a colony made from this GameData draws its map from the same numbers.</summary>
     public string WorldJson { get; init; } = "";
+    /// <summary>The loose stones' data (data/stones.json) as text: the World layer reads where they lie from it, the view what they look like.</summary>
+    public string StonesJson { get; init; } = "";
     /// <summary>Vehicle kinds (data/vehicles.json) by id, and the rules they share.</summary>
     public IReadOnlyDictionary<string, VehicleDef> Vehicles { get; init; } = new Dictionary<string, VehicleDef>();
     public VehicleRules? VehicleRules { get; init; }
@@ -671,8 +690,14 @@ public sealed class HaleDef
 }
 
 /// <summary>One thing HALE-9 suggests in a new colony (data/steps.json): a building to place (Count of them; CountGoal: as many as that goal of Earth's asks for),
-/// or something to do: "survey", "core" or "test" (the experiment Exp).</summary>
-public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb);
+/// or something to do: "check" (its Stops), "clean", "survey" or "test" (the experiment Exp).</summary>
+public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb)
+{
+    /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
+    public string? After { get; init; }
+    /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
+    public IReadOnlyList<(string Kind, string What, string Said)> Stops { get; init; } = Array.Empty<(string, string, string)>();
+}
 
 /// <summary>What to build next, in order (data/steps.json). Never a lock.</summary>
 public sealed class StepsDef
@@ -680,9 +705,15 @@ public sealed class StepsDef
     public IReadOnlyList<StepDef> Steps { get; init; } = Array.Empty<StepDef>();
     /// <summary>Past this sol the list is over.</summary>
     public double UntilSol { get; init; }
+    /// <summary>With this many later steps done, a step was passed over: it goes to the end.</summary>
+    public int PassedAfter { get; init; } = 2;
+    /// <summary>The kinds of building the check-ups stop at.</summary>
+    public IReadOnlyDictionary<string, string> CheckKinds { get; init; } = new Dictionary<string, string>();
     /// <summary>The core sample: how many people go, and between which hours they set out.</summary>
     public int CorePeople { get; init; } = 2;
     public (double From, double To) CoreHours { get; init; } = (7, 14);
+    /// <summary>Farther from the base than this nobody walks out for a core (m).</summary>
+    public double CoreWalkM { get; init; } = 300;
     public IReadOnlyDictionary<string, string> Words { get; init; } = new Dictionary<string, string>();
 }
 
@@ -972,9 +1003,6 @@ public sealed class TechNodeDef
 {
     public required string Id { get; init; }
     public required string Label { get; init; }
-    public required int Row { get; init; }
-    public required double Slot { get; init; }
-    public required string Chain { get; init; }
     public required IReadOnlyList<string> Parents { get; init; }
     public required IReadOnlyList<string> LitBy { get; init; }
     public required string Words { get; init; }
@@ -993,7 +1021,13 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
     public double ResultGb { get; init; }
     public int Samples { get; init; }
     public bool Repeat { get; init; }
+    /// <summary>What somebody brings in from outside before the bench can start (kg); 0: nothing.</summary>
+    public double FetchKg { get; init; }
 }
+
+/// <summary>A box of the tech tree the player sees (data/tech.json tree): one thing the lab can find out. Job: "node:ID" or "exp:ID". After: the jobs that have to be
+/// done first (until then the lab cannot take it). Col, Row: where it sits, from the left and from the bottom. Line: a plain sentence or two; Found: what is known once it is done; Note: the lab notebook's line about it.</summary>
+public sealed record TechStepDef(string Job, string Label, double Col, double Row, IReadOnlyList<string> After, string Line, string Found, string Note);
 
 /// <summary>One tier of a group of the build menu (data/tech.json tiers): its kinds, and what opens it. The first tier of a group has no rule and is always open.
 /// From: one of these has to stand (Ran: and have run); Made: of each entry ("parts|spares": either) something has been made here; BySol: open from then on whatever stands.</summary>
@@ -1024,8 +1058,13 @@ public sealed class TechDef
     public int SamplesPerDigTrip { get; init; }
     public double FloorSols { get; init; }
     public double PointsToMs { get; init; }
-    /// <summary>Dark steps past the lit frontier a locked node still shows; -1 all (the old map, fully visible).</summary>
-    public int FogStepsShown { get; init; } = -1;
+    /// <summary>The tree the player sees, every box after the ones it follows; and each box by its job.</summary>
+    public IReadOnlyList<TechStepDef> Tree { get; init; } = Array.Empty<TechStepDef>();
+    public IReadOnlyDictionary<string, TechStepDef> StepOf { get; init; } = new Dictionary<string, TechStepDef>();
+    /// <summary>An experiment that starts outside: how far from the lab they scoop, how far from every wall, and between which hours they set out.</summary>
+    public double FetchWalkM { get; init; }
+    public double FetchClearM { get; init; }
+    public (double From, double To) FetchHours { get; init; }
 
     public bool On => Nodes.Count > 0;
 

@@ -4,6 +4,11 @@ shader_type spatial;
 #include "res://art/shaders/stones.gdshaderinc"
 #include "res://art/shaders/rock_skin.gdshaderinc"
 
+#ifdef LAMPLIT
+#include "res://art/shaders/lamplight.gdshaderinc"
+varying flat vec2 at_w;   // those on and round a platform (LockLayer)
+#endif
+
 uniform vec2 sand = vec2(0.03, 0.16);   // how high the sand stands against it, from and to, in its radii
 
 varying vec3 off_w;        // metres from its middle
@@ -21,6 +26,9 @@ void vertex() {
     face_w = MODEL_NORMAL_MATRIX * NORMAL;
     beds_w = normalize(MODEL_NORMAL_MATRIX * vec3(0.0, 1.0, 0.0));
     slope = INSTANCE_CUSTOM.xy;
+#ifdef LAMPLIT
+    at_w = at.xz;
+#endif
     is = vec4(r, INSTANCE_CUSTOM.z * left, INSTANCE_CUSTOM.w, 1.0 / px_a_m);
 }
 
@@ -35,6 +43,9 @@ void fragment() {
     c = mix(c, rock_dust, 0.75 * (1.0 - smoothstep(0.0, 0.10, over)) * (1.0 - 0.6 * side));
     c *= 1.0 - 0.40 * side * (1.0 - smoothstep(0.0, 0.22, over));
     ALBEDO = c;
+#ifdef LAMPLIT
+    EMISSION = lamplight(c, at_w);
+#endif
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
     ROUGHNESS = 1.0;
     SPECULAR = 0.2;

@@ -205,17 +205,18 @@ public sealed class ColonyHost
         var h = data.Hints;
         var found = new HashSet<int>(fog.Found.Select(f => f.Index));
         var loop = world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, (morning ? Math.Min(v.DawnBatteryM, v.DawnDarkM) : Math.Min(v.ReachBatteryM, v.ReachDarkM)) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
-        // the first drive of all goes over the pale patch beside the base on its way out
+        // the first drive of all goes over the icy patch beside the base on its way out, in a colony that landed with one
         if (loop != null && Array.TrueForAll(fog.Radar, x => x == 0) && s.Ground.Count > 0 && s.Ground.MinBy(g => (g.X - v.X) * (g.X - v.X) + (g.Y - v.Y) * (g.Y - v.Y)) is { Id: not null } near) loop.Insert(0, (near.X, near.Y));
         return loop;
     }
 
     /// <summary>The Survey button: the loop vehicleId goes round now, or, when it could not be back from any before dark, the one it goes round from first light
     /// (Cost.Morning), and what it costs. Null with none in reach either way. For a worker thread: it plans the drive.</summary>
-    public static (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Survey(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
+    /// <param name="hint">Round this orbital hint; -1: the nearest not yet settled.</param>
+    public static (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Survey(GameData data, WorldMap world, ColonySnapshot s, string vehicleId, int hint = -1)
     {
         (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Plan(bool morning)
-            => SurveyLoop(data, world, s, vehicleId, morning) is { } loop ? (loop, RouteCost(data, world, s, vehicleId, loop, morning)) : null;
+            => (hint < 0 ? SurveyLoop(data, world, s, vehicleId, morning) : s.Scout is { } fog && s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is { } v ? world.Scout.LoopRound(hint, fog.Radar, v.X, v.Y) : null) is { } loop ? (loop, RouteCost(data, world, s, vehicleId, loop, morning)) : null;
         var now = Plan(false);
         return now is { Cost.Fits: true } || s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { Aboard: false } ? now
             : Plan(true) is { } then && (then.Cost.Fits || now == null) ? then : now;

@@ -12,10 +12,10 @@ public sealed record WorkRow(string Id, string Name, IReadOnlyList<RowKey> Keys,
 public static partial class Deck
 {
     /// <summary>The number in force: the player's, or on auto how many are at it or on the way.</summary>
-    public static int WorkersNow(BuildingSnap b) => b.Staff >= 0 ? Math.Max(b.Staff, b.Staffed) : b.Operating + b.OperateComing;
+    public static int WorkersNow(BuildingSnap b) => b.Work is { } w ? b.Staff >= 0 ? b.Staff : w.Seats : b.Staff >= 0 ? Math.Max(b.Staff, b.Staffed) : b.Operating + b.OperateComing;
 
     /// <summary>The number a press of a key asks for: -1 is auto. From auto it counts on from how many work there now.</summary>
-    public static int StaffStep(BuildingSnap b, string step) => step switch
+    public static int StaffStep(BuildingSnap b, string step) => b.Work is { } w ? step == "auto" && b.Staff >= 0 ? -1 : Math.Clamp(WorkersNow(b) + (step == "+1" ? 1 : step == "auto" ? 0 : -1), 0, w.Places) : step switch
     {
         "auto" => b.Staff >= 0 ? -1 : WorkersNow(b),
         "close" => Math.Clamp((b.Staff < 0 ? b.OperateSeats : WorkersNow(b)) - 1, 0, b.OperateSeats),   // one place shut: from auto, all the others stay open
@@ -60,8 +60,9 @@ public static partial class Deck
             var (state, tone) = (line, Tone.Calm);
             if (b.Off) (state, tone) = ("Switched off", Tone.Notice);
             else if (b.Staff > b.Staffed) (state, tone) = (string.Format(Inv, "{0} short: {1}", b.Staff - b.Staffed, free == 0 ? "no free hands left" : "nobody free does this work"), Tone.Warning);
+            else if (b.Rounds is { Busy: true } alone && b.Parts.Any(p => p.Run > 0 || p.Held == HeldWhy.Crew)) (state, tone) = (RoundsWords(alone), alone.SinceH >= alone.StopH - 0.1 ? Tone.Warning : alone.SinceH > alone.SlowH ? Tone.Notice : Tone.Calm);
             else if (b.Care is { } care) (state, tone) = (string.Format(Inv, "Looked after {0:0}%, runs at {1:0}%", care.Level * 100, care.Run * 100), care.Level < 0.4 ? Tone.Warning : care.Level < 0.7 ? Tone.Notice : Tone.Calm);
-            rows.Add(new WorkRow(b.Id, name, StaffKeys(b), string.Format(Inv, "{0} at work", b.Operating) + (b.NightStaff > 0 ? string.Format(Inv, ", {0} on nights", b.NightStaffed) : ""), state, tone, b.Care?.Level, line));
+            rows.Add(new WorkRow(b.Id, name, b.Rounds != null ? Array.Empty<RowKey>() : StaffKeys(b), b.Rounds != null ? "robotics kit" : string.Format(Inv, "{0} at work", b.Operating) + (b.NightStaff > 0 ? string.Format(Inv, ", {0} on nights", b.NightStaffed) : ""), state, tone, b.Rounds is { } since ? Math.Clamp(1 - since.SinceH / since.StopH, 0, 1) : b.Care?.Level, line));
         }
         return rows.OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
     }
@@ -77,6 +78,8 @@ public static partial class Deck
     /// <summary>What the console says after a press.</summary>
     public static string StaffToast(ColonySnapshot s, BuildingSnap b, int count)
     {
+        if (b.Work is { } w)
+            return count < 0 ? $"{b.Name}: on auto, whoever is free builds it" : count == 0 ? $"{b.Name}: nobody. It waits" : string.Format(Inv, "{0}: {1} build{2} it and nobody else, {3}", b.Name, count, count == 1 ? "s" : "", SitePace(w, count));
         if (count < 0) return $"{b.Name}: on auto, crew come and go by themselves";
         if (count == 0) return b.Care is { } c ? string.Format(Inv, "{0}: nobody. It slows to {1:0}% over the next sols", b.Name, c.Empty * 100) : $"{b.Name}: nobody. It stops";
         int left = FreeHands(s) - Math.Max(0, count - b.Staffed);

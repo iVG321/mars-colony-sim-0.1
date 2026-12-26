@@ -182,6 +182,12 @@ public sealed partial class PickCard : Control
             var sz = ts * Mathf.Min(inner.Size.X / ts.X, inner.Size.Y / ts.Y);
             DrawTextureRect(_thumb, new Rect2(inner.GetCenter() - sz / 2, sz), false);
         }
+        else if (card.Kind == "ice")
+        {
+            // no picture of what nobody has seen: the sign on its tag, big
+            float px = Mathf.Round(pic * 0.5f);
+            Signs.Draw(this, card.StatusTone == Tone.Notice || card.StatusTone == Tone.Good ? "water" : "water_maybe", (inner.GetCenter() - new Vector2(px, px) / 2).Round(), px, card.StatusTone == Tone.Calm ? MetalPaint.InkDim : ConsoleLook.IceInk);
+        }
         else if (card.Kind == "crew")
         {
             var c = inner.GetCenter();

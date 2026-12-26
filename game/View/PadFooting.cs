@@ -113,6 +113,7 @@ public sealed partial class LockLayer
         var node = new Node3D { Transform = at };
         void Show(Mesh mesh, Material look, bool shadow) => node.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = look, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = q.SeenM, VisibilityRangeEndMargin = 4 });
         Show(MeshMerge.Build(parts), _mat, true);
+        Strew(node, at, wide, run);
         if (Soil == null) return node;
 
         // ---- the sand and the shade, on one net over the ground about it

@@ -189,6 +189,57 @@
       "note": "Nor an outcrop"
     }
   },
+  "walks": {
+    "_about": "How people's ways outside bend (World/WalkLine.cs). Ivo, 26 Dec 2026: 'Real people really curve their paths and walk in a random way not the exact same line'. A drift that belongs to the land pushes every way through a spot the same way, so feet still wear one path and every path has its own shape; each walk strays a little on top. A bent way is walked, worn and printed on one line, and takes as long as it is. Vehicles have their own turns. A save holds the walks under way as they are; these numbers may change under any save.",
+    "bend": {
+      "value": 3.0,
+      "unit": "m",
+      "status": "lever",
+      "note": "How strong the bends are: the push at its most, about; a third of it on the average. Half of this is shown beside it in docs/shots/curved-paths. 0: only the stray"
+    },
+    "bend_scale": {
+      "value": 13,
+      "unit": "m",
+      "status": "lever",
+      "note": "How long the bends are: from one push to the next. Shorter: more turns, and longer walks (their extra length goes with the square of bend over this)"
+    },
+    "door": {
+      "value": 2.5,
+      "unit": "m",
+      "status": "lever",
+      "note": "Straight out of a door and up to the place they work at for this far"
+    },
+    "ease": {
+      "value": 9,
+      "unit": "m",
+      "status": "lever",
+      "note": "From nothing at either end of a walk to the whole bend and the whole stray over this far (half the walk, when it is shorter)"
+    },
+    "stray": {
+      "value": 0.35,
+      "unit": "m",
+      "status": "lever",
+      "note": "How far one walk strays from the next, to either side: soft edges. Under vehicles.json look_boot_aside_m, or one path would wear as several"
+    },
+    "step": {
+      "value": 1.3,
+      "unit": "m",
+      "status": "assumption",
+      "note": "A bent way is a string of straight pieces about this long; a walk has at most 32 of them (Sim/Walk.cs ViaMax), so on a walk over 40 m they are longer"
+    },
+    "stone": {
+      "value": 0.3,
+      "unit": "m",
+      "status": "lever",
+      "note": "The radius from which a loose stone (data/stones.json, World/StoneField.cs) is walked round; a smaller one is stepped over. 0.3: 60 cm across and shin high, one every 5 m or so on the plain. A wish, not a wall. 0: nobody minds any stone"
+    },
+    "beside": {
+      "value": 0.35,
+      "unit": "m",
+      "status": "lever",
+      "note": "From the edge of such a stone to the middle of the way round it: half a suit and a hand"
+    }
+  },
   "rng_offsets": {
     "_about": "Each generator's own stream: seed + offset (SplitMix64), so changing one generator's numbers leaves the others' draws as they were.",
     "terrain": {
@@ -232,6 +283,12 @@
       "unit": "1",
       "status": "lever",
       "source": "0.1: each hint's signal strength draw"
+    },
+    "near_ice": {
+      "value": 21,
+      "unit": "1",
+      "status": "lever",
+      "source": "0.1: where a new colony's first ice is, and its false hints"
     },
     "start": {
       "value": 20,
@@ -1214,7 +1271,85 @@
     }
   },
   "deposits": {
-    "_about": "Water ice on the map (old ice map 2026-12-10, ported as it was into src/World/Deposits.cs and IceField.cs): a shallow icy soil field everywhere (field_*), a few icy soil patches (shown as 'icy regolith'), a few buried ice lenses and one rich ice sheet (both shown as 'buried glacier'). Drawn once from the seed and the terrain, hidden until the crew survey the ground; orbit gives only fuzzy hints with honest odds. Distances from the base hub. 0.1: the scenario's own near-base ice patch (data/ground.json) stays known from sol 0, so life support never waits on scouting; the old scouted patch is off (scouted_count 0).",
+    "_about": "Water ice on the map (old ice map 2026-12-10, ported as it was into src/World/Deposits.cs and IceField.cs): a shallow icy soil field everywhere (field_*), a few icy soil patches (shown as 'icy regolith'), a few buried ice lenses and one rich ice sheet (both shown as 'buried glacier'). Drawn once from the seed and the terrain, hidden until the crew survey the ground; orbit gives only fuzzy hints with honest odds. Distances from the base hub. 0.1: a scenario with ice_hunt has its first ice hidden near the base (near_*): changing those numbers moves the ice under every colony that looks for it. One without has its own patch beside the base, known from sol 0; the old scouted patch is off (scouted_count 0).",
+    "near_count": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever",
+      "note": "How many \"maybe\" circles orbit marks near a new colony (scenario ice_hunt). Claude's suggestion, shown to Ivo 2026-12-26"
+    },
+    "near_real_min": {
+      "value": 1,
+      "unit": "1",
+      "status": "lever",
+      "note": "At least this many of them have ice"
+    },
+    "near_real_max": {
+      "value": 2,
+      "unit": "1",
+      "status": "lever",
+      "note": "And at most this many"
+    },
+    "near_distance_min": {
+      "value": 110,
+      "unit": "m",
+      "status": "lever",
+      "note": "Nearest, from the middle of the base"
+    },
+    "near_distance_max": {
+      "value": 240,
+      "unit": "m",
+      "status": "lever",
+      "note": "Farthest"
+    },
+    "near_reach": {
+      "value": 140,
+      "unit": "m",
+      "status": "lever",
+      "note": "One with ice lies within this of a starting building: a drill there is on the base's cables (world.base_reach 150)"
+    },
+    "near_clear": {
+      "value": 35,
+      "unit": "m",
+      "status": "lever",
+      "note": "None nearer to a starting building than this"
+    },
+    "near_apart": {
+      "value": 70,
+      "unit": "deg",
+      "status": "lever",
+      "note": "They lie at least this far round the base from each other, where the land lets them"
+    },
+    "near_radius": {
+      "value": 20,
+      "unit": "m",
+      "status": "lever",
+      "note": "Radius of the ice itself"
+    },
+    "near_hint_radius": {
+      "value": 45,
+      "unit": "m",
+      "status": "lever",
+      "note": "Radius of the circle orbit marks"
+    },
+    "near_hint_error": {
+      "value": 14,
+      "unit": "m",
+      "status": "lever",
+      "note": "How far its middle can be off the ice"
+    },
+    "near_patch_w": {
+      "value": 24,
+      "unit": "m",
+      "status": "lever",
+      "note": "The patch a drill can stand on once a core has proved it, east to west. 24 x 20 m holds about 25 t of ice (data/ground.json), as the old patch by the base did"
+    },
+    "near_patch_d": {
+      "value": 20,
+      "unit": "m",
+      "status": "lever",
+      "note": "North to south"
+    },
     "soil_count_min": {
       "value": 3,
       "unit": "1",

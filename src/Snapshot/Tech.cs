@@ -13,11 +13,12 @@ public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Mis
 /// KitWaits: its Earth kit waits for the research too.</summary>
 public sealed record TechKindSnap(string Kind, string Name, bool Standing, bool MarsMade, bool KitWaits);
 
-/// <summary>One node of the tech map: where it sits (Row 1 at the bottom, Slot 0 to 8 across), its parents, its stage, whether it is lit,
-/// whether the fog hides it (data tech.json fog), its research (bench seconds, samples), its kinds, and whether its research can start.</summary>
-public sealed record TechNodeSnap(string Id, string Label, int Row, double Slot, string Chain, string[] Parents, string Words, TechStage Stage, bool Lit,
-    bool Fogged, bool Future, double ResearchS, int Samples, IReadOnlyList<TechKindSnap> Kinds, LabWhy Research)
+/// <summary>One node of the tech map (what can be built; the page the player sees is Advice's TechTree): its parents, its stage, whether it is lit, its research (bench seconds, samples), its kinds, and whether its research can start.</summary>
+public sealed record TechNodeSnap(string Id, string Label, string[] Parents, string Words, TechStage Stage, bool Lit,
+    bool Future, double ResearchS, int Samples, IReadOnlyList<TechKindSnap> Kinds, LabWhy Research)
 {
+    /// <summary>Its research is done (it can be before its first building may be placed).</summary>
+    public bool Known { get; init; }
     /// <summary>What the lab works on here, in words, and what the work is ("" for none).</summary>
     public string ResearchName { get; init; } = "";
     public string ResearchDoes { get; init; } = "";
@@ -48,19 +49,31 @@ public sealed record ExperimentSnap(string Id, string Label, double LabS, double
     public double ResultGb { get; init; }
     public int Samples { get; init; }
     public bool Repeat { get; init; }
+    /// <summary>It was done, once at least.</summary>
+    public bool Known { get; init; }
+    /// <summary>What somebody has to bring in from outside for it (kg), 0: nothing, or it is here.</summary>
+    public double FetchKg { get; init; }
 }
+
+/// <summary>How far what an experiment wants from outside has come: nobody has gone yet, somebody walks out, scoops, carries it home.</summary>
+public enum FetchStage : byte { Waits, Walking, Scooping, Carrying }
+
+/// <summary>The errand of the running experiment: its stage and who is on it (a colonist's index, -1: nobody yet).</summary>
+public sealed record FetchSnap(FetchStage Stage, int Who);
 
 /// <summary>The lab's running job: "node:id" or "exp:id", its label, bench seconds done and needed, bench seconds a second now (0: paused),
 /// an experiment's water (kg), the water it has drawn so far and burned so far.</summary>
 public sealed record LabJobSnap(string Job, string Label, bool IsNode, double DoneS, double NeedS, double RatePerS, double WaterKg, double DrawnKg, double BurnedKg)
 {
     public LabHeld Held { get; init; }
+    /// <summary>Somebody has to bring its sample in first; null: nothing to wait for.</summary>
+    public FetchSnap? Fetch { get; init; }
     /// <summary>Seconds of game time to finish at the bench's rate now; NaN while paused.</summary>
     public double LeftS => RatePerS > 1e-9 ? Math.Max(0, NeedS - DoneS) / RatePerS : double.NaN;
 }
 
-/// <summary>Why the lab's job ran short last tick: it ran, nobody at the bench, the bench short of power, the water held at its floor.</summary>
-public enum LabHeld : byte { Ran, NoCrew, Power, Water }
+/// <summary>Why the lab's job ran short last tick: it ran, nobody at the bench, the bench short of power, the water held at its floor, somebody still out for the sample.</summary>
+public enum LabHeld : byte { Ran, NoCrew, Power, Water, Fetch }
 
 /// <summary>The tech map and the science lab.</summary>
 public sealed class TechSnap
@@ -83,9 +96,9 @@ public sealed class TechSnap
     public double CleanWaterKg { get; init; }
     /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:...", "freed:...": the job a save came with is gone from the map).</summary>
     public string Note { get; init; } = "";
+    /// <summary>The kinds of building whose life support check-up is done, in that order (data/steps.json stops).</summary>
+    public IReadOnlyList<string> Checked { get; init; } = Array.Empty<string>();
     /// <summary>The build menu's tiers that are open (Data TierDef.Key).</summary>
-    /// <summary>The icy patches (ColonySnapshot.Ground ids) somebody has brought a core in from.</summary>
-    public IReadOnlyList<string> Cored { get; init; } = Array.Empty<string>();
     public IReadOnlySet<string> OpenTiers { get; init; } = new HashSet<string>();
     /// <summary>The scenario opened every node (the dev colonies).</summary>
     public bool AllOpen { get; init; }

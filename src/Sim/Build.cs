@@ -81,7 +81,7 @@ public sealed partial class Colony
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = Placement.Turn360(p.Rot);
                 var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z, Field = e.Field.Length > 0 ? e.Field : null }).ToList();
-                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, _sites.Ground);
+                var check = Placement.Check(data, p.Kind, p.X, p.Y, rot, stand, KnownGround());
                 if (!check.Ok) return;
                 // the ground as it is with every order of this tick taken so far (two tiles placed at once make one terrace)
                 var ground = TerrainCheck(data, LandOf(layout), p.Kind, p.X, p.Y, rot, stand, DepositKnown);
@@ -218,7 +218,7 @@ public sealed partial class Colony
         for (int k = m.SiteWorkStart[site]; k < m.SiteWorkStart[site + 1]; k++)
         {
             int w = queue[k], b = m.WBuilding[w];
-            if (SiteHeld(b) || m.BRide[b]) continue;
+            if (SiteHeld(b) || m.BRide[b] || _wStaff[w] >= 0) continue;   // one with a number is its own people's (Staff.cs)
             if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
@@ -248,7 +248,7 @@ public sealed partial class Colony
             if (_cJob[i] == JobBuild)
             {
                 _wBuilders[w]++;
-                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(i); }
+                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wSpeed[w] += SpiritSpeed(i) * (_wWorkers[w] < m.WSeats[w] ? 1 : _crowdShare); _wWorkers[w]++; }
             }
             else if (_cJob[i] == JobHaul)
             {
@@ -621,6 +621,13 @@ public sealed partial class Colony
         foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
         foreach (var (site, res, kg) in lostLoads) PutInNet(m.SiteNet[site, res], kg); // resource indices are the same in both models (data, not layout)
         foreach (var (site, res, kg) in over) PutInNet(m.SiteNet[site, res], kg);
+        if (m.ResId.Length != old.ResId.Length)   // an older save meets a new resource: it stands after those the save knows
+        {
+            Array.Resize(ref _made, m.ResId.Length);
+            var aboard = new double[VehicleCount * m.ResId.Length];
+            for (int v = 0; v < VehicleCount; v++) Array.Copy(_vCargo, v * old.ResId.Length, aboard, v * m.ResId.Length, old.ResId.Length);
+            _vCargo = aboard;
+        }
         Scratch(m);
         if (newRooms != null) foreach (var id in newRooms) FillNew(Array.IndexOf(m.BId, id));
         AssignBeds(); // a new home's bunks go to anyone who had none

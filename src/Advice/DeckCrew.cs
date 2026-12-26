@@ -93,7 +93,7 @@ public static partial class Deck
     {
         string The(string? id) => id != null && byId.TryGetValue(id, out var b) ? "the " + Low(b.Name) : "it";
         string at = The(c.AtId), job = The(c.JobFor ?? c.GoalId);
-        return c.Doing switch
+        return ErrandDoing(s, c) is { } errand ? errand : c.Doing switch
         {
             CrewDoing.Sleeping => c.Napping ? "Catching up on sleep" : "Asleep",
             CrewDoing.Building => byId.TryGetValue(c.AtId, out var site) && site.Work is { Down: true } ? $"Taking down {at}" : $"Building {at}",
@@ -127,7 +127,7 @@ public static partial class Deck
     static string WhereWords(ColonySnapshot s, CrewMemberSnap c, IReadOnlyDictionary<string, BuildingSnap> byId)
     {
         string place = c.Outside || c.Doing == CrewDoing.Driving ? "Outside" : byId.TryGetValue(c.AtId, out var b) ? b.Name : "Indoors";
-        if (c.Doing == CrewDoing.Building && byId.TryGetValue(c.AtId, out var site) && site.Work is { } w) return string.Format(Inv, "{0}, {1:0}% done", place, Math.Floor((w.Down ? w.Done : w.Built) * 100));
+        if (c.Doing == CrewDoing.Building && byId.TryGetValue(c.AtId, out var site) && site.Work is { } w) return string.Format(Inv, "{0}, {1:0}% done", place, Math.Floor(w.Done * 100));
         if (!double.IsNaN(c.BadDayEndS)) return $"{place}, until {SolClock(s, c.BadDayEndS / s.SolS)}";
         double In(double h) => double.IsNaN(h) ? 99 : ((h - s.LocalHour) % 24 + 24) % 24;
         double meal = In(c.NextMealH), bed = In(c.BedH);

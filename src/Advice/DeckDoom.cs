@@ -103,7 +103,7 @@ public static partial class Deck
     static Offer SiteHands(ColonySnapshot s, GameData data, BuildingSnap site)
     {
         var w = data.Hints.CauseWords["power"]; var at = site.Work!;
-        Offer Say(string key, params (string, string)[] more) => new(null, null, Said(Said(w[key], more), ("kind", KindWord(data, site.Kind)), ("pct", (at.Built * 100).ToString("0", Inv))));
+        Offer Say(string key, params (string, string)[] more) => new(null, null, Said(Said(w[key], more), ("kind", KindWord(data, site.Kind)), ("pct", Math.Floor(at.Done * 100).ToString("0", Inv))));
         if (at.Crew > 0) return Say(at.ToolsGotW < at.ToolsAskedW * 0.999 ? "site_dark" : "site_on");
         if (StormNow(s) is { OutsideHold: true } storm) return Say("site_storm", ("clear", SolClock(s, storm.EndSol)));
         if (s.Flare is { Active: true }) return Say("site_flare");
@@ -127,7 +127,7 @@ public static partial class Deck
     static ExperimentSnap? Earns(ColonySnapshot s, bool again = true) => s.Tech is { PointsToMs: > 0 } t
         ? t.Experiments.Where(x => x.Why == LabWhy.Ok && x.Points > 0 && (again || !x.Repeat)).OrderByDescending(x => x.Points / Math.Max(1, x.LabS)).FirstOrDefault() : null;
 
-    static string EarnVerb(ExperimentSnap x) => string.Format(Inv, "Run {0} in the lab ({1})", x.Label, Hours(x.LabS));
+    static string EarnVerb(ExperimentSnap x) => string.Format(Inv, "Run the {0} in the lab ({1})", x.Label.ToLowerInvariant(), Hours(x.LabS));
 
     /// <summary>The home that costs most to heat of those whose people all fit in free bunks elsewhere, with room left for the next crew ship;
     /// null if none. Only a warm home counts as elsewhere. A ship further off than hints.json close_home_sols does not count: the home is open again by then (OpenHome).</summary>
@@ -169,7 +169,7 @@ public static partial class Deck
         {
             if (gas != "o2") { foreach (var x in p.In) if (x.Item1 == gas) kgS += x.Item2; continue; }
             if (p.In.Any(x => x.Item1 == "o2_bottled")) continue;   // a feed only hands on what is made elsewhere
-            bool roundTheClock = !p.Operated && !p.Out.Any(x => x.Item1 == "food");
+            bool roundTheClock = (!p.Operated || b.Rounds != null) && !p.Out.Any(x => x.Item1 == "food");
             foreach (var x in p.Out) if (x.Item1 == "o2" || (roundTheClock && x.Item1 == "o2_bottled")) kgS += x.Item2;
         }
         return kgS;

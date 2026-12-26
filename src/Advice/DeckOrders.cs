@@ -42,8 +42,8 @@ public static partial class Deck
             {
                 // a place on the site, the same as clicking a free seat on its card
                 if (alive.All(c => c.SiteSeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a place on {b.Name} already" : $"They have places on {b.Name} already");
-                int held = s.Colonists.Count(c => c.Alive && c.SiteSeatId == b.Id && !alive.Contains(c)), left = w.Seats - held;
-                if (left <= 0) return Refuse(string.Format(Inv, "Can't: every place on {0} is given ({1})", b.Name, w.Seats));
+                int held = s.Colonists.Count(c => c.Alive && c.SiteSeatId == b.Id && !alive.Contains(c)), left = w.Places - held;
+                if (left <= 0) return Refuse(string.Format(Inv, "Can't: every place on {0} is given ({1})", b.Name, w.Places));
                 string does = w.Down ? $"Take down {b.Name}" : w.Levelling ? $"Level the ground for {b.Name}" : $"Build {b.Name}";
                 return alive.Count > left ? new OrderIntent(OrderVerb.Site, string.Format(Inv, "{0} ({1} seat{2} free: the first {1})", does, left, left == 1 ? "" : "s"), true) { Take = left } : new OrderIntent(OrderVerb.Site, does + who, true);
             }
@@ -83,6 +83,7 @@ public static partial class Deck
         }
         if (b.OperateSeats > 0)
         {
+            if (b.Rounds != null && !b.Off) return new OrderIntent(OrderVerb.Go, $"Look in on {b.Name}" + who, true);   // a robotics kit runs it: nobody keeps a seat there
             if (b.Off) return Refuse($"Can't work at {b.Name}: it is switched off");
             // a seat given to a colonist is theirs (the sim's seat rule): the others at the plant make room, so only the given seats count
             if (alive.All(c => c.SeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a seat at {b.Name} already" : $"They have seats at {b.Name} already");

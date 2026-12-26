@@ -32,28 +32,40 @@ public static partial class Deck
     /// <summary>Who works at a building or on its site, place by place; null where there is nothing to work at and nobody.</summary>
     public static DeckColumn? WorkersAt(ColonySnapshot s, BuildingSnap b)
     {
+        if (b.Work == null && RoundsRow(b) is { } alone)   // a robotics kit runs it: no places, only who drops by
+        {
+            var by = new List<DeckRow> { alone };
+            foreach (var c in s.Colonists.Where(c => c.Alive && c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest)).Take(4))
+                by.Add(new DeckRow(c.Name, c.AtId == b.Id && c.Doing != CrewDoing.Walking ? "here" : "on the way", Tone.Calm, Cards.Colonist(s, c).Why, "crew:" + c.Index));
+            return new DeckColumn("VISITS", by);
+        }
         bool site = SiteSeats(b), plant = b.Work == null && b.OperateSeats > 0;
         List<CrewMemberSnap> kept = new(), late = new(), lent = new();
         foreach (var c in s.Colonists)
         {
             if (!c.Alive) continue;
-            bool mine = b.Work != null ? c.SiteSeatId == b.Id : c.SeatId == b.Id || c.PostId == b.Id;
+            bool mine = b.Work != null ? c.SiteSeatId == b.Id || c.PostId == b.Id : c.SeatId == b.Id || c.PostId == b.Id;
             if (mine) { (c.PostId != null && c.ShiftH > 0 ? late : kept).Add(c); continue; }
             if (c.JobFor != b.Id || (plant ? c.Job != CrewJob.Operate : c.Job is CrewJob.None or CrewJob.Eat or CrewJob.Rest)) continue;
             lent.Add(c);
         }
         if (!site && !plant && lent.Count == 0) return null;
 
-        int seats = site ? b.Work!.Seats : plant ? b.OperateSeats : Math.Min(lent.Count, 12);
+        int seats = site ? b.Work!.Places : plant ? b.OperateSeats : Math.Min(lent.Count, 12);
         var day = kept.Select(c => Taken(s, b, c, false, false)).ToList();
-        int number = plant && b.Staff >= 0 ? Math.Min(b.Staff, seats) : seats, helping = 0;
+        int number = site ? WorkersNow(b) : plant && b.Staff >= 0 ? Math.Min(b.Staff, seats) : seats, helping = 0;
         foreach (var c in lent) if (day.Count < number) day.Add(Taken(s, b, c, site || plant, false)); else helping++;
         int taken = day.Count;
         if (site || plant)
         {
             while (day.Count < number)
-                day.Add(new Seat(SeatIs.Free, "Free", b.Staff > 0 && plant ? "nobody free" : "", "A free place. Click: pick who works here"
-                    + (site ? ". They carry for it and build on it by turns until it stands" : ". They come back to it after meals and sleep") + (plant ? "\nRight click: close the place" : ""), "seat:" + b.Id, plant ? "staff:close:" + b.Id : ""));
+                day.Add(new Seat(SeatIs.Free, "Free", b.Staff > 0 ? "nobody free" : "", "A free place. Click: pick who works here"
+                    + (site ? ". They carry for it and build on it by turns until it stands" : ". They come back to it after meals and sleep") + "\nRight click: close the place" + (site && b.Staff < 0 ? ". What you set holds till it stands" : ""), "seat:" + b.Id, "staff:close:" + b.Id));
+            while (site && day.Count < seats)
+            {
+                string than = string.Format(Inv, "With {0}: {1}", day.Count + 1, SitePace(b.Work!, day.Count + 1));
+                day.Add(new Seat(SeatIs.Closed, "Closed", "", $"Nobody more is sent here. Click: one more, the colony sends whoever is free and lives nearest\n{than}", "staff:+1:" + b.Id, "staff:+1:" + b.Id));
+            }
             while (day.Count < seats) day.Add(new Seat(SeatIs.Closed, "Closed", "by you", "Closed: nobody works here. Click: open it again, the colony sends whoever is free and lives nearest", "staff:+1:" + b.Id, "staff:+1:" + b.Id));
         }
 
@@ -70,10 +82,32 @@ public static partial class Deck
                 nightCount = string.Format(Inv, "{0} of {1}", late.Count, b.NightStaff);
             }
         }
-        string count = site || plant ? string.Format(Inv, "{0} of {1}", taken, seats) + (helping > 0 ? string.Format(Inv, " +{0}", helping) : "") : string.Format(Inv, "{0}", lent.Count);
+        string count = site || plant ? string.Format(Inv, "{0} of {1}", taken, site ? number : seats) + (helping > 0 ? string.Format(Inv, " +{0}", helping) : "") : string.Format(Inv, "{0}", lent.Count);
         bool auto = b.Staff < 0;
-        var key = !plant ? null : new RowKey("staff:auto:" + b.Id, "AUTO", auto ? "On auto: crew come and go by themselves, the most urgent work first. Click to keep the number as it is now" : "Back to auto: crew come and go by themselves", true, auto);
+        var key = site ? new RowKey("staff:auto:" + b.Id, "AUTO", auto ? "On auto: whoever is free builds here, and others carry for it. Click to keep it to its own people" : "Back to auto: whoever is free builds here, and others carry for it", true, auto)
+            : !plant ? null : new RowKey("staff:auto:" + b.Id, "AUTO", auto ? "On auto: crew come and go by themselves, the most urgent work first. Click to keep the number as it is now" : "Back to auto: crew come and go by themselves", true, auto);
         return new DeckColumn(b.Work is { Down: false } ? "BUILDERS" : "WORKERS", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, count, day, night, nightCount, key) };
+    }
+
+    /// <summary>How long a site still takes so many people, in sols of their work.</summary>
+    static string SitePace(WorkSnap w, int people)
+    {
+        double h = w.HoursWith(people), sols = h / w.SolWorkH;
+        return double.IsInfinity(h) ? "nobody builds" : sols < 0.95 ? string.Format(Inv, "about {0:0} h", Math.Max(1, h)) : string.Format(Inv, sols < 10 ? "about {0:0.0} sols" : "about {0:0} sols", sols);
+    }
+
+    /// <summary>What a site needs that is neither there nor in any store yet (kg).</summary>
+    static IEnumerable<(string Word, double Kg)> Short(WorkSnap w) => w.Down ? Array.Empty<(string, double)>()
+        : w.Materials.Where(m => !m.Piped).Select(m => (m.Word, m.NeedKg - m.HaveKg - m.CarriedKg - m.SourceKg)).Where(x => x.Item2 > 1);
+
+    /// <summary>The site card's row on time: with the people it has, and in the hover with fewer and more.</summary>
+    static DeckRow PaceRow(BuildingSnap b)
+    {
+        var w = b.Work!;
+        int n = WorkersNow(b);
+        bool lacks = Short(w).Any();
+        return new DeckRow(n == 0 ? "With nobody" : $"With {n}", n == 0 ? "it waits" : SitePace(w, n), n == 0 ? Tone.Warning : Tone.Calm,
+            string.Join("\n", Enumerable.Range(1, w.Places).Select(k => $"{k}: {SitePace(w, k)}")) + (w.Places > w.Seats ? $"\nPast {w.Seats} they get in each other's way" : "") + (lacks ? "\nNot counted: the wait for what the stores do not have yet" : ""));
     }
 
     static Seat Taken(ColonySnapshot s, BuildingSnap b, CrewMemberSnap c, bool lent, bool night)
@@ -81,16 +115,18 @@ public static partial class Deck
         bool forIt = c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest);
         bool at = forIt && c.AtId == b.Id && c.Doing != CrewDoing.Walking;
         bool fetching = forIt && c.Job == CrewJob.Haul;
+        bool helps = b.Work != null && !forIt && c.JobFor != null && c.Job is CrewJob.Operate or CrewJob.Haul or CrewJob.Build or CrewJob.Repair or CrewJob.Spares or CrewJob.Tend or CrewJob.Drive;   // the site has nothing for them now
         var (state, word) = c.Doing == CrewDoing.Sleeping ? (SeatIs.Asleep, "asleep")
             : fetching ? (SeatIs.Working, "carrying") : at ? (SeatIs.Working, b.Work != null && c.Job == CrewJob.Go ? "waiting" : "working") : forIt ? (SeatIs.Coming, "on the way")
+            : helps ? (SeatIs.Break, "helps out")
             : c.Doing == CrewDoing.Walking && c.Job is not (CrewJob.Eat or CrewJob.Rest or CrewJob.Use) ? (SeatIs.Coming, "coming")
             : (SeatIs.Break, c.Job == CrewJob.Eat ? "at a meal" : Low1(Status(c, s.TimeS)));
         string who = "goto:crew:" + c.Index, tip = $"{c.Name}: {word}. ";
-        if (lent) return new Seat(state, c.Name, word, tip + $"Here for now, by their own choice. Click: give the place to somebody for good, {c.Name} or another", "seat:" + b.Id, b.Work == null ? "staff:close:" + b.Id : "", c.Index, true);
+        if (lent) return new Seat(state, c.Name, word, tip + $"Here for now, by their own choice. Click: give the place to somebody for good, {c.Name} or another", "seat:" + b.Id, "staff:close:" + b.Id, c.Index, true);
         if (c.SiteSeatId == b.Id || c.SeatId == b.Id)
-            return new Seat(state, c.Name, word, tip + (b.Work != null ? "You gave them this place until it stands" : "You gave them this place: they come back to it after meals and sleep") + "\nClick: go to them. Right click: let them go", who, $"unseat:{c.Index}:{b.Id}", c.Index);
+            return new Seat(state, c.Name, word, tip + (b.Work != null ? "You gave them this place until it stands. While it waits for material they help elsewhere" : "You gave them this place: they come back to it after meals and sleep") + "\nClick: go to them. Right click: let them go", who, $"unseat:{c.Index}:{b.Id}", c.Index);
         if (c.PostId == b.Id)
-            return new Seat(state, c.Name, word, tip + (night ? "On the night shift\nClick: go to them. Right click: no night shift any more" : "Picked by the colony: they come back to it after meals and sleep\nClick: go to them. Right click: one place fewer"), who, night ? "night:" + b.Id : "staff:close:" + b.Id, c.Index, Moon: night);
+            return new Seat(state, c.Name, word, tip + (night ? "On the night shift\nClick: go to them. Right click: no night shift any more" : b.Work != null ? "Picked by the colony: they stay with it until it stands, and help elsewhere while it waits for material\nClick: go to them. Right click: one place fewer" : "Picked by the colony: they come back to it after meals and sleep\nClick: go to them. Right click: one place fewer"), who, night ? "night:" + b.Id : "staff:close:" + b.Id, c.Index, Moon: night);
         return new Seat(state, c.Name, word, tip + "Click: go to them", who, "", c.Index);
     }
 
@@ -103,7 +139,7 @@ public static partial class Deck
         var all = s.Colonists.Where(c => c.Alive && !c.Child && Place(c) != b.Id && (!at.TryGetValue(c.HomeId, out var h) || h.Site == b.Site))
             .OrderBy(c => c.JobFor == b.Id ? 0 : Place(c) == null ? 1 : 2).ThenBy(Far).ThenBy(c => c.Index).ToList();
         var list = new List<SeatChoice>();
-        if (b.Work == null && b.OperateSeats > 0) list.Add(new SeatChoice("seatany:" + b.Id, -1, "Anyone", "the colony picks", false, "Whoever is free and lives nearest. They stay with it"));
+        if (b.Work != null || b.OperateSeats > 0) list.Add(new SeatChoice("seatany:" + b.Id, -1, "Anyone", "the colony picks", false, "Whoever is free and lives nearest. They stay with it"));
         foreach (var c in all.Take(most - list.Count))
         {
             string? has = Place(c);

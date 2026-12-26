@@ -54,9 +54,14 @@ public sealed class WorldMap
     public SlopeRules Slopes { get; }
     /// <summary>How the building being placed turns by hand, and how it lines up with a neighbour (data/world.json turn_step, line_up_*).</summary>
     public TurnRules Turns { get; init; } = new(0, 0, 0, 0, 0);
+    /// <summary>How people's ways bend (data/world.json walks).</summary>
+    public WalkRules Walks { get; init; } = new(0, 0, 0, 0, 0, 0, 0, 0);
     public double BakeMs { get; private set; }
     /// <summary>The hidden deposits, the orbital hints and the fog grids' geometry (Scouting.cs).</summary>
     public Scouting Scout { get; private set; } = null!;
+
+    /// <summary>Where the loose stones lie (StoneField.cs).</summary>
+    public StoneField Stones { get; private set; } = null!;
 
     /// <summary>Bytes the baked arrays hold.</summary>
     public long Bytes => Height.LongLength * 4 + Kind.LongLength + Slope.LongLength + Rubble.LongLength;
@@ -71,8 +76,9 @@ public sealed class WorldMap
     }
 
     /// <summary>Draws and bakes the map for a colony's seed round its sites (each a box in sim metres; the first holds the base).
-    /// things: the starting buildings and ground patches one by one, which the rocks near the base keep clear of.</summary>
-    public static WorldMap Bake(DataSet d, ulong seed, IReadOnlyList<SiteBox> sites, IReadOnlyList<SiteBox> things)
+    /// things: the starting buildings and ground patches one by one, which the rocks near the base keep clear of. stones: data/stones.json, as text.
+    /// near: this colony has to find its first ice (null: it was laid out beside the base).</summary>
+    public static WorldMap Bake(DataSet d, ulong seed, IReadOnlyList<SiteBox> sites, IReadOnlyList<SiteBox> things, string stones, NearIce? near = null)
     {
         bool natural = (seed & NaturalStart) != 0;
         seed &= ~NaturalStart;
@@ -119,9 +125,10 @@ public sealed class WorldMap
             }
         });
         var map = new WorldMap(seed, terrain, x0, y1, cell, w, dd, h, kind, slope, rubble, natural ? new SiteBox((fx0 + fx1) / 2, (fy0 + fy1) / 2, (fx0 + fx1) / 2, (fy0 + fy1) / 2) : new SiteBox(fx0, fy0, fx1, fy1),
-            d.Number("terrain.slopes.walk_max", "deg"), SlopeRules.From(d), 0) { Turns = TurnRules.From(d) };
+            d.Number("terrain.slopes.walk_max", "deg"), SlopeRules.From(d), 0) { Turns = TurnRules.From(d), Walks = WalkRules.From(d) };
         // the hidden deposits and orbital hints (step 2), from the same seed and the terrain just drawn
-        map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed);
+        map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed, near);
+        map.Stones = new StoneField(stones, map);
         map.BakeMs = sw.Elapsed.TotalMilliseconds;
         return map;
     }

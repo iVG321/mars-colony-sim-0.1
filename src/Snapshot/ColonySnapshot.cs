@@ -68,7 +68,7 @@ public sealed record BuildingSnap(
     public int OperateSeats { get; init; }
     public int Operating { get; init; }
     public int OperateComing { get; init; }
-    /// <summary>The worker number the player set, -1 on auto; and how many of the crew are kept for it (named by the player, or posted by the colony).</summary>
+    /// <summary>The worker number the player set (for its site while it is one), -1 on auto; and how many of the crew are kept for it (named by the player, or posted by the colony).</summary>
     public int Staff { get; init; } = -1;
     public int Staffed { get; init; }
     /// <summary>A plant's night shift: how many it wants (0: none), and how many keep it.</summary>
@@ -79,6 +79,10 @@ public sealed record BuildingSnap(
     /// <summary>A building that runs on without crew, slower: how well it has been looked after lately (1 to 0), the share it runs at for that,
     /// and the share it never falls under. Null for a plant, which runs only while crew stand at it.</summary>
     public (double Level, double Run, double Empty)? Care { get; init; }
+    /// <summary>A plant with a robotics kit on it: it runs alone and somebody drops by. Null for a plant that is manned.</summary>
+    public RoundsSnap? Rounds { get; init; }
+    /// <summary>The hands it wants kept at it: none with a robotics kit, its seats without.</summary>
+    public int SeatsToMan => Rounds != null ? 0 : OperateSeats;
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>May it be taken apart, and for a home how many of its people would find no bunk elsewhere.</summary>
@@ -130,6 +134,10 @@ public sealed record BuildingSnap(
 /// share it still gives; Worn under the spine's worn_below (a repair is posted); SolsToBreak at the run of the
 /// last tick (null while it stands idle); SparesKg a repair takes. Repair: its job while it is worn.
 /// </summary>
+/// <summary>A plant that runs alone (a robotics kit): the share of its full rate at best and now, the hours since somebody was there, when the next visit is due, when it slows and
+/// when it stops without one, and whether it has anything to do (the clock stands still without).</summary>
+public sealed record RoundsSnap(double Best, double Run, double SinceH, double EveryH, double SlowH, double StopH, bool Busy);
+
 public sealed record WearSnap(string Part, double Condition, double Output, bool Worn, bool Broken, double? SolsToBreak, double SparesKg, JobSnap? Repair);
 
 /// <summary>A maintenance job (a repair or a cleaning): spares at it and needed (kg), on the site's pad now, work done and needed
@@ -207,6 +215,15 @@ public sealed record WorkSnap(
     public double SpoilDoneKg { get; init; }
     /// <summary>Levelling the ground it stands on, the first of its work (s, part of NeedS); 0 on flat ground.</summary>
     public double LevelS { get; init; }
+    /// <summary>How many can be put on it; past Seats each one more helps by CrowdShare only.</summary>
+    public int Places { get; init; }
+    public double CrowdShare { get; init; }
+    /// <summary>What carrying the rest here takes one pair of hands (s), and how long a sol somebody is at it, meals, washing and sleep off (h).</summary>
+    public double HaulS { get; init; }
+    public double SolWorkH { get; init; }
+    /// <summary>The hours it still takes this many people, with everything it needs at hand.</summary>
+    public double HoursWith(int people) => people <= 0 ? double.PositiveInfinity
+        : (Math.Max(0, NeedS - DoneS) / (Math.Min(people, Seats) + CrowdShare * Math.Max(0, people - Seats)) + HaulS / people) / 3600;
     /// <summary>The levelling is under way (nothing stands yet; it needs no materials).</summary>
     public bool Levelling => !Down && DoneS < LevelS - 1e-6;
     /// <summary>How far the levelling is, 0 to 1 (1 with none to do).</summary>
@@ -386,6 +403,10 @@ public sealed record CrewMemberSnap(
     public bool ToSpot { get; init; }
     /// <summary>Their EVA survey of the spot they stand on outside: -1 none, 0 to 1 under way, 1 mapped for ice.</summary>
     public double SurveyShare { get; init; } = -1;
+    /// <summary>What they were sent to check, on the player's order and not checked yet ("the water", data/steps.json stops); null: no check-up.</summary>
+    public string? Checks { get; init; }
+    /// <summary>They kneel over the lab's sample (Sim Fetch.cs).</summary>
+    public bool Scoops { get; init; }
     /// <summary>A build, haul or repair order still stands (they may be at a meal or in bed: they go back to it after), and its building.</summary>
     public string? OrderForId { get; init; }
     /// <summary>The player's last order that ended, and why; null if none yet.</summary>
@@ -478,7 +499,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil, Kept }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -530,7 +551,12 @@ public sealed record StoreSnap(string Resource, string Name, double Level, doubl
 
 /// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),
 /// what its store is called ("clean water tank"), and its hover in the Mars chain ("" when it is not in it).</summary>
-public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Tip, string Cell = "", int Order = 0);
+public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Tip, string Cell = "", int Order = 0)
+{
+    /// <summary>It comes in whole pieces of this mass (kg; 0: it is weighed), and what more than one are called.</summary>
+    public double PieceKg { get; init; }
+    public string Pieces { get; init; } = "";
+}
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
 
@@ -700,6 +726,8 @@ public sealed record FoundDepositSnap(int Index, string Family, double X, double
     /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>
     public bool ByRadar { get; init; }
     public double Confidence { get; init; } = 1;
+    /// <summary>The first ice, hidden near the base: a core pulled on foot proves it, and a drill can stand there.</summary>
+    public bool Near { get; init; }
 }
 
 /// <summary>The scouting fog (vehicles step 2): the explored and surveyed bit grids (the map's Scouting geometry says what a bit means)
@@ -708,6 +736,11 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 {
     /// <summary>Cells under a vehicle's ground radar strip (the surveyed grid's geometry).</summary>
     public ulong[] Radar { get; init; } = Array.Empty<ulong>();
+    /// <summary>The circles near the base that may hold the first ice: how many orbit marked (0: this colony had its ice from the start), and how many nobody has looked at yet.</summary>
+    public int NearHints { get; init; }
+    public int NearLeft { get; init; }
+    /// <summary>A core pulled this close to the middle of a find proves it (m).</summary>
+    public double CoreReachM { get; init; }
 }
 
 public sealed class ColonySnapshot

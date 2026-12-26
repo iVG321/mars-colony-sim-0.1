@@ -36,7 +36,7 @@ public sealed partial class Colony
     ulong _crewRng;
 
     // ---- numbers (from crew.json)
-    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _bunkGridSeats, _standOutM, _standApartM;
+    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _crowdShare, _bunkGridSeats, _standOutM, _standApartM;
 
     void InitWalk(CrewDef crew)
     {
@@ -46,7 +46,7 @@ public sealed partial class Colony
         _insideStayS = crew.Need("inside_stay_h") * 3600; _choreShare = crew.Need("chore_share"); _choreS = crew.Need("chore_h") * 3600;
         _crewRng = (ulong)crew.Need("seed");
         _tendShare = crew.Need("tend_share");
-        _loadS = crew.Need("crate_load_min") * 60;
+        _loadS = crew.Need("crate_load_min") * 60; _crowdShare = crew.Need("site_crowd_share");
         _bunkGridSeats = crew.Need("bunk_grid_seats");
         _standOutM = crew.Need("stand_out_m"); _standApartM = crew.Need("stand_apart_m");
         _cPhase = new byte[n]; _cAt = new int[n]; _cGoal = new int[n]; _cOut = new bool[n];
@@ -81,7 +81,7 @@ public sealed partial class Colony
         _lockDone = (long[])o._lockDone.Clone();
         _cVia = (double[])o._cVia.Clone(); _cViaN = (byte[])o._cViaN.Clone();
         _crewRng = o._crewRng;
-        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _bunkGridSeats = o._bunkGridSeats; _standOutM = o._standOutM; _standApartM = o._standApartM;
+        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _crowdShare = o._crowdShare; _bunkGridSeats = o._bunkGridSeats; _standOutM = o._standOutM; _standApartM = o._standApartM;
     }
 
     /// <summary>The apply phase's last step: every colonist whose think time has come thinks, at that time, in index order.</summary>
@@ -218,7 +218,7 @@ public sealed partial class Colony
                 // on and however full it is (the others make room); only a life support repair takes them off it
                 int seat = SeatOf(i);
                 bool named = seat >= 0;
-                if (!named) seat = PostOf(i);
+                if (!named) seat = SitePostOf(i) >= 0 ? -1 : PostOf(i);
                 bool keep = seat >= 0 && PlaceOpenTo(i, seat, named);
                 int mine = SiteOf(i);   // a place on a building site: its crates and its work by turns, before anything else
                 // a wash or a workout when one is due: a post would never leave them the time else
@@ -242,7 +242,7 @@ public sealed partial class Colony
             }
             if (_cJob[i] is JobDrive or JobShelter) _cGoal[i] = _cFor[i];
             else if (_cJob[i] == JobPatch) _cGoal[i] = _cCarry[i] > 0 ? _cFor[i] : m.SiteKitPad[_home[i]];
-            else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(_cSpot[i] && t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay at the spot is up
+            else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay is up, at a spot or at a building
             else if (_cJob[i] is JobEat or JobRest && t < _cStay[i]) _cGoal[i] = home;
             else if (_cJob[i] == JobUse && t < _cStay[i]) _cGoal[i] = _cFor[i];
             else if (_cJob[i] is JobHaul or JobBuild)
@@ -402,10 +402,11 @@ public sealed partial class Colony
         {
             double padSpares = m.SiteSparesPad[site] >= 0 ? NetLevelNow(m.SiteNet[site, m.ResSpares]) : 0;
             int bestJ = -1, bestBand = int.MaxValue; byte jobKind = JobNone;
+            bool leaveDust = DustWaits();
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
             {
                 int j = m.SiteJobList[k];
-                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j) || m.BRide[m.JBuilding[j]]) continue;   // too far to walk: a driver's (FieldWork.cs)
+                if (m.JBand[j] >= bestBand || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j) || leaveDust && m.JWear[j] < 0 || m.BRide[m.JBuilding[j]]) continue;   // too far to walk: a driver's (FieldWork.cs)
                 bool fetch = SparesShort(j) > KitEps;
                 if (fetch && (padSpares <= KitEps || HeldOutside(m.SiteSparesPad[site], m.JBand[j]))) continue;
                 bestJ = j; bestBand = m.JBand[j]; jobKind = fetch ? JobSpares : JobRepair;
@@ -435,6 +436,15 @@ public sealed partial class Colony
         }
         if (bestJob == JobBuild) _wBuilders[bestW]++; else { _mHaulers[bestMat]++; _cMat[i] = bestMat; }
         return (bestJob, m.WBuilding[bestW]);
+    }
+
+    /// <summary>The panels a colony lands to stand under old dust: on the first sols (spine.json wear clean_first_order_sols) the crew leave them till the player sends somebody. Once one is clean they do the rest by themselves.</summary>
+    bool DustWaits()
+    {
+        var m = M;
+        if (_time > m.Spine.Wear.CleanFirstOrderSols * m.SolS) return false;
+        for (int g = 0; g < _dust.Length; g++) if (m.GDustPerSol[g] > 0 && _dust[g] >= m.Spine.Wear.CleanBelow) return false;
+        return true;
     }
 
     (byte Job, int For) PickOperate(int site, int ownO, int bandAtMost, int mask)
@@ -482,7 +492,8 @@ public sealed partial class Colony
         {
             bool spot = (_cSpot[i] && _cJob[i] == JobGo || _cJob[i] is JobDrive or JobPatch) && to == _cFor[i];
             var (sx, sy) = spot ? (x, y) : Spot(i, to, true, SeedSlot);
-            nv = m.Nav.Outside(site, fx, fy, x, y, !spot, sx, sy, via);
+            var (ox, oy) = Spot(i, _cAt[i], true, SeedSlot);
+            nv = m.Nav.Outside(site, fx, fy, x, y, !spot, sx, sy, ox, oy, i, t, via);
         }
         else nv = m.Nav.Inside(site, fx, fy, _cAt[i], to, via);
         _cViaN[i] = (byte)nv;
