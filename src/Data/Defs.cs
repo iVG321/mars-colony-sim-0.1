@@ -35,6 +35,8 @@ public sealed class ResourceDef
     public string RunsOutCell { get; init; } = "";
     /// <summary>data "piece_kg": it comes in whole pieces of this mass and is told by the piece ("2 robotics kits"), Name being one of them and Pieces more; 0 for all that is weighed.</summary>
     public double PieceKg { get; init; }
+    /// <summary>The short everyday word for it ("dirt"); "": its name.</summary>
+    public string Plain { get; init; } = "";
     public string Pieces { get; init; } = "";
     /// <summary>data "joined": it came into the game after saves were out there; read as a part's (FORMAT.md, "joined").</summary>
     public int Joined { get; init; }
@@ -695,6 +697,8 @@ public sealed record StepDef(string Id, string Label, string Why, string? Place,
 {
     /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
     public string? After { get; init; }
+    /// <summary>Not offered while an ice core is on its way through the lab: the drill comes first.</summary>
+    public bool AfterCore { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
     public IReadOnlyList<(string Kind, string What, string Said)> Stops { get; init; } = Array.Empty<(string, string, string)>();
 }
@@ -1023,6 +1027,8 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
     public bool Repeat { get; init; }
     /// <summary>What somebody brings in from outside before the bench can start (kg); 0: nothing.</summary>
     public double FetchKg { get; init; }
+    /// <summary>The check of the first ice core: it starts by itself when the core is in, and clears the ice for a drill (Sim IceCore.cs).</summary>
+    public bool Core { get; init; }
 }
 
 /// <summary>A box of the tech tree the player sees (data/tech.json tree): one thing the lab can find out. Job: "node:ID" or "exp:ID". After: the jobs that have to be

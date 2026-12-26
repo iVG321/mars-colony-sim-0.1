@@ -40,7 +40,7 @@ public sealed partial class Colony
 
     /// <summary>The lab's job when its sample has still to come in, else null. Bench hours done mean it had what it needed (a save from before this).</summary>
     ExperimentDef? FetchWaits()
-        => _labDoneS <= 0 && _labJob.StartsWith("exp:", StringComparison.Ordinal) && Exp(_labJob[4..]) is { FetchKg: > 0 } e && FetchAt(e, out _) != FetchIn ? e : null;
+        => _labDoneS <= 0 && _labJob.StartsWith("exp:", StringComparison.Ordinal) && Exp(_labJob[4..]) is { FetchKg: > 0 } e && FetchAt(e, out _) != FetchIn && !SoilIn ? e : null;
 
     FetchSnap? FetchSnapshot()
     {
@@ -74,7 +74,7 @@ public sealed partial class Colony
         char at = FetchAt(e, out int i);
         if (at == FetchNone)
         {
-            if (!FetchHour) return;
+            if (!FetchHour || Cores().Count > 0) return;   // an ice core is on its way in, with the soil it came up through on it
             // whoever has nothing on, before somebody is taken off their work
             int best = -1;
             for (int k = 0; k < _alive.Length; k++)

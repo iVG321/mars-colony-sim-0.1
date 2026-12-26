@@ -1983,18 +1983,24 @@ public partial class GameSession : Node3D
     void SayIce(ColonySnapshot s, ScoutSnap fog)
     {
         // what they were at when last looked at, and what has become of it
-        foreach (var (id, (who, share)) in _iceOut)
+        foreach (var (id, (who, share)) in _iceOut.GroupBy(x => _scout.Now(x.Key, fog)).Select(g => (g.Key, g.MaxBy(x => x.Value.Share).Value)))   // an orbit's circle and the find in it are one spot: said once
         {
-            if (_scout.Spot(_scout.Now(id, fog), fog) is not { } now) continue;
+            if (_scout.Spot(id, fog) is not { } now) continue;
             if (now.Dry) Said?.Invoke(Deck.IceRock);
+            else if (now.Find is { Core: not IceCoreStage.None } up) { _coreSeen.Add(up.Index); Said?.Invoke(Deck.IceCoreUp(s, _data, up)); }
             else if (now.Find is { ByRadar: false } f) { if (_findsSeen!.Contains(f.Index)) Said?.Invoke(Deck.IceProved(f, _data)); }   // else it is news of its own (SayFinds)
             else if (share is >= 0 and < 0.9 && Deck.IceGoers(s, now).Count == 0 && s.Colonists[who] is { LastOrder: not { Why: OrderEndWhy.Stopped } } c) Said?.Invoke(Deck.IceEmptyHanded(c.Name));
         }
+        // the lab has looked at it
+        foreach (var f in fog.Found)
+            if (f.Core != IceCoreStage.None) _coreSeen.Add(f.Index);
+            else if (!f.ByRadar && _coreSeen.Remove(f.Index)) Said?.Invoke(Deck.IceProved(f, _data));
         _iceOut.Clear();
         foreach (var c in s.Colonists)
             if (c is { Alive: true, ToSpot: true, OrderAt: { } o } && _scout.OpenNear(o.X, o.Y, fog.CoreReachM) is { } id && (!_iceOut.TryGetValue(id, out var had) || c.SurveyShare > had.Share)) _iceOut[id] = (c.Index, c.SurveyShare);
         _scout.Working(_iceOut);
     }
+    readonly HashSet<int> _coreSeen = new();
     readonly Dictionary<string, (int Who, double Share)> _iceOut = new(StringComparer.Ordinal);
     bool _tellScouting;
     ulong _tellFrom;

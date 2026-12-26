@@ -463,6 +463,18 @@ public static partial class Deck
 
     static bool Makes(BuildingDef d, string res) => d.Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(q => q.Resource == res));
 
+    /// <summary>What a building is still short of though something here makes all of it: it can be laid out now, and the crew carry the rest over as it comes. The everyday
+    /// word for the scarcest ("dirt"). Null: it lacks nothing, or something nobody here makes.</summary>
+    public static string? ComesLater(ColonySnapshot s, GameData data, BuildingDef d)
+    {
+        if (d.Cost.Local.Count == 0) return null;
+        var st = Stores(s);
+        double Has(string res) => st.TryGetValue(res, out var x) ? x.Level : 0;
+        var l = d.Cost.Local.Where(x => Has(x.Key) < x.Value).OrderBy(x => Has(x.Key) / x.Value).FirstOrDefault();
+        if (l.Key == null || NoMaker(s, data, st, d) != null) return null;
+        return s.Labels.TryGetValue(l.Key, out var w) && w.Plain.Length > 0 ? w.Plain : Why.Res(s.Labels, l.Key);
+    }
+
     /// <summary>A Mars material this building takes more of than there is, and that nothing standing or being raised here makes: its site would wait for good.
     /// Null: none, or the thing is on its way.</summary>
     static string? NoMaker(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, BuildingDef d) => d.Cost.Local

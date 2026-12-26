@@ -95,7 +95,7 @@ public static partial class Deck
     };
 
     /// <summary>The errand of the lab's job, in a few words: "Mara is scooping it up".</summary>
-    static string FetchShort(ColonySnapshot s, LabJobSnap j) => j.Fetch is not { Who: >= 0 } f || f.Who >= s.Colonists.Count ? "waits for a sample from outside"
+    static string FetchShort(ColonySnapshot s, LabJobSnap j) => j.Fetch is not { Who: >= 0 } f || f.Who >= s.Colonists.Count ? "waits for soil from outside"
         : FirstName(s.Colonists[f.Who].Name) + f.Stage switch { FetchStage.Walking => " is walking out for it", FetchStage.Scooping => " is scooping it up", _ => " is carrying it in" };
 
     static bool MostAsleep(ColonySnapshot s) => s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
@@ -141,6 +141,7 @@ public static partial class Deck
         LabWhy.Done => "done",
         LabWhy.Locked when missing.Length == 0 => "something else has to be found out first",
         LabWhy.Locked => $"needs {string.Join(" and ", missing.Select(p => StepLabel(data, p)))} first",
+        LabWhy.Core => "needs an ice core: it starts by itself when the first one is in",
         LabWhy.Samples => $"not enough rock samples: {t.Samples} here{(t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "")}. Send the scout rover on a survey",
         LabWhy.NoGain => "nothing to research here: you can build all of it already",
         LabWhy.Missing => $"needs {string.Join(" and ", missing.Select(q => t.Node(q) is { } n ? n.Label : "a " + KindName(data, q).ToLowerInvariant()))} first",

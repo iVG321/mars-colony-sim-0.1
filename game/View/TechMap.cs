@@ -99,6 +99,7 @@ public sealed partial class TechMap : Control
         (_s, _t, _data) = (s, t, data);
         _tree = Deck.Tree(t, data);
         _picks = Deck.TechPicks(s, f, data);
+        if (t.Job != null) _picks = _picks.Take(1).ToList();   // one thing is next, not two
         // opened on nothing in particular: what the lab is at, else what HALE-9 would do, else the first it can take
         if (_picked == null || _tree.All(b => b.Job != _picked)) _picked = t.Job?.Job ?? _picks.FirstOrDefault()?.Job ?? (_tree.FirstOrDefault(b => b.Look == TreeLook.Ready) ?? _tree[0]).Job;
         _win.Note = (t.Samples == 0 ? "No rock samples" : t.Samples == 1 ? "1 rock sample" : $"{t.Samples} rock samples") + (t.SamplesAboard > 0 ? $" (+{t.SamplesAboard} on the rover)" : "");
@@ -181,7 +182,7 @@ public sealed partial class TechMap : Control
             return;
         }
 
-        if (_picks.FirstOrDefault(p => p.Job == b.Job) is { Why.Length: > 0 } pick) _side.AddChild(Line("HALE-9 would do this next. " + Deck.Stop(pick.Why), MetalPaint.Teal));
+        if (_picks.FirstOrDefault(p => p.Job == b.Job) is { Why.Length: > 0 } pick) _side.AddChild(Line((t.Job is { } on ? $"HALE-9: after {Deck.StepLabel(data, on.Job)}, this one. " : "HALE-9 would do this next. ") + Deck.Stop(pick.Why), MetalPaint.Teal));
         Gives(b, s, data, "YOU GET");
         if (b.Look == TreeLook.Running)
         {
@@ -217,7 +218,7 @@ public sealed partial class TechMap : Control
         // short of rocks with a rover that can fetch some: that is the key
         if (b.Why == LabWhy.Samples && _picks.FirstOrDefault(p => p.Job == b.Job)?.Press is { } go && go.StartsWith("survey:", StringComparison.Ordinal)) { Key("SEND THE ROVER", go, "It drives a loop past the nearest signs of ore and brings a rock home from each"); return; }
         string? press = Deck.TreePress(s, data, b);
-        Key(word, press, press == null ? "" : b.Fetches ? "The bench starts when the sample is in" : "One job at a time" + (b.Samples > 0 ? ". The rocks are used up" : ""));
+        Key(word, press, press == null ? "" : b.Fetches ? "The bench starts when the soil is in" : "One job at a time" + (b.Samples > 0 ? ". The rocks are used up" : ""));
         if (press == null) { _side.AddChild(Line(Deck.Stop(Deck.Sentence(why)), MetalPaint.Amber, 14)); return; }
         if (!b.Fetches) return;
         var hands = Hands.ToList();
@@ -498,10 +499,11 @@ public sealed partial class TechMap : Control
             foreach (var p in _m._picks)
                 if (_spots.TryGetValue(p.Job, out var s) && s.Key is { Modulate.A: > 0.9f })
                 {
-                    float w = MetalPaint.Width(MetalPaint.Caps, "HALE-9", 11) + 12;
+                    string says = _m._t!.Job != null ? "NEXT" : "HALE-9";   // with the lab at work his mark is for after it
+                    float w = MetalPaint.Width(MetalPaint.Caps, says, 11) + 12;
                     var plate = new Rect2(s.At.End.X - w - 6, s.At.Position.Y - 14, w, 16);
                     ci.DrawRect(plate, MetalPaint.Teal);
-                    MetalPaint.Text(ci, MetalPaint.Caps, new Vector2(plate.Position.X + 6, plate.End.Y - 4), "HALE-9", 11, MetalPaint.SteelDark);
+                    MetalPaint.Text(ci, MetalPaint.Caps, new Vector2(plate.Position.X + 6, plate.End.Y - 4), says, 11, MetalPaint.SteelDark);
                 }
         }
     }

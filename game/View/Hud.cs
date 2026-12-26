@@ -336,7 +336,7 @@ public sealed partial class Hud : CanvasLayer
             string apart = ring.Row is { } row ? $", rows {row.EndM:0.#} m apart, {ring.Rooms:0} m from rooms" : ring.Homes > ring.All ? $", {ring.Homes:0} m from homes" : ring.Same > ring.All ? $", {ring.Same:0} m from another" : ring.Rooms > ring.All ? $", {ring.Rooms:0} m from rooms" : ring.All > 0 ? $", {ring.All:0.#} m clear" : "";
             rows.Add(new DeckRow("Ground", $"{def.FootprintW:0.#} × {def.FootprintD:0.#} m{apart}"));
 
-            BuildState state; string badge, says;
+            BuildState state; string badge, says; string? later = null;
             if (s.Tech is { } tm && tm.Locks.TryGetValue(def.Id, out var lk))
             {
                 // the tech map holds it back: a click opens the map there
@@ -362,8 +362,9 @@ public sealed partial class Hud : CanvasLayer
             else if (missing.Count > 0)
             {
                 state = BuildState.Short;
-                badge = shortBadge!;
-                says = (cost.EarthPart != null ? $"The {def.KitWord} is here. " : "") + $"Short of {string.Join(" and ", missing)}. You can place it: the site waits for the rest.";
+                later = Deck.ComesLater(s, _data, def);
+                badge = later != null ? $"Place now, {later} comes later" : shortBadge!;
+                says = (cost.EarthPart != null ? $"The {def.KitWord} is here. " : "") + (later != null ? $"Place it now. {shortBadge} here: the crew carry the rest over as it is made." : $"Short of {string.Join(" and ", missing)}. You can place it: the site waits for the rest.");
             }
             else
             {
@@ -383,7 +384,7 @@ public sealed partial class Hud : CanvasLayer
             var held2 = s.Tech?.Locks.GetValueOrDefault(def.Id);
             chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, asked, kits, def.Bend != null)
             {
-                Stands = here.On + here.Off > 0, Tier = _data.Tech.TierOf(def.Id)?.Tier ?? 0, Shut = held2 is { ByTier: true, Tier: > 0 }, HintWhy = asked ? asks.Why : "",
+                Early = later != null, Stands = here.On + here.Off > 0, Tier = _data.Tech.TierOf(def.Id)?.Tier ?? 0, Shut = held2 is { ByTier: true, Tier: > 0 }, HintWhy = asked ? asks.Why : "",
                 Waits = waits?.Say ?? "", WaitsWarns = waits is { Works: false },
             });
         }

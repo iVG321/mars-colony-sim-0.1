@@ -45,3 +45,13 @@ Ivo: "Would be nice if it is its own selectable object and a clear path forward,
 - One rule for HALE-9's button and the card: `CoreNo` (why nobody can go for a core now) and `SurveyVehicle`. The card is `Deck.Ice`, its key `Deck.NextOnIce`.
 - A core counts anywhere in the circle orbit drew round the ice, not only within 60 m of its middle.
 - Click scripts: the step `picked` prints what is picked, its card and the ids there are.
+
+## The first ice core goes to the lab (26 December 2026)
+
+Ivo: "i think they will want to take it straight to the lab in case space worms or something". And: "once the science lab got built its asking me for another sample which we just did".
+
+- `Sim/IceCore.cs`: whoever pulled the core carries it in and sits down with it. The old experiment `E-10` is the check. Until it is done the find stays a radar find, so no patch and no drill.
+- Only the first one. Ice proven in an older save stays proven, and such a colony is never asked for soil from outside either.
+- `Advice/DeckCore.cs` `CoreAt` is the one source of its words: the ice's card, HALE-9's step, the news.
+- The order of the opening holds: the smelter's step (`after_core`) and Earth's buildings wait while the lab looks, so the drill comes first. Keen bot: core sol 2.0, clean 2.9, drill 3.0, smelter stands 4.5.
+- Ivo on placing the smelter with too little dirt: allowed, but the key looked refused. `Deck.ComesLater` says what is still being made here; the key, the build menu and the step read it. HALE-9 offers it early only once every step before it is placed.
