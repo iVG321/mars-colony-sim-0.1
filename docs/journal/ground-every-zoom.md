@@ -60,3 +60,22 @@ ripples. No dashes in the tracks. The 80 m row is from just before the last path
 Without SSAO the engine lays a building's depth down with a plain shader of its own when the material does not write `VERTEX`; it came out a hair
 nearer and walls had black holes from 135 m out. `VERTEX *= 1.0` in `parts`, `grate`, `signs` and `yard_post` makes it use the same shader. A new
 opaque building shader needs the line too.
+
+## One frame, part by part
+
+`docs/shots/ground-zoom/flame-far.png` (2,500 m) and `flame-140m.png`: graphics card time of one frame, 1,000 people, main (26003bd) above, da52f8d below,
+same scale. RX 6800, 1080p, frame rate unlimited, full clock.
+
+- **Timed by the card**: the whole frame, painting the scene, the first look, corner shade, shadows, final touches, sky and marks, HUD.
+- **Estimated (dashed, ≈)**: everything inside painting and the first look, from the same view with that part switched off. Parts share work, so they do not
+  add up exactly; the rest is hatched as not accounted for (0.20 to 0.50 ms of the painting).
+- **Weakest number**: the ground at 2,500 m on the branch. With the ground off the frame is so cheap that the card drops its clock, so it was taken in
+  16 short bursts and scaled by the parts that never change (final touches, HUD).
+
+## Next to the painting
+
+`play-height.jpg` and `play-height-vs-painting.jpg`, about the painting's height and angle, sunny. What still differs, ground only:
+
+- **Roads**: the painting's are wide, paler than the ground, with crisp twin ruts and raised edges. Ours are thin, darker, soft, without ruts from here.
+- **Relief**: the painting has long low swells with lit crests and shaded sides, and many small lit stones. Ours is flatter and more even.
+- **Colour**: the painting is redder and varies more; ours is browner, and darker around the base.
