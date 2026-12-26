@@ -37,6 +37,8 @@ public static partial class Deck
         open.AddRange(StepsNow(at, purse, rows));
         int steps = open.Count;
         toDo = open.Count(g => g.Step == GoalStep.Do); going = open.Any(g => g.Step == GoalStep.Going);
+        // a step waits for its material (dirt for the smelter) or is going up: Earth's buildings wait for it, or their builders would come off the digger and the site
+        bool piling = open.Any(g => g.Step is GoalStep.Wait or GoalStep.Going && data.Steps.Steps.Any(d => d.Place != null && StepMark + d.Id == g.Goal.Id));
         foreach (var g in e.Goals)
         {
             // the goal that counts and the one after it are settled: the rest is only for the Goals tab, and judging it all costs
@@ -44,7 +46,7 @@ public static partial class Deck
             if (!every && (sitesBusy ? going && toDo >= 1 : toDo >= 2)) break;
             if (g.State != GoalState.Open || data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id) is not { } def) continue;
             var judged = Judge(at, purse, g, def, rows);
-            if (judged.Step == GoalStep.Do && open.Count - steps >= data.Hale.GoalsAhead) judged = judged with { Step = GoalStep.Later, Row = null };
+            if (judged.Step == GoalStep.Do && (open.Count - steps >= data.Hale.GoalsAhead || piling && judged.Row?.Press?.StartsWith("place:", StringComparison.Ordinal) == true)) judged = judged with { Step = GoalStep.Later, Row = null };
             open.Add(judged);
             if (judged.Step == GoalStep.Do) toDo++;
             going |= judged.Step == GoalStep.Going;

@@ -30,7 +30,7 @@
     { "id": "drill", "label": "Place the ice drill", "verb": "Place ice drill", "place": "ice_drill", "why": "The ice is down there. This brings it up." },
     { "id": "melter", "label": "Place the ice melter", "verb": "Place ice melter", "place": "ice_melter", "after": "survey", "why": "Nobody drinks ice. This makes it water." },
     { "id": "smelter", "label": "Place the smelter", "verb": "Place smelter", "place": "smelter", "why": "Red dirt in, steel out." },
-    { "id": "grow", "label": "Place the grow module", "verb": "Place grow module", "place": "grow_module", "why": "Potatoes under lamps. You will want them." },
+    { "id": "grow", "label": "Place the grow module", "verb": "Place grow module", "place": "grow_module", "after": "smelter", "why": "Potatoes under lamps. You will want them." },
     { "id": "quarters", "label": "Place the crew quarters", "verb": "Place crew quarters", "place": "crew_quarters", "why": "More people are coming. They expect a bed." }
   ]
 }

@@ -52,6 +52,7 @@ public static class Program
                 case "--bench": benchTicks = int.Parse(args[++i], Inv); break;
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;
                 case "--horizon": horizon = double.Parse(args[++i], Inv); break;
+                case "--presses": Presses = int.Parse(args[++i], Inv); break;   // how often a sol the hint follower looks and presses (4; somebody at the keys: 24)
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
@@ -164,6 +165,8 @@ public static class Program
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
+
+    static int Presses = 4;
 
     /// <summary>The hint-following player: the most pressing hint with a button, pressed the way the view would (a "place:" hint's
     /// building where Spots.Find puts it, a "depot:" hint's drop bought). A forecast 10 sols ahead, enough to see a warned storm through.</summary>
@@ -416,7 +419,7 @@ public static class Program
                 if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(tickSnap); }
             }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
-            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
+            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * Presses);
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
             {
                 needsAt.RemoveAt(0);
