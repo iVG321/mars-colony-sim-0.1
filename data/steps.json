@@ -4,6 +4,7 @@
   "passed_after": { "value": 2, "unit": "steps", "status": "lever", "note": "Claude's suggestion: with this many later steps done, a step was passed over: it goes to the end of the list, and check-ups and cleaning are not asked for again" },
   "core_people": { "value": 2, "unit": "people", "status": "lever", "source": "Ivo, 2026-12-25: two people pull a core sample", "note": "How many go" },
   "core_hours": { "value": [7, 14], "unit": "h", "status": "lever", "source": "the scout check (Runner ScoutBot)", "note": "They set out between these hours, so they are back before dark" },
+  "core_walk_m": { "value": 300, "unit": "m", "status": "lever", "note": "Claude's suggestion: farther from the base than this nobody walks out for a core. The circles near the base lie within 240 m; at walk_speed_m_s 300 m is two hours each way" },
   "words": { "value": {
     "count": "Step {n} of {all}",
     "send_one": "Send 1 person", "send_many": "Send {n} people", "send_rover": "Send {rover}",

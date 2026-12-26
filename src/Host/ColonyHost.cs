@@ -212,10 +212,11 @@ public sealed class ColonyHost
 
     /// <summary>The Survey button: the loop vehicleId goes round now, or, when it could not be back from any before dark, the one it goes round from first light
     /// (Cost.Morning), and what it costs. Null with none in reach either way. For a worker thread: it plans the drive.</summary>
-    public static (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Survey(GameData data, WorldMap world, ColonySnapshot s, string vehicleId)
+    /// <param name="hint">Round this orbital hint; -1: the nearest not yet settled.</param>
+    public static (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Survey(GameData data, WorldMap world, ColonySnapshot s, string vehicleId, int hint = -1)
     {
         (List<(double X, double Y)> Loop, RouteCostSnap Cost)? Plan(bool morning)
-            => SurveyLoop(data, world, s, vehicleId, morning) is { } loop ? (loop, RouteCost(data, world, s, vehicleId, loop, morning)) : null;
+            => (hint < 0 ? SurveyLoop(data, world, s, vehicleId, morning) : s.Scout is { } fog && s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is { } v ? world.Scout.LoopRound(hint, fog.Radar, v.X, v.Y) : null) is { } loop ? (loop, RouteCost(data, world, s, vehicleId, loop, morning)) : null;
         var now = Plan(false);
         return now is { Cost.Fits: true } || s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { Aboard: false } ? now
             : Plan(true) is { } then && (then.Cost.Fits || now == null) ? then : now;

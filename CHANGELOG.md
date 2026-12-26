@@ -10,6 +10,8 @@
 - The workshop leaves the first 60 kg of steel for building, and nobody stands there all day waiting for a spoonful.
 - People you send to look at a building come back from it, and the crew list says what they are out for: checking the water, cleaning panels, pulling a core.
 - A building site counts up once, from levelling the ground to done.
+- Click an ice spot (its tag, its dot or the ground) and it has a card: how far, how much, how sure, who is on it, and one key for the next step: send the rover, take an ice core, place the drill.
+- Somebody drilling an ice core kneels and works, a bar fills over the ice, and you hear when the core is up or when it was only rock.
 - A tutorial card for the long wait while the smelter goes up.
 
 ## v0.2 (26 December 2026)
