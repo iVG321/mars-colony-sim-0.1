@@ -88,9 +88,9 @@ uniform vec3 cut_colour : source_color = vec3(1.0, 0.45, 0.15);
 uniform vec3 dust_colour : source_color = vec3(0.66, 0.47, 0.36);
 
 #ifdef FADE
-// A roof on its way off or on (View/Roofs.cs): a share of its pixels is left out, in an even pattern.
+// A roof on its way off or on (View/Roofs.cs): a share of its pixels is left out, in an even pattern; below 0 it is what lies under one, and just those pixels of it are there.
 instance uniform vec2 gone = vec2(0.0);   // how much of it, and how much of its shadow
-bool faded(vec2 px, float share) { return fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715)))) < share; }
+bool faded(vec2 px, float share) { float at = fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715)))); return share < 0.0 ? at >= -share : at < share; }
 #endif
 
 varying vec3 tint;
@@ -347,7 +347,7 @@ void vertex() {
     if (tag.w == LEAF && mod(floor(docked / exp2(tag.x)), 2.0) > 0.5) VERTEX = vec3(0.0, 0.01, 0.0);   // something is docked there: no leaf
 #endif
 #ifdef FADE
-    VERTEX += NORMAL * 0.01;           // the room under it has the same walls
+    if (gone.x >= 0.0) VERTEX += NORMAL * 0.01;           // the room under it has the same walls
 #endif
     VERTEX *= 1.0;   // the card then lays its depth down with this very shader: with the engine's plain one (no corner shade, from 135 m out) it came out a hair nearer, and walls had holes
     fuv = UV;

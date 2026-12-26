@@ -24,6 +24,12 @@ vec3 to_linear(vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
+#ifdef FADE
+// A roof on its way off or on (View/Roofs.cs): a share of its pixels is left out, in an even pattern; below 0 it is what lies under one, and just those pixels of it are there.
+instance uniform vec2 gone = vec2(0.0);   // how much of it, and how much of its shadow
+bool faded(vec2 px, float share) { float at = fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715)))); return share < 0.0 ? at >= -share : at < share; }
+#endif
+
 void vertex() {
     lit = INSTANCE_CUSTOM.r;
     mpos = VERTEX;
@@ -42,6 +48,9 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef FADE
+    if (faded(FRAGCOORD.xy, gone.x)) discard;
+#endif
     vec3 c = max(tint, vec3(0.0));   // at a leaf's edge a pixel can lie past it: below zero, the glow makes a white spot of it
     if (soil < 0.5) {
         float mpp = length(fwidth(mpos));

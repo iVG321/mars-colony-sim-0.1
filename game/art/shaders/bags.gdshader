@@ -5,9 +5,9 @@ shader_type spatial;
 uniform float site = 0.0;            // 1: the crew are at it: INSTANCE_CUSTOM.b is how far
 uniform float bank_first = 0.5;      // the bank of soil is up at this share of the work, the sacks come after
 #ifdef FADE
-// A roof on its way off or on (View/Roofs.cs): a share of its pixels is left out, in an even pattern.
+// A roof on its way off or on (View/Roofs.cs): a share of its pixels is left out, in an even pattern; below 0 it is what lies under one, and just those pixels of it are there.
 instance uniform vec2 gone = vec2(0.0);   // how much of it, and how much of its shadow
-bool faded(vec2 px, float share) { return fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715)))) < share; }
+bool faded(vec2 px, float share) { float at = fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715)))); return share < 0.0 ? at >= -share : at < share; }
 #endif
 
 varying vec3 cloth;

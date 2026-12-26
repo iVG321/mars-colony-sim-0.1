@@ -166,7 +166,7 @@ public sealed partial class Roofs : Node3D
         {
             var like = p.Of.Mesh;
             var mesh = new MultiMesh { TransformFormat = like.TransformFormat, UseColors = like.UseColors, UseCustomData = like.UseCustomData, Mesh = like.Mesh, InstanceCount = 1 };
-            var node = new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = p.Roof ? Fading((ShaderMaterial)p.Look) : p.Look, CastShadow = p.Shadow };
+            var node = new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = Fading((ShaderMaterial)p.Look), CastShadow = p.Shadow };
             AddChild(node);
             if (p.Roof) p.Of.Leave(p.At, true);
             o.Parts.Add(new Drawn { Piece = p, Mesh = mesh, Node = node, Floats = new float[p.Of.Stride] });
@@ -187,7 +187,14 @@ public sealed partial class Roofs : Node3D
         if (o.Warm > 0 && !_held) off = Mathf.Max(off, 1e-4f);
         foreach (var d in o.Parts)
         {
-            if (!d.Piece.Roof) { d.Node.Visible = off > 0 && !_all; continue; }   // with all of them off its layer draws it
+            if (!d.Piece.Roof)
+            {
+                // it comes just where the roof goes; once all of it is there it is drawn as in any open room. With all roofs off its layer draws it
+                d.Node.Visible = off > 0 && !_all;
+                d.Node.MaterialOverride = off < 1 ? Fading((ShaderMaterial)d.Piece.Look) : d.Piece.Look;
+                d.Node.SetInstanceShaderParameter("gone", new Vector2(-off, 0));
+                continue;
+            }
             bool gone = off >= 1 || _all && !_held;
             d.Node.Visible = !gone || d.Piece.Shades;
             d.Node.CastShadow = gone && d.Piece.Shades ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : d.Piece.Shadow;
