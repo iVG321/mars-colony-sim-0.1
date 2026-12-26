@@ -16,7 +16,7 @@
     { "id": "workshop", "title": "Things break", "first": true, "when": "stands:workshop",
       "text": "Steel becomes spare parts here, and parts to build with. It has no steel yet, so it can wait. Every machine wears out: its card says how soon." },
     { "id": "ice", "title": "White ground", "first": true, "when": "ice",
-      "text": "The core was ice. A drill can stand on that patch now, and nowhere else. There is only so much of it: enough to start on, not enough for a town." },
+      "text": "The lab says ice, and only ice. A drill can stand on that patch now, and nowhere else. There is only so much of it: enough to start on, not enough for a town." },
     { "id": "water", "title": "Your own water", "first": true, "when": "stands:ice_melter",
       "text": "The drill fills the bin with ice, the melter turns it into clean water. Both want power, and the drill wants somebody at its controls." },
     { "id": "big_job", "title": "The big one", "first": true, "when": "rises:smelter",

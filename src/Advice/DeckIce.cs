@@ -44,7 +44,8 @@ public static partial class Deck
         : c.OrderAt is { } o && c.Doing == CrewDoing.Walking && Math.Abs(c.X1 - o.X) + Math.Abs(c.Y1 - o.Y) < 1 && c.T1 > s.TimeS ? "there in " + Hours(c.T1 - s.TimeS) : "on the way";
 
     /// <summary>The news when a core is up, when a circle turns out empty, and when somebody comes back without one.</summary>
-    public static string IceProved(FoundDepositSnap f, GameData data) => string.Format(Inv, "The ice core is up: it is ice, about {0:#,0} t of water. {1}", Math.Max(1, f.WaterKg / 1000), IceTaker(f, data) is { } d ? $"The {Low(d.Name)} can go there now" : "").TrimEnd();
+    public static string IceProved(FoundDepositSnap f, GameData data) => string.Format(Inv, "The ice core is clean: about {0:#,0} t of water, no space worms. {1}", Math.Max(1, f.WaterKg / 1000), IceTaker(f, data) is { } d ? $"The {Low(d.Name)} can go there now" : "").TrimEnd();
+    public static string IceCoreUp(ColonySnapshot s, GameData data, FoundDepositSnap f) => $"The ice core is up. {(CoreAt(s, data, f) is { Press: not null } ? "It needs a lab before anybody drills" : $"{NameOf(s, f.CoreWho)} takes it to the lab first")}";
     public const string IceRock = "Nothing but rock there. One spot less to look at";
     public static string IceEmptyHanded(string name) => $"{name} came away before the ice core was up. Send somebody again";
 
@@ -63,6 +64,8 @@ public static partial class Deck
         }
         return null;
     }
+
+    static string DownWords(FoundDepositSnap f) => f.DepthM < 0.05 ? "right under the dust" : string.Format(Inv, "{0:0.#} m", f.DepthM);
 
     static double SpotReach(VehicleSnap v, IceSpot at) => Math.Sqrt((at.X - v.X) * (at.X - v.X) + (at.Y - v.Y) * (at.Y - v.Y)) + at.RadiusM;
 
@@ -91,6 +94,7 @@ public static partial class Deck
                 : SurveyVehicle(s, data, v => SpotReach(v, at)) is { } go ? new(send, $"survey:{go.Id}@{at.Hint.ToString(Inv)}", $"The {Low(go.Name)} drives round it with its radar, and home again")
                 : new(send, null, RoverNo(s, data, at));
         }
+        if (f.Core != IceCoreStage.None) return CoreAt(s, data, f) is var held ? held.Press is { } help ? new(held.Verb!, Lock(s, help["place:".Length..]) == null ? help : null, held.Why) : new("Wait for the lab", null, held.Why) : null;
         var taker = IceTaker(f, data);
         if (f.ByRadar && (f.Near || taker == null || BaseFar(s, f.X, f.Y) <= data.Steps.CoreWalkM))
         {
@@ -115,12 +119,15 @@ public static partial class Deck
         var spot = new List<DeckRow> { new("From the base", FarWords(BaseFar(s, at.X, at.Y))), new("Across", "about " + FarWords(2 * at.RadiusM)) };
         if (f != null)
         {
-            spot.Add(at.Rich != null ? new DeckRow("Water", "more than we can use") : new DeckRow("Water", string.Format(Inv, "about {0:#,0} t", Math.Max(1, f.WaterKg / 1000)), Tone.Calm, f.ByRadar ? "The radar's guess. An ice core gives the real number" : ""));
-            if (!f.ByRadar) { spot.Add(new("Ice in the ground", string.Format(Inv, "{0:0}%", f.WaterFraction * 100))); spot.Add(new("Down", string.Format(Inv, "{0:0.#} m", f.DepthM))); }
+            bool ours = f.Core != IceCoreStage.None;
+            spot.Add(at.Rich != null ? new DeckRow("Water", "more than we can use") : new DeckRow("Water", string.Format(Inv, "about {0:#,0} t", Math.Max(1, f.WaterKg / 1000)), Tone.Calm, ours ? "The radar's guess. The lab gives the real number" : f.ByRadar ? "The radar's guess. An ice core gives the real number" : ""));
+            if (!f.ByRadar) { spot.Add(new("Ice in the ground", string.Format(Inv, "{0:0}%", f.WaterFraction * 100))); spot.Add(new("Down", DownWords(f))); }
         }
+        var core = f is { Core: not IceCoreStage.None } ? CoreAt(s, data, f) : null;
         double sure = at.Dry ? 0 : f == null ? at.Odds : f.ByRadar ? f.Confidence : 1;
         var know = new List<DeckRow> { new("Sure it is ice", string.Format(Inv, "{0:0}%", sure * 100), Tone.Calm, "Orbit guesses, a radar sees, an ice core proves") { Bar = sure } };
         if (f == null && !at.Dry && at.Mapped >= 0.02) know.Add(new("Searched", string.Format(Inv, "{0:0}%", at.Mapped * 100)) { Bar = at.Mapped });
+        if (core != null) know.Add(new("Ice core", core.Share is { } tested ? string.Format(Inv, "{0:0}% tested", tested * 100) : f!.Core == IceCoreStage.Carried ? "on its way in" : "in the base", Tone.Calm, "The lab looks at the first one before anybody drills") { Bar = core.Share });
         var there = goers.Select(c => new DeckRow(c.Name, ThereIn(s, c), Tone.Good, $"{c.Name}: click for their card. They stand there for an hour; then we know", $"crew:{c.Index}") { Bar = c.SurveyShare >= 0 ? c.SurveyShare : null }).ToList();
         if (rover != null) there.Add(new DeckRow(rover.Name, rover.Moving ? "on its way" : "waits for its driver", Tone.Good, $"{rover.Name}: click for its card", "veh:" + rover.Id));
         if (digger != null) there.Add(new DeckRow(digger.Name, digger.Work != null ? "going up" : "stands here", Tone.Good, $"{digger.Name}: click for its card", digger.Id));
@@ -128,11 +135,12 @@ public static partial class Deck
         var (status, tone) = at.Dry ? ("nothing but rock", Tone.Calm)
             : goers.Count > 0 ? (goers.Max(c => c.SurveyShare) is >= 0 and var share ? string.Format(Inv, f != null ? "drilling the core: {0:0}%" : "looking for ice: {0:0}%", share * 100) : $"{(goers.Count == 1 ? "1 person" : $"{goers.Count} people")} on the way", Tone.Good)
             : rover != null && f == null ? ("the rover is on it", Tone.Good)
+            : core != null ? (core.Short, core.Press != null ? Tone.Warning : Tone.Good)
             : digger != null ? (digger.Work != null ? $"the {Low(digger.Name)} goes up here" : $"the {Low(digger.Name)} stands here", Tone.Good)
             : f == null ? ("not looked at", Tone.Warning) : f.ByRadar ? ("not proved yet", Tone.Warning) : ("real ice, ready to dig", Tone.Notice);
         string why = at.Dry ? "We looked. No ice here. Good to know, and on to the next one"
             : goers.Count > 0 || rover != null && f == null || digger != null ? "" : next?.Why ?? "";
-        return new DeckCard(at.Dry ? "Rock" : f == null ? "Maybe ice" : at.Rich ?? Cap(f.Family), f == null ? "Seen from orbit" : f.ByRadar ? "Seen by radar" : f.Near ? "Proved by an ice core" : "Surveyed on foot",
+        return new DeckCard(at.Dry ? "Rock" : f == null ? "Maybe ice" : at.Rich ?? Cap(f.Family), f == null ? "Seen from orbit" : core != null ? "Ice core pulled" : f.ByRadar ? "Seen by radar" : f.Near ? "Proved by an ice core" : "Surveyed on foot",
             Sentence(status), tone, why, "ice", new List<DeckColumn> { new("THE SPOT", spot), new("WHAT WE KNOW", know), new("WHO IS ON IT", there) });
     }
 
@@ -142,10 +150,10 @@ public static partial class Deck
         string water = string.Format(Inv, "{0:#,0} t", Math.Max(1, f.WaterKg / 1000));
         var lines = new List<string> { f.ByRadar ? string.Format(Inv, "Radar is {0:0}% sure", f.Confidence * 100) : f.Near ? "An ice core proved it" : "Surveyed on foot" };
         lines.Add(rich != null ? "More water than the colony can use" : $"About {water} of water");
-        if (!f.ByRadar) lines.Add(string.Format(Inv, "{0:0}% ice, {1:0.#} m down", f.WaterFraction * 100, f.DepthM));
+        if (!f.ByRadar) lines.Add(string.Format(Inv, "{0:0}% ice, ", f.WaterFraction * 100) + (f.DepthM < 0.05 ? DownWords(f) : DownWords(f) + " down"));
         string? taker = IceTaker(f, data)?.Name;
         return new IceWords(rich ?? (f.ByRadar ? water + " ?" : water), rich ?? Cap(f.Family), lines,
-            f.ByRadar ? f.Near ? "Click it: an ice core makes sure" : "Survey on foot to be sure" : taker != null ? $"Place the {Low(taker)} here" : "", f.ByRadar ? Tone.Warning : Tone.Notice);
+            f.Core != IceCoreStage.None ? "Its ice core goes to the lab first" : f.ByRadar ? f.Near ? "Click it: an ice core makes sure" : "Survey on foot to be sure" : taker != null ? $"Place the {Low(taker)} here" : "", f.ByRadar ? Tone.Warning : Tone.Notice);
     }
 
     /// <summary>A spot seen from orbit that nobody has looked at yet.</summary>

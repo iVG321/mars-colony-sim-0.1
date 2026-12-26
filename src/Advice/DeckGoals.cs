@@ -38,7 +38,8 @@ public static partial class Deck
         int steps = open.Count;
         toDo = open.Count(g => g.Step == GoalStep.Do); going = open.Any(g => g.Step == GoalStep.Going);
         // a step waits for its material (dirt for the smelter) or is going up: Earth's buildings wait for it, or their builders would come off the digger and the site
-        bool piling = open.Any(g => g.Step is GoalStep.Wait or GoalStep.Going && data.Steps.Steps.Any(d => d.Place != null && StepMark + d.Id == g.Goal.Id));
+        bool piling = open.Any(g => g.Step is GoalStep.Wait or GoalStep.Going && data.Steps.Steps.Any(d => d.Place != null && StepMark + d.Id == g.Goal.Id))
+            || steps > 0 && CorePending(s) is { } core && CoreAt(s, data, core).Goes;   // or the lab has the first ice core: the drill is next
         foreach (var g in e.Goals)
         {
             // the goal that counts and the one after it are settled: the rest is only for the Goals tab, and judging it all costs
@@ -80,7 +81,7 @@ public static partial class Deck
 
     static bool Supplied(WorkSnap w) => w.Materials.All(x => x.IsKit || x.Piped || x.HaveKg + x.CarriedKg + x.SourceKg >= x.NeedKg - 1e-6);
 
-    static GoalNow Judge(Look at, Purse purse, GoalSnap g, GoalDef d, IReadOnlyList<Need> rows)
+    static GoalNow Judge(Look at, Purse purse, GoalSnap g, GoalDef d, IReadOnlyList<Need> rows, bool early = false)
     {
         var e = at.S.Earth!;
         var (s, f, data, h) = (at.S, at.F, at.Data, at.Data.Hints);
@@ -130,7 +131,7 @@ public static partial class Deck
             return data.Buildings.Keys.FirstOrDefault(k => Makes(data.Buildings[k], lacks) && at.KitWaits(k)) is { } mk && Unlock(at, at.Place("", "", Tone.Notice, mk, "goals")) == null
                 ? Do(at.Place("", "", Tone.Notice, mk, "goals"), Said(card["first_made"], ("kind", KindWord(data, mk)), ("what", Why.Res(s.Labels, lacks)))) : Is(GoalStep.Later);
         if (def.Cost.KitKg > 0 && !at.KitWaits(kind)) return Is(GoalStep.Later);
-        if (def.Cost.Local.Count > 0 && !CanStart(s, data, at.Stock, kind)) return Is(GoalStep.Wait, Lacks(at, def));
+        if (!early && def.Cost.Local.Count > 0 && !CanStart(s, data, at.Stock, kind)) return Is(GoalStep.Wait, Lacks(at, def));
         if (WithAir(s, data, at.Stock, purse, put) is not { } filled) return Is(GoalStep.Later);
         if (Unlock(at, filled) is { } gas) filled = gas;
         return Pressable(filled) ? Do(filled, filled.Press == put.Press ? "" : filled.Detail) : Is(GoalStep.Later);

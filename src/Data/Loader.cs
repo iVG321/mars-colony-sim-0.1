@@ -285,7 +285,7 @@ public static partial class Loader
                 if (lost > water + 1e-9) throw new DataException($"{path}: experiment {x.Name}: water_lost_kg is more than water_kg");
                 exps.Add(new ExperimentDef(x.Name, e.TryGetProperty("label", out var l) ? l.GetString() ?? x.Name : x.Name, Num(e, "lab_hours", 0) * 3600, water, lost,
                     Num(e, "points", 0), req, hidden)
-                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean(), FetchKg = e.TryGetProperty("fetch", out var fe) ? Num(fe, "kg", 0) : 0 });
+                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean(), Core = e.TryGetProperty("core", out var ic) && ic.GetBoolean(), FetchKg = e.TryGetProperty("fetch", out var fe) ? Num(fe, "kg", 0) : 0 });
             }
         var tiers = new List<TierDef>();
         var kindTier = new Dictionary<string, TierDef>(StringComparer.Ordinal);
@@ -637,7 +637,7 @@ public static partial class Loader
                 From = p.Value.TryGetProperty("from", out var whose) ? whose.GetString() ?? "" : "",
                 NoLimit = p.Value.TryGetProperty("no_limit", out var nl) && nl.ValueKind == JsonValueKind.True,
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
-                PieceKg = Num(p.Value, "piece_kg", 0), Pieces = p.Value.TryGetProperty("pieces", out var pcs) ? pcs.GetString() ?? name : name, Joined = (int)Num(p.Value, "joined", 0),
+                PieceKg = Num(p.Value, "piece_kg", 0), Plain = p.Value.TryGetProperty("plain", out var pw) ? pw.GetString() ?? "" : "", Pieces = p.Value.TryGetProperty("pieces", out var pcs) ? pcs.GetString() ?? name : name, Joined = (int)Num(p.Value, "joined", 0),
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",
                 Cell = p.Value.TryGetProperty("cell", out var ce) && ce.ValueKind == JsonValueKind.String ? ce.GetString()! : "",
@@ -687,7 +687,7 @@ public static partial class Loader
         {
             var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
             {
-                After = Opt(e, "after"),
+                After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
@@ -704,7 +704,7 @@ public static partial class Loader
             Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).ToDictionary(x => x.Kind, x => x.What, StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreWalkM = Val("core_walk_m").GetDouble(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
             Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
         };
-        foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "waits", "turns", "robot_title", "robot_lead", "robot_after", "robot_power" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
+        foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "core_in", "core_no_lab", "core_lab_built", "core_busy", "core_test", "soil_verb", "soil_here", "early", "early_seat", "keep_seat", "waits", "turns", "robot_title", "robot_lead", "robot_after", "robot_power" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
         return d;
     }
 

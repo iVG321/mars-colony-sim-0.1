@@ -155,7 +155,7 @@
     "exp:E-1": { "label": "Martian soil", "at": [4, 1], "after": [],
       "line": "We stand on it. We dig in it. We have no idea what is in it.", "found": "It is full of a toxic salt. Nothing we eat will grow in it as it is. But the salt washes out with water.", "note": "Toxic salt, all of it. The good news: it rinses out." },
     "exp:E-10": { "label": "Water", "at": [1, 2], "after": ["exp:E-1"],
-      "line": "The rover says there is ice. Is it fit to drink?", "found": "Clean enough. Melt it, filter it, drink it.", "note": "Melted it, filtered it, drank it. Still alive." },
+      "line": "The rover says there is ice. Is it fit to drink?", "found": "Just ice. No space worms. Melt it, filter it, drink it.", "note": "Melted it, filtered it, drank it. Still alive." },
     "node:steel": { "label": "Steel", "at": [4, 2], "after": ["exp:E-1"],
       "line": "The dirt is red because it is rusty. Rust is half way to steel.", "note": "Red dirt in, grey metal out. Mostly slag, though." },
     "exp:E-4": { "label": "Food", "at": [6.5, 2], "after": ["exp:E-1"],
@@ -220,7 +220,7 @@
     "E-6": { "label": "Reactor data review", "lab_hours": 8, "water_kg": 0, "water_lost_kg": 0, "points": 10, "result_gb": 1, "requires": [] },
     "E-7": { "label": "Brick binder batch", "lab_hours": 14, "water_kg": 100, "water_lost_kg": 70, "points": 25, "result_gb": 4, "requires": ["kilopower"] },
     "E-8": { "label": "Furnace heat test", "lab_hours": 10, "water_kg": 20, "water_lost_kg": 2, "points": 15, "requires": ["sintering_plant"], "requires_kind": "sintering_plant", "result_gb": 2 },
-    "E-10": { "label": "Ice core test", "lab_hours": 4, "water_kg": 0, "water_lost_kg": 0, "samples": 1, "points": 5, "result_gb": 0.5, "requires": [], "note": "The first evening (Ivo, 2026-12-25: the lab tests the core and Earth pays for it): one sample of the first ice, HALE-9's step before the drill (data/steps.json). It locks nothing. Hours, points and size are Claude's suggestion" },
+    "E-10": { "label": "Ice core test", "core": true, "lab_hours": 4, "water_kg": 0, "water_lost_kg": 0, "samples": 1, "points": 5, "result_gb": 0.5, "requires": [], "note": "The first evening (Ivo, 2026-12-25: the lab tests the core and Earth pays for it): one sample of the first ice, HALE-9's step before the drill (data/steps.json). core: it starts by itself once the first ice core is in, and no drill goes up on that ice before it is done (Ivo, 2026-12-26: \"they will want to take it straight to the lab in case space worms or something\"). Hours, points and size are Claude's suggestion" },
     "E-9": { "label": "Sample scans", "lab_hours": 10, "water_kg": 0, "water_lost_kg": 0, "samples": 1, "points": 3, "result_gb": 10, "repeat": true, "requires": ["comms"], "note": "Comms (12-22): the lab's standing job, one rover sample cut and scanned slice by slice for the labs on Earth. Can be done again and again; the file is big, so it asks for a mast. All levers" }
   }
 }

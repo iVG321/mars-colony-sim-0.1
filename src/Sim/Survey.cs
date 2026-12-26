@@ -109,6 +109,7 @@ public sealed partial class Colony
             bool reached = (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) <= sc.SurveyRadiusM * sc.SurveyRadiusM;
             foreach (var h in sc.Hints) reached |= h.Near && h.DepositIndex == k && (h.X - x) * (h.X - x) + (h.Y - y) * (h.Y - y) <= h.RadiusM * h.RadiusM;
             if (!reached) continue;
+            if (CoreAsksLab) { CorePulled(k, who); continue; }   // the first one: in to the lab with it (IceCore.cs)
             _depFound[k] = true; _depFoundSol[k] = _time / M.SolS;
             _fogVersion++;
             SamplesFromSurvey();
@@ -171,7 +172,7 @@ public sealed partial class Colony
         {
             if (!_depRadar[k] || _depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { Near = d.Family == MarsColony.World.Scouting.ShallowIce, ByRadar = true, Confidence = VR.Need("radar_confidence") });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { Near = d.Family == MarsColony.World.Scouting.ShallowIce, ByRadar = true, Confidence = VR.Need("radar_confidence"), Core = CoreStageOf(k, out int who), CoreWho = who });
         }
         return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) {
             Radar = (ulong[])_fogRadar.Clone(), CoreReachM = sc.SurveyRadiusM, NearHints = sc.Hints.Count(h => h.Near),

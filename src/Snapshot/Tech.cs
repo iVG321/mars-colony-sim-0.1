@@ -7,7 +7,7 @@ public enum TechStage : byte { Locked, Open, FromEarth, Researched, MadeOnMars }
 /// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now. NoGain: the node has no kind that waits for it, so
 /// Sending: its last result still waits for the line to Earth
 /// (Comms.cs). Researching a NoGain node would only change its label (refused so it never spends scarce samples).</summary>
-public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain, Sending }
+public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain, Sending, Core }
 
 /// <summary>A building kind on a node: whether one stands, and whether it is built from Mars-made material (so it waits for the research).
 /// KitWaits: its Earth kit waits for the research too.</summary>

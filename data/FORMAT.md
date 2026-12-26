@@ -203,9 +203,13 @@ the beds hold at the start. Taken down, a building's soil goes back to its site 
 for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: the moment a lesson waits for
 (listed in the file); `first`: over after `until_sol`; `verb`, `press`: a button on the card and the console key it presses.
 
+**The first ice core** (`"core": true` on one experiment of `tech.json`): the first core pulled near the base goes to the lab, the experiment starts by itself when it is in, and the ice is proven when it is done.
+A running experiment is finished first; research is put aside and goes on after. While a core is in the base, an experiment with a `fetch` needs nobody outside. State: marks in the save's list
+(`icecore:DEPOSIT:h|i:WHO`, `aside:SECONDS:JOB`), no new save field.
+
 **What to build next** (`steps.json`; `core_walk_m`: how far anybody walks out for an ice core): `steps`, in order: `place` a kind (`count` of them, or as many as the goal `count_goal` asks for) or `do`: `check` (somebody walks to each
 of `stops`: a `kind` of building, `what` they check there, and `said`, what they read there), `clean` (wipe the dusty panels), `survey` (ice near the base: the rover's radar, then a core on foot, till a drill has
-ground to stand on), `test` (experiment `exp`; one with a `fetch` sends somebody out first), `robot` (the robotics kits in store get a machine each: its button opens the card that lays the machines side by side); `label`, `verb` (its button), `why` (one line, 45 letters). Over after `until_sol`; passed over once `passed_after` later steps are done.
+ground to stand on), `test` (experiment `exp`; one with a `fetch` sends somebody out first), `robot` (the robotics kits in store get a machine each: its button opens the card that lays the machines side by side); `label`, `verb` (its button), `why` (one line, 45 letters); `after_core`: waits while an ice core is on its way through the lab. Over after `until_sol`; passed over once `passed_after` later steps are done.
 A scenario with `ice_hunt` starts with no ice patch by the base: its first ice lies under some of the circles of `world.json` `deposits.near_*`. `panel_dust`: how much light its solar panels let through on landing.
 
 **HALE-9's evening report** (`evening.json`): `events`, `good`, `next` are tried in their order; `when` is `log:KIND` (a line of the colony log) or a fact the
@@ -220,6 +224,7 @@ no news by itself. Every list needs more lines than `week_sols`, and no line may
   vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
 - In `resources.json`, `piece_kg` and `pieces`: something that comes in whole pieces is told by the piece everywhere ("2 robotics kits", not 200 kg).
 - In `earth.json` `catalogue`, `not_sold`: true flies only with the ships that name it; it has no line in the shop.
+- In `resources.json`, `plain`: the short everyday word on a small key ("dirt" for regolith: "Place now, dirt comes later").
 - In `resources.json`, `from` says who makes a Mars material ("your digger"): the build card's "150 kg of regolith from your digger".
 - In `resources.json`, the `unit` of a `points` store is how an amount is written, `#` for the number: `"$#M"` makes 12 "$12M" everywhere the player reads it.
 - In `resources.json`, `runs_out` (words, "buffer gas runs out"), `runs_out_then` (what follows) and `runs_out_cell` (the strip cell
