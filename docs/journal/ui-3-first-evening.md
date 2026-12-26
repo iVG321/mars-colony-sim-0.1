@@ -51,13 +51,13 @@ The first 300-sol runs of this branch ended the tight start with 2.8 t of food a
 
 **Food: two faults of the tiers, both fixed.**
 - **The lab fell silent (from sol 5).** HALE-9 named the lab's paid experiments only while he saved for something. On main that was the wash station. Its tier is shut here, so nothing was
-  saved for: 59 MS earned by sol 20, not 97, and one food pallet fewer by sol 60 on every seed. Now he offers a one-time experiment with nothing to save for too (`DeckHints.cs`).
+  saved for: 59 MS earned by sol 20 against 97, 70 and 64 on main's three seeds, and one food pallet fewer by sol 60 on every seed. Now he offers a one-time experiment with nothing to save for too (`DeckHints.cs`).
 - **Two tiers that could not open (from sol 16).** Air 2 waited for an oxygen unit and Water 2 for a melter; the tight start lands neither. Its atmosphere processor stayed in the crate, so buffer
   gas was bought from Earth with the food money, and no second water recycler could be had: 200 kg of dirty water stood at sol 300. Both now open on sol 25 whatever stands (`by_sol`), as
   Habitat 2 did already. 25 is that same number, not a tuned one. The first evening is as it was.
 
 **Upgrades: main's seed 1 was luck, nothing changed.** Its steelworks waited for parts from sol 137 to past 228, and that wait is what made HALE-9 offer a hard drive on sol 151. Main's
-seeds 2 and 3 fit none by sol 300. Here the steelworks stands by about sol 155, so nothing is in trouble and he offers none: his rule since the upgrades (docs/journal/upgrades.md).
+seeds 2 and 3 fit none by sol 300. Here the steelworks stands by sols 155 to 170, so nothing is in trouble and he offers none: his rule since the upgrades (docs/journal/upgrades.md).
 The two goals seed 1 has more on main are the two for upgrades. Open, for Ivo: may he offer one just because the goal asks and the parts lie spare?
 
 ## Recipes
