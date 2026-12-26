@@ -317,7 +317,7 @@ public partial class GameSession : Node3D
         double bakeMs = BuildingLayer.Prewarm(_data);
         if (!_backdrop) GD.Print($"models baked up front: {bakeMs:0} ms");
         _buildings.Build(s, _data);
-        _locks = new LockLayer { Soil = _world.Terrain.BankMaterial };
+        _locks = new LockLayer { Soil = _world.Terrain.BankMaterial, Loose = _world.Terrain.StoneBook };
         AddChild(_locks);
         LockLayer.Current = _locks;
         _locks.Build(s, _data);

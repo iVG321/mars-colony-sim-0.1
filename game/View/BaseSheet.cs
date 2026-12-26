@@ -43,6 +43,7 @@ public sealed class BaseSheet
                 m.SetShaderParameter("base_origin", area.Position);
                 m.SetShaderParameter("base_size", area.Size);
             }
+            LockLayer.Current?.Shine(_texture, area);
         }
         if (_job != null) return;
         double now = Time.GetTicksMsec() / 1000.0;

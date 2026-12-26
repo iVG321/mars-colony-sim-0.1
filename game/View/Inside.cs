@@ -18,7 +18,7 @@ public sealed class Inside
     /// <summary>The channel the walls of a cut room stand in.</summary>
     public readonly (float High, float Out, float Lip, float BoltEvery) Foot;
     /// <summary>The grating before the suitports: how much dust lies on it, how many prints.</summary>
-    public readonly Vector2 PadDust;
+    public readonly Vector2 PadDust; public readonly Vector3 PadDustTone; public readonly PebbleRule Pebbles;
     /// <summary>What that platform stands on.</summary>
     public readonly FootingRule Footing;
     public readonly Color Lamp;
@@ -55,6 +55,9 @@ public sealed class Inside
         Lamps = [F(lamps, "table"), F(lamps, "lounge"), F(lamps, "wall")];
         RoomFill = F(root, "room_fill");
         var pad = Need(root, "suitport_pad"); PadDust = new Vector2(F(pad, "dust"), F(pad, "prints"));
+        var tone = Need(pad, "dust_tone"); PadDustTone = new Vector3(tone[0].GetSingle(), tone[1].GetSingle(), tone[2].GetSingle());
+        var peb = Need(pad, "pebbles"); var across = Need(peb, "radius_m");
+        Pebbles = new(F(peb, "on_a_m"), F(peb, "round_a_m"), across[0].GetSingle(), across[1].GetSingle(), F(peb, "steep"), F(peb, "in_m"), F(peb, "out_m"), Need(peb, "corners").GetInt32(), F(peb, "reach_m"));
         var feet = Need(pad, "footing");
         Footing = new(F(feet, "leg_m"), F(feet, "plate_m"), F(feet, "sink_m"), F(feet, "brace_from_m"), F(feet, "step_from_m"), F(feet, "step_rise_m"), F(feet, "step_run_m"), F(feet, "step_wide_m"),
             F(feet, "sand_m"), F(feet, "sand_out_m"), F(feet, "sand_patch_m"), F(feet, "sand_share"), new Vector2(Need(feet, "sand_steepest")[0].GetSingle(), Need(feet, "sand_steepest")[1].GetSingle()), F(feet, "mound_m"), F(feet, "mound_wide_m"), F(feet, "shade"), F(feet, "shade_out_m"), F(feet, "shade_high_m"), F(feet, "seen_m"));
