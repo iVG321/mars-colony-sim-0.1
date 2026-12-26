@@ -43,6 +43,9 @@ public static class ConsoleLook
         l.GetProperty("value").GetInt32(), l.GetProperty("label").GetInt32(), l.GetProperty("unit").GetInt32(), l.GetProperty("pad").GetSingle(), l.GetProperty("speed").GetSingle(),
         l.GetProperty("gap").GetSingle(), l.GetProperty("part_units").GetBoolean(), l.TryGetProperty("sky_stacked", out var ss) && ss.GetBoolean())).ToList();
 
+    /// <summary>The displays that light up for a moment when their number changes, and for how long (s).</summary>
+    public static readonly IReadOnlySet<string> FlashCells = Root.GetProperty("strip").GetProperty("flash").GetProperty("cells").EnumerateArray().Select(x => x.GetString()!).ToHashSet();
+    public static readonly float FlashS = Root.GetProperty("strip").GetProperty("flash").GetProperty("s").GetSingle();
     public static readonly IReadOnlyList<string> StripLeaveOut = Root.GetProperty("strip").GetProperty("leave_out").EnumerateArray().Select(x => x.GetString()!).ToList();
 
     /// <summary>How the weather display shows a sky.</summary>

@@ -217,7 +217,7 @@ public static partial class Deck
         double far = BaseFar(s, f.X, f.Y);
         return far > data.Steps.CoreWalkM ? $"Too far to walk there and back: {FarWords(far)}"
             : s.Flare is { Active: true } ? "Nobody goes outside in a flare"
-            : OutsideHeld(s) ? "Nobody goes outside in this storm"
+            : OutsideHeld(s) ? "Nobody goes that far out in this storm"
             : s.LocalHour > to ? $"Too late today. They can go from {Cards.Clock(from)} to {Cards.Clock(to)}"
             : s.LocalHour < from ? $"Too early. They can go from {Cards.Clock(from)}"
             : CoreHands(s, data).Count == 0 ? "Nobody is free to go now" : null;

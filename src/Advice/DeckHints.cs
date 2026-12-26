@@ -83,11 +83,10 @@ public static partial class Deck
         Need Place(string title, string detail, Tone tone, string kind, string cell) => at.Place(title, detail, tone, kind, cell);
 
         // a storm the battery will not carry: panels or a battery bank before it, from the pad first, else the depot
-        if (StormNow(s) is { Phase: StormPhase.Warned or StormPhase.Rising } storm && f is { StormSeen: true }
-            && (f.StormMinBatteryFrac < h.StormBatteryFrac || f.StormFloorBands.Count > 0 || f.StormDeaths > 0))
+        if (StormNow(s) is { Phase: StormPhase.Warned or StormPhase.Rising } storm && f is { StormSeen: true } && StormBites(f, data))
         {
             string title = string.Format(Inv, "{0} {1}: battery to {2:0}%", storm.Label, SolClock(s, storm.StartSol), f.StormMinBatteryFrac * 100);
-            string why = f.StormFloorBands.Count > 0 ? $"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} cut at the floor through it; " : "";
+            string why = f.StormFloorBands.Count > 0 ? $"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} rest through it; " : "";
             var tone = f.StormDeaths > 0 ? Tone.Critical : Tone.Warning;
             if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind)
                 Add(Place(title, why + $"{AKit(data, kind)} waits on the pad: {(storm.Phase == StormPhase.Warned ? "build it before the storm" : "it goes up once the crew can work outside")}", tone, kind, "battery") with { Of = "power" });

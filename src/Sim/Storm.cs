@@ -18,9 +18,10 @@ public sealed partial class Colony
 
     // ---- per tick (the inputs phase sets them; saved with the tick's picture, so a loaded game shows the same sky)
     double _insolation = 1;                        // share of clear-sky sunlight reaching the ground now
-    [NotSaved] bool StormHold;                     // the dust's part of it (a driverless vehicle drives on through a flare)
+    [NotSaved] bool StormHold;                     // the dust's part of it: trips and what is too far to walk to (a driverless vehicle drives on through a flare)
+    [NotSaved] double _stormPace = 1;              // how fast people work outdoors in the dust; worked out each tick
     [NotSaved] bool _tripsHold;                    // and nobody sets out by rover (a flare Earth told of early, Comms.cs); worked out each tick
-    bool _outsideHold;                             // outside work holds now
+    bool _outsideHold;                             // a storm's hold or a flare's is on: what it holds is HeldOutside's to say
 
     void InitStorm()
     {
@@ -130,9 +131,22 @@ public sealed partial class Colony
         StormReportStep(_insolation < 1, ins < 1);
         _insolation = ins;
         StormHold = ins < holdBelow;
+        _stormPace = StormPace(_time);
         _outsideHold = StormHold || FlareHold;
         _tripsHold = _outsideHold || _flTold;
     }
+
+    /// <summary>How fast people work outdoors at a time: 1 in clear air, down to the storm's outside_work_share at its peak.</summary>
+    double StormPace(double t)
+    {
+        var storms = Storms();
+        double f = 1;
+        for (int k = 0; k < storms.Length; k++) f = Math.Min(f, 1 - (1 - storms[k].OutsideWorkShare) * StormDepth(k, t));
+        return f;
+    }
+
+    /// <summary>And at building b: indoors nobody notices the storm.</summary>
+    double PaceAt(int b) => M.BIndoor[b] ? 1 : _stormPace;
 
     /// <summary>How much faster panels gather dust now: 1 in clear air, up to 1 + the storm's gain at its peak.</summary>
     double StormDustFactor()
@@ -146,11 +160,14 @@ public sealed partial class Colony
         return f;
     }
 
-    /// <summary>Outside work at building b holds now: a storm's hold is on, b stands outdoors, and the work is not in life support (band 0). In a flare a room with thin walls is no better than outdoors (Flare.cs).</summary>
-    bool HeldOutside(int b, int band) => _outsideHold && b >= 0 && (!M.BIndoor[b] ? band > 0 : HeldThin(b, band));
+    /// <summary>Nobody goes out to building b now: a flare keeps everyone in; a dust storm only the trips to what is too far to walk to. Near the base work goes on, slower (Ivo, 2026-12-26).</summary>
+    bool TooFarNow(int b) => FlareHold || StormHold && M.BRide[b];
 
-    /// <summary>Building work outdoors holds in a storm whatever band its tools ask in: a power source's tools ask with life support, the crew at them are not it.</summary>
-    bool SiteHeld(int b) => _outsideHold && b >= 0 && !M.BIndoor[b];
+    /// <summary>Outside work at building b holds now: nobody goes out there, b stands outdoors, and the work is not in life support (band 0). In a flare a room with thin walls is no better than outdoors (Flare.cs).</summary>
+    bool HeldOutside(int b, int band) => _outsideHold && b >= 0 && (!M.BIndoor[b] ? band > 0 && TooFarNow(b) : HeldThin(b, band));
+
+    /// <summary>Building work outdoors holds whatever band its tools ask in: a power source's tools ask with life support, the crew at them are not it.</summary>
+    bool SiteHeld(int b) => _outsideHold && b >= 0 && !M.BIndoor[b] && TooFarNow(b);
 
     /// <summary>A maintenance job holds outside: as any outside work, and a panel cleaning in any band (the storm only lays more dust on).</summary>
     bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && (ShutDown(M.JBuilding[j]) || Holed(M.JBuilding[j])) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] : HeldOutside(M.JBuilding[j], M.JBand[j]));
@@ -181,7 +198,7 @@ public sealed partial class Colony
             var phase = _time < s0 - d.WarnS ? StormPhase.Unseen : _time < s0 ? StormPhase.Warned : _time < s0 + d.RampS ? StormPhase.Rising
                 : _time < s0 + d.RampS + d.HoldS ? StormPhase.Peak : _time < StormEndS(k) ? StormPhase.Clearing : StormPhase.Over;
             list.Add(new StormSnap(d.Label, phase, (s0 - d.WarnS) / sol, s0 / sol, (s0 + d.RampS) / sol, (s0 + d.RampS + d.HoldS) / sol, StormEndS(k) / sol,
-                d.PeakInsolation, v, v < d.OutsideHoldBelow && v < 1) { MoreWind = d.PeakWind > 1 });
+                d.PeakInsolation, v, v < d.OutsideHoldBelow && v < 1) { MoreWind = d.PeakWind > 1, WorkPace = v < 1 ? StormPace(_time) : 1 });
         }
         return list;
     }

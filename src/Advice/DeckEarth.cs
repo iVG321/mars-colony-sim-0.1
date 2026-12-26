@@ -7,10 +7,27 @@ namespace MarsColony.Advice;
 /// from Earth (a ship parked in orbit, a seat Earth holds). Every number is read from the snapshot's Earth and the forecast.</summary>
 public static partial class Deck
 {
-    /// <summary>HALE-9's right corner: goals met and the Mission Support account.</summary>
+    /// <summary>The Goals key at the right end of the tabs: how many are met. The money has its own display in the top strip.</summary>
     public static string GoalsLine(ColonySnapshot s) => s.Earth is { } e
-        ? string.Format(Inv, "Goals {0} of {1} · {2}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count, e.Money(e.MsHeld))
+        ? string.Format(Inv, "Goals {0} of {1}", e.Goals.Count(g => g.State == GoalState.Met), e.Goals.Count)
         : "Goals · none";
+
+    /// <summary>The top strip's money: what there is to spend; its hover: the next ship down and the next to leave, and the goal that pays next.</summary>
+    static StripCell? MoneyCell(ColonySnapshot s, GameData data, string? goal)
+    {
+        if (s.Earth is not { } e) return null;
+        string In(double sol) => sol - s.Sol < 0.05 ? "now" : $"in {Sols(sol - s.Sol)}";
+        var tip = new List<DeckRow>();
+        if (e.Ships.Where(x => x.State == ShipState.Flying && !x.CargoDown).MinBy(x => x.LandSol) is { } ship)
+            tip.Add(new DeckRow($"{ship.Label} lands", In(ship.LandSol)));
+        tip.Add(new DeckRow("The next ship leaves Earth", e.LaunchHeld ? "held: one waits in orbit" : In(e.LaunchSol), e.LaunchHeld ? Tone.Warning : Tone.Calm));
+        if ((e.Goals.FirstOrDefault(g => g.Id == goal && g.State == GoalState.Open) ?? e.Goals.FirstOrDefault(g => g.State == GoalState.Open)) is { } next)
+        {
+            tip.Add(new DeckRow($"Next to pay: {next.Label}", "+" + e.Money(next.Pays), Tone.Good));
+            tip.Add(new DeckRow("So far", GoalMeasure(next, data)));
+        }
+        return new StripCell("money", "MONEY", e.Money(e.MsHeld), "", tip) { Note = new DeckRow("Goals pay it in. Click: what Earth sells and sends", "") };
+    }
 
     /// <summary>The Goals tab: the one that counts now on top, with its bar and what it waits for (the same one as HALE-9's card), then the ones after
     /// it, quieter, in Earth's order; the met ones, and the account. goals: every open goal as it stands (Voice.Goals); now: the card's (OneCard.GoalId).</summary>

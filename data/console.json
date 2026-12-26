@@ -20,18 +20,22 @@
       "food":     { "widest": "88,888", "unit": "kg" },
       "industry": { "widest": "88,888", "unit": "kg" },
       "spares":   { "widest": "8,888", "unit": "kg" },
+      "money":    { "widest": "$888M", "unit": "" },
       "crew":     { "widest": "8,888", "unit": "" },
       "temp":     { "widest": "−88", "unit": "°C" },
       "weather":  { "widest": "−88", "unit": "°C" }
     },
     "_cells": "Each display is made for its widest reading and keeps that width; a longer one is set in smaller letters.",
+    "flash": { "cells": ["money"], "s": 1.8 },
+    "_flash": "Displays that light up for a moment when their number changes, and for how long (seconds of real time): what comes in or goes out all at once. Ivo, 26 Dec 2026: the money.",
     "looks": [
       { "value": 20, "label": 11, "unit": 13, "pad": 9, "speed": 38, "gap": 1, "part_units": true },
       { "value": 17, "label": 10, "unit": 12, "pad": 7, "speed": 36, "gap": 1, "part_units": true },
       { "value": 16, "label": 10, "unit": 11, "pad": 5, "speed": 32, "gap": 0, "part_units": true },
       { "value": 15, "label": 9, "unit": 10, "pad": 5, "speed": 28, "gap": 0, "part_units": false },
       { "value": 14, "label": 9, "unit": 9, "pad": 3, "speed": 26, "gap": 0, "part_units": false },
-      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 20, "gap": 0, "part_units": false, "sky_stacked": true }
+      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 20, "gap": 0, "part_units": false, "sky_stacked": true },
+      { "value": 13, "label": 8, "unit": 8, "pad": 1, "speed": 18, "gap": 0, "part_units": false, "sky_stacked": true }
     ],
     "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last. sky_stacked: how long a storm or flare has left stands over its word instead of after it.",
     "leave_out": ["temp", "industry", "spares", "crew", "food", "water"],

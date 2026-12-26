@@ -89,13 +89,13 @@ public sealed partial class DeckBody : Control
         Resized += Arrange;
     }
 
-    /// <summary>The right end of the tab row: the goals met with the money in the account, and the lab's job. "Goals 2 of 49 · $10M" stands on two lines, broken at its first dot.</summary>
+    /// <summary>The right end of the tab row: the goals met, and the lab's job.</summary>
     public void Chips(string goals, string? lab)
     {
         if (_goalsSaid == goals && _labSaid == (lab ?? "")) return;
         (_goalsSaid, _labSaid) = (goals, lab ?? "");
         var (g1, g2) = Halves(goals, 1);
-        _goals.Show(g1.ToUpperInvariant(), null, null, TabLamp, null, "Earth's goals (G), and what there is to spend", g2);
+        _goals.Show(g1.ToUpperInvariant(), null, null, TabLamp, null, "Earth's goals (G): each pays once", g2);
         // the lab's running job: its name beside LAB, how far and how long under it
         var (l1, l2) = Halves(_labSaid, _labSaid.Count(ch => ch == '·') > 1 ? 2 : 1);
         _lab.Show(l1, null, null, TabLamp, MetalPaint.Amber, MetalPaint.Tip($"The science lab's job and its time left: click for the tech map (K)\n{_labSaid}"), l2);

@@ -163,7 +163,7 @@ public sealed partial class Colony
             // an empty room still under the life support floor (a home just built warms up from the ground's cold) warms on the homes band:
             // its warm-up must not take a lived-in room's life support heat (HALE-9). Once over the floor, or once anyone is in it, the floor is life support
             double ls = t < h.LifeSupportFloorK && RoomEmpty(v) ? 0 : Math.Clamp(To(h.LifeSupportFloorK), 0, m.VHeaterW[v]);
-            double cf = Math.Max(0, Math.Clamp(To(h.ComfortFloorK), 0, m.VHeaterW[v]) - ls);
+            double cf = Math.Max(0, Math.Clamp(Math.Min(To(h.ComfortFloorK), Math.Max(0, -free) + cap * Math.Max(0, h.ComfortFloorK - t) / h.CatchUpS), 0, m.VHeaterW[v]) - ls);   // the last hundredth of a degree over a while, not in one tick at full power
             double radCap = m.VRadM2[v] > 0 ? Heat.RadiatorW(m.VEps[v], m.Sigma, m.VRadM2[v], t - m.VApproach[v], m.SinkK) : 0;
             _volLsAsk[v] = ls; _volCfAsk[v] = cf; _volRadCap[v] = radCap;
             _volRadWant[v] = Math.Clamp(-To(h.CoolAboveK), 0, radCap);

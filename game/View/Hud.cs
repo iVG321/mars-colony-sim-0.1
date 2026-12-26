@@ -80,7 +80,7 @@ public sealed partial class Hud : CanvasLayer
         root.AddChild(_perf);
         _perf.Position = new Vector2(12, StripBottomY + 8);
         _strip.SpeedPressed += i => SpeedPicked?.Invoke(i);
-        _strip.CellPressed += id => { if (id == "crew") KeyPressed?.Invoke("tab:crew"); };
+        _strip.CellPressed += id => { if (id == "crew") KeyPressed?.Invoke("tab:crew"); else if (id == "money") KeyPressed?.Invoke("tab:earth"); };
 
         _deck = new ConsoleDeck();
         root.AddChild(_deck);
@@ -188,7 +188,7 @@ public sealed partial class Hud : CanvasLayer
         {
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
-        _strip.ShowCells(Deck.Strip(s, f, _data), alarms);
+        _strip.ShowCells(Deck.Strip(s, f, _data, voice.Card.GoalId), alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible, f != null);
         Found.Refresh(s, _data, FoundCard.Is(Hale.Talk) && Visible, Tech.Open);
@@ -231,7 +231,7 @@ public sealed partial class Hud : CanvasLayer
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
-            Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
+            Tab == "workers" ? Deck.WorkRows(s, _data) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
 
         Hale.Quiet(placing != null || _deck.Body.BuildGlows);
 
@@ -245,7 +245,7 @@ public sealed partial class Hud : CanvasLayer
         MoreCard(s, sel);
         bool ups = UpgradesOpen && sel.Building is { } ub && Improves(s, ub);
         _upgrades.Visible = ups;
-        if (ups) { _more.Visible = false; _upgrades.Show(s, _data, sel.Building!, GetViewport().GetVisibleRect().Size.Y - _deck.TotalH - _strip.StripH - 90); PlaceMore(); }
+        if (ups) { _more.Visible = false; _upgrades.Show(s, f, _data, sel.Building!, GetViewport().GetVisibleRect().Size.Y - _deck.TotalH - _strip.StripH - 90); PlaceMore(); }
     }
 
     /// <summary>What the pad's tools for the whole base could do now.</summary>

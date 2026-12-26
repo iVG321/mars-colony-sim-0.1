@@ -106,7 +106,7 @@ public static partial class Deck
         if (j.Held == LabHeld.Power) return "Paused: the bench is short of power. Research gets power last, so it goes on when there is some to spare";
         if (j.Held == LabHeld.Water) return "Paused: clean water is low, and the crew drink first. It goes on when the tank is fuller";
         if (j.Fetch is { } errand) return errand.Who >= 0 ? FetchShort(s, j)
-            : OutsideHeld(s) ? "Nobody walks out in this. Somebody goes as soon as it is over"
+            : OutsideHeld(s) ? "Nobody walks that far out in this. Somebody goes as soon as it is over"
             : s.LocalHour < data.Tech.FetchHours.From || s.LocalHour > data.Tech.FetchHours.To ? "Somebody walks out for it in the morning" : "Somebody walks out for it as soon as they are free";
         if (j.Held != LabHeld.NoCrew) return "Starts when the clock runs";
         var labs = s.Buildings.Where(b => b.Work == null && b.OperateSeats > 0 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "lab_bench")).ToList();

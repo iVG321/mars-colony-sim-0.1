@@ -455,7 +455,7 @@ public sealed partial class Colony
             _p.EffIn[n] = m.NetEffIn[n]; _p.EffOut[n] = m.NetEffOut[n];
             _p.StoreOut[n] = energy ? 0 : double.PositiveInfinity;
             _p.StoreIn[n] = 0;
-            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? m.Spine.ReserveFloor[b] : m.NetFloor?[n * B + b] ?? 0;
+            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? BatteryFloor(n, b) : m.NetFloor?[n * B + b] ?? 0;
         }
         for (int i = 0; i < m.StoreCount; i++)
         {
@@ -624,15 +624,17 @@ public sealed partial class Colony
 
         // demands
         PoseAirtime();
+        WentDark();
         for (int d = 0; d < m.DemandCount; d++)
         {
-            _p.DNet[d] = m.DNet[d]; _p.DBand[d] = _dBand[d]; _p.DConv[d] = m.DConv[d]; _p.DOwner[d] = m.DOwner[d];
+            _p.DNet[d] = m.DNet[d]; _p.DBand[d] = m.DKind[d] == 0 ? FillBand(m.DConv[d], _dBand[d], _p.DBand[d]) : _dBand[d]; _p.DConv[d] = m.DConv[d]; _p.DOwner[d] = m.DOwner[d];
             int idx = m.DIndex[d];
             switch (m.DKind[d])
             {
                 case 0: // converter input at full run
                     _p.DFull[d] = m.CInRate[idx] * dt;
                     _p.DMin[d] = m.CMinLoad[m.DConv[d]];
+                    if (_cDark[m.DConv[d]]) _p.DMin[d] = Math.Max(_p.DMin[d], m.Spine.StartShare * Math.Min(1, _p.ConvWant[m.DConv[d]]));   // enough to be worth starting (PowerPicture.cs)
                     break;
                 case 1: // place power
                     _p.DFull[d] = Stopped(m.PBuilding[idx]) ? 0 : m.PPowerW[idx] * dt;

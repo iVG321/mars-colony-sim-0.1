@@ -248,7 +248,7 @@ public sealed partial class Colony
             if (_cJob[i] == JobBuild)
             {
                 _wBuilders[w]++;
-                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(i); }
+                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(i) * PaceAt(f); }
             }
             else if (_cJob[i] == JobHaul)
             {
@@ -607,7 +607,7 @@ public sealed partial class Colony
         }
 
         var (post, care) = StaffRelayout(old, m, bMap);
-        M = m;
+        M = m; _posed = false;   // the last answer speaks of the old layout; the preview below asks again
         _cPost = post; _oCare = care;
         _level = level; _levelBefore = before;
         _mHave = have; _bDone = done;

@@ -2,6 +2,13 @@
 
 ## Next
 
+- A workshop that waits for steel now says so, with how much is there and how much it takes. It used to blame the empty scrap bin.
+- The build menu always opens at the first card, so nothing is left hidden off the left end.
+- The battery has steps now: industry rests under 75%, research under 66%, food and water machines under 50%. Sun and reactor power still run them, so by day they work and at night they rest, all by themselves. A resting machine says so on its card and does not blink.
+- Topping up a spare O2 tank waits for spare power. With under six sols of oxygen in the tanks it still comes first, like the heating.
+- In a dust storm people go on building, hauling and digging near the base, only slower. Rovers and long trips wait. In a solar flare everybody still stays in.
+- Your money has its own display at the top, next to steel and spares. Point at it: the next ship and the goal that pays next. Click it: the Earth page. It lights up when it changes.
+- The second deck costs 100 kg of building parts and 20 kg of polymer (was 420 and 120), so it can stand by about sol 50. The upgrade card says who makes each material and how long it takes.
 - People walk in curves, not along a ruler, and step round the bigger stones.
 - Going and coming use the same path, and a well worn one is now up to 25% quicker to walk (was 15%).
 - A new opening: check the life support, wipe the panels, then build in the order that plays best. HALE-9 skips what you did or did not want.

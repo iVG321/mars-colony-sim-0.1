@@ -259,6 +259,9 @@ public sealed class StoreTarget
     /// <summary>Fill target per band index (share of the net's capacity), NaN where the band keeps fill_to: makers in a lower band stop
     /// short, so the life support makers (the water recycler) always have room. Null if none.</summary>
     public double[]? FillToFracByBand;
+    /// <summary>The band a maker with a fill target of its own band asks for power in while the net holds plenty (-1: none): from SpareOverSols of the whole crew's use of it, until it falls under SpareAgainSols.</summary>
+    public int SpareBand = -1;
+    public double SpareOverSols, SpareAgainSols;
     /// <summary>Makers of this resource wait while the site holds under WaitsForKg of that one (parts wait for spares: the steel goes to the lathe first). Null if they never wait.</summary>
     public string? WaitsFor;
     public double WaitsForKg;
@@ -278,6 +281,8 @@ public sealed class HeatRules
     public required double ComfortFloorK { get; init; }
     /// <summary>The radiator sheds heat above this (K).</summary>
     public required double CoolAboveK { get; init; }
+    /// <summary>How long the comfort heater takes to make up a room's last bit under the comfort floor (s).</summary>
+    public required double CatchUpS { get; init; }
 }
 
 /// <summary>spine.json wear: when a part counts as worn, what it gives then, and when a panel wants cleaning.</summary>
@@ -319,6 +324,11 @@ public sealed class Spine
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>
     public required double[] ReserveFloor { get; init; }
+    /// <summary>A band resting at its floor draws on the battery again this share over it (spine battery.resume_over); the most any band keeps in a field building's own battery (battery.alone_floor).</summary>
+    public double ResumeOver { get; init; }
+    public double AloneFloor { get; init; }
+    /// <summary>A machine that went dark at its step starts again once there is power for this share of what it wants (battery.start_share).</summary>
+    public double StartShare { get; init; }
     /// <summary>Share of its capacity a battery built during play holds when it stands up (spine battery.arrival_charge).</summary>
     public double BatteryArrivalCharge { get; init; }
     public required double MinLoadDefault { get; init; }
@@ -657,7 +667,7 @@ public sealed record CatalogueItem(string Label, double Price, bool Seat, string
 /// Insolation is the share of clear-sky sunlight that reaches the ground (the one scalar the sim multiplies into sunlight);
 /// PeakWind is the wind at the peak against the same hour in clear air. SI: seconds.</summary>
 public sealed record StormDef(string Id, string Label, double StartMinS, double StartMaxS, double WarnS, double RampS, double HoldS, double DecayS,
-    double PeakInsolation, double OutsideHoldBelow, double PanelDustGain, double PeakWind);
+    double PeakInsolation, double OutsideHoldBelow, double PanelDustGain, double PeakWind, double OutsideWorkShare);
 
 /// <summary>HALE-9's voice (data/hale.json). Words by key, with {} filled in; and the levers of when something is worth his card.</summary>
 public sealed class HaleDef

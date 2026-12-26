@@ -7,9 +7,12 @@
 
   "battery": {
     "note": "One store with a reserve floor per band: a band may draw the battery down to its floor and no further. Emergency packs are not part of it. Floors are shares of the net's battery capacity.",
-    "reserve_floor": { "life_support": 0.0, "homes": 0.2, "food": 0.2, "industry": 0.5, "research": 0.5 },
+    "reserve_floor": { "life_support": 0.0, "homes": 0.2, "food": 0.5, "industry": 0.75, "research": 0.66 },
     "status": "lever",
-    "source": "M1 starting values (Ivo's brief, 2026-12-15): life support may empty it, homes and food keep 20%, industry and research keep 50%. Ivo tunes",
+    "source": "Ivo, 2026-12-26: \"industry stops under 75, secondary buildings stop below 66%, other things at 50% and so on so it feels like a smart system\". Which band stands on which step is Claude's suggestion. Before: homes and food 20%, industry and research 50% (M1). A floor limits only what a band takes out of the battery: what the sun and the reactors make still reaches it",
+    "resume_over": { "value": 0.05, "unit": "1", "status": "lever", "source": "Claude's suggestion, 2026-12-26", "note": "A band resting at its floor may draw on the battery again once it is this share over the floor, not at the first drop: a machine that runs all or nothing would switch on and off every few minutes at the step" },
+    "start_share": { "value": 1.0, "unit": "1", "status": "lever", "source": "Claude's suggestion, 2026-12-26", "note": "A machine that went dark at its step starts again once there is power for this share of all it wants (or its own min_load, if that is more); running, it may slow down as far as its min_load. Without it the last sun of the evening switched machines on and off for an hour. At 0.6 the smelter still blinked up to 41 times a sol, at 1 up to 15, for the same steel" },
+    "alone_floor": { "value": 0.2, "unit": "1", "status": "lever", "source": "Claude's suggestion, 2026-12-26", "note": "The most any band keeps in a battery out on a field building's own grid (an outpost's): nobody else draws on it, so there is nothing to save it for. What food kept there before the steps" },
     "arrival_charge": { "value": 0.5, "unit": "fraction", "status": "lever", "source": "Ivo, 2026-12-19: new battery banks arrive half charged", "note": "Share of its capacity a battery built during play holds when it stands up: the charge it shipped with (lithium packs are stored and shipped part charged). Booked into the energy ledger as energy that came with the kit. An empty bank joined to the net dropped the battery's share and the industry floor cut the smelter" }
   },
 
@@ -61,7 +64,8 @@
     "note": "Setpoints every air volume is held to (Heat part). Between comfort_floor_k and cool_above_k nothing is spent: the room floats with its machines, its crew and the night",
     "life_support_floor_k": { "value": 285.15, "unit": "K", "status": "lever", "source": "12 C: two kelvin over the cold harm line (crew.json cold_harm_k, old health.temperature.cold_threshold 283 K, Spec 7.5)" },
     "comfort_floor_k": { "value": 293.15, "unit": "K", "status": "sourced", "source": "20 C, the low end of NASA-STD-3001's 20-25 C comfort band (old health.comfort_low)" },
-    "cool_above_k": { "value": 297.15, "unit": "K", "status": "lever", "source": "24 C: a degree under the comfort band's top (old health.comfort_high 298.15 K); the old cabin radiator opened at 22-23 C" }
+    "cool_above_k": { "value": 297.15, "unit": "K", "status": "lever", "source": "24 C: a degree under the comfort band's top (old health.comfort_high 298.15 K); the old cabin radiator opened at 22-23 C" },
+    "comfort_catch_up_min": { "value": 15, "unit": "min", "status": "lever", "note": "The comfort heater makes up what a room is short of comfort_floor_k over this long, on top of what the room loses. In one tick it asked for its whole rating over a hundredth of a degree, and that minute of 1.3 kW in the lab threw a smelter running on the night's wind off, about 25 times a night (Ivo's sol 19 save, 12-26; Claude's number). A cold room still warms at the heater's full rating" }
   },
 
   "wear": {
@@ -119,7 +123,8 @@
     "patch_kit":   { "fill_to_kg": 1, "status": "lever", "source": "old hull_patch.stock_target: two kits", "note": "The workshop makes hull patch kits until the pads hold this much: two of 0.5 kg" },
     "parts":       { "fill_to_kg": 500, "waits_for": { "resource": "spares", "kg": 120 }, "status": "lever", "note": "A shop makes building parts until the racks hold this much. waits_for: while the site holds under 120 kg of spares (three repairs) the steel goes to the lathe first, the old shop's order (it machined the spares first), so a big build can't eat the steel the scrubber's next repair needs" },
     "slag":        { "drain_to_frac": 0.9, "drain_vents_only": true, "status": "lever", "note": "Heaps have no limit (resources.json), so the steelworks' conveyor never reaches this and never runs; without a target it would tip everything. The brick press takes slag at any level" },
-    "o2_bottled":  { "drain_to_frac": 0.9, "drain_vents_only": true, "fill_to_frac_by_band": { "homes": 0.8 },
+    "o2_bottled":  { "drain_to_frac": 0.9, "drain_vents_only": true, "fill_to_frac_by_band": { "homes": 0.8 }, "spare_fill": { "band": "research", "over_sols": 10, "again_under_sols": 6 }, "status": "lever",
+                     "spare_note": "spare_fill: once the tanks hold this many sols of the whole crew's breathing, the makers with a target of their own above (the O2 units) ask for power in this band, the last one, so a tank is topped up from spare power and the battery is not emptied for it at night. Under again_under_sols they ask in their own band again until over_sols is reached (two marks, so they do not switch back and forth). Ivo's sol 19 save, 12-26: the O2 unit took 2.5 kW all night to fill a tank with 20 sols of oxygen in it, and the battery could not charge. Claude's numbers. The base's own O2 generator fills the cabin, not the tank, and is not touched",
                      "fill_note": "fill_to_frac_by_band: the O2 makers (air.json, homes band) stop at 80% of the colony's O2 tanks, under the relief valves' 90%, so they never make O2 only to vent it, and they start again as the feeds draw the tanks down. The plants that bottle O2 on the side (grow module, smelter, polymer) keep running and fill the rest (air chain, 12-19)", "note": "A plant's O2 tank: its relief valve vents what is over 90% of the tanks' room, so a full tank never stops the plant that fills it. drain_to_frac: converters that take it run while the net holds more than this share of its capacity. drain_vents_only: that holds back only a converter that vents (a relief valve); the base's O2 feed carries the bottled O2 on into the cabin air at any level, so the reserve is used, not just overflowed" }
   }
 }

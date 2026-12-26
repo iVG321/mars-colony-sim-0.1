@@ -22,7 +22,7 @@ public static partial class Deck
         {
             f.StormMinBatteryFrac >= 0.995 ? "the battery stays full" : string.Format(Inv, "battery lowest {0:0}% ({1})", f.StormMinBatteryFrac * 100, ClockAt(s, f, f.StormMinBatterySols)),
         };
-        if (f.StormFloorBands.Count > 0) parts.Add($"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} cut at {(f.StormFloorBands.Count == 1 ? "its" : "their")} floor");
+        if (f.StormFloorBands.Count > 0) parts.Add($"{And(f.StormFloorBands.Select(Why.Band).ToList())} rest through the dark of it");
         parts.Add(f.StormDeaths > 0 ? $"{Plural(f.StormDeaths, "death")} in it" : "life support holds, nobody harmed");
         return string.Join("; ", parts);
     }
@@ -38,14 +38,14 @@ public static partial class Deck
             StormPhase.Peak => string.Format(Inv, "{0}: sunlight {1:0}%", st.Label, st.Insolation * 100),
             _ => $"{st.Label} clearing, clear {SolClock(s, st.EndSol)}",
         };
-        string what = string.Format(Inv, "{0} to {1}, sunlight down to {2:0}%, outside work holds{3}. Forecast: {4}",
+        string what = string.Format(Inv, "{0} to {1}, sunlight down to {2:0}%, rovers wait and work outside goes slower{3}. Forecast: {4}",
             SolClock(s, st.StartSol), SolClock(s, st.EndSol), st.PeakInsolation * 100, st.OutsideHold ? " now" : "", StormOutlook(s, f));
         yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : Tone.Notice, "weather", null)
             { Event = true, Of = f != null && StormBites(f, data) ? "power" : null, Joins = f is not { StormDeaths: > 0 } };
     }
 
     /// <summary>A storm ahead or on that the battery will not carry (hints.json storm_battery_frac).</summary>
-    static bool StormBites(ForecastSnapshot f, GameData data) => f.StormSeen && (f.StormMinBatteryFrac < data.Hints.StormBatteryFrac || f.StormFloorBands.Count > 0 || f.StormDeaths > 0);
+    static bool StormBites(ForecastSnapshot f, GameData data) => f.StormSeen && (f.StormMinBatteryFrac < data.Hints.StormBatteryFrac || f.StormFloorBands.Any(b => BandTone(b) >= Tone.Warning) || f.StormDeaths > 0);
 
     /// <summary>The storm a moment of the forecast falls in (or in the night after it), if it is still to come: null when now's own trouble gets there first.</summary>
     static StormSnap? InStorm(ColonySnapshot s, ForecastSnapshot f, double sols)
@@ -90,7 +90,7 @@ public static partial class Deck
             rows.Add(new DeckRow("Will the battery last?", !seen ? StormOutlook(s, f) : f!.StormMinBatteryFrac < 0.005 ? $"no, empty {ClockAt(s, f, f.StormMinBatterySols)}"
                 : f.StormMinBatteryFrac >= 0.995 ? "yes, it stays full" : string.Format(Inv, "yes, {0:0}% at its lowest ({1})", f.StormMinBatteryFrac * 100, ClockAt(s, f, f.StormMinBatterySols)),
                 !seen ? Tone.Calm : f!.StormMinBatteryFrac < 0.005 ? Tone.Critical : Tone.Good));
-            if (f is { StormSeen: true } && f.StormFloorBands.Count > 0) rows.Add(new DeckRow("Switched down to save power", Cap(string.Join(", ", f.StormFloorBands.Select(Why.Band))), Tone.Warning));
+            if (f is { StormSeen: true } && f.StormFloorBands.Count > 0) rows.Add(new DeckRow("Switched down to save power", Cap(string.Join(", ", f.StormFloorBands.Select(Why.Band))), f.StormFloorBands.Any(b => BandTone(b) >= Tone.Warning) ? Tone.Warning : Tone.Calm));
             if (f is { StormSeen: true, StormDeaths: > 0 }) rows.Add(new DeckRow("Deaths in it", f.StormDeaths.ToString(Inv), Tone.Critical));
         }
         else rows.Add(new DeckRow("Sunlight now", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)));
@@ -121,10 +121,10 @@ public static partial class Deck
             Row("Panels clean", s.CleaningsOpen == 0, $"{s.CleaningsOpen} dusty", "Nobody cleans panels in a storm, and it lays more dust on them"),
         };
         int out1 = s.Vehicles.Count(v => v.Trip is not (VehicleTrip.None or VehicleTrip.Park));
-        if (s.Vehicles.Count > 0) rows.Add(Row("Rovers home", out1 == 0, $"{out1} out", "Outside work stops when the storm is thick"));
+        if (s.Vehicles.Count > 0) rows.Add(Row("Rovers home", out1 == 0, $"{out1} out", "Nobody drives when the storm is thick. Near the base people work on, slower"));
         int broken = s.Buildings.Count(b => b.Work == null && !b.Indoor && b.Wear.Any(w => w.Broken));
-        rows.Add(Row("Outside repairs", broken == 0, $"{broken} open", "Nobody repairs outside in a storm, unless lives depend on it"));
-        if (f is { StormSeen: true }) rows.Add(Row("Forecast", f.StormDeaths == 0 && f.StormFloorBands.Count == 0, string.Format(Inv, "battery to {0:0}%", f.StormMinBatteryFrac * 100), StormOutlook(s, f)));
+        rows.Add(Row("Outside repairs", broken == 0, $"{broken} open", "Mending goes on near the base in a storm, but a machine that stands now is one less when it counts"));
+        if (f is { StormSeen: true }) rows.Add(Row("Forecast", f.StormDeaths == 0 && !f.StormFloorBands.Any(b => BandTone(b) >= Tone.Warning), string.Format(Inv, "battery to {0:0}%", f.StormMinBatteryFrac * 100), StormOutlook(s, f)));
         return new DeckColumn($"READY FOR THE STORM? SOL {SolDay(s, st.StartSol)}", rows);
     }
 

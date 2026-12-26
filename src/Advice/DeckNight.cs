@@ -154,9 +154,11 @@ public static partial class Deck
         // the biggest thing nobody dies without, and the biggest that goes dark no sooner than the homes: what they want through the night
         var draws = (f?.Night?.Draws ?? s.PowerDraws).Where(d => !d.Heating && d.WantW > h.PowerCardLeastW * 4).ToDictionary(d => d.BuildingId, d => d.WantW, StringComparer.Ordinal);
         BuildingSnap? Biggest(params string[] bands) => s.Buildings.Where(b => b.Work == null && !b.Off && b.Beds == 0 && b.Switchable && bands.Contains(b.BumpedBand ?? b.Band) && draws.ContainsKey(b.Id)).MaxBy(b => draws[b.Id]);
-        if (Biggest("industry", "research") is { } off)
+        // the battery's steps put the plants to rest by themselves: a switch helps only when the dark gets as far as the homes
+        bool deep = s.Cuts.Where(OfPower).Any(c => BandTone(c.Band) >= Tone.Warning) || f?.Night is { } dark && f.FloorHits.Any(x => x.Sols <= dark.ToSols && x.Cut.Count > 0 && BandTone(x.Band) >= Tone.Warning) || NightsShort(f, data);
+        if (deep && Biggest("industry", "research") is { } off)
             rows.Add(Row(Said(w["off"], ("kind", Low(off.Name)), ("kw", Kw0(draws[off.Id]))), w["off_do"], "Switch it off", "switch:" + off.Id));
-        if (Biggest("homes", "food") is { } down && down.CanBumpDown(s))
+        if (deep && Biggest("homes", "food") is { } down && down.CanBumpDown(s))
             rows.Add(Row(Said(w["down"], ("kind", Low(down.Name)), ("kw", Kw0(draws[down.Id]))), w["down_do"], "Move it down", "bump:" + down.Id));
 
         var kinds = h.PowerKinds.Concat(data.Buildings.Values.Where(d => d.IsPowerSource && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id)).OrderByDescending(d => d.Cost.KitKg).Select(d => d.Id))

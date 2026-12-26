@@ -13,6 +13,9 @@ public sealed record CutSnap(
     /// <summary>An extra its building does not count on: a crop's fill lights sit in a lower band than the building, for power nobody else wants. Going
     /// without that power is their ordinary night, no shortage.</summary>
     public bool Spare { get; init; }
+    /// <summary>The base's battery is at this cut's step: the share of it that is kept from the band, and whether it is back over it (then the band waits a little more, up to BackAt). NaN: some other cut.</summary>
+    public double StepAt { get; init; } = double.NaN;
+    public double BackAt { get; init; } = double.NaN;
 }
 
 public sealed record BuildingSnap(
@@ -145,7 +148,7 @@ public sealed record WearSnap(string Part, double Condition, double Output, bool
 public sealed record JobSnap(double SparesHereKg, double SparesNeedKg, double PadSparesKg, double DoneS, double NeedS, int Crew, int Working, int Fetching)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
-    /// <summary>Outside work holds for a dust storm and this job is outdoors: nobody goes out to it until the storm eases.</summary>
+    /// <summary>A dust storm or a flare holds this job outdoors: nobody goes out to it until it is over.</summary>
     public bool StormHeld { get; init; }
 }
 
@@ -652,12 +655,14 @@ public sealed record FlareSnap(FlarePhase Phase, int Number, double Power, doubl
 }
 
 /// <summary>A dust storm of the event table: its clock in sols (warning, start, peak from and to, end), its peak and present insolation
-/// (the share of clear-sky sunlight that reaches the ground), and whether outside work holds now.</summary>
+/// (the share of clear-sky sunlight that reaches the ground), and whether rovers and long trips wait for it now (OutsideHold; near the base work goes on at WorkPace).</summary>
 public sealed record StormSnap(string Label, StormPhase Phase, double WarnSol, double StartSol, double PeakSol, double PeakEndSol, double EndSol,
     double PeakInsolation, double Insolation, bool OutsideHold)
 {
     /// <summary>It brings more wind than clear air has.</summary>
     public bool MoreWind { get; init; }
+    /// <summary>How fast people work outdoors in it now, against clear air (1: as ever).</summary>
+    public double WorkPace { get; init; } = 1;
 }
 /// <summary>A line of the orbital supply depot: what is left, the price of one drop, what one drop carries, and the next ship that
 /// leaves more of it there (its sol, how many; -1 when none on its way does).</summary>

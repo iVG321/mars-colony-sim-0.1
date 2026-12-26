@@ -47,6 +47,7 @@ public static partial class Deck
         if (b.Heat is { } v && Why.Heat(b, v, null) != null)
             return !Why.WarmingUp(b) && v.TempK < v.ComfortFloorK && v.HeaterLsW + v.HeaterComfortW < (v.HeaterLsAskW + v.HeaterComfortAskW) * 0.999 - 1 ? "power" : null;
         if (b.Wear.Any(x => x.Broken)) return null;
+        if (cuts.Count > 0 && cuts.Where(OfPower).All(Why.Rests) && cuts.Any(OfPower)) return null;   // its ordinary rest: no trouble to share
         if (cuts.Count > 0) return OfPower(cuts.FirstOrDefault(c => c.Reason != CutWhy.InputShort) ?? cuts[0]) ? "power" : null;
         return b.Radiator is not { Capped: true } && b.Cleaning != null && !b.Wear.Any(x => x.Worn) ? "dust" : null;
     }
@@ -79,6 +80,7 @@ public static partial class Deck
         if (main is { Resource: "water_clean" } wet && b.PipeKm > 0) return (Why.PipeWords(wet), Tone.Calm);   // it carries what its well makes
         if (main != null)
         {
+            if (Why.Rests(main)) return ("Resting", Tone.Calm);
             string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;
             return (res == "power" ? "Low power" : $"Short of {Why.Res(b.Labels, res)}", Tone.Warning);
         }

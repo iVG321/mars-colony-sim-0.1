@@ -54,7 +54,7 @@ public sealed partial class Colony
             int o = f >= 0 ? m.BOperate[f] : -1;
             if (o < 0) continue;
             _oCrew[o]++;
-            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) { _oAt[o]++; _oSpeed[o] += _oLab[o] ? SpiritSpeed(i) : WorkSpeed(i); }
+            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) { _oAt[o]++; _oSpeed[o] += (_oLab[o] ? SpiritSpeed(i) : WorkSpeed(i)) * PaceAt(f); }
         }
     }
 

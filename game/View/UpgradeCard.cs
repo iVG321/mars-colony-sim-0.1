@@ -27,18 +27,19 @@ public sealed partial class UpgradeCard : ConsoleWindow
         _rows.MinimumSizeChanged += () => Callable.From(Fit).CallDeferred();
     }
 
-    public void Show(ColonySnapshot s, GameData data, BuildingSnap b, float roomH)
+    public void Show(ColonySnapshot s, ForecastSnapshot? f, GameData data, BuildingSnap b, float roomH)
     {
         var rows = Deck.UpgradeRows(s, data, b);
         string slots = Deck.SlotWords(data, b);
         var next = Deck.Upgrade(s, data, b);
-        string now = b.Id + slots + next?.To.Id + next?.No + next?.Cost + string.Join("|", rows.Select(r => $"{r.Def.Id}{r.Fitted}{r.Job}{r.No}{r.Verb}"));
+        var takes = next is { } n0 ? Deck.UpgradeMaterials(s, f, data, n0.To) : Array.Empty<(string Words, bool Here)>();
+        string now = string.Join("|", takes.Select(x => x.Words)) + b.Id + slots + next?.To.Id + next?.No + next?.Cost + string.Join("|", rows.Select(r => $"{r.Def.Id}{r.Fitted}{r.Job}{r.No}{r.Verb}"));
         Title = b.Name + (slots.Length > 0 ? $": slots {slots}" : "");
         if (now != _shown)
         {
             _shown = now;
             foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }
-            if (next is { } up) Next(b, up.To, up.Cost, up.No);
+            if (next is { } up) Next(b, up.To, up.Cost, up.No, takes);
             foreach (var r in rows) Row(r);
         }
         _roomH = roomH;
@@ -56,7 +57,7 @@ public sealed partial class UpgradeCard : ConsoleWindow
     }
 
     /// <summary>The next tier, before anything that is fitted: the whole building made better where it stands.</summary>
-    void Next(BuildingSnap b, BuildingDef to, string cost, string? no)
+    void Next(BuildingSnap b, BuildingDef to, string cost, string? no, IReadOnlyList<(string Words, bool Here)> takes)
     {
         var head = new HBoxContainer();
         var name = Line($"Next tier: {to.Name}", 15, MetalPaint.Amber);
@@ -68,7 +69,8 @@ public sealed partial class UpgradeCard : ConsoleWindow
         _rows.AddChild(head);
         _rows.AddChild(Wrap(to.Blurb, MetalPaint.InkDim));
         _rows.AddChild(Wrap("Takes  " + cost, MetalPaint.InkDim));
-        if (no != null) _rows.AddChild(Wrap(no, MetalPaint.InkFaint));
+        foreach (var (words, here) in takes) _rows.AddChild(Wrap(words, here ? MetalPaint.Green : MetalPaint.Ink));
+        if (no != null) _rows.AddChild(Wrap(no, MetalPaint.Amber));
     }
 
     void Row(UpgradeRow r)
