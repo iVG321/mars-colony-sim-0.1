@@ -30,9 +30,10 @@ public sealed class FarStones : IDisposable
     Vector2 _look;
     int _left, _waited;
 
-    /// <summary>What the frame timer and the probes ask: chunks still to come, and how long the thread took for those done.</summary>
+    double _workMs;
+
+    /// <summary>Chunks still to come (screenshots wait for them).</summary>
     public int Left => _left;
-    public double WorkMs { get; private set; }
 
     public FarStones(StoneRules rules, LooseStones stones, Vector2 corner, int chunksX, int chunksY)
     {
@@ -81,7 +82,7 @@ public sealed class FarStones : IDisposable
                 _card.TextureCopy(_part, _picture, Vector3.Zero, new Vector3(ci * (_side >> k), cj * (_side >> k), 0), new Vector3(_side >> k, _side >> k, 1), (uint)k, (uint)k, 0, 0);
             _in[r.Chunk] = 0; _left--;
             _room.Release();
-            if (_left == 0) GD.Print($"far stones: the whole plain {(Time.GetTicksMsec() - _began) / 1000f:0.0} s after opening, {WorkMs / 1000:0.0} s of work");
+            if (_left == 0) GD.Print($"far stones: the whole plain {(Time.GetTicksMsec() - _began) / 1000f:0.0} s after opening, {_workMs / 1000:0.0} s of work");
         }
         else _waited++;
         bool more = false;
@@ -107,8 +108,7 @@ public sealed class FarStones : IDisposable
     void Work()
     {
         var todo = Enumerable.Range(0, _chunksX * _chunksY).ToList();
-        var size = _side + 2 * Edge;
-        var cover = new float[size * size]; var high = new float[size * size];
+        var cover = new float[_side * _side]; var high = new float[_side * _side];
         var clock = new System.Diagnostics.Stopwatch();
         try
         {
@@ -120,30 +120,28 @@ public sealed class FarStones : IDisposable
                 int next = todo.MinBy(k => (new Vector2(k % _chunksX + 0.5f, k / _chunksX + 0.5f) * ViewStyle.TerrainChunkM).DistanceSquaredTo(look));
                 todo.Remove(next);
                 var data = Press(next % _chunksX, next / _chunksX, Volatile.Read(ref _under), cover, high);
-                WorkMs += clock.Elapsed.TotalMilliseconds;
+                _workMs += clock.Elapsed.TotalMilliseconds;
                 _done.Enqueue((next, data));
             }
         }
         catch (OperationCanceledException) { }
     }
 
-    const int Edge = 4;   // pixels about the chunk, so that a stone on its edge is not cut short in memory
-
     /// <summary>One chunk's part of the picture, all its levels, ready for the card.</summary>
     byte[] Press(int ci, int cj, LooseStones.Under under, float[] cover, float[] high)
     {
         Array.Clear(cover); Array.Clear(high);
-        int n = _side, w = n + 2 * Edge;
+        int n = _side;
         float chunk = ViewStyle.TerrainChunkM, px = chunk / n, ox = ci * chunk, oz = cj * chunk;
         void Lay(int i, int j, float c, float h)
         {
-            if (i < 0 || j < 0 || i >= w || j >= w) return;
-            int k = j * w + i;
+            if (i < 0 || j < 0 || i >= n || j >= n) return;
+            int k = j * n + i;
             cover[k] += (1 - cover[k]) * c; high[k] = Math.Max(high[k], high[k] * (1 - c) + h * c);
         }
         _stones.Lying(new Rect2(ox, oz, chunk, chunk), _q.LeastM, under, (mx, mz, r, narrow, tall, yaw) =>
         {
-            float x = (mx - ox) / px + Edge - 0.5f, z = (mz - oz) / px + Edge - 0.5f, a = r / px, h = 0.8f * tall * r / _q.HighM;
+            float x = (mx - ox) / px - 0.5f, z = (mz - oz) / px - 0.5f, a = r / px, h = 0.8f * tall * r / _q.HighM;
             if (a < 0.7f)
             {
                 // smaller than a pixel: its share of the four about it
@@ -162,18 +160,16 @@ public sealed class FarStones : IDisposable
         });
         // its own pixels, then each level the mean of four of the last
         var data = new byte[Enumerable.Range(0, _levels).Sum(k => (n >> k) * (n >> k))];
-        var a0 = new float[n * n]; var b0 = new float[n * n];
-        for (int j = 0; j < n; j++) { Array.Copy(cover, (j + Edge) * w + Edge, a0, j * n, n); Array.Copy(high, (j + Edge) * w + Edge, b0, j * n, n); }
         int at = 0;
         for (int k = 0; k < _levels; k++)
         {
             int m = n >> k;
             if (k > 0)
-                foreach (var f in new[] { a0, b0 })
+                foreach (var f in new[] { cover, high })
                     for (int j = 0; j < m; j++)
                         for (int i = 0; i < m; i++) f[j * m + i] = 0.25f * (f[4 * j * m + 2 * i] + f[4 * j * m + 2 * i + 1] + f[(4 * j + 2) * m + 2 * i] + f[(4 * j + 2) * m + 2 * i + 1]);
             for (int j = 0; j < m; j += 4)
-                for (int i = 0; i < m; i += 4) { Block(a0, m, i, j, data.AsSpan(at, 8)); Block(b0, m, i, j, data.AsSpan(at + 8, 8)); at += 16; }
+                for (int i = 0; i < m; i += 4) { Block(cover, m, i, j, data.AsSpan(at, 8)); Block(high, m, i, j, data.AsSpan(at + 8, 8)); at += 16; }
         }
         return data;
     }
