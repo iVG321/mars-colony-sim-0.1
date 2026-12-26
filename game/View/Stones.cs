@@ -97,6 +97,8 @@ static class Stones
             return new[] { (Edge(f.Item1, f.Item2), n), (Edge(f.Item2, f.Item3), n), (Edge(f.Item3, f.Item1), n) };
         }).ToLookup(e => e.Item1, e => e.n);
         float Off(int corner, int i, int j) => sides[Edge(i, j)].First().Dot(sides[Edge(i, j)].Last()) > SharpCos ? 1 : (verts[corner] - verts[i]).Cross((verts[j] - verts[i]).Normalized()).Length();
+        var tones = new List<(Vector3 N, float Dark)>();   // all of one broken face has one tone
+        float Tone(Vector3 n, float own) { foreach (var (other, dark) in tones) if (other.Dot(n) > SharpCos) return dark; tones.Add((n, own)); return own; }
         foreach (var (a, first, second) in faces)
         {
             int b = first, c = second;
@@ -106,7 +108,7 @@ static class Stones
             if (n.Y < -0.6f) continue;   // the underside
             float ha = Off(a, b, c), hb = Off(b, c, a), hc = Off(c, a, b);
             foreach (int k in new[] { 0, 2, 1 }) { rims.Add(new(k == 0 || ha == 1 ? ha : 0, k == 1 || hb == 1 ? hb : 0)); rims2.Add(new(k == 2 || hc == 1 ? hc : 0, 0)); }
-            var shade = ViewStyle.StoneSide.Lerp(Colors.White, Mathf.SmoothStep(0.35f, 0.9f, n.Y)).Darkened((float)rng.Uniform(0, 0.12));
+            var shade = ViewStyle.StoneSide.Lerp(Colors.White, Mathf.SmoothStep(0.35f, 0.9f, n.Y)).Darkened(Tone(n, (float)rng.Uniform(0, 0.12)));
             foreach (var p in new[] { va, vc, vb })   // Godot's front faces wind clockwise
             {
                 points.Add(p * radius);

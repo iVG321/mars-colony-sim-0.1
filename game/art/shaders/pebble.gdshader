@@ -28,7 +28,9 @@ void fragment() {
     vec3 c = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045))), n = normalize(face_w);
     if (is.x > rock_big_m) boulder_skin(c, n, off_w, beds_w, is.x, is.z, is.y, rim);
     else rock_skin(c, n, off_w, beds_w, is.x, is.z, is.y);
-    float sky; EMISSION = seat(c, n, (off_w.y + ground.z - dot(ground.xy, off_w.xz)) / is.x, sky);
+    float over = (off_w.y + ground.z - dot(ground.xy, off_w.xz)) / is.x;
+    if (over < 0.7 && is.z < 0.04 * is.x) over = max(0.0, over + 0.22 * (skin_noise(vec3(off_w.xz * 3.5 / is.x, is.y * 50.0)).x - 0.5));   // the soil stands no straight line against it
+    float sky; EMISSION = seat(c, n, over, is.x, sky);
     AO = sky;
     ALBEDO = c;
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

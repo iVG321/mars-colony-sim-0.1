@@ -131,6 +131,8 @@ public sealed partial class WorldLayer : Node3D
         _dust = 1f - ins;
         _high = (1f - low) * (1f - Mathf.SmoothStep(0f, 0.5f, _dust));   // gone long before a storm is at its peak
         LowSun = low * day * (1f - _dust);
+        var now = Terrain.SeatNow;   // by a high sun, a low one, at night, in a storm
+        RenderingServer.GlobalShaderParameterSet("seat_now", Mathf.Lerp(Mathf.Lerp(now.Z, Mathf.Lerp(now.X, now.Y, low), day), now.W, _dust));
         Lamps = Mathf.Max(1f - Mathf.SmoothStep(-4f, 13f, el), 0.55f * Mathf.SmoothStep(0.25f, 0.7f, _dust));
         RenderingServer.GlobalShaderParameterSet("night", Lamps);   // the lamps: on before the sun is down, and in the dark of a dust storm
         Terrain.SetStorm(_dust);
@@ -219,6 +221,7 @@ public sealed partial class WorldLayer : Node3D
         RenderingServer.GlobalShaderParameterAdd("sky_sun", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Up);
         RenderingServer.GlobalShaderParameterAdd("light_way", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Up);     // to the scene's light, which stands higher than the real sun
         RenderingServer.GlobalShaderParameterAdd("ground_throw", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);   // seat.gdshaderinc
+        RenderingServer.GlobalShaderParameterAdd("seat_now", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("sky_stars", RenderingServer.GlobalShaderParameterType.Mat3, Basis.Identity);
         RenderingServer.GlobalShaderParameterAdd("sky_phobos", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, -1, 0, 0.002f));
         RenderingServer.GlobalShaderParameterAdd("sky_deimos", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, -1, 0, 0.0005f));

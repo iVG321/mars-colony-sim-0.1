@@ -37,7 +37,7 @@ public sealed class StoneRules
     /// <summary>How a stone sits in the ground: its dark foot and the ground's light on it (seat.gdshaderinc), the seam round it (seam.gdshader), and how much of a low sky its shadow takes.</summary>
     public readonly (string Name, Variant Value)[] Seat, Seam;
     public readonly SeatRule Sits;
-    public sealed record SeatRule(float Wide, int LeastCorners, float LowSky, Vector4 Far);
+    public sealed record SeatRule(float Wide, int LeastCorners, float LowSky, Vector3 Far, Vector4 Now);
     /// <summary>The ground's own grit and its small ups and downs, each as ground.gdshader names it.</summary>
     public readonly (string Name, Variant Value)[] Ground;
 
@@ -61,12 +61,12 @@ public sealed class StoneRules
         var far = Need(all, "from_far"); Bake = new(Need(level, "far_pixels").GetInt32(), F(far, "least_m"), F(far, "high_m"), V2(far, "seen_m_a_pixel"), V3(far, "tone"), V2(far, "stands"), V2(far, "keep"), V3(far, "lag"), V2(far, "lag_from"), V3(far, "lag_seen"), V3(far, "bare"), F(far, "late_ms") / 1000, F(far, "comes_in_s"));
         var skin = Need(all, "skin"); Vector3 Dust = new(Need(skin, "dust")[0].GetSingle(), Need(skin, "dust")[1].GetSingle(), Need(skin, "dust")[2].GetSingle());
         Skin = [("rock_dust", new Color(Dust.X, Dust.Y, Dust.Z)), ("rock_dusty", F(skin, "dusty")), ("rock_beds", F(skin, "beds")), ("rock_faces", new Vector2(Two(skin, "faces").A, Two(skin, "faces").B)), ("rock_cracks", F(skin, "cracks")), ("rock_grit", F(skin, "grain")), ("rock_most_m", F(skin, "most_m")), ("sand", new Vector2(Two(skin, "sand").A, Two(skin, "sand").B))];
-        var big = Need(all, "boulders"); var seat = Need(all, "seat"); var crack = Need(big, "cracks"); var beds = Need(big, "layers"); var foot = Need(seat, "foot"); var tone4 = Need(seat, "far");
+        var big = Need(all, "boulders"); var seat = Need(all, "seat"); var crack = Need(big, "cracks"); var beds = Need(big, "layers"); var now = Need(seat, "by_light");
         Skin = [.. Skin, ("rock_big_m", F(big, "from_radius_m")), ("boulder_crack", new Vector4(crack[0].GetSingle(), crack[1].GetSingle(), crack[2].GetSingle(), crack[3].GetSingle())), ("boulder_beds", V3(big, "layers")), ("boulder_faces", V2(big, "faces")), ("boulder_chips", V2(big, "chips")), ("boulder_dust", F(big, "dust"))];
         var soil = Need(Need(all, "grain"), "dusty");
-        Seat = [("seat_foot", V3(seat, "foot")), ("seat_bounce", F(seat, "bounce")), ("seat_stain", V2(seat, "stain")), ("seat_soil", new Vector3(soil[0].GetSingle(), soil[1].GetSingle(), soil[2].GetSingle()))];
-        Seam = [("seam", F(seat, "seam")), ("seam_tone", V3(seat, "seam_tone")), ("seam_lee", F(seat, "seam_lee")), ("far_stones_seen", Bake.Seen), ("lift_m", F(k, "shade_lift_m"))];
-        Sits = new(F(seat, "seam_wide"), Need(seat, "seam_corners").GetInt32(), F(seat, "low_sky"), new(tone4[0].GetSingle(), tone4[1].GetSingle(), tone4[2].GetSingle(), tone4[3].GetSingle()));
+        Seat = [("seat_foot", V3(seat, "foot")), ("seat_bounce", F(seat, "bounce")), ("seat_stain", V2(seat, "stain")), ("seat_splash", F(seat, "splash_m")), ("seat_soil", new Vector3(soil[0].GetSingle(), soil[1].GetSingle(), soil[2].GetSingle()))];
+        Seam = [("seam", F(seat, "seam")), ("seam_tone", V3(seat, "seam_tone")), ("seam_lee", F(seat, "seam_lee")), ("seam_px", V2(seat, "seam_px")), ("far_stones_seen", Bake.Seen), ("lift_m", F(k, "shade_lift_m"))];
+        Sits = new(F(seat, "seam_wide"), Need(seat, "seam_corners").GetInt32(), F(seat, "low_sky"), V3(seat, "far"), new(now[0].GetSingle(), now[1].GetSingle(), now[2].GetSingle(), now[3].GetSingle()));
         var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
         Bed = new(F(bed, "slab_m"), F(bed, "whole"), F(bed, "high_m"),
             new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), new Vector2(Two(bed, "seen_m_a_pixel").A, Two(bed, "seen_m_a_pixel").B));

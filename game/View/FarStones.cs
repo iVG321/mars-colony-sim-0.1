@@ -15,7 +15,7 @@ public sealed class FarStones : IDisposable
     readonly LooseStones _stones;
     readonly Func<int, IEnumerable<(float X, float Z, float R, float Narrow, float High, float Yaw)>> _rocks;   // the map's own in a chunk, map metres
     readonly StoneRules.BakeRule _q;
-    readonly Vector4 _seam;
+    readonly Vector3 _seam;
     readonly Vector2 _corner;
     readonly int _chunksX, _chunksY, _side, _levels;   // _side: pixels along a chunk; _levels: of half the size each, the last a chunk in four
     readonly RenderingDevice _card = RenderingServer.GetRenderingDevice();

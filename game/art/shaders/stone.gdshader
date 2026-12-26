@@ -45,7 +45,7 @@ void fragment() {
     else rock_skin(c, n, off_w, beds_w, r, is.w, is.z);
     // sand on the lowest of it
     c = mix(c, rock_dust, 0.5 * (1.0 - smoothstep(0.0, 0.10, over)) * (1.0 - side));
-    float sky; EMISSION = seat(c, n, over, sky);
+    float sky; EMISSION = seat(c, n, over, r, sky);
     AO = sky;
     ALBEDO = c;
 #ifdef LAMPLIT

@@ -106,7 +106,7 @@ public sealed partial class TerrainLayer : Node3D
         foreach (var (name, value) in rules.Skin.Concat(rules.Seat)) _rockLook.SetShaderParameter(name, value);
         _rockSeam = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>("res://art/shaders/seam.gdshader").Code.Replace("shader_type spatial;", "shader_type spatial;\n#define BLOCK") }, RenderPriority = -1 };
         foreach (var (name, value) in rules.Seam) _rockSeam.SetShaderParameter(name, value);
-        Soil = (Vector3)rules.Seat.First(s => s.Name == "seat_soil").Value; _seamSeen = rules.Bake.Seen.Y;
+        Soil = (Vector3)rules.Seat.First(s => s.Name == "seat_soil").Value; SeatNow = rules.Sits.Now; _seamSeen = rules.Bake.Seen.Y;
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
         Loose = [_rockLook, _rockSeam, _stones.Stone, _stones.Slabs, _stones.Shade, _stones.Seam];
         void Shapes(Mesh[] of, Mesh[] seams, Func<int, ArrayMesh> make, int corners) { for (int i = 0; i < of.Length; i++) { var m = make(i); of[i] = m; seams[i] = Stones.Seam(m, rules.Sits.Wide, corners, _rockSeam); } }
@@ -551,6 +551,8 @@ public sealed partial class TerrainLayer : Node3D
     public void Fill(Vector3 fill, float low) => _stones.Fill(fill, low);
     /// <summary>The soil's own colour, linear: what the ground does to the light it throws back.</summary>
     public Vector3 Soil { get; private set; }
+    /// <summary>How much the dark about the stones' feet shows by a high sun, by a low one, at night and in a storm.</summary>
+    public Vector4 SeatNow { get; private set; }
     float _seamSeen, _seamsEnd;
 
     /// <summary>A chunk's rocks for the picture of the plain from high up, on FarStones' own thread: place, half its width, how narrow, how high its top stands, its way round.</summary>

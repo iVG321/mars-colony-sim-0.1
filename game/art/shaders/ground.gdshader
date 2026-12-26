@@ -125,8 +125,9 @@ uniform vec3 far_stones_lag = vec3(0.7);
 uniform vec2 far_stones_lag_from = vec2(0.012, 0.075);
 uniform vec3 far_stones_lag_seen = vec3(0.25, 1.3, 0.45);
 uniform vec3 far_stones_bare = vec3(1.08);
-uniform vec4 far_stones_seam = vec4(0.5, 0.35, 0.8, 0.35);   // the dark about their feet: how dark, how far it falls away from the light (m for each metre a metre throws), how much wider than they are (levels of the picture), how much of it is left at night
+uniform vec3 far_stones_seam = vec3(0.5, 0.35, 0.8);   // the dark about their feet: how dark, how far it falls away from the light (m for each metre a metre throws), how much wider than they are (levels of the picture)
 global uniform vec3 light_way;
+global uniform float seat_now;
 uniform sampler2D sheet_camp : filter_linear, repeat_disable;   // the base: 1 among its buildings, 0 out on the plain
 // the wind's ripples (data/stones.json ripples)
 uniform vec2 ripple_m = vec2(1.9, 6.4);
@@ -802,10 +803,10 @@ void fragment() {
             float cover = clamp(about.r + (0.5 * (to_sun.r + from_sun.r) - about.r) * raise, 0.0, 1.0), rises = (to_sun.g - from_sun.g) * raise / (2.0 * step_m);
             c *= mix(vec3(1.0), mix(far_stones_bare, far_stones_lag, smoothstep(far_stones_lag_from.x, far_stones_lag_from.y, about.r * (1.0 + 0.35 * smoothstep(1.0, 2.3, lod)) * (0.55 + 0.9 * fine(p * 0.23 + 7.0, mpx * 0.23)))), there * mix(far_stones_lag_seen.z, 1.0, smoothstep(far_stones_lag_seen.x, far_stones_lag_seen.y, mpx)));
             c *= mix(vec3(1.0), far_stones_tone, there * cover);
-            // the seam about their feet and their shadow in one: the picture again, moved away from the light by as far as it stands low
+            // the seam about their feet and their shadow in one: the picture again, moved away from the light by as far as it stands low. Less of it from high up, or the plain turns spotty
             vec2 lee = light_way.xz * (far_stones_seam.y / max(light_way.y, 0.2)) * (1.0 - night) / far_stones_m;
             float under = clamp(about.r + (textureLod(far_stones, at + lee, lod + far_stones_seam.z).r - about.r) * raise, 0.0, 1.0);
-            c *= mix(vec3(1.0), vec3(0.16, 0.10, 0.08), far_stones_seam.x * there * smoothstep(0.02, 0.75, under) * (1.0 - 0.6 * cover) * mix(1.0, far_stones_seam.w, max(night, storm)));
+            c *= mix(vec3(1.0), vec3(0.16, 0.10, 0.08), far_stones_seam.x * seat_now * there * (1.0 - 0.65 * smoothstep(0.3, 2.0, lod)) * smoothstep(0.02, 0.75, under) * (1.0 - 0.6 * cover));
             c *= clamp(1.0 - rises * (rises > 0.0 ? far_stones_stand.y : far_stones_stand.x) * there * (1.0 - night), 0.35, 1.5);
         }
     }
