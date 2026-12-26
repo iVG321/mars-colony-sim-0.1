@@ -86,7 +86,12 @@ public sealed partial class Colony
         if (at == FetchGoing)
         {
             bool onIt = _cOrderKind[i] == OrderGo || _cSpot[i] && _cJob[i] == JobGo;
-            if (onIt && _cPhase[i] == AtPlace && _cOut[i] && double.IsPositiveInfinity(_cSurveyFrom[i])) FetchSet(e, FetchHas, i);
+            if (onIt && _cPhase[i] == AtPlace && _cOut[i] && double.IsPositiveInfinity(_cSurveyFrom[i]))
+            {
+                // straight to the bench with it: left to themselves, they would pick up a crate for some site on the way in
+                FetchSet(e, FetchHas, i);
+                CrewOrderTaken(new CrewOrder(i, M.BId[M.CBuilding[M.LabBench[0]]]));
+            }
             else if (!onIt) FetchSet(e, FetchNone, -1);   // called back, or told something else: somebody goes again
         }
         else if (!_cOut[i] && _cPhase[i] == AtPlace)
