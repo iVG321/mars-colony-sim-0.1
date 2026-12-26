@@ -43,8 +43,13 @@ public static partial class Deck
             else if (all[i].Do is not ("check" or "clean")) passed.Add(all[i]);
         }
         left.AddRange(passed);
-        return left;
+        // beds with a date go first once their time has come
+        return left.OrderBy(d => DueShip(at.S, d) == null).ToList();
     }
+
+    /// <summary>The crew ship this step's beds are for, once it is near enough to push for them (steps.json due). Null: no hurry, or beds enough.</summary>
+    static ShipSnap? DueShip(ColonySnapshot s, StepDef d)
+        => d.Due is { } due && s.Earth is { } e && e.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0).MinBy(x => x.LandSol) is { } ship && ship.LandSol - s.Sol <= due.PushSols && e.BunksFree < ship.Seats ? ship : null;
 
     static double StepNeed(ColonySnapshot s, StepDef d) => d.CountGoal is { } cg ? s.Earth!.Goals.FirstOrDefault(x => x.Id == cg)?.Need ?? d.Count : d.Count;
     static int StepUp(Look at, string kind) => at.S.Buildings.Count(b => b.Work == null && Counts(at.Data, b.Kind, kind));
@@ -81,7 +86,13 @@ public static partial class Deck
             else if (d.Place is { } kind)
             {
                 double need = StepNeed(s, d);
-                var now = Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows, upToHere);
+                var ship = DueShip(s, d);
+                var now = Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows, upToHere, ship != null);
+                if (ship != null && now.Step is GoalStep.Do or GoalStep.Going)
+                {
+                    yield return DueStep(s, d, now, ship);
+                    continue;
+                }
                 // short of what is still being dug: the site can be laid out all the same, and takes the rest as it comes
                 // (in the one line the card always shows, with the machine that has to keep going meanwhile)
                 string? later = now.Step == GoalStep.Do && now.Row?.Press == "place:" + kind ? ComesLater(s, data, data.Buildings[kind]) : null, seat = later != null || now.Step == GoalStep.Going ? Unseated(s, data, kind) : null;
@@ -117,6 +128,21 @@ public static partial class Deck
                 else yield return x.Why == LabWhy.Ok ? Do(x.FetchKg <= 0 ? data.Steps.Words["soil_verb"] : d.Verb ?? d.Label, "lab:exp:" + x.Id + (x.FetchKg > 0 && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : ""), x.FetchKg <= 0 && data.Tech.Experiments.Any(e => e.Id == x.Id && e.FetchKg > 0) ? data.Steps.Words["soil_here"] : "") : Is(GoalStep.Later);
             }
         }
+    }
+
+    /// <summary>Beds whose time has come: the date, and past it what he thinks of that, with hands for a site nobody is at.</summary>
+    static GoalNow DueStep(ColonySnapshot s, StepDef d, GoalNow now, ShipSnap ship)
+    {
+        var due = d.Due!;
+        double left = ship.LandSol - s.Sol;
+        bool late = left <= due.LateSols, going = now.Step == GoalStep.Going;
+        string Say(string words) => Said(words, ("n", ship.Seats.ToString(Inv)), ("sol", ship.LandSol.ToString("0", Inv)));
+        now = now with { Due = true, Left = left, Late = late ? due.LateTitle : null };
+        // on the way to it the first line may be something else (the gas for its rooms): that stays, what comes after it says the date
+        if (!going) return now with { Why = late ? Say(due.Late) : now.Why.Length > 0 && now.Row?.Press != "place:" + d.Place ? now.Why : Say(due.Push) };
+        if (!late) return now;
+        return now with { Why = Say(due.LateGoing), Row = s.Buildings.FirstOrDefault(b => b.Id == now.BuildingId) is { Work.Crew: 0 } site && Hands(s, site).Count > 0
+            ? new Need("", "", Tone.Notice, "crew", site.Id) { Verb = "Send hands to the " + Low(site.Name), Press = "crewto:" + site.Id } : null };
     }
 
     static string SendWord(GameData data, int n) => n == 1 ? data.Steps.Words["send_one"] : Said(data.Steps.Words["send_many"], ("n", n.ToString(Inv)));

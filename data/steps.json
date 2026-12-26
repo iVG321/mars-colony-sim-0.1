@@ -42,6 +42,12 @@
     { "id": "smelter", "label": "Place the smelter", "verb": "Place smelter", "place": "smelter", "after_core": true, "why": "Red dirt in, steel out." },
     { "id": "robots", "label": "Put the robots to work", "verb": "Choose a machine", "do": "robot", "after": "smelter", "why": "{robots} and {jobs} nobody wants. Choose." },
     { "id": "grow", "label": "Place the grow module", "verb": "Place grow module", "place": "grow_module", "after": "smelter", "why": "Potatoes under lamps. You will want them." },
-    { "id": "quarters", "label": "Place the crew quarters", "verb": "Place crew quarters", "place": "crew_quarters", "why": "More people are coming. They expect a bed." }
+    { "id": "quarters", "label": "Place the crew quarters", "verb": "Place crew quarters", "place": "crew_quarters", "why": "More people are coming. They expect a bed.",
+      "due": { "push_sols_before": 27, "late_sols_before": 22,
+        "push": "{n} people land on sol {sol}. They expect a bed.",
+        "late_title": "Still no crew quarters",
+        "late": "I did mention it. {n} people land on sol {sol}, and the rooms need days to fill with air and warm up. The floor is not a bed.",
+        "late_going": "At last. {n} people land on sol {sol}, and the rooms still have to fill with air and warm up.",
+        "_about": "Counted back from the landing of the next crew ship with too few free bunks here. Ivo, 26 Dec 2026: started by sol 25, up by sol 30, so it can warm up and fill before the others arrive; the first ship lands on sol 52. From push_sols_before on it is the next step whatever else is open; from late_sols_before on, still not up, it is a warning at the top of his list. Up and empty, he offers to close it (DeckNight.cs CloseHome), and hints.json open_home_sols before the landing he asks for it to be opened again" } }
   ]
 }

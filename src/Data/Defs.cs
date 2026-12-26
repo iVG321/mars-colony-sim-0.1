@@ -688,6 +688,8 @@ public sealed class HaleDef
     public double DeadSaySols { get; init; } = 1;
     /// <summary>How far down Earth's list of open goals the current one may stand.</summary>
     public int GoalsAhead { get; init; } = 14;
+    /// <summary>A goal's building is spoken of once what is made here for it can be ready within so many sols.</summary>
+    public double GoalReachSols { get; init; }
     /// <summary>How long a goal just paid has the card.</summary>
     public double NewsSols { get; init; } = 0.06;
     public IReadOnlyDictionary<string, string> Card { get; init; } = None;
@@ -709,9 +711,14 @@ public sealed record StepDef(string Id, string Label, string Why, string? Place,
     public string? After { get; init; }
     /// <summary>Not offered while an ice core is on its way through the lab: the drill comes first.</summary>
     public bool AfterCore { get; init; }
+    /// <summary>Beds with a date, or null.</summary>
+    public StepDue? Due { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
     public IReadOnlyList<(string Kind, string What, string Said)> Stops { get; init; } = Array.Empty<(string, string, string)>();
 }
+
+/// <summary>A step for the people of the next crew ship: so many sols before it lands it goes before the other steps (Push), and so many before, still not up, it is a warning (Late).</summary>
+public sealed record StepDue(double PushSols, double LateSols, string Push, string LateTitle, string Late, string LateGoing);
 
 /// <summary>What to build next, in order (data/steps.json). Never a lock.</summary>
 public sealed class StepsDef

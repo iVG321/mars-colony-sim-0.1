@@ -175,6 +175,7 @@ public static partial class Deck
 
         // babies: on the way, born, grown up; and one due soon with no bunk
         if (OpenHome(s, data) is { } reopen) Add(reopen);
+        else if (SpareHome(s, data) is { BedsTaken: 0 } && CloseHome(s, f, data) is { } empty) Add(empty);   // nobody heats empty beds, short nights or not
         foreach (var n in BirthNeeds(s, f, data, st)) Add(n);
 
         foreach (var n in LabRows(at)) Add(n);

@@ -35,25 +35,36 @@ public static partial class Deck
             string name = Cap(Why.Res(s.Labels, res));
             if (have >= need - 0.5) { rows.Add((string.Format(Inv, "{0}: {1:0} kg, all here", name, need), true)); continue; }
             string head = string.Format(Inv, "{0}: {1:0} of {2:0} kg. ", name, Math.Floor(have), need);
-            bool Makes(BuildingDef d) => d.Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(q => q.Resource == res));
-            var makers = s.Buildings.Where(b => b.Work == null && Makes(data.Buildings[b.Kind])).ToList();
-            if (makers.Count > 0)
-            {
-                var by = makers.FirstOrDefault(b => !b.Off && !b.WornOut) ?? makers[0];
-                double sol = f?.SolFlows.GetValueOrDefault(res)?.MadeKg ?? 0;
-                string pace = f == null ? "" : sol > 0.05 ? string.Format(Inv, ", {0:0.0} kg a sol now: about {1:0} {2}", sol, Math.Ceiling((need - have) / sol), need - have <= sol ? "sol" : "sols")
-                    : by.Off ? ", and it is switched off" : ", and nothing comes of it now: its card says why";
-                rows.Add((head + $"The {Low(by.Name)} makes it{pace}", false));
-                continue;
-            }
-            if (s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && Makes(data.Buildings[b.Kind])) is { } site) { rows.Add((head + $"The {Low(site.Name)} will make it, once it is built", false)); continue; }
-            // nothing here makes it: the first kind the build menu has for it, and what opens that
-            if (data.Buildings.Values.FirstOrDefault(d => d.Buildable && d.Menu != null && d.Fit == null && Makes(d)) is not { } kind) { rows.Add((head.TrimEnd(), false)); continue; }
-            string way = s.Tech is { } t && t.Locks.TryGetValue(kind.Id, out var lk) ? (lk.ByTier ? TierWords(lk, data) : LockWords(t, lk, data)) : "You can build one now";
-            rows.Add((head + $"A {Low(kind.Name)} makes it, and none stands here. {way}", false));
+            rows.Add(((head + WhoMakes(s, f, data, res, need - have)).TrimEnd(), false));
         }
         return rows;
     }
+
+    /// <summary>Who makes a Mars material, and how long so many kg of it take at the pace of the sol ahead (the forecast's; null: no words about time yet). "": nothing does.</summary>
+    static string WhoMakes(ColonySnapshot s, ForecastSnapshot? f, GameData data, string res, double kg)
+    {
+        var makers = s.Buildings.Where(b => b.Work == null && Makes(data.Buildings[b.Kind], res)).ToList();
+        if (makers.Count > 0)
+        {
+            var by = makers.FirstOrDefault(b => !b.Off && !b.WornOut) ?? makers[0];
+            double sol = PaceKg(f, res);
+            string pace = f == null ? "" : sol > LeastPaceKg ? string.Format(Inv, ", {0:0.0} kg a sol now: about {1:0} {2}", sol, Math.Ceiling(kg / sol), kg <= sol ? "sol" : "sols")
+                : by.Off ? ", and it is switched off" : ", and nothing comes of it now: its card says why";
+            return $"The {Low(by.Name)} makes it{pace}";
+        }
+        if (s.Buildings.FirstOrDefault(b => b.Work is { Down: false } && Makes(data.Buildings[b.Kind], res)) is { } site) return $"The {Low(site.Name)} will make it, once it is built";
+        // nothing here makes it: the first kind the build menu has for it, and what opens that
+        if (data.Buildings.Values.FirstOrDefault(d => d.Buildable && d.Menu != null && d.Fit == null && Makes(d, res)) is not { } kind) return "";
+        string way = s.Tech is { } t && t.Locks.TryGetValue(kind.Id, out var lk) ? (lk.ByTier ? TierWords(lk, data) : LockWords(t, lk, data)) : "You can build one now";
+        return $"A {Low(kind.Name)} makes it, and none stands here. {way}";
+    }
+
+    const double LeastPaceKg = 0.05;   // under it nothing is made (display only)
+    static double PaceKg(ForecastSnapshot? f, string res) => f?.SolFlows.GetValueOrDefault(res)?.MadeKg ?? 0;
+
+    /// <summary>In how many sols what this building still lacks of Mars materials is made, at the pace of the sol ahead: 0 with all of it here or no forecast yet, endless when nothing is made.</summary>
+    static double MadeInSols(ColonySnapshot s, ForecastSnapshot? f, GameData data, Dictionary<string, StoreSnap> st, BuildingDef d)
+        => f == null ? 0 : d.Cost.Local.Max(l => l.Value - (st.GetValueOrDefault(l.Key)?.Level ?? 0) is > 0 and var lack ? PaceKg(f, l.Key) is > LeastPaceKg and var sol ? lack / sol : double.PositiveInfinity : 0);
 
     /// <summary>The kind to place for one more of these: itself, the straight piece of a bent one, the lowest tier of one that was built up. Null: it is not in the build menu.</summary>
     public static BuildingDef? CopyOf(GameData data, BuildingSnap b)
