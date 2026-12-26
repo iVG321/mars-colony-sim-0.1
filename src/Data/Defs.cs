@@ -558,6 +558,8 @@ public sealed class GameData
     /// <summary>The map's data (data/world.json) as text: the World layer reads it (its generators keep the old game's dotted-path reader);
     /// the Data layer only carries it, so a colony made from this GameData draws its map from the same numbers.</summary>
     public string WorldJson { get; init; } = "";
+    /// <summary>The loose stones' data (data/stones.json) as text: the World layer reads where they lie from it, the view what they look like.</summary>
+    public string StonesJson { get; init; } = "";
     /// <summary>Vehicle kinds (data/vehicles.json) by id, and the rules they share.</summary>
     public IReadOnlyDictionary<string, VehicleDef> Vehicles { get; init; } = new Dictionary<string, VehicleDef>();
     public VehicleRules? VehicleRules { get; init; }

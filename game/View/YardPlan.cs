@@ -132,7 +132,7 @@ public static class YardPlan
             var cells = new List<int>();
             for (int c = end; c >= 0; c = back[c]) cells.Add(c);
             cells.Reverse();
-            var path = new Path(Straight(g, cells), g.Way[cells[0]]);
+            var path = new Path(Bent(a, g, Straight(g, cells)), g.Way[cells[0]]);
             ways.Add(path);
             // the ground it takes up, and how far along it that is
             double gone = path.From;
@@ -177,6 +177,21 @@ public static class YardPlan
         }
         return points;
     }
+
+    /// <summary>The same way bent as the feet on it are (World/WalkLine.cs), or they would walk into its lamps.</summary>
+    static List<(double X, double Y)> Bent(Ask a, Grid g, List<(double X, double Y)> way)
+    {
+        if (a.Land is not { } land || way.Count < 2) return way;
+        bool Open(double x, double y) => g.Of(x, y) is var c and >= 0 && !g.Shut[c];
+        var via = new double[2 * (way.Count + MostBends)];
+        for (int k = 1; k < way.Count - 1; k++) (via[2 * k - 2], via[2 * k - 1]) = way[k];
+        int n = WalkLine.Bend(land, way[0].X, way[0].Y, way[^1].X, way[^1].Y, via, way.Count - 2, 0, 0, 0, Open, (x0, y0, x1, y1) => Sees(g, (x0, y0), (x1, y1)));
+        var bent = new List<(double X, double Y)> { way[0] };
+        for (int k = 0; k < n; k++) bent.Add((via[2 * k], via[2 * k + 1]));
+        bent.Add(way[^1]);
+        return bent;
+    }
+    const int MostBends = 48;
 
     static bool Sees(Grid g, (double X, double Y) p, (double X, double Y) q)
     {

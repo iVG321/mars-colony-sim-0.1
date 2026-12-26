@@ -76,9 +76,9 @@
 
   "_places": "Where they stand (Stands.cs; how far from a wall and from each other is crew.json's stand_ lines). pace_spread: how much quicker or slower than the clip one person works than the next (0.12: 12% either way), so no two move as one; walks go by the ground covered. inside_from: from how far built a room is finished from inside (its walls are closed by 0.95). in_sight_m: how much further along a site a builder goes to be where the camera sees them as a game starts.",
   "pace_spread": 0.12,
-  "_together": "People who set off together and go the same way do not walk inside each other: each holds back by a length of their own, up to behind_m, and keeps to a side of the way, up to lane_m off its middle (less than the clearance a walk keeps, crew.json nav_body_m). They fall back over together_m and make it up before the end, so they arrive when the sim says.",
+  "_together": "People who set off together and go the same way do not walk inside each other: each holds back by a length of their own, up to behind_m, and inside keeps to a side of the way, up to lane_m off its middle (less than the clearance a walk keeps, crew.json nav_body_m); outside each walk strays by itself (world.json walks). They fall back over together_m and make it up before the end, so they arrive when the sim says.",
   "behind_m": 2.6,
-  "lane_m": 0.3,
+  "lane_m": 0.15,
   "together_m": 7,
   "inside_from": 0.95,
   "in_sight_m": 14,
