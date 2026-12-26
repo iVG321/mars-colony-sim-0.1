@@ -110,7 +110,7 @@ uniform vec3 cluster_tone = vec3(0.9, 0.8, 0.65);
 uniform vec4 cluster_seen_1 = vec4(0.10, 0.24, 0.5, 1.1);
 uniform vec4 cluster_seen_2 = vec4(0.38, 0.85, 1.5, 3.0);
 uniform vec4 cluster_seen_3 = vec4(1.1, 2.4, 6.0, 12.0);
-uniform vec3 track_relief = vec3(0.10, 0.30, 1.0);
+uniform vec3 track_relief = vec3(0.10, 0.30, 1.8);
 uniform sampler2D sheet_camp : filter_linear, repeat_disable;   // the base: 1 among its buildings, 0 out on the plain
 // the wind's ripples (data/stones.json ripples)
 uniform vec2 ripple_m = vec2(1.9, 6.4);
@@ -662,7 +662,8 @@ void fragment() {
                 float dust = wear_dust * (1.0 - w0.b), late = w0.a, dark = w0.r * wear_dark;
                 // a track goes from relief to a soft dark line while it is still a few pixels wide: its lit and shaded edges were what broke into dashes
                 float relief = 1.0 - smoothstep(track_relief.x, track_relief.y, mpx);
-                dark *= (1.0 + track_relief.z * (1.0 - relief)) * mix(1.0, far_paths, far);
+                // (only the faint ones: a trodden path is dark enough), and every way eases as the ground about it calms down
+                dark *= (1.0 + track_relief.z * (1.0 - relief) * (1.0 - smoothstep(0.12, 0.50, w0.r))) * mix(1.0, far_paths, smoothstep(0.10, 0.45, mpx));
 #ifndef FAR
                 if (relief > 0.0) {
                     float e = max(texel, mpx) * 0.5 / wear_tile_m;
