@@ -3,25 +3,28 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
 
-/// <summary>A box of the tech map HALE-9 would do next: its node, why, and what to press ("lab:node:ID", "survey:VEHICLE", "place:KIND"; null: nothing to press now, Verb says
-/// what it waits for). Research: it is a lab job, not a building. Lead: the kind it leads to, if that is the reason.</summary>
-public sealed record TechPick(string Node, string Why, string Verb, string? Press, bool Research, string? Lead = null);
+/// <summary>A box of the tech tree HALE-9 would do next: its job ("node:ID", "exp:ID"), why, what the button says and what it presses ("lab:JOB", "survey:VEHICLE"; null: nothing
+/// to press now, Verb says what it waits for). Lead: the kind it leads to, if that is the reason.</summary>
+public sealed record TechPick(string Job, string Why, string Verb, string? Press, string? Lead = null);
 
-/// <summary>HALE-9 and the tech map: the one or two boxes he marks, the row of a lab that stands idle, and the nudge to build one.</summary>
+/// <summary>HALE-9 and the tech tree: the boxes he marks, the row of a lab that stands idle, and the nudge to build one.</summary>
 public static partial class Deck
 {
     const int PicksMost = 2;
 
-    /// <summary>The boxes he marks now: what answers a trouble the colony has (hints.json research_for), then what the leads (unlock_leads) wait for.
-    /// In a new colony the building he marks is the next one of his list (data/steps.json), so the map and his card never point at two things; the lab's own pick stays beside it.</summary>
+    /// <summary>The boxes he marks now. In a new colony, the lab's next step of his list (data/steps.json), so the page and his card never point at two things; else what
+    /// answers a trouble the colony has (hints.json research_for), then what the leads (unlock_leads) wait for. What stands in the dust is reached through the box before it.</summary>
     public static IReadOnlyList<TechPick> TechPicks(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
+        if (s.Tech is not { AllOpen: false } t) return Array.Empty<TechPick>();
         var at = new Look(s, f, data);
-        var picks = TechPicks(at);
-        if (!StepsOn(s, data)) return picks;
-        var lab = picks.Where(p => p.Research).Take(PicksMost - 1);
-        var next = StepsLeft(at).FirstOrDefault(d => d.Place is { } k && at.Placed.GetValueOrDefault(k) == 0 && !s.Tech!.Locks.ContainsKey(k) && data.Tech.NodeOf(k) >= 0);
-        return next == null ? lab.ToList() : lab.Prepend(new TechPick(data.Tech.Nodes[data.Tech.NodeOf(next.Place!)].Id, next.Why.TrimEnd('.'), next.Verb ?? "", "place:" + next.Place, false)).ToList();
+        if (StepsOn(s, data))
+        {
+            var tree = Tree(t, data);
+            if (data.Steps.Steps.Where(d => d.Exp != null).Select(d => (Step: d, Box: tree.FirstOrDefault(b => b.Job == "exp:" + d.Exp))).FirstOrDefault(x => x.Box is { Look: TreeLook.Ready }) is { Box: { } box } next)
+                return new[] { LabPick(at, t, box, "", null) };
+        }
+        return TechPicks(at);
     }
 
     static IReadOnlyList<TechPick> TechPicks(Look at)
@@ -29,59 +32,48 @@ public static partial class Deck
         var (s, data, h) = (at.S, at.Data, at.Data.Hints);
         var picks = new List<TechPick>();
         if (s.Tech is not { AllOpen: false } t) return picks;
-        void Add(TechPick? p) { if (p != null && picks.Count < PicksMost && picks.All(x => x.Node != p.Node)) picks.Add(p); }
+        var tree = Tree(t, data);
+        void Add(TreeBox? b, string why, string? lead)
+        {
+            if (b is { Look: TreeLook.Ready } && picks.Count < PicksMost && picks.All(x => x.Job != b.Job)) picks.Add(LabPick(at, t, b, why, lead));
+        }
 
         var troubles = TroublesNow(at);
         foreach (var (what, nodes) in h.ResearchFor)
-            if (troubles.Contains(what))
-                Add(nodes.Select(t.Node).Where(n => n != null && LabTag(n, t) > 0 && HasUse(at, n)).Select(n => LabPick(at, t, n!, h.ResearchWhy[what], null)).FirstOrDefault());
-        foreach (var kind in h.UnlockLeads)
-        {
-            if (picks.Count >= PicksMost) break;
-            if (!LeadDue(at, kind) || !t.Locks.TryGetValue(kind, out var lk)) continue;
-            string name = at.Name(kind), good = h.LeadWhy.TryGetValue(kind, out var w) ? $"{name}: {w[..1].ToLowerInvariant()}{w[1..]}" : name;
-            if (lk.NeedsResearch) { if (t.Node(lk.Node) is { } n && LabTag(n, t) > 0) Add(LabPick(at, t, n, good, kind)); }
-            else if (Unlock(at, at.Place(name, "", Tone.Notice, kind, "goals")) is { Press: { } p } step && p.StartsWith("place:", StringComparison.Ordinal) && data.Tech.NodeOf(p[6..]) is var k and >= 0)
-                Add(new TechPick(data.Tech.Nodes[k].Id, $"It is on the way to the {KindWord(data, kind)}", $"Place {Low(at.Name(p[6..]))}", p, false, kind));
-        }
-        // nothing for the lab in that: the research a lead waits for further down, so the bench does not stand empty while the crew builds the rest
-        if (!picks.Any(p => p.Research) && OnTheWay(at, t) is { } way)
-        {
-            if (picks.Count >= PicksMost) picks.RemoveAt(picks.Count - 1);
-            picks.Add(way);
-        }
+            if (troubles.Contains(what) && nodes.Select(t.Node).FirstOrDefault(n => n is { Known: false } && HasUse(at, n)) is { } n)
+                Add(Toward(tree, "node:" + n.Id), h.ResearchWhy[what], null);
+        foreach (bool shut in new[] { false, true })   // what only the lab holds back first, then what the lab can get ready while the crew builds the way there
+            foreach (var kind in h.UnlockLeads)
+            {
+                if (picks.Count >= PicksMost) break;
+                if (!LeadDue(at, kind) || !t.Locks.TryGetValue(kind, out var lk) || lk.NeedsResearch == shut) continue;
+                if (t.Node(lk.Node) is not { Known: false } n || !HasUse(at, n) || !data.Tech.NeedsResearch(data.Buildings[kind])) continue;
+                string name = at.Name(kind), good = h.LeadWhy.TryGetValue(kind, out var w) ? $"{name}: {w[..1].ToLowerInvariant()}{w[1..]}" : name;
+                if (Toward(tree, "node:" + n.Id) is { } b) Add(b, b.Job == "node:" + n.Id ? good : $"It is on the way to the {KindWord(data, kind)}", kind);
+            }
         return picks;
     }
 
-    /// <summary>The first dark box right under a lead that the lab can take now, or null.</summary>
-    static TechPick? OnTheWay(Look at, TechSnap t)
-    {
-        foreach (var kind in at.Data.Hints.UnlockLeads)
-            if (t.Locks.TryGetValue(kind, out var lk) && !lk.NeedsResearch && LeadDue(at, kind)
-                && lk.DarkParents.Append(lk.Node).Select(t.Node).FirstOrDefault(n => n != null && LabTag(n, t) > 0 && HasUse(at, n)) is { } n)
-                return LabPick(at, t, n, $"It is on the way to the {KindWord(at.Data, kind)}", kind);
-        return null;
-    }
-
-    /// <summary>Research as a pick: start it, fetch the samples it lacks, or what it waits for.</summary>
-    static TechPick LabPick(Look at, TechSnap t, TechNodeSnap n, string why, string? lead)
+    /// <summary>A box as a pick: start it, fetch the rocks it lacks, or what it waits for.</summary>
+    static TechPick LabPick(Look at, TechSnap t, TreeBox b, string why, string? lead)
     {
         // a kit that waits for the research and is not at the depot yet: when it comes
-        if (n.Kinds.FirstOrDefault(k => k.KitWaits) is { } kit && at.S.Earth?.Depot.FirstOrDefault(d => d.Item == "kit:" + kit.Kind) is { Left: <= 0, NextSol: var next } && next > at.S.Sol)
+        if (b.Opens.FirstOrDefault(k => k.KitWaits) is { } kit && at.S.Earth?.Depot.FirstOrDefault(d => d.Item == "kit:" + kit.Kind) is { Left: <= 0, NextSol: var next } && next > at.S.Sol)
             why += string.Format(Inv, ". The first kit is due at the depot on sol {0:0}", next);
-        if (t.Labs == 0) return new TechPick(n.Id, why, "It takes a science lab", null, true, lead);
-        if (n.Samples > t.Samples)
+        if (t.Labs == 0) return new TechPick(b.Job, why, "It takes a science lab", null, lead);
+        if (b.Samples > t.Samples)
         {
-            string have = $"{n.Samples} rock samples, {t.Samples} here" + (t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "");
-            return t.Samples + t.SamplesAboard < n.Samples && SurveyVehicle(at.S, at.Data) is { } v
-                ? new TechPick(n.Id, $"{why}. It takes {have}", $"Send {Low(v.Name)} to survey", "survey:" + v.Id, true, lead)
-                : new TechPick(n.Id, why, $"It takes {have}", null, true, lead);
+            string have = $"{b.Samples} rock samples, {t.Samples} here" + (t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "");
+            return t.Samples + t.SamplesAboard < b.Samples && SurveyVehicle(at.S, at.Data) is { } v
+                ? new TechPick(b.Job, $"{why}. It takes {have}", $"Send {Low(v.Name)} to survey", "survey:" + v.Id, lead)
+                : new TechPick(b.Job, why, $"It takes {have}", null, lead);
         }
-        return t.Job != null ? new TechPick(n.Id, why, "Next, when the lab is free", null, true, lead)
-            : new TechPick(n.Id, why, ResearchVerb(n), "lab:node:" + n.Id, true, lead);
+        return t.Job != null ? new TechPick(b.Job, why, "Next, when the lab is free", null, lead)
+            : TreePress(at.S, at.Data, b) is { } press ? new TechPick(b.Job, why, LabVerb(b), press, lead)
+            : new TechPick(b.Job, why, Sentence(LabWhyWords(b.Why, b.Missing, t, at.Data)), null, lead);
     }
 
-    static string ResearchVerb(TechNodeSnap n) => string.Format(Inv, "Research it ({0:0.#} h{1})", n.ResearchS / 3600, n.Samples > 0 ? $", {Plural(n.Samples, "sample")}" : "");
+    static string LabVerb(TreeBox b) => b.Fetches ? $"{b.Def.Label}: send someone" : string.Format(Inv, "Find out: {0} ({1:0.#} h{2})", b.Def.Label, b.LabS / 3600, b.Samples > 0 ? $", {Plural(b.Samples, "sample")}" : "");
 
     /// <summary>What the research opens can be had: a kit from Earth, or something here makes what it is built of.</summary>
     static bool HasUse(Look at, TechNodeSnap n) => n.Kinds.Any(k => k.KitWaits || k.MarsMade && NoMaker(at.S, at.Data, at.Stock, at.Data.Buildings[k.Kind]) == null);
@@ -102,9 +94,8 @@ public static partial class Deck
         if (s.Tech is not { AllOpen: false } t) yield break;
         if (t.Labs > 0)
         {
-            if (t.Job == null && TechPicks(at).FirstOrDefault(p => p.Research && p.Press != null) is { } p && t.Node(p.Node) is { } n)
-                yield return new Need("The lab is idle", $"{p.Why}. Research: {n.ResearchName}", Tone.Notice, "goals", null)
-                    { Verb = p.Press!.StartsWith("lab:", StringComparison.Ordinal) ? $"Research {n.Label}{p.Verb["Research it".Length..]}" : p.Verb, Press = p.Press, Of = p.Lead != null ? "lead:" + p.Lead : null };
+            if (t.Job == null && TechPicks(at).FirstOrDefault(p => p.Press != null) is { } p)
+                yield return new Need("The lab is idle", $"{p.Why}. Next on the tech tree: {StepLabel(data, p.Job)}", Tone.Notice, "goals", null) { Verb = p.Verb, Press = p.Press, Of = p.Lead != null ? "lead:" + p.Lead : null };
             yield break;
         }
         if (s.Sol < data.Hints.LabFromSol || StepsOn(s, data) || at.ShortNights || DoomAhead(f)) yield break;

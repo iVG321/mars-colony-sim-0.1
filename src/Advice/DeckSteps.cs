@@ -103,7 +103,7 @@ public static partial class Deck
             else if (d.Do == "test" && s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is { } x)
             {
                 if (x.Why == LabWhy.Running) yield return Is(GoalStep.Going, s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id);
-                else yield return x.Why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:exp:" + x.Id) : Is(GoalStep.Later);
+                else yield return x.Why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:exp:" + x.Id + (x.FetchKg > 0 && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : "")) : Is(GoalStep.Later);
             }
         }
     }

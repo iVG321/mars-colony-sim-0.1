@@ -202,7 +202,7 @@ for `soil` (the best bed's share) and `quiet_sols`. `lessons.json` `when`: the m
 
 **What to build next** (`steps.json`): `steps`, in order: `place` a kind (`count` of them, or as many as the goal `count_goal` asks for) or `do`: `check` (somebody walks to each
 of `stops`: a `kind` of building, and `said`, what they read there), `clean` (wipe the dusty panels), `survey` (ice near the base: the rover's radar, then a core on foot, till a drill has
-ground to stand on), `test` (experiment `exp`); `label`, `verb` (its button), `why` (one line, 45 letters). Over after `until_sol`; passed over once `passed_after` later steps are done.
+ground to stand on), `test` (experiment `exp`; one with a `fetch` sends somebody out first); `label`, `verb` (its button), `why` (one line, 45 letters). Over after `until_sol`; passed over once `passed_after` later steps are done.
 A scenario with `ice_hunt` starts with no ice patch by the base: its first ice lies under some of the circles of `world.json` `deposits.near_*`. `panel_dust`: how much light its solar panels let through on landing.
 
 **HALE-9's evening report** (`evening.json`): `events`, `good`, `next` are tried in their order; `when` is `log:KIND` (a line of the colony log) or a fact the
@@ -222,10 +222,10 @@ no news by itself. Every list needs more lines than `week_sols`, and no line may
 
 ## The tech map: `data/tech.json`
 
-Nodes (`label`, `row` from 1 at the bottom, `slot` across, `chain`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples`,
+Nodes (`label`, `parents`, `lit_by` kinds, `research` { `lab_hours`, `samples`,
 `for_kits`, `name` (what the lab works on: "Taller wind turbines"), `does` (what the work is) }, `words`), ordered parents first on load (a cycle or an unknown parent is refused). A node is **open** when its parents are all lit, **lit**
 when it is open and a kind whose header `unlock` names it (or a `lit_by` kind) stands, **researched** after its lab job, **made on Mars**
-once a kind of it built from `mars_made` material stands. A node with no kinds and no `lit_by` is drawn as "not in the game yet".
+once a kind of it built from `mars_made` material stands. Nodes say what may be built; the player never sees them as such.
 `for_kits: true` on a node's research: Earth sells and ships that node's kits only once it is researched (the reactors); without it an Earth
 kit never waits for research.
 `tiers`: by group, a list from tier 1 up, each with `kinds`; `from` (one of these stands; `ran`: and has run), `made` (something of each was made here, `a|b` either),
@@ -233,8 +233,12 @@ kit never waits for research.
 `experiments`: `lab_hours`, `water_kg` (clean water drawn over the run), `water_lost_kg` (burned and vented; the rest goes back to the
 dirty tank), `points` (paid once its result is home, see The line to Earth; `lab.points_to_ms` Mission Support each), `requires` (kinds that must stand or nodes that
 must be lit), `requires_kind` (hidden while that kind is not in the data). Levers: `samples` (start, per radar find, per survey find, per survey stop, per dig trip),
-`lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start),
-`fog.dark_steps_shown` (-1 every node shows, the old map; N: a locked node more than N dark steps past the lit frontier is a "?").
+`lab.floor_sols` (an experiment that would leave the clean water under that many sols of the crew's drinking is refused at its start).
+`tree`: the page the player sees, one box per thing the lab can find out, by its job (`node:ID` for a node's research, `exp:ID` for an experiment): `label`, `at` (column from 0,
+row from 1 at the bottom, 8 by 6), `after` (jobs that must be known first; until then the lab refuses it and the page shows a shape in the dust), `line` (one or two plain sentences),
+`found` (what is known once it is done), `note` (the lab notebook's line). Every node with research and every experiment needs one box; boxes stand after what they follow.
+`fetch` with an experiment's `"fetch": { "kg": 2 }`: it starts outside. Somebody walks `walk_m` out from the lab, at least `clear_m` from any wall, between the `hours`, scoops for as
+long as a survey takes and carries it in; the bench waits. How far the errand is stands in the save's list of marks (`fetch:E-1:g:2`), no new save field.
 A scenario's `"tech": "open"` starts with every node open and researched (the dev colonies).
 
 The lab's parts are converters with the laws `lab_bench` (the bench: runs while a job runs, crewed through an operate seat `of` it),

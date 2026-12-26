@@ -234,8 +234,7 @@ public static partial class Loader
                         { Name = re.TryGetProperty("name", out var rn) ? rn.GetString() ?? "" : Str(e, "label"), Does = re.TryGetProperty("does", out var rd) ? rd.GetString() ?? "" : "" };
                 raw.Add(new TechNodeDef
                 {
-                    Id = n.Name, Label = Str(e, "label"), Row = (int)Num(e, "row", 1), Slot = Num(e, "slot", 0), Chain = e.TryGetProperty("chain", out var ch) ? ch.GetString() ?? "" : "",
-                    Parents = List(e, "parents"), LitBy = List(e, "lit_by"), Words = e.TryGetProperty("words", out var w) ? w.GetString() ?? "" : "", Research = research,
+                    Id = n.Name, Label = Str(e, "label"), Parents = List(e, "parents"), LitBy = List(e, "lit_by"), Words = e.TryGetProperty("words", out var w) ? w.GetString() ?? "" : "", Research = research,
                 });
             }
         var byId = raw.ToDictionary(n => n.Id, StringComparer.Ordinal);
@@ -284,7 +283,7 @@ public static partial class Loader
                 if (lost > water + 1e-9) throw new DataException($"{path}: experiment {x.Name}: water_lost_kg is more than water_kg");
                 exps.Add(new ExperimentDef(x.Name, e.TryGetProperty("label", out var l) ? l.GetString() ?? x.Name : x.Name, Num(e, "lab_hours", 0) * 3600, water, lost,
                     Num(e, "points", 0), req, hidden)
-                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean() });
+                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean(), FetchKg = e.TryGetProperty("fetch", out var fe) ? Num(fe, "kg", 0) : 0 });
             }
         var tiers = new List<TierDef>();
         var kindTier = new Dictionary<string, TierDef>(StringComparer.Ordinal);
@@ -312,7 +311,26 @@ public static partial class Loader
                 if (!k.Name.StartsWith('_')) kindNeeds[buildings.ContainsKey(k.Name) ? k.Name : throw new DataException($"{path}: kind_needs: '{k.Name}' is not a building kind")] = new KindNeedsDef(Kinds(k.Value, "from"), List(k.Value, "made"));
         var samples = r.TryGetProperty("samples", out var sm) ? sm : default;
         var lab = r.TryGetProperty("lab", out var lb) ? lb : default;
-        var fog = r.TryGetProperty("fog", out var fg) ? fg : default;
+        // the tree: each box a job the lab has, after boxes that come before it in the list
+        var tree = new List<TechStepDef>();
+        var stepOf = new Dictionary<string, TechStepDef>(StringComparer.Ordinal);
+        if (r.TryGetProperty("tree", out var tr))
+            foreach (var x in tr.EnumerateObject())
+            {
+                if (x.Name.StartsWith('_')) continue;
+                bool known = x.Name.StartsWith("node:", StringComparison.Ordinal) ? index.TryGetValue(x.Name[5..], out int at) && ordered[at].Research != null
+                    : x.Name.StartsWith("exp:", StringComparison.Ordinal) && exps.Any(e => e.Id == x.Name[4..] && !e.Hidden);
+                if (!known) throw new DataException($"{path}: tree: '{x.Name}' is nothing the lab can do (node:ID with research, or exp:ID)");
+                var after = List(x.Value, "after");
+                if (after.FirstOrDefault(a => !stepOf.ContainsKey(a)) is { } odd) throw new DataException($"{path}: tree: {x.Name} comes after '{odd}', which does not stand before it");
+                var pos = x.Value.GetProperty("at");
+                var step = new TechStepDef(x.Name, Str(x.Value, "label"), pos[0].GetDouble(), pos[1].GetDouble(), after, Str(x.Value, "line"), x.Value.TryGetProperty("found", out var fo) ? fo.GetString() ?? "" : "", x.Value.TryGetProperty("note", out var no) ? no.GetString() ?? "" : "");
+                tree.Add(step); stepOf[x.Name] = step;
+            }
+        if (tree.Count > 0 && ordered.FirstOrDefault(n => n.Research != null && !stepOf.ContainsKey("node:" + n.Id)) is { } off) throw new DataException($"{path}: tree: the research of {off.Id} is not on it, so nobody could ever start it");
+        var fetch = r.TryGetProperty("fetch", out var ft) ? ft : default;
+        bool fetches = fetch.ValueKind == JsonValueKind.Object;
+        if (!fetches && exps.Any(e => e.FetchKg > 0)) throw new DataException($"{path}: an experiment fetches something, and there is no 'fetch' to say how");
         return new TechDef
         {
             Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps, Tiers = tiers, KindTier = kindTier, KindNeeds = kindNeeds,
@@ -324,7 +342,8 @@ public static partial class Loader
             SamplesPerDigTrip = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_dig_trip", 0) : 0,
             FloorSols = lab.ValueKind == JsonValueKind.Object ? V(lab, "floor_sols", 0) : 0,
             PointsToMs = lab.ValueKind == JsonValueKind.Object ? V(lab, "points_to_ms", 0) : 0,
-            FogStepsShown = fog.ValueKind == JsonValueKind.Object ? (int)V(fog, "dark_steps_shown", -1) : -1,
+            Tree = tree, StepOf = stepOf, FetchWalkM = fetches ? V(fetch, "walk_m", 0) : 0, FetchClearM = fetches ? V(fetch, "clear_m", 0) : 0,
+            FetchHours = fetches && fetch.GetProperty("hours").GetProperty("value") is var fh ? (fh[0].GetDouble(), fh[1].GetDouble()) : (0, 24),
         };
     }
 

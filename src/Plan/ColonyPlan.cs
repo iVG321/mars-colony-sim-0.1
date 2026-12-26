@@ -91,7 +91,13 @@ public sealed record SurveyDueOrder(string VehicleId) : Order;
 public sealed record VehicleHomeOrder(string VehicleId) : Order;
 /// <summary>The science lab's job (one at a time for the colony): "node:&lt;id&gt;" researches a tech map node, "exp:&lt;id&gt;" runs an experiment,
 /// "" cancels the running job. Refused (the lab's note says why) when it cannot start.</summary>
-public sealed record LabOrder(string Job) : Order;
+public sealed record LabOrder(string Job) : Order
+{
+    /// <summary>Who goes out for what the experiment wants from outside (a colonist's index), -1: whoever is free.</summary>
+    public int Who { get; init; } = -1;
+    /// <summary>A button's word for it: "exp:E-1", or "exp:E-1@3" with who goes.</summary>
+    public static LabOrder Read(string press) => press.IndexOf('@') is var at and > 0 && int.TryParse(press.AsSpan(at + 1), out int who) ? new LabOrder(press[..at]) { Who = who } : new LabOrder(press);
+}
 /// <summary>Earth's word: what a forecast on a copy of the colony says (the host runs it), taken at the sim time AtS and in the plan until then.</summary>
 public abstract record VerdictOrder(double AtS) : Order;
 /// <summary>Earth's word on booking Seats crew seats: the copy had them here. Why is its line.</summary>

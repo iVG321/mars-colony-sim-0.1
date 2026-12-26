@@ -258,14 +258,14 @@ public static partial class Deck
         if (lk.ByTier) return TierStep(at, n, tm, lk, 0) ?? n with { Verb = "Tech map: " + LockShort(tm, lk, data), Press = "tech:" + lk.Node };
         string? step = lk.NeedsResearch ? null : lk.DarkParents.Select(tm.Node).Where(p => p is { Stage: TechStage.Open } && !p.Kinds.Any(k => s.Buildings.Any(b => b.Kind == k.Kind && b.Work is not { Down: true })))
             .SelectMany(p => p!.Kinds).Select(k => k.Kind).FirstOrDefault(k => !tm.Locks.ContainsKey(k) && at.KitWaits(k));
-        var rn = lk.NeedsResearch ? tm.Node(lk.Node) : null;
-        var rover = rn is { Research: LabWhy.Samples } ? SurveyVehicle(s, data) : null;
+        var rn = lk.NeedsResearch ? Toward(Tree(tm, data), "node:" + lk.Node) : null;   // the box itself, or the first the lab can take on the way to it
+        var rover = rn is { Why: LabWhy.Samples } ? SurveyVehicle(s, data) : null;
         return step != null
             ? n with { Verb = $"Place {Low(at.Name(step))} (lights {tm.Node(data.Tech.Nodes[data.Tech.NodeOf(step)].Id)?.Label})", Press = "place:" + step }
-            : rn is { Research: LabWhy.Ok }
-            ? n with { Verb = string.Format(Inv, "Research {0} in the lab ({1}{2})", rn.Label, Hours(rn.ResearchS), rn.Samples > 0 ? $", {Plural(rn.Samples, "sample")}" : ""), Press = "lab:node:" + rn.Id }
+            : rn != null && TreePress(s, data, rn) is { } go
+            ? n with { Verb = LabVerb(rn), Press = go }
             : rover != null
-            ? n with { Verb = $"Send the {Low(rover.Name)} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
+            ? n with { Verb = $"Send the {Low(rover.Name)} to survey (samples for {rn!.Def.Label})", Press = "survey:" + rover.Id }
             : n with { Verb = "Tech map: " + LockShort(tm, lk, data), Press = "tech:" + lk.Node };
     }
 }

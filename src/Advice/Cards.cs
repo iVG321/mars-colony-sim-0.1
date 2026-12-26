@@ -65,7 +65,7 @@ public static class Cards
         var byId = s.Buildings.ToDictionary(b => b.Id);
         string Name(string id) => byId.TryGetValue(id, out var b) ? b.Name : id;
         string jobFor = Name(c.JobFor ?? c.GoalId);
-        string doing = c.Doing switch
+        string doing = Deck.FetchDoing(s, c) is { } errand ? errand + " (suited)" : c.Doing switch
         {
             CrewDoing.Driving => Deck.VehicleOf(s, c) is { } ride ? $"Aboard the {ride.Name} (suited): pick it to give it orders" : "Aboard a vehicle (suited)",
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
@@ -188,6 +188,7 @@ public static class Cards
     /// <summary>The order the player gave them, in words ("Ordered by you: build Grow module"), whatever they are waiting on now.</summary>
     public static string OrderLine(ColonySnapshot s, CrewMemberSnap c)
     {
+        if (Deck.FetchDoing(s, c) != null) return "Out for a sample for the lab";
         var byId = s.Buildings.ToDictionary(b => b.Id);
         string id = c.JobFor ?? c.GoalId;
         return OrderLine(c, byId.TryGetValue(id, out var b) ? b.Name : id);
