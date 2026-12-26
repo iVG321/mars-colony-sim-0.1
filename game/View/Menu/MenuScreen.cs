@@ -16,6 +16,8 @@ public sealed partial class MenuScreen : CanvasLayer
 
     public Func<SaveSlots> Slots { get; set; } = null!;
     public Func<string> LastSaveText { get; set; } = () => "";
+    /// <summary>The game's version number (data/display.json), in the start screen's bottom left corner.</summary>
+    public string Version { get; set; } = "";
     /// <summary>Local solar hour a new run starts at (laws.json start_hour), for the New game hint.</summary>
     public double StartHour { get; set; } = 8.0;
 
@@ -126,6 +128,14 @@ public sealed partial class MenuScreen : CanvasLayer
         t.SetColor("font_hover_color", "Button", Colors.White);
         t.SetColor("font_disabled_color", "Button", new Color(0.62f, 0.60f, 0.58f, 0.55f));
         _column.Theme = t;
+        var version = new Label { Text = $"v{Version}", MouseFilter = Control.MouseFilterEnum.Ignore };
+        version.AddThemeFontOverride("font", MetalPaint.Face);
+        version.AddThemeFontSizeOverride("font_size", 15);
+        version.AddThemeColorOverride("font_color", new Color(0.90f, 0.88f, 0.85f, 0.6f));
+        version.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize);
+        version.GrowVertical = Control.GrowDirection.Begin;
+        version.OffsetLeft = 84; version.OffsetBottom = -28;
+        _title.AddChild(version);
     }
 
     public override void _Process(double delta)
