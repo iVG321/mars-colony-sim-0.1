@@ -2,6 +2,8 @@
 
 ## Next
 
+- A workshop that waits for steel now says so, with how much is there and how much it takes. It used to blame the empty scrap bin.
+- The build menu always opens at the first card, so nothing is left hidden off the left end.
 - The battery has steps now: industry rests under 75%, research under 66%, food and water machines under 50%. Sun and reactor power still run them, so by day they work and at night they rest, all by themselves. A resting machine says so on its card and does not blink.
 - Topping up a spare O2 tank waits for spare power. With under six sols of oxygen in the tanks it still comes first, like the heating.
 - In a dust storm people go on building, hauling and digging near the base, only slower. Rovers and long trips wait. In a solar flare everybody still stays in.

@@ -148,20 +148,35 @@ public static partial class Why
     }
 
     /// <summary>A plant nobody works at because there is nothing to work with: "Waiting for steel, the smelter makes it." The crew are not sent to an empty bin, so
-    /// "waiting for crew" would send the player after the wrong thing. Null while any recipe of it has what it takes.</summary>
+    /// "waiting for crew" would send the player after the wrong thing. Stock the shops leave on the rack for building (spine store_targets drain_to_kg, and batch_h
+    /// of work over it) is no feed either, and speaks first: it is the recipe nearest to starting. Null while any recipe of it has what it takes.</summary>
     public static string? Starved(BuildingSnap b, ColonySnapshot s, GameData? data)
     {
         if (b.OperateSeats <= 0 || b.Operating > 0 || b.OperateComing > 0 || b.Care != null || b.Off || b.WornOut || b.Work != null || b.FlareStopped) return null;
         string? first = null;
+        (string Res, double Level, double Need, double Keep)? kept = null;
+        double Here(string res) => s.Stores.Where(x => x.Resource == res).Sum(x => x.Level);
         foreach (var p in b.Parts)
         {
-            if (!p.Operated || p.Held != HeldWhy.Crew) continue;
+            if (!p.Operated || p.Held is not (HeldWhy.Crew or HeldWhy.Kept)) continue;
             string? empty = null;
+            bool waits = false;
             foreach (var (res, perS) in p.In)
-                if (res != "power" && s.Stores.Where(x => x.Resource == res).ToList() is { Count: > 0 } st && st.Sum(x => x.Level) < perS * StarvedS) { empty = res; break; }
-            if (empty == null) return null;
+            {
+                if (res == "power" || !s.Stores.Any(x => x.Resource == res)) continue;
+                double level = Here(res);
+                if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && t.DrainToKg is { } keep && (t.DrainUnless is not { } low || Here(low) >= t.DrainUnlessKg))
+                {
+                    double need = keep + perS * t.BatchH * 3600;
+                    if (level < need) { waits = true; if (kept == null || need < kept.Value.Need) kept = (res, level, need, keep); continue; }
+                }
+                if (level < perS * StarvedS) empty ??= res;
+            }
+            if (empty == null && !waits) return null;
             first ??= empty;
         }
+        if (kept is { } k)
+            return string.Format(Inv, "Waiting for {0}: {1:0} kg here, it takes {2:0} kg. The first {3:0} kg is kept for building.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), k.Keep);
         if (first == null) return null;
         string what = Res(b.Labels, first);
         bool Gives(BuildingSnap x) => x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == first));

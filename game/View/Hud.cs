@@ -231,7 +231,7 @@ public sealed partial class Hud : CanvasLayer
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
-            Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
+            Tab == "workers" ? Deck.WorkRows(s, _data) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
 
         Hale.Quiet(placing != null || _deck.Body.BuildGlows);
 

@@ -72,8 +72,8 @@ public sealed partial class BuildMenu : Control
     /// <summary>The key HALE-9 asks for burns on screen now: his own key goes dark for it.</summary>
     public bool Glows => IsVisibleInTree() && _row.Visible && _keys.Any(k => k.Visible && k.Lit);
 
-    /// <summary>The tab has just been opened: it shows the group with what HALE-9 asks for.</summary>
-    public void Opened() => _opened = true;
+    /// <summary>The tab has just been opened: its row starts at the first key, on the group with what HALE-9 asks for.</summary>
+    public void Opened() { _opened = true; _first = 0; }
 
     public BuildMenu()
     {
@@ -95,7 +95,7 @@ public sealed partial class BuildMenu : Control
         _find.TextChanged += _ => { _first = 0; _over = null; Lay(); };
         _find.TextSubmitted += _ => { if (_shown.Count > 0) { string kind = _shown[0].Kind; Search(false); KindPressed?.Invoke(kind); } };
         _find.GuiInput += e => { if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { _find.AcceptEvent(); Search(false); } };
-        VisibilityChanged += () => { if (!IsVisibleInTree() && Searching) Search(false); };
+        VisibilityChanged += () => { if (IsVisibleInTree()) _first = 0; else if (Searching) Search(false); };
     }
 
     public override void _Ready() => Resized += Lay;
