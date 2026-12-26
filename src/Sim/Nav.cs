@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.World;
 
 namespace MarsColony.Sim;
 
@@ -72,6 +73,7 @@ internal sealed class NavMap
         var crew = m.Data.Crew;
         _cell = crew.Need("nav_cell_m"); _body = crew.Need("nav_body_m"); _pass = crew.Need("nav_pass_m"); _margin = crew.Need("nav_margin_m"); _dockGap = crew.Need("nav_dock_gap_m");
         _farMargin = crew.Need("nav_far_margin_m");
+        _free = Free; _clear = (ax, ay, bx, by) => Clear(_on, _box.AsSpan(0, _boxN), ax, ay, bx, by);
         int S = m.SiteId.Length;
         _grid = new Grid?[S];
         _inherit = old != null && old._grid.Length == S ? (Grid?[])old._grid.Clone() : new Grid?[S];
@@ -247,62 +249,107 @@ internal sealed class NavMap
     /// <summary>The corners of a walk outside at a site from (x0, y0) to (x1, y1), round every building. shared: the field seeded on
     /// (sx, sy) is kept for everyone who walks there (a building's standing spot); false for a one-off spot (a field for this walk only). Writes the
     /// corners into via (x, y pairs, the ends not included); returns how many (0: a straight line is clear, or there is no way round:
-    /// then the walk is the old straight line, never a stuck colonist).</summary>
-    public int Outside(int site, double x0, double y0, double x1, double y1, bool shared, double sx, double sy, Span<double> via)
+    /// then the walk is the old straight line, never a stuck colonist).
+    /// The way is then bent as people walk (World/WalkLine.cs): who and when they set off give this walk its own small straying.</summary>
+    public int Outside(int site, double x0, double y0, double x1, double y1, bool shared, double sx, double sy, int who, double when, Span<double> via)
     {
         lock (_gate)
         {
             var g = GridOf(site);
             // an end off the site's grid (a survey spot out on the map): a grid for this walk alone, on the map's own cells
             if (!OnGrid(g, x0, y0) || !OnGrid(g, x1, y1)) { g = FarGrid(x0, y0, x1, y1); shared = false; }
-            if (Clear(g, x0, y0, x1, y1)) return 0;
-            ushort[] field;
-            if (shared)
-            {
-                int key = Math.Clamp(CellX(g, sx), 0, g.W - 1) + Math.Clamp(CellY(g, sy), 0, g.H - 1) * g.W;
-                lock (g.Fields)
-                    if (!g.Fields.TryGetValue(key, out field!)) g.Fields[key] = field = MakeField(g, sx, sy, null);
-            }
-            else field = MakeField(g, x1, y1, _tmp.Length >= g.W * g.H ? _tmp : (_tmp = new ushort[g.W * g.H]));
-            int s = FreeNear(g, CellX(g, x0), CellY(g, y0), field);
-            if (s < 0) return 0;
-            // downhill to the seed, cell by cell
-            _path.Clear();
-            int c = s, guard = g.W * g.H;
-            _path.Add(c);
-            while (field[c] > 0 && guard-- > 0)
-            {
-                int best = -1; ushort bestD = field[c];
-                for (int k = 0; k < 8; k++)
-                {
-                    int n = Step(g, c, k);
-                    if (n >= 0 && field[n] < bestD) { bestD = field[n]; best = n; }
-                }
-                if (best < 0) break;
-                c = best;
-                _path.Add(c);
-            }
-            // the corners: from each kept point, a far point on the path still in plain sight
-            int count = 0;
-            double ax = x0, ay = y0;
-            int i = -1, last = _path.Count; // points: path cells 0..last-1, then the goal (index last); i = -1 is the start
-            while (true)
-            {
-                int j = i + 1; // the next point is taken even out of sight (a start inside a grown footprint steps out to its free cell)
-                // looked for in doubling strides, then halving ones: a line past a rock is long, and asking cell by cell walked it dozens of times
-                int stride = 1;
-                while (j < last && SeeFrom(g, ax, ay, Math.Min(last, j + stride), x1, y1)) { j = Math.Min(last, j + stride); stride *= 2; }
-                for (stride /= 2; stride > 0 && j < last; stride /= 2)
-                    if (j + stride <= last && SeeFrom(g, ax, ay, j + stride, x1, y1)) j += stride;
-                if (j >= last) break;
-                if (2 * count + 2 > via.Length) break; // too many corners: the rest of the way is straight
-                var (px, py) = Centre(g, _path[j]);
-                via[2 * count] = px; via[2 * count + 1] = py; count++;
-                (ax, ay) = (px, py);
-                i = j;
-            }
-            return count;
+            int n = Corners(g, x0, y0, x1, y1, shared, sx, sy, via);
+            Near(g, x0, y0, x1, y1, via[..(2 * n)]);
+            double side = who * 0.7548776662 % 1 * 2 - 1, sway = (who * 0.5698402910 + when * 0.0137) % 1;   // neighbours in the list far apart
+            return WalkLine.Bend(_m.World, x0, y0, x1, y1, via, n, side, sway, _free, _clear);
         }
+    }
+
+    // what bending a way asks of the ground: the footprints about it and the grid it is on (scratch, used under the lock)
+    Grid _on = null!;
+    double[] _box = new double[64 * BoxLen];
+    int _boxN;
+    readonly Func<double, double, bool> _free;
+    readonly Func<double, double, double, double, bool> _clear;
+
+    /// <summary>Keeps the footprints a bent way could come near: a base for a thousand has hundreds, a walk passes a few.</summary>
+    void Near(Grid g, double x0, double y0, double x1, double y1, ReadOnlySpan<double> via)
+    {
+        double ax = Math.Min(x0, x1), bx = Math.Max(x0, x1), ay = Math.Min(y0, y1), by = Math.Max(y0, y1), far = 2 * (_m.World.Walks.BendM + _m.World.Walks.StrayM) + _body;
+        for (int k = 0; k < via.Length; k += 2) { ax = Math.Min(ax, via[k]); bx = Math.Max(bx, via[k]); ay = Math.Min(ay, via[k + 1]); by = Math.Max(by, via[k + 1]); }
+        ax -= far; ay -= far; bx += far; by += far;
+        _on = g; _boxN = 0;
+        var box = g.Box;
+        for (int k = 0; k < box.Length; k += BoxLen)
+        {
+            if (box[k] > bx || box[k + 1] < ax || box[k + 2] > by || box[k + 3] < ay) continue;
+            if (_boxN + BoxLen > _box.Length) Array.Resize(ref _box, _box.Length * 2);
+            Array.Copy(box, k, _box, _boxN, BoxLen); _boxN += BoxLen;
+        }
+    }
+
+    /// <summary>Is there room for a body at a point: off every footprint by its clearance, and on ground people walk on?</summary>
+    bool Free(double x, double y)
+    {
+        double more = _body - _pass;
+        for (int k = 0; k < _boxN; k += BoxLen)
+        {
+            if (x < _box[k] - more || x > _box[k + 1] + more || y < _box[k + 2] - more || y > _box[k + 3] + more) continue;
+            if (_box[k + 9] == 0 || new TurnedBox(_box[k + 4], _box[k + 5], _box[k + 6], _box[k + 7], _box[k + 8], _box[k + 9]).Holds(x, y, more)) return false;
+        }
+        return !OnGrid(_on, x, y) || _on.Rough is not { } rough || !rough[CellX(_on, x) + CellY(_on, y) * _on.W];
+    }
+
+    /// <summary>The corners of the straight way round what stands there.</summary>
+    int Corners(Grid g, double x0, double y0, double x1, double y1, bool shared, double sx, double sy, Span<double> via)
+    {
+        if (Clear(g, x0, y0, x1, y1)) return 0;
+        ushort[] field;
+        if (shared)
+        {
+            int key = Math.Clamp(CellX(g, sx), 0, g.W - 1) + Math.Clamp(CellY(g, sy), 0, g.H - 1) * g.W;
+            lock (g.Fields)
+                if (!g.Fields.TryGetValue(key, out field!)) g.Fields[key] = field = MakeField(g, sx, sy, null);
+        }
+        else field = MakeField(g, x1, y1, _tmp.Length >= g.W * g.H ? _tmp : (_tmp = new ushort[g.W * g.H]));
+        int s = FreeNear(g, CellX(g, x0), CellY(g, y0), field);
+        if (s < 0) return 0;
+        // downhill to the seed, cell by cell
+        _path.Clear();
+        int c = s, guard = g.W * g.H;
+        _path.Add(c);
+        while (field[c] > 0 && guard-- > 0)
+        {
+            int best = -1; ushort bestD = field[c];
+            for (int k = 0; k < 8; k++)
+            {
+                int n = Step(g, c, k);
+                if (n >= 0 && field[n] < bestD) { bestD = field[n]; best = n; }
+            }
+            if (best < 0) break;
+            c = best;
+            _path.Add(c);
+        }
+        // the corners: from each kept point, a far point on the path still in plain sight
+        int count = 0;
+        double ax = x0, ay = y0;
+        int i = -1, last = _path.Count; // points: path cells 0..last-1, then the goal (index last); i = -1 is the start
+        while (true)
+        {
+            int j = i + 1; // the next point is taken even out of sight (a start inside a grown footprint steps out to its free cell)
+            // looked for in doubling strides, then halving ones: a line past a rock is long, and asking cell by cell walked it dozens of times
+            int stride = 1;
+            while (j < last && SeeFrom(g, ax, ay, Math.Min(last, j + stride), x1, y1)) { j = Math.Min(last, j + stride); stride *= 2; }
+            for (stride /= 2; stride > 0 && j < last; stride /= 2)
+                if (j + stride <= last && SeeFrom(g, ax, ay, j + stride, x1, y1)) j += stride;
+            if (j >= last) break;
+            if (2 * count + 2 > via.Length) break; // too many corners: the rest of the way is straight
+            var (px, py) = Centre(g, _path[j]);
+            via[2 * count] = px; via[2 * count + 1] = py; count++;
+            (ax, ay) = (px, py);
+            i = j;
+        }
+        return count;
     }
 
     bool SeeFrom(Grid g, double ax, double ay, int k, double x1, double y1)
@@ -463,10 +510,11 @@ internal sealed class NavMap
     /// footprint). A footprint that holds either end does not count, so a spot at a building's edge can still be left and reached.</summary>
     const int BoxLen = 10;
 
-    bool Clear(Grid g, double ax, double ay, double bx, double by)
+    bool Clear(Grid g, double ax, double ay, double bx, double by) => Clear(g, g.Box, ax, ay, bx, by);
+
+    bool Clear(Grid g, ReadOnlySpan<double> box, double ax, double ay, double bx, double by)
     {
         if (g.Rough is { } rough && !ClearOfRough(g, rough, ax, ay, bx, by)) return false;
-        var box = g.Box;
         double dx = bx - ax, dy = by - ay;
         for (int k = 0; k < box.Length; k += BoxLen)
         {

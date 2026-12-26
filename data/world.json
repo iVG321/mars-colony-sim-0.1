@@ -189,6 +189,45 @@
       "note": "Nor an outcrop"
     }
   },
+  "walks": {
+    "_about": "How people's ways outside bend (World/WalkLine.cs). Ivo, 26 Dec 2026: 'Real people really curve their paths and walk in a random way not the exact same line'. A drift that belongs to the land pushes every way through a spot the same way, so feet still wear one path and every path has its own shape; each walk strays a little on top. A bent way is walked, worn and printed on one line, and takes as long as it is. Vehicles have their own turns. A save holds the walks under way as they are; these numbers may change under any save.",
+    "bend": {
+      "value": 2.2,
+      "unit": "m",
+      "status": "lever",
+      "note": "How strong the bends are: the push at its most, about; a third of it on the average. 0: only the stray"
+    },
+    "bend_scale": {
+      "value": 13,
+      "unit": "m",
+      "status": "lever",
+      "note": "How long the bends are: from one push to the next. Shorter: more turns, and longer walks (their extra length goes with the square of bend over this)"
+    },
+    "door": {
+      "value": 2.5,
+      "unit": "m",
+      "status": "lever",
+      "note": "Straight out of a door and up to the place they work at for this far"
+    },
+    "ease": {
+      "value": 9,
+      "unit": "m",
+      "status": "lever",
+      "note": "From nothing at either end of a walk to the whole bend and the whole stray over this far (half the walk, when it is shorter)"
+    },
+    "stray": {
+      "value": 0.35,
+      "unit": "m",
+      "status": "lever",
+      "note": "How far one walk strays from the next, to either side: soft edges. Under vehicles.json look_boot_aside_m, or one path would wear as several"
+    },
+    "step": {
+      "value": 1.6,
+      "unit": "m",
+      "status": "assumption",
+      "note": "A bent way is a string of straight pieces about this long; a walk has at most 32 of them (Sim/Walk.cs ViaMax), so on a walk over 50 m they are longer"
+    }
+  },
   "rng_offsets": {
     "_about": "Each generator's own stream: seed + offset (SplitMix64), so changing one generator's numbers leaves the others' draws as they were.",
     "terrain": {

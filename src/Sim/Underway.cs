@@ -114,9 +114,11 @@ public sealed partial class Colony
         {
             int i = k * _alive.Length / spots;
             var (x0, y0) = Spot(i, from, true); var (x1, y1) = Spot(i, b, true); var (sx, sy) = Spot(i, b, true, SeedSlot);
-            int nv = m.Nav.Outside(m.BSite[b], x0, y0, x1, y1, true, sx, sy, via);
-            double dist = CrewMemberSnap.Length(x0, y0, x1, y1, via[..(2 * nv)]);
-            for (int t = 0; t < times / spots; t++) Trodden(x0, y0, x1, y1, via[..(2 * nv)], dist);
+            for (int t = 0; t < times / spots; t++)   // each walk strays a little by itself
+            {
+                int nv = m.Nav.Outside(m.BSite[b], x0, y0, x1, y1, true, sx, sy, i, t * 3600, via);
+                Trodden(x0, y0, x1, y1, via[..(2 * nv)], CrewMemberSnap.Length(x0, y0, x1, y1, via[..(2 * nv)]));
+            }
         }
     }
 }

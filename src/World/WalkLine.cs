@@ -1,0 +1,125 @@
+using MarsColony.Data;
+
+namespace MarsColony.World;
+
+/// <summary>How people's ways bend (data/world.json walks).</summary>
+public sealed record WalkRules(double BendM, double ScaleM, double DoorM, double EaseM, double StrayM, double StepM)
+{
+    public static WalkRules From(DataSet d)
+    {
+        double N(string key) => d.Number("walks." + key, "m");
+        return new(N("bend"), N("bend_scale"), N("door"), N("ease"), N("stray"), N("step"));
+    }
+}
+
+/// <summary>
+/// Nobody walks along a ruler (Ivo, 26 Dec 2026: "Real people really curve their paths"). A way worked out as straight legs is bent here: a slow,
+/// smooth drift that belongs to the land pushes every spot of it the same way for everyone, whoever goes and whichever way round, so the feet still
+/// wear one path and each path has a shape of its own. On top of it each walk strays a little by itself. Both are nothing at the two ends.
+/// The bent way is more corners on the same line, so whoever reads the walk (time, wear, prints, the figure) reads the one line. Pure: the map's
+/// seed, the ends and the walk's own numbers in, corners out; the caller says where the ground is clear, and there it bends only as far as that.
+/// </summary>
+public static class WalkLine
+{
+    const double Fine = 0.42, FineShare = 0.35;   // a second, quicker drift on the slow one: no two bends alike
+    const double MostTurn = 0.3;                  // a way pushed back by a wall eases back: this much of the bend from one corner to the next
+
+    /// <summary>How far the land pushes a way at (x, y), in metres.</summary>
+    public static (double X, double Y) Drift(WorldMap map, double x, double y)
+    {
+        var r = map.Walks;
+        double s = r.ScaleM, f = s * Fine;
+        ulong a = map.Seed ^ 0x57A1_4B3DUL, b = map.Seed ^ 0xC0A7_5E91UL;
+        return (r.BendM * (Terrain.ValueNoise(a, x / s, y / s) + FineShare * Terrain.ValueNoise(a ^ 0x11, x / f, y / f)),
+                r.BendM * (Terrain.ValueNoise(b, x / s, y / s) + FineShare * Terrain.ValueNoise(b ^ 0x11, x / f, y / f)));
+    }
+
+    /// <summary>Bends the way (x0, y0), the corners in via, (x1, y1) and writes the new corners over the old ones; returns how many. via's length is
+    /// the most there may be. side (-1 to 1) and sway (0 to 1): this walk's own straying. free: may somebody walk at a point; clear: along a
+    /// straight line. Every piece that would not be stays on the straight way, which the caller has found walkable.</summary>
+    public static int Bend(WorldMap map, double x0, double y0, double x1, double y1, Span<double> via, int corners, double side, double sway,
+        Func<double, double, bool> free, Func<double, double, double, double, bool> clear, bool fromDoor = true)
+    {
+        var r = map.Walks;
+        int most = via.Length / 2;
+        if (r.BendM <= 0 && r.StrayM <= 0 || corners >= most) return corners;
+        // the straight way
+        Span<double> old = stackalloc double[2 * corners + 4];
+        old[0] = x0; old[1] = y0; via[..(2 * corners)].CopyTo(old[2..]); old[^2] = x1; old[^1] = y1;
+        double all = 0;
+        for (int k = 0; k <= corners; k++) all += Len(old, k);
+        double first = fromDoor ? r.DoorM : 0;
+        if (all <= first + r.DoorM + r.StepM) return corners;
+        // cut into pieces about a step long: a long way has longer ones, so all of it fits. px: the point, s: how far along, on: a corner of the old way
+        double step = Math.Max(r.StepM, all / (most - corners));
+        Span<double> px = stackalloc double[most + 2], py = stackalloc double[most + 2], at = stackalloc double[most + 2], tx = stackalloc double[most + 2], ty = stackalloc double[most + 2], much = stackalloc double[most + 2];
+        int n = 0;
+        px[0] = x0; py[0] = y0; at[0] = 0; n = 1;
+        double gone = 0;
+        for (int k = 0; k <= corners; k++)
+        {
+            double len = Len(old, k); int cut = Math.Max(1, (int)Math.Ceiling(len / step - 1e-9));
+            for (int q = 1; q <= cut; q++)
+            {
+                double f = q / (double)cut, s = gone + len * f;
+                bool corner = q == cut;
+                if (!corner && (s < first || s > all - r.DoorM)) continue;   // straight in and out of a door
+                if (n > most && !(corner && k == corners)) continue;
+                px[n] = old[2 * k] + (old[2 * k + 2] - old[2 * k]) * f; py[n] = old[2 * k + 1] + (old[2 * k + 3] - old[2 * k + 1]) * f; at[n] = s; n++;
+            }
+            gone += len;
+        }
+        int last = n - 1;
+        // where the land and this walk's own mind would have it
+        double ease = Math.Min(r.EaseM, all / 2);
+        tx[0] = x0; ty[0] = y0; tx[last] = x1; ty[last] = y1;
+        for (int k = 1; k < last; k++)
+        {
+            double w = Smooth(Math.Min(fromDoor ? at[k] : ease, all - at[k]) / ease);
+            var (dx, dy) = Drift(map, px[k], py[k]);
+            double hx = px[k + 1] - px[k - 1], hy = py[k + 1] - py[k - 1], h = Math.Sqrt(hx * hx + hy * hy);
+            double own = h > 1e-9 ? r.StrayM * (0.6 * side + 0.4 * Math.Sin(2 * Math.PI * (sway + at[k] / (2.5 * r.ScaleM)))) / h : 0;
+            tx[k] = px[k] + w * (dx - hy * own); ty[k] = py[k] + w * (dy + hx * own);
+        }
+        // corners rounded: each point a little toward the middle of its neighbours
+        double wasX = tx[0], wasY = ty[0];
+        for (int k = 1; k < last; k++)
+        {
+            double nx = (wasX + 2 * tx[k] + tx[k + 1]) / 4, ny = (wasY + 2 * ty[k] + ty[k + 1]) / 4;
+            (wasX, wasY) = (tx[k], ty[k]);
+            tx[k] = nx; ty[k] = ny;
+        }
+        // how much of it there is room for, point by point, and no sudden step aside where a wall takes it away
+        for (int k = 1; k < last; k++)
+        {
+            much[k] = 0;
+            for (double f = 1; f > 0.1; f -= 0.25) if (free(px[k] + (tx[k] - px[k]) * f, py[k] + (ty[k] - py[k]) * f)) { much[k] = f; break; }
+        }
+        much[0] = much[last] = 1;
+        for (int k = 2; k < last; k++) much[k] = Math.Min(much[k], much[k - 1] + MostTurn);
+        for (int k = last - 2; k > 0; k--) much[k] = Math.Min(much[k], much[k + 1] + MostTurn);
+        // then piece by piece from the start. From wherever they are the next point of the straight way is in plain sight, so there is always a way on
+        double ax = x0, ay = y0;
+        for (int k = 1; k < last; k++)
+        {
+            double f = much[k], bx = px[k], by = py[k];
+            for (; f > 0.05; f -= 0.25)
+            {
+                double cx = px[k] + (tx[k] - px[k]) * f, cy = py[k] + (ty[k] - py[k]) * f;
+                if (!free(cx, cy) || !clear(ax, ay, cx, cy) || !clear(cx, cy, px[k + 1], py[k + 1])) continue;
+                (bx, by) = (cx, cy);
+                break;
+            }
+            via[2 * k - 2] = ax = bx; via[2 * k - 1] = ay = by;
+        }
+        return last - 1;
+    }
+
+    static double Len(ReadOnlySpan<double> p, int k)
+    {
+        double dx = p[2 * k + 2] - p[2 * k], dy = p[2 * k + 3] - p[2 * k + 1];
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    static double Smooth(double t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+}
