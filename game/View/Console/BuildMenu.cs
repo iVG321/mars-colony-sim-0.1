@@ -7,10 +7,13 @@ public enum BuildState { Ready, Short, NoKit, Locked }
 
 /// <summary>One kind in the build menu. Badge: its state in a few words (on the card); Says: the same in a sentence and what to do about it
 /// (in the detail pane); Costs: what it takes, each line with what is here; Blurb: what it is. Hinted: HALE-9's card asks for this one now. Kits: how many are on the pad.
-/// Stands: one of them is up already. Tier: its place in the group (0: none); Shut: that tier is not open yet. HintWhy: why HALE-9 asks for it, one line.</summary>
+/// Early: short of something that is being made here, so it can be placed now and gets the rest as it comes. Stands: one of them is up already. Tier: its place in the group (0: none); Shut: that tier is not open yet. HintWhy: why HALE-9 asks for it, one line.</summary>
 public sealed record BuildChip(string Kind, string Name, string Group, string? Thumb, BuildState State, string Badge, string Says, string Blurb, IReadOnlyList<DeckRow> Costs, bool Hinted = false, int Kits = 0, bool Bends = false)
 {
+    public bool Early { get; init; }
     public bool Stands { get; init; }
+    /// <summary>Its key works: everything is here, or comes by itself.</summary>
+    public bool Goes => State == BuildState.Ready || Early;
     public int Tier { get; init; }
     public bool Shut { get; init; }
     public string HintWhy { get; init; } = "";
@@ -101,7 +104,7 @@ public sealed partial class BuildMenu : Control
     {
         _all = chips;
         _placing = placing;
-        _groups = chips.GroupBy(c => c.Group).Select(g => (g.Key, g.Count(c => c.State == BuildState.Ready), g.Count()))
+        _groups = chips.GroupBy(c => c.Group).Select(g => (g.Key, g.Count(c => c.Goes), g.Count()))
             .OrderBy(g => Array.IndexOf(Order, g.Key) is var i and >= 0 ? i : Order.Length).ToList();
         _groups.Insert(0, (ReadyGroup, _groups.Sum(g => g.Ready), 0));
         if (_opened)
@@ -136,7 +139,7 @@ public sealed partial class BuildMenu : Control
     }
 
     IEnumerable<BuildChip> Members(string group)
-        => group == ReadyGroup ? _groups.Skip(1).SelectMany(g => _all.Where(c => c.Group == g.Group && (c.State == BuildState.Ready || c.Kits > 0))).OrderByDescending(c => c.Hinted).ThenBy(c => c.State)
+        => group == ReadyGroup ? _groups.Skip(1).SelectMany(g => _all.Where(c => c.Group == g.Group && (c.Goes || c.Kits > 0))).OrderByDescending(c => c.Hinted).ThenBy(c => c.State)
             : _all.Where(c => c.Group == group).OrderBy(c => c.Tier == 0 ? 1.5f : c.Tier);
 
     /// <summary>Every kind in the menu that answers to all the words typed: by its name first, then by what people call it (data/console.json), its group, and last by what is said of it.
@@ -225,7 +228,7 @@ public sealed partial class BuildMenu : Control
             var c = _shown[at];
             k.FontPx = Size.X < 1000 ? 12 : 14;
             k.Show(c.Name, null, null, MetalPaint.Amber, null, "");
-            k.Card = new RubberKey.Face(Thumb(c.Thumb), c.Badge, InkOf(c), c.State == BuildState.Locked, _group == ReadyGroup && !Searching && c.State != BuildState.Ready, c.Stands);
+            k.Card = new RubberKey.Face(Thumb(c.Thumb), c.Badge, InkOf(c), c.State == BuildState.Locked, _group == ReadyGroup && !Searching && !c.Goes, c.Stands);
             k.Lit = c.Hinted;
             Put(k, wide);
         }
@@ -309,7 +312,7 @@ public sealed partial class BuildMenu : Control
     };
 
     /// <summary>What stands and needs no other kit is no warning.</summary>
-    static Color InkOf(BuildChip c) => c.Stands && c.State == BuildState.NoKit ? MetalPaint.Green : StateInk(c.State);
+    static Color InkOf(BuildChip c) => c.Early || c.Stands && c.State == BuildState.NoKit ? MetalPaint.Green : StateInk(c.State);
 
     public static Color StateInk(BuildState st) => st switch
     {
@@ -419,7 +422,7 @@ public sealed partial class BuildCard : Control
         // what HALE-9 asks for says why, not that it is ready: its key is lit
         foreach (var line in c.Hinted && c.State == BuildState.Ready && c.HintWhy.Length > 0 ? new List<string>() : MetalPaint.Wrap(MetalPaint.Face, c.Says, 13, room, 6))
         {
-            Say(MetalPaint.Face, new Vector2(x, y), line, 13, c.State == BuildState.Locked ? new Color(0.56f, 0.74f, 0.92f) : c.Stands && c.State == BuildState.NoKit ? MetalPaint.InkDim : BuildMenu.StateInk(c.State));
+            Say(MetalPaint.Face, new Vector2(x, y), line, 13, c.State == BuildState.Locked ? new Color(0.56f, 0.74f, 0.92f) : c.Stands && c.State == BuildState.NoKit ? MetalPaint.InkDim : c.Early ? MetalPaint.Green : BuildMenu.StateInk(c.State));
             y += 15;
         }
         if (c.Hinted)

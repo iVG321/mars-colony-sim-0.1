@@ -61,6 +61,7 @@ public static partial class Deck
         if (b.Opens.FirstOrDefault(k => k.KitWaits) is { } kit && at.S.Earth?.Depot.FirstOrDefault(d => d.Item == "kit:" + kit.Kind) is { Left: <= 0, NextSol: var next } && next > at.S.Sol)
             why += string.Format(Inv, ". The first kit is due at the depot on sol {0:0}", next);
         if (t.Labs == 0) return new TechPick(b.Job, why, "It takes a science lab", null, lead);
+        if (b.Why == LabWhy.Core && IceWay(at.S, at.Data) is var ice) return new TechPick(b.Job, ice.Why, ice.Verb ?? "It takes an ice core", ice.Press, lead);
         if (b.Samples > t.Samples)
         {
             string have = $"{b.Samples} rock samples, {t.Samples} here" + (t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "");

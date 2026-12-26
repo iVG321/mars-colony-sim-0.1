@@ -23,7 +23,7 @@ public static partial class Deck
         if (j.Fetch is { } f)
         {
             var goes = f.Who >= 0 && f.Who < s.Colonists.Count ? s.Colonists[f.Who] : null;
-            return new BenchNow(j.Job, title, Sentence(goes != null ? FetchShort(s, j) : "waits for a sample from outside"), goes, share, goes != null);
+            return new BenchNow(j.Job, title, Sentence(goes != null ? FetchShort(s, j) : "waits for soil from outside"), goes, share, goes != null);
         }
         var sits = s.Colonists.FirstOrDefault(c => c.Alive && c.Doing == CrewDoing.Operating && s.Buildings.Any(b => b.Id == c.AtId && data.Buildings.TryGetValue(b.Kind, out var d) && d.Parts.Any(p => p.Law == "lab_bench")));
         if (double.IsNaN(j.LeftS)) return new BenchNow(j.Job, title, Sentence(LabHeldShort(s, data, j)), sits, share, false);

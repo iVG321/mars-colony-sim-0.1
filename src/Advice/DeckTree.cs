@@ -16,7 +16,7 @@ public sealed record TreeBox(TechStepDef Def, TreeLook Look, bool Near, LabWhy W
 /// <summary>The tech tree: the page that starts with one box and grows (data/tech.json tree; Ivo, 2026-12-26). Read from the snapshot, decides nothing.</summary>
 public static partial class Deck
 {
-    static string StepLabel(GameData data, string job) => data.Tech.StepOf.TryGetValue(job, out var d) ? d.Label : job;
+    public static string StepLabel(GameData data, string job) => data.Tech.StepOf.TryGetValue(job, out var d) ? d.Label : job;
 
     /// <summary>Every box, in the data's order (what comes before stands before).</summary>
     public static IReadOnlyList<TreeBox> Tree(TechSnap t, GameData data)
@@ -56,7 +56,8 @@ public static partial class Deck
     public static string TreeWord(TreeBox b, TechSnap t) => b.Look switch
     {
         TreeLook.Done => b.Again && b.Why is LabWhy.Ok ? "Done, can go on" : "Done",
-        TreeLook.Running => t.Job is { Fetch: not null } ? "Out for a sample" : string.Format(Inv, "In the lab, {0:0}%", t.Job is { NeedS: > 0 } j ? Math.Min(1, j.DoneS / j.NeedS) * 100 : 0),
+        TreeLook.Running => t.Job is { Fetch: not null } ? "Out for soil" : string.Format(Inv, "In the lab, {0:0}%", t.Job is { NeedS: > 0 } j ? Math.Min(1, j.DoneS / j.NeedS) * 100 : 0),
+        TreeLook.Ready when b.Why == LabWhy.Core => "Starts with an ice core",
         TreeLook.Ready => string.Format(Inv, "{0:0.#} hours", b.LabS / 3600) + (b.Samples > 0 ? ", " + Plural(b.Samples, "rock") : ""),
         _ => "",
     };
@@ -65,7 +66,7 @@ public static partial class Deck
     public static string? TreePress(ColonySnapshot s, GameData data, TreeBox b)
         => b.Why != LabWhy.Ok ? null : "lab:" + b.Job + (b.Fetches && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : "");
 
-    /// <summary>Who can walk out for a sample now, whoever has nothing on first; nobody at night, in a storm or a flare.</summary>
+    /// <summary>Who can walk out for soil now, whoever has nothing on first; nobody at night, in a storm or a flare.</summary>
     public static IReadOnlyList<CrewMemberSnap> FetchHands(ColonySnapshot s, GameData data)
         => s.LocalHour < data.Tech.FetchHours.From || s.LocalHour > data.Tech.FetchHours.To || OutsideHeld(s) ? Array.Empty<CrewMemberSnap>()
             : s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && !c.ByYou && c.CarryKg <= 0 && double.IsNaN(c.BadDayEndS) && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving))
@@ -90,13 +91,14 @@ public static partial class Deck
     public static string? FetchDoing(ColonySnapshot s, CrewMemberSnap c) => s.Tech?.Job?.Fetch is { } f && f.Who == c.Index && c.Doing is CrewDoing.Walking or CrewDoing.Chore
         && IceUnder(s, c) == null && (f.Stage == FetchStage.Carrying ? (c.Job is CrewJob.None or CrewJob.Go) && (!c.ToSpot || c.SurveyShare >= 1) : c.ToSpot) ? f.Stage switch   // not on their way to a meal, or to the ice, with the scoop still in the bag
     {
-        FetchStage.Walking => "Walking out for a scoop of Mars", FetchStage.Scooping => "Scooping up soil for the lab", FetchStage.Carrying => "Carrying the sample to the lab", _ => null,
+        FetchStage.Walking => "Walking out for a scoop of Mars", FetchStage.Scooping => "Scooping up soil for the lab", FetchStage.Carrying => "Carrying the soil to the lab", _ => null,
     } : null;
 
     /// <summary>What somebody the player sent out is doing, for every list and card: the lab's errand, a check-up, the ice core, a look at a building; also the way to dusty panels. Null: none of these.</summary>
     public static string? ErrandDoing(ColonySnapshot s, CrewMemberSnap c)
     {
         if (FetchDoing(s, c) is { } fetch) return fetch;
+        if (c.Doing is CrewDoing.Walking or CrewDoing.WaitingLock && !c.ToSpot && c.Job is CrewJob.None or CrewJob.Go or CrewJob.Operate && s.Scout?.Found.Any(f => f.Core == IceCoreStage.Carried && f.CoreWho == c.Index) == true) return "Bringing the ice core in";
         bool there = c.Doing is CrewDoing.Chore or CrewDoing.Indoors;
         if (!there && c.Doing is not (CrewDoing.Walking or CrewDoing.WaitingLock)) return null;
         if (c.Job == CrewJob.Repair && !there) return s.Buildings.FirstOrDefault(b => b.Id == c.JobFor) is { Cleaning: not null } dusty && !dusty.Wear.Any(x => x.Worn || x.Broken) ? $"Off to clean the {Low(dusty.Name)}" : null;

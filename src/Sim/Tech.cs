@@ -256,6 +256,7 @@ public sealed partial class Colony
             if (missing.Length > 0) return LabWhy.Missing;
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
             if (_labJob.Length > 0) return LabWhy.Busy;
+            if (e.Core && CoreAsksLab) return LabWhy.Core;   // it starts by itself when the core is in
             if (_samples < e.Samples) return LabWhy.Samples;
             if (e.WaterKg > 0 && CleanWaterKg() - e.WaterKg < LabFloorKg) return LabWhy.Floor;
             return LabWhy.Ok;
@@ -383,7 +384,9 @@ public sealed partial class Colony
             else if (!Known(job)) _tMade = _tMade.Append(OnceMark + e.Id).ToArray();
             NoteBy(LogKind.Experiment, e.Label, AtBench());
             ResultDone(e);   // it pays once it is home (Comms.cs)
+            if (e.Core) CoresCleared();
         }
+        LabTakesUp();
         SetLabNote($"done:{job}");
     }
 
@@ -511,7 +514,7 @@ public sealed partial class Colony
         {
             if (e.Hidden) continue;   // old rule: hidden from the lab while its plant is not in the data
             var why = StartWhy("exp:" + e.Id, out var miss);
-            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss) { ResultGb = e.ResultGb, Samples = e.Samples, Repeat = e.Repeat, Known = Known("exp:" + e.Id), FetchKg = e.FetchKg > 0 && FetchAt(e, out _) != FetchIn ? e.FetchKg : 0 });
+            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss) { ResultGb = e.ResultGb, Samples = e.Samples, Repeat = e.Repeat, Known = Known("exp:" + e.Id), FetchKg = e.FetchKg > 0 && FetchAt(e, out _) != FetchIn && !SoilIn ? e.FetchKg : 0 });
         }
         LabJobSnap? jobSnap = null;
         if (_labJob.Length > 0)

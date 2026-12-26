@@ -68,16 +68,22 @@ public static partial class Deck
     {
         var (s, data) = (at.S, at.Data);
         if (!StepsOn(s, data)) yield break;
+        bool all = true;   // every step before this one is a site already
         foreach (var d in StepsLeft(at))
         {
+            bool upToHere = all;
+            all &= d.Place != null && at.Placed.GetValueOrDefault(d.Place) >= StepNeed(s, d);
             var g = new GoalSnap(StepMark + d.Id, d.Label, 0, GoalState.Open, double.NaN, 0, 1, "");
             GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
             GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
             if (d.After is { } first && !StepDone(at, data.Steps.Steps.First(x => x.Id == first))) yield return Is(GoalStep.Later);
+            else if (d.AfterCore && CorePending(s) != null) yield return Is(GoalStep.Later);
             else if (d.Place is { } kind)
             {
                 double need = StepNeed(s, d);
-                yield return Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows);
+                var now = Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows, upToHere);
+                // short of what is still being dug: the site can be laid out all the same, and takes the rest as it comes
+                yield return now.Step == GoalStep.Do && now.Row?.Press == "place:" + kind && ComesLater(s, data, data.Buildings[kind]) is { } later ? now with { Why = Said(data.Steps.Words["early"], ("what", later)) } : now;
             }
             else if (d.Do == "check")
             {
@@ -105,7 +111,7 @@ public static partial class Deck
             else if (d.Do == "test" && s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is { } x)
             {
                 if (x.Why == LabWhy.Running) yield return Is(GoalStep.Going, s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id);
-                else yield return x.Why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:exp:" + x.Id + (x.FetchKg > 0 && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : "")) : Is(GoalStep.Later);
+                else yield return x.Why == LabWhy.Ok ? Do(x.FetchKg <= 0 ? data.Steps.Words["soil_verb"] : d.Verb ?? d.Label, "lab:exp:" + x.Id + (x.FetchKg > 0 && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : ""), x.FetchKg <= 0 && data.Tech.Experiments.Any(e => e.Id == x.Id && e.FetchKg > 0) ? data.Steps.Words["soil_here"] : "") : Is(GoalStep.Later);
             }
         }
     }
@@ -117,6 +123,7 @@ public static partial class Deck
     {
         if (!IsStep(now.Goal)) return "";
         var w = data.Steps.Words;
+        if (now.Step is GoalStep.Do or GoalStep.Going && data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == now.Goal.Id)?.Place is { } put && Unseated(s, data, put) is { } empty) return Said(w["keep_seat"], ("kind", KindWord(data, empty)));
         foreach (var g in board.Open)
         {
             if (g == now || g.Step != GoalStep.Wait || !IsStep(g.Goal) || data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == g.Goal.Id)?.Place is not { } kind || !data.Buildings.TryGetValue(kind, out var def)) continue;
@@ -127,6 +134,20 @@ public static partial class Deck
         }
         int people = s.Crew.Alive - s.Crew.Children, seats = s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.SeatsToMan);
         return seats > people ? Said(w["turns"], ("people", people.ToString(Inv)), ("seats", seats.ToString(Inv))) : "";
+    }
+
+    /// <summary>The machine that makes what this building (or its site) is still short of, when nobody is seated there for good: whoever builds leaves it, and it stands still. Null: no such thing.</summary>
+    static string? Unseated(ColonySnapshot s, GameData data, string kind)
+    {
+        var site = s.Buildings.FirstOrDefault(b => b.Kind == kind && b.Work is { Down: false })?.Work;
+        foreach (var l in data.Buildings[kind].Cost.Local)
+        {
+            double have = (s.Stores.FirstOrDefault(x => x.Resource == l.Key)?.Level ?? 0) + (site?.Materials.Where(m => m.Resource == l.Key).Sum(m => m.HaveKg + m.CarriedKg) ?? 0);
+            if (have >= l.Value - 1e-6) continue;
+            var makers = s.Buildings.Where(b => b.Work == null && b.OperateSeats > 0 && data.Buildings.TryGetValue(b.Kind, out var m) && Makes(m, l.Key)).ToList();
+            if (makers.Count > 0 && makers.All(b => b.Rounds == null) && !s.Colonists.Any(c => c.Alive && c.SeatId != null && makers.Any(b => b.Id == c.SeatId))) return makers[0].Kind;
+        }
+        return null;
     }
 
     // ---- check-ups ---------------------------------------------------------------------------------------------------
@@ -160,13 +181,15 @@ public static partial class Deck
     static FoundDepositSnap? IceToProve(ColonySnapshot s)
     {
         if (s.Buildings.FirstOrDefault(b => b.Indoor) is not { } home) return null;
-        return s.Scout?.Found.Where(f => f.ByRadar && f.Near).MinBy(f => (f.X - home.X) * (f.X - home.X) + (f.Y - home.Y) * (f.Y - home.Y));
+        return s.Scout?.Found.Where(f => f.ByRadar && f.Near && f.Core == IceCoreStage.None).MinBy(f => (f.X - home.X) * (f.X - home.X) + (f.Y - home.Y) * (f.Y - home.Y));
     }
 
     /// <summary>How the ice near the base is found: the rover round the circles, then people for a core of what its radar saw. Press null: nothing to press now.</summary>
     static (GoalStep Step, string Why, string? Verb, string? Press) IceWay(ColonySnapshot s, GameData data)
     {
         var w = data.Steps.Words;
+        if (CorePending(s) is { } core)
+            return CoreAt(s, data, core) is var now && now.Press is { } help && Lock(s, help["place:".Length..]) == null ? (GoalStep.Do, now.Why, now.Verb, help) : (now.Goes ? GoalStep.Going : GoalStep.Wait, now.Why, null, null);
         if (IceToProve(s) is { } f)
             return IceGoers(s, f.X, f.Y, FindReach(s, f)).Count > 0 ? (GoalStep.Going, w["core_out"], null, null)
                 : CoreNo(s, data, f) == null ? (GoalStep.Do, w["found"], SendWord(data, CoreHands(s, data).Count), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
@@ -227,5 +250,5 @@ public static partial class Deck
 
     /// <summary>What the player reads after sending them.</summary>
     public static string CoreToast(IReadOnlyList<(int Colonist, string Name, double X, double Y)> trip)
-        => trip.Count == 0 ? "Nobody is free to go now" : $"{And(trip.Select(t => t.Name).ToList())}: off to the ice for a core sample";
+        => trip.Count == 0 ? "Nobody is free to go now" : $"{And(trip.Select(t => t.Name).ToList())}: off to drill an ice core";
 }

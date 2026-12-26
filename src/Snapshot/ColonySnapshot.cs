@@ -545,6 +545,8 @@ public sealed record ResourceLabel(string Id, string Name, string Word, string S
     /// <summary>It comes in whole pieces of this mass (kg; 0: it is weighed), and what more than one are called.</summary>
     public double PieceKg { get; init; }
     public string Pieces { get; init; } = "";
+    /// <summary>The short everyday word for it where there is no room ("dirt"); "": Word.</summary>
+    public string Plain { get; init; } = "";
 }
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
@@ -717,7 +719,13 @@ public sealed record FoundDepositSnap(int Index, string Family, double X, double
     public double Confidence { get; init; } = 1;
     /// <summary>The first ice, hidden near the base: a core pulled on foot proves it, and a drill can stand there.</summary>
     public bool Near { get; init; }
+    /// <summary>The first core near the base, on its way to the lab's check, and who pulled it.</summary>
+    public IceCoreStage Core { get; init; }
+    public int CoreWho { get; init; } = -1;
 }
+
+/// <summary>Where a core is that the lab has not cleared yet: none pulled, in somebody's hands, in the base.</summary>
+public enum IceCoreStage : byte { None, Carried, Home }
 
 /// <summary>The scouting fog (vehicles step 2): the explored and surveyed bit grids (the map's Scouting geometry says what a bit means)
 /// and the deposits found. Version grows on every change, so a reader redraws only then.</summary>
