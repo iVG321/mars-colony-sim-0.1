@@ -7,7 +7,7 @@ public sealed partial class TurnHint : Control
     const int Size1 = 13;
     const float KeyH = 19, Pad = 7, Tall = KeyH + 2 * Pad - 2;
     static readonly (string Key, string Does)[] Loose = [("Q  E", "or"), ("Ctrl + wheel", "turn"), ("R", "quarter turn")];
-    static readonly (string Key, string Does)[] InRows = [("Q  E", "or"), ("Ctrl + wheel", "turn"), ("Drag", "a row"), ("Shift", "one more")];
+    static readonly (string Key, string Does)[] InRows = [("Q  E", "or"), ("Ctrl + wheel", "turn"), ("Drag", "a row"), ("Shift", "one more")], NoneLeft = InRows[..^1];
     static readonly (string Key, string Does)[] OnHatch = [("R", "next way that fits")];
     static readonly (string Key, string Does)[] Bends = [("Q  E", "or"), ("Ctrl + wheel", "bend"), ("R", "next way that fits")];
     (string Key, string Does)[] _rows = Loose;
@@ -18,7 +18,7 @@ public sealed partial class TurnHint : Control
     /// <summary>By the pointer, kept between the strip and the console. Hatch: it hangs on one, which sets its turn; bends: a passage there bends; row: a drag lays a row. Left: how many more there are kits for, said first.</summary>
     public void Show(Vector2 pointer, float top, float bottom, bool hatch, bool bends, bool row, string left, bool none)
     {
-        var rows = !hatch ? row ? InRows : Loose : bends ? Bends : OnHatch;
+        var rows = !hatch ? row ? none ? NoneLeft : InRows : Loose : bends ? Bends : OnHatch;
         if (rows != _rows || left != _left || none != _none || Size.X < 1) { (_rows, _left, _none) = (rows, left, none); Size = new Vector2(Walk(false), Tall); QueueRedraw(); }
         float wide = GetViewportRect().Size.X;
         var at = pointer + new Vector2(26, 30);

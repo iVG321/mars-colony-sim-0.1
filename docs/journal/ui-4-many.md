@@ -31,3 +31,10 @@ hand counts the kits, and what was laid out by mistake goes with one box or one 
 - The numbers on the card of several buildings are the first one's, and the card says so.
 - Undo does not take back a dismantling or a switch.
 - "Select all similar" means in the picture, not in the whole colony.
+
+## Checks (26 Dec)
+
+- Build clean. Build check and save check pass. HALE-9's bot on the normal and the tight start to sol 300: nobody died, ledgers balance.
+- 1,000 people (`dev_1000crew`, 1600x900, one run, nothing else running): the view's own work per frame is 1.0 to 1.2 ms with nothing picked, with a field of 21 sites
+  and with 50 buildings picked. Whole frames 17 to 21 ms, set by how much is in the picture and capped at 60 a second. Main was not timed beside it.
+- Looked at in 1280x720, 1600x900 and 1920x1080, and at 125 and 150 % interface scale.
