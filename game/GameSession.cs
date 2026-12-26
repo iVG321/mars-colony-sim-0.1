@@ -1087,8 +1087,9 @@ public partial class GameSession : Node3D
         // the clock the moving parts run on (rotors, beacons): quicker with the game's speed but never a blur, and still while it is paused
         if (!_frozen || _backdrop) _clock = (_clock + delta * (_backdrop ? 1 : Math.Min(pace, 3))) % ClockWrapS;
         RenderingServer.GlobalShaderParameterSet("clock", (float)_clock);
+        _world.Terrain.Blow(_frozen ? 0 : (float)(delta * Math.Min(pace, Models.ViewStyle.StormPaceMost)));
         _world.Turn(now);
-        _world.ShadowReach(_rig.ViewDistance);
+        _world.ShadowReach(_rig.Camera, _rig.HighM, _rig.ViewDistance);
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too

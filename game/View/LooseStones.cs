@@ -26,6 +26,11 @@ public sealed class StoneRules
     public readonly DriftRule Drifts;
     public readonly BrokenRule Broken;
     public readonly CrumbRule Crumbs;
+    /// <summary>Where the wind's ripples lie (GroundSheets), and which of the two strengths is drawn.</summary>
+    public readonly RippleRule Ripples;
+    public sealed record RippleRule(float OpenFrom, float OpenTo, float Floor, float Sand, float Lee, float LeeFromM, float LeeLong);
+    /// <summary>--ripples 1 or 2: the soft or the strong ones, whatever data/stones.json picks.</summary>
+    public static int RipplePick;
     public readonly LieRule Lie;
     public readonly (float Share, Color Rgb)[] Colours;
     public readonly float Lighter, GonePx, WholePx, SweptFrom, SweptTo, YardFrom, YardTo, Shade, ShadeReach, LiftM, Longest;
@@ -65,8 +70,14 @@ public sealed class StoneRules
         var o = Need(all, "from_afar");
         Vector2 V(JsonElement of, string key) { var (x, y) = Two(of, key); return new Vector2(x, y); }
         Ground = [("grit_tile_m", new Vector3(Need(g, "tiles_m")[0].GetSingle(), Need(g, "tiles_m")[1].GetSingle(), Need(g, "tiles_m")[2].GetSingle())), ("grit_much", V(g, "much")), ("grit_tone", F(g, "tone")), ("grit_stands", F(g, "stands")), ("grit_shade", F(g, "shade")), ("dip_m", V(g, "dip_m")), ("dip_high_m", V(g, "dip_high_m")),
-            ("fine_ripple_m", F(g, "ripple_m")), ("fine_ripple_high_m", F(g, "ripple_high_m")), ("fine_ripple_from", V(g, "ripple_from")), ("drift_m", new Vector4(Drifts.LongM, Drifts.WideM, Drifts.ClumpM, Drifts.BendM)),
-            ("drift_share", new Vector3(Drifts.Drift, Drifts.Clump, 0.5f * Drifts.Fleck)), ("drift_from", new Vector2(Drifts.From, Drifts.To)), ("stony_from", V(o, "from_m_a_pixel")), ("stony_tone", C3(o, "thick")), ("stony_bare", C3(o, "bare"))];
+            ("fine_ripple_m", F(g, "ripple_m")), ("fine_ripple_high_m", F(g, "ripple_high_m")), ("fine_ripple_from", V(g, "ripple_from")),
+            ("stony_from", V(o, "from_m_a_pixel")), ("stony_tone", C3(o, "thick")), ("stony_bare", C3(o, "bare"))];
+        var up = Need(all, "from_high_up"); var rip = Need(all, "ripples"); var ys = Need(rip, "strengths")[Math.Clamp(RipplePick > 0 ? RipplePick : Need(rip, "pick").GetInt32(), 1, Need(rip, "strengths").GetArrayLength()) - 1];
+        var where = Need(rip, "where"); Ripples = new(Two(where, "open").A, Two(where, "open").B, F(where, "crater_floor"), F(where, "sand"), F(where, "lee"), F(where, "lee_from_m"), F(where, "lee_long"));
+        Vector4 V4(JsonElement of, string key) { var v = Need(of, key); return new(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle(), v[3].GetSingle()); }
+        Ground = [.. Ground, ("far_keep", F(up, "keep")), ("far_paths", F(up, "paths")), ("cluster_tile_m", C3(up, "clusters_m")), ("cluster_tone", C3(up, "clusters_tone")), ("cluster_seen_1", V4(up, "seen_1")), ("cluster_seen_2", V4(up, "seen_2")), ("cluster_seen_3", V4(up, "seen_3")),
+            ("track_relief", V(up, "track_relief")), ("ripple_m", V(rip, "long_m")), ("ripple_seen_1", V4(rip, "seen_1")), ("ripple_seen_2", V4(rip, "seen_2")), ("ripple_close", F(rip, "close")), ("ripple_old", V(rip, "sand_seen")),
+            ("ripple_steep", F(ys, "steep")), ("ripple_lee", F(ys, "lee")), ("ripple_crest", F(ys, "crest")), ("ripple_stand", F(ys, "stands"))];
         Regolith = new[] { "dusty", "sparse", "gravel", "rocky" }.Select(n => { var v = Need(g, n); return ("soil_" + n, new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Shade = F(k, "shade"); ShadeReach = F(k, "shade_reach"); LiftM = F(k, "shade_lift_m"); Longest = F(k, "longest");
     }
@@ -101,8 +112,6 @@ public sealed partial class LooseStones : Node3D
 
     const int Numbers = 256;
     readonly byte[] _numbers = new byte[Numbers * Numbers];
-    /// <summary>The random numbers the drifts are made of, for the ground's shader.</summary>
-    public ImageTexture DriftNumbers { get; }
 
     public ShaderMaterial Stone { get; } = new() { Shader = GD.Load<Shader>("res://art/shaders/stone.gdshader") };
     /// <summary>The broken slabs of bedrock: the ground's own skin on them.</summary>
@@ -117,7 +126,6 @@ public sealed partial class LooseStones : Node3D
         _q = rules; _map = map; _under = under;
         _seed = ViewStyle.PebbleSeed ^ (ulong)map.Seed;
         for (int k = 0; k < _numbers.Length; k++) _numbers[k] = (byte)(Mix(_seed + 148, k, 0) >> 56);
-        DriftNumbers = ImageTexture.CreateFromImage(Image.CreateFromData(Numbers, Numbers, false, Image.Format.R8, _numbers));
         _shapes = rules.Sizes.Select((s, k) => Enumerable.Range(0, s.Shapes).Select(i => (Mesh)(s.Rock != null ? Stones.Slab(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners) : Stones.Flake(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners))).ToArray()).ToArray();
         _patches = rules.Sizes.Select(_ => new Dictionary<(int, int), Patch>()).ToArray();
         foreach (var (name, value) in rules.Skin) Stone.SetShaderParameter(name, value);
@@ -235,7 +243,7 @@ public sealed partial class LooseStones : Node3D
         return Mathf.Lerp(Mathf.Lerp(Num(Mix(seed, i, j)), Num(Mix(seed, i + 1, j)), u), Mathf.Lerp(Num(Mix(seed, i, j + 1)), Num(Mix(seed, i + 1, j + 1)), u), v);
     }
 
-    /// <summary>Smooth noise from the random numbers the ground's shader has too (its field()), so that its grit and its tone thicken where the stones do.</summary>
+    /// <summary>Smooth noise from the drifts' own random numbers.</summary>
     float Field(float x, float y)
     {
         int i = Mathf.FloorToInt(x), j = Mathf.FloorToInt(y);
@@ -244,6 +252,9 @@ public sealed partial class LooseStones : Node3D
         float At(int a, int b) => _numbers[(b & (Numbers - 1)) * Numbers + (a & (Numbers - 1))] / 255f;
         return Mathf.Lerp(Mathf.Lerp(At(i, j), At(i + 1, j), u), Mathf.Lerp(At(i, j + 1), At(i + 1, j + 1), u), v);
     }
+
+    /// <summary>How thick the stones lie at a place, 0 to 1, without their flecks: for the ground's shader (GroundSheets), so that its grit and its tone thicken where the stones do.</summary>
+    public float Thickness(float x, float z) => Mathf.SmoothStep(_q.Drifts.From, _q.Drifts.To, Drift(x, z) + 0.5f * _q.Drifts.Fleck);
 
     /// <summary>How thick the drifts lie at a place, without their flecks.</summary>
     float Drift(float x, float z)

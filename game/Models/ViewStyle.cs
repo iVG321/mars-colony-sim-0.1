@@ -103,11 +103,11 @@ public static class ViewStyle
     // Terrain (V2 Spec 5) [proposal; tune freely]: 250 m chunks with three levels of detail (quads a side: 2 m,
     // about 8 m and about 31 m spacing), switched by camera distance; boulders fade out beyond their range.
     public const float TerrainChunkM = 250f;
-    public static readonly int[] TerrainLodCells = [125, 64, 8];   // terrain slice 3: the middle level at ~4 m, so a scarp does not jump at the LOD seam
-    public static readonly float[] TerrainLodRangeM = [650f, 4500f]; // the ~8 m level covers the map at full zoom-out
-    public static readonly int[] TerrainPadCells = [250, 125];     // near and middle level of a chunk with levelled ground on it: 1 m and 2 m, so a pad's edges and banks hold
+    public static readonly int[] TerrainLodCells = [125, 64, 32, 16];   // squares of 2, 4, 8 and 16 m. A triangle should cover a dozen pixels or more: the card shades small ones several times over (docs/journal/ground-every-zoom.md)
+    public static readonly float[] TerrainLodRangeM = [450f, 1400f, 3000f];   // how far off each hands over to the next (metres from the camera, in the game's own lens)
+    public static readonly int[] TerrainPadCells = [250, 128];     // near and middle level of a chunk with levelled ground on it: 1 m and 2 m, so a pad's edges and banks hold (the middle one a whole number of squares to a pixel of GroundSheets' land)
     public static readonly Color TerrainLevelled = new(0.47f, 0.31f, 0.22f);    // ground cut and filled: darker fines from under the bright dust
-    public const float TerrainPadRangeM = 450f;
+    public const float TerrainPadRangeM = 170f;   // the metre squares only close by, then 2 m as anywhere else
     public const float BoulderRangeM = 1400f, RubbleM = 0.9f, BigRockM = 2.4f;
     public const float TerrainBoxHalfHeightM = 80f;
     public const float TerrainSkirtM = 400f;
@@ -129,6 +129,7 @@ public static class ViewStyle
     // shader pass 2, a storm on the ground: dust streams over the plain at about the near-surface storm wind (Viking landers measured gusts of
     // 25-30 m/s in the 1977 storms; a look only, the streaks drift at a fraction of it so they read as motion at every zoom)
     public static readonly Vector2 StormWindMps = new(9f, 4f);
+    public const double StormPaceMost = 3;   // a storm blows faster with the game, up to this many times: more would flicker
     public static readonly Color Boulder = new(0.44f, 0.32f, 0.25f);
     // terrain slice 1 (2026-12-08), after HiRISE colour browse images: bright transverse ripples, ejecta a shade off the plain either way,
     // outcrop rock greyer and darker than the dust
@@ -223,6 +224,8 @@ public static class ViewStyle
     public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.62f, DuskAmbientBoost = 0.30f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)
     public const float ShadowSplit1 = 0.05f, ShadowSplit2 = 0.12f, ShadowSplit3 = 0.3f;
     public const float SsaoRadiusM = 1.8f, SsaoIntensity = 2.2f, TonemapWhite = 1.2f;
+    public static readonly Vector2 SsaoFadeM = new(80f, 135f);   // how far out the corner shade fades (the zoom, in the free lens's metres)
+    public const float ShadowLongestM = 1500f;
     public const float SunAngularDeg = 0.45f, ShadowBlur = 1.0f;   // slice 2: crisper, so the long shadows keep their shape (were 0.9 and 1.4)
 
     // Night lights (look pass) [proposal; tune freely]: lit windows glow warm after dusk, and a porch lamp over each room washes its roof and the

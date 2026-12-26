@@ -342,7 +342,7 @@ public partial class GameSession
         void SceneFor(Camera3D from, Vector3 focus, float viewM, string? picked)
         {
             _world.Haze(viewM);
-            _world.ShadowReach(viewM);
+            _world.ShadowReach(from, from.GlobalPosition.Y - focus.Y, viewM);
             SeenMesh.Look(from, _world.ShadowPerM);
             _buildings.See(); _locks.See(); _upgradeMarks.See(0, _buildings.Cutaway);
             _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, focus, viewM, _world.Night, _buildings.Cutaway, 0);

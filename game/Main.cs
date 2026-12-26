@@ -56,6 +56,7 @@ public partial class Main : Node3D
         Motions.Open(_dataDir);
         Machines.Open(_dataDir);
         BagRules.Open(_dataDir);
+        if (int.TryParse(_args.GetValueOrDefault("ripples"), out int ripples)) StoneRules.RipplePick = ripples;
         Inside.Open(_dataDir, _args.GetValueOrDefault("inside"));
         Machines.Book.AllRun = _args.TryGetValue("machines", out var mach) && mach == "run";
         if (_args.TryGetValue("clips", out var sheets)) { AddChild(new ClipSheet(sheets)); return; }
