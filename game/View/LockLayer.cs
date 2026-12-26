@@ -159,6 +159,8 @@ public sealed partial class LockLayer : Node3D
         var sheet = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/grate.gdshader") };
         var size = new Vector2(wide - 2 * rail, deep - 2 * rail);
         sheet.SetShaderParameter("half_size", size / 2); sheet.SetShaderParameter("steel", lk.Grate); sheet.SetShaderParameter("dusty", Inside.Book.PadDust);
+        if (Loose != null) sheet.SetShaderParameter("dust", Loose.Regolith.First(r => r.Item1 == "soil_dusty").Item2 * Inside.Book.PadDustTone);   // the dirt it stands on
+        Light(sheet);
         var grate = Many(new PlaneMesh { Size = size, CenterOffset = new Vector3(0, top - 0.006f, 0) }, sheet);
         return (Many(MeshMerge.Build(parts), _mat).Mesh, grate.Mesh);
     }
