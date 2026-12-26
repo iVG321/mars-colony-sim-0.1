@@ -46,7 +46,7 @@ public sealed partial class TerrainLayer : Node3D
     Terrain _terrain = null!;
     Chunk[] _chunks = Array.Empty<Chunk>();
     int _chunksX, _chunksY;
-    ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _bedMaterial = null!, _farMaterial = null!, _ringMaterial = null!;
+    ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _bedMaterial = null!, _farMaterial = null!, _farOwnMaterial = null!, _ringMaterial = null!;
     StandardMaterial3D _rockMaterial = null!;
     ShaderMaterial _rockLook = null!;
     /// <summary>What lies loose on the ground: it leaves the ways wheels and boots wear (WearLayer and BaseSheet set their maps on these).</summary>
@@ -68,7 +68,7 @@ public sealed partial class TerrainLayer : Node3D
     public ShaderMaterial BankMaterial => _bankMaterial;
     /// <summary>The same ground where bedrock lies open: its own shader, drawn on the triangles that have some. In the plain's shader its lines cost every pixel of the plain close to a
     /// millisecond, with no rock about. The levels past the near one have theirs too (FAR): without what only shows close up, and with the land read from a sheet (GroundSheets).
-    /// Soils is all four: what the light, the weather and the overlays do to the plain they do to all of it.</summary>
+    /// Soils is all of them: what the light, the weather and the overlays do to the plain they do to all of it.</summary>
     public ShaderMaterial[] Soils { get; private set; } = Array.Empty<ShaderMaterial>();
 
     public void Build(WorldMap map, Land land, IEnumerable<Rect2> footprintsSim)
@@ -86,7 +86,8 @@ public sealed partial class TerrainLayer : Node3D
         _bankMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define BANK") } };
         _bedMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define BEDROCK") } };
         _farMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define FAR") } };
-        Soils = [_material, _bedMaterial, _bankMaterial, _farMaterial];
+        _farOwnMaterial = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>(GroundShaderPath).Code.Replace("render_mode cull_disabled;", "render_mode cull_disabled;\n#define FAR\n#define OWN_CORNERS") } };
+        Soils = [_material, _bedMaterial, _bankMaterial, _farMaterial, _farOwnMaterial];
         foreach (var m in Soils.Append(_skirtMaterial))
         {
             m.SetShaderParameter("rock_colour", ViewStyle.TerrainRock);
@@ -106,6 +107,7 @@ public sealed partial class TerrainLayer : Node3D
         for (int i = 0; i < _bigMeshes.Length; i++) _bigMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14);
 
         _bed = new Bedrock(rules, map);
+        _ripplesEnd = rules.Ripples.BaseM;
         _chunksX = (int)Math.Ceiling(map.WidthM / ViewStyle.TerrainChunkM);
         _chunksY = (int)Math.Ceiling(map.DepthM / ViewStyle.TerrainChunkM);
         _chunks = new Chunk[_chunksX * _chunksY];
@@ -114,13 +116,14 @@ public sealed partial class TerrainLayer : Node3D
         var coarse = new MeshData[_chunks.Length][];
         Parallel.For(0, _chunks.Length, k => coarse[k] = Coarser(land, k % _chunksX, k / _chunksX));
         _sheets.Lay();
+        Camp(land);
         float half = ViewStyle.TerrainChunkM / 2;
         for (int k = 0; k < _chunks.Length; k++)
         {
             int i = k % _chunksX, j = k / _chunksX;
             var c = _chunks[k] = new Chunk { I = i, J = j };
             c.Centre = new Vector3(i * ViewStyle.TerrainChunkM + half, map.HeightAtMap(i * ViewStyle.TerrainChunkM + half, j * ViewStyle.TerrainChunkM + half), j * ViewStyle.TerrainChunkM + half);
-            c.Further = Array.ConvertAll(coarse[k], m => AddMesh(c, m));
+            c.Further = Further(land, c, coarse[k]);
             Ranges(c);
         }
         int rocks = AddBoulders();
@@ -263,6 +266,7 @@ public sealed partial class TerrainLayer : Node3D
     public void Reshape(Land land, IReadOnlyList<MarsColony.Data.LevelPad> changed)
     {
         _land = land;
+        Camp(land);
         const double reach = 14;   // how far a pad's bank can run (World/Land.cs)
         float size = ViewStyle.TerrainChunkM;
         foreach (var p in changed)
@@ -278,6 +282,8 @@ public sealed partial class TerrainLayer : Node3D
             _stones.Changed(new Rect2((float)(_map.MapX(p.X0) - reach), (float)(_map.MapY(p.Y1) - reach), (float)(p.X1 - p.X0 + 2 * reach), (float)(p.Y1 - p.Y0 + 2 * reach)));
         }
     }
+
+    void Camp(Land land) => _sheets.Camp(land.Pads.Select(p => new Rect2((float)_map.MapX(p.X0), (float)_map.MapY(p.Y1), (float)(p.X1 - p.X0), (float)(p.Y1 - p.Y0))), _ripplesEnd);
 
     bool HasPads(Land land, int ci, int cj)
     {
@@ -319,7 +325,7 @@ public sealed partial class TerrainLayer : Node3D
         if (r.Further != null)
         {
             foreach (var m in c.Further) m.QueueFree();
-            c.Further = Array.ConvertAll(r.Further, m => AddMesh(c, m));
+            c.Further = Further(_land, c, r.Further);
             SetRocks(c, r.Rocks!);
             c.Shaping = false;
             Ranges(c);
@@ -332,6 +338,8 @@ public sealed partial class TerrainLayer : Node3D
         c.Pads = r.Fine != null;
         Ranges(c);
     }
+
+    MeshInstance3D[] Further(Land land, Chunk c, MeshData[] made) => [.. made.Select((m, k) => AddMesh(c, m, own: k == 0 && HasPads(land, c.I, c.J)))];
 
     void Drop(Chunk c)
     {
@@ -355,10 +363,10 @@ public sealed partial class TerrainLayer : Node3D
     }
 
     /// <summary>How far it is drawn is for Ranges to say.</summary>
-    MeshInstance3D AddMesh(Chunk c, MeshData m, bool near = false)
+    MeshInstance3D AddMesh(Chunk c, MeshData m, bool near = false, bool own = false)
     {
         var mesh = new ArrayMesh();
-        Lay(mesh, m, near ? _material : _farMaterial);
+        Lay(mesh, m, near ? _material : own ? _farOwnMaterial : _farMaterial);
         if (m.Rock != null) Lay(mesh, m.Rock, _bedMaterial);
         var node = new MeshInstance3D
         {
@@ -504,6 +512,7 @@ public sealed partial class TerrainLayer : Node3D
     /// <summary>The ground as the loose stones are laid on it now.</summary>
     LooseStones.Under UnderStones() => _under is { } u && u.Land == _land ? u : _under = new LooseStones.Under(_land, RocksIn, PadsOn(_land), _keepClear, _bed);
     LooseStones.Under? _under;
+    Vector2 _ripplesEnd;
     Func<int, int, bool> PadsOn(Land land) => (i, j) => HasPads(land, i, j);
 
     IEnumerable<(float X, float Z, float D)> RocksIn(Rect2 box)

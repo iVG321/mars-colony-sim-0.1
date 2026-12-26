@@ -28,7 +28,7 @@ public sealed class StoneRules
     public readonly CrumbRule Crumbs;
     /// <summary>Where the wind's ripples lie (GroundSheets), and which of the two strengths is drawn.</summary>
     public readonly RippleRule Ripples;
-    public sealed record RippleRule(float OpenFrom, float OpenTo, float Floor, float Sand, float Lee, float LeeFromM, float LeeLong);
+    public sealed record RippleRule(float OpenFrom, float OpenTo, float Floor, float Sand, float Lee, float LeeFromM, float LeeLong, Vector2 BaseM);
     /// <summary>--ripples 1 or 2: the soft or the strong ones, whatever data/stones.json picks.</summary>
     public static int RipplePick;
     public readonly LieRule Lie;
@@ -73,10 +73,10 @@ public sealed class StoneRules
             ("fine_ripple_m", F(g, "ripple_m")), ("fine_ripple_high_m", F(g, "ripple_high_m")), ("fine_ripple_from", V(g, "ripple_from")),
             ("stony_from", V(o, "from_m_a_pixel")), ("stony_tone", C3(o, "thick")), ("stony_bare", C3(o, "bare"))];
         var up = Need(all, "from_high_up"); var rip = Need(all, "ripples"); var ys = Need(rip, "strengths")[Math.Clamp(RipplePick > 0 ? RipplePick : Need(rip, "pick").GetInt32(), 1, Need(rip, "strengths").GetArrayLength()) - 1];
-        var where = Need(rip, "where"); Ripples = new(Two(where, "open").A, Two(where, "open").B, F(where, "crater_floor"), F(where, "sand"), F(where, "lee"), F(where, "lee_from_m"), F(where, "lee_long"));
+        var where = Need(rip, "where"); Ripples = new(Two(where, "open").A, Two(where, "open").B, F(where, "crater_floor"), F(where, "sand"), F(where, "lee"), F(where, "lee_from_m"), F(where, "lee_long"), V(where, "base_m"));
         Vector4 V4(JsonElement of, string key) { var v = Need(of, key); return new(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle(), v[3].GetSingle()); }
         Ground = [.. Ground, ("far_keep", F(up, "keep")), ("far_paths", F(up, "paths")), ("cluster_tile_m", C3(up, "clusters_m")), ("cluster_tone", C3(up, "clusters_tone")), ("cluster_seen_1", V4(up, "seen_1")), ("cluster_seen_2", V4(up, "seen_2")), ("cluster_seen_3", V4(up, "seen_3")),
-            ("track_relief", V(up, "track_relief")), ("ripple_m", V(rip, "long_m")), ("ripple_seen_1", V4(rip, "seen_1")), ("ripple_seen_2", V4(rip, "seen_2")), ("ripple_close", F(rip, "close")), ("ripple_old", V(rip, "sand_seen")),
+            ("track_relief", C3(up, "track_relief")), ("ripple_m", V(rip, "long_m")), ("ripple_seen_1", V4(rip, "seen_1")), ("ripple_seen_2", V4(rip, "seen_2")), ("ripple_close", F(rip, "close")), ("ripple_old", V(rip, "sand_seen")),
             ("ripple_steep", F(ys, "steep")), ("ripple_lee", F(ys, "lee")), ("ripple_crest", F(ys, "crest")), ("ripple_stand", F(ys, "stands"))];
         Regolith = new[] { "dusty", "sparse", "gravel", "rocky" }.Select(n => { var v = Need(g, n); return ("soil_" + n, new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
         Shade = F(k, "shade"); ShadeReach = F(k, "shade_reach"); LiftM = F(k, "shade_lift_m"); Longest = F(k, "longest");

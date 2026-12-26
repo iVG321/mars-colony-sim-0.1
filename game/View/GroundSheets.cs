@@ -15,7 +15,7 @@ public sealed class GroundSheets
     const int Pixels = 2048;                 // about 2.3 m a pixel
     public const int LandCells = 64;         // land pixels along a chunk: the second level's corners
 
-    readonly ImageTexture _soil = new(), _tone = new(), _lie = new(), _look = new(), _rise = new();
+    readonly ImageTexture _soil = new(), _tone = new(), _lie = new(), _look = new(), _rise = new(), _camp = new();
     readonly Vector2 _corner;
     readonly float _size;
     readonly int _landW, _landH;
@@ -42,7 +42,7 @@ public sealed class GroundSheets
     public void On(ShaderMaterial m)
     {
         m.SetShaderParameter("sheet_soil", _soil); m.SetShaderParameter("sheet_tone", _tone); m.SetShaderParameter("sheet_lie", _lie);
-        m.SetShaderParameter("sheet_corner", _corner); m.SetShaderParameter("sheet_m", _size);
+        m.SetShaderParameter("sheet_camp", _camp); m.SetShaderParameter("sheet_corner", _corner); m.SetShaderParameter("sheet_m", _size);
         m.SetShaderParameter("land_look", _look); m.SetShaderParameter("land_rise", _rise);
         float step = ViewStyle.TerrainChunkM / LandCells;
         // a pixel's middle is a corner of the mesh
@@ -174,6 +174,27 @@ public sealed class GroundSheets
         _stale = false;
         var (look, rise) = Images();
         _look.SetImage(look); _rise.SetImage(rise);
+    }
+
+    /// <summary>Where the base stands (its levelled pads, in map metres): the wind's ripples end short of it.</summary>
+    public void Camp(IEnumerable<Rect2> pads, Vector2 ends)
+    {
+        const int n = 512;
+        var data = new byte[n * n];
+        float px = _size / n, past = ViewStyle.TerrainSkirtM;
+        foreach (var r in pads)
+        {
+            var a = r.Position + new Vector2(past, past); var b = a + r.Size;
+            int i0 = Math.Max(0, (int)((a.X - ends.Y) / px)), i1 = Math.Min(n - 1, (int)((b.X + ends.Y) / px)), j0 = Math.Max(0, (int)((a.Y - ends.Y) / px)), j1 = Math.Min(n - 1, (int)((b.Y + ends.Y) / px));
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                {
+                    float x = (i + 0.5f) * px, y = (j + 0.5f) * px;
+                    float off = new Vector2(Math.Max(0, Math.Max(a.X - x, x - b.X)), Math.Max(0, Math.Max(a.Y - y, y - b.Y))).Length();
+                    data[j * n + i] = Math.Max(data[j * n + i], B(1 - Step(ends.X, ends.Y, off)));
+                }
+        }
+        _camp.SetImage(Image.CreateFromData(n, n, false, Image.Format.R8, data));
     }
 
     /// <summary>Each frame: ground levelled since shows from afar a moment later (a worker makes the pictures, a second or more apart).</summary>

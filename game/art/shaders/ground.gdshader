@@ -109,7 +109,8 @@ uniform vec3 cluster_tone = vec3(0.9, 0.8, 0.65);
 uniform vec4 cluster_seen_1 = vec4(0.10, 0.24, 0.5, 1.1);
 uniform vec4 cluster_seen_2 = vec4(0.38, 0.85, 1.5, 3.0);
 uniform vec4 cluster_seen_3 = vec4(1.1, 2.4, 6.0, 12.0);
-uniform vec2 track_relief = vec2(0.10, 0.30);
+uniform vec3 track_relief = vec3(0.10, 0.30, 1.0);
+uniform sampler2D sheet_camp : filter_linear, repeat_disable;   // the base: 1 among its buildings, 0 out on the plain
 // the wind's ripples (data/stones.json ripples)
 uniform vec2 ripple_m = vec2(1.9, 6.4);
 uniform vec4 ripple_seen_1 = vec4(0.05, 0.13, 0.42, 0.85);
@@ -279,7 +280,7 @@ vec3 blown(vec2 q, float len) {
     vec2 u = q / len;
     float f = u.x + 1.7 * noise(u * vec2(0.10, 0.13) + 7.0) + 0.42 * noise(u * vec2(0.24, 0.46) + 31.0);   // the crests bow and wander
     float k = floor(f), t = f - k;
-    float there = smoothstep(0.25, 0.70, noise(vec2(k * 5.3 + 2.0, u.y * 0.17 + 0.37 * k)));               // each a few of its lengths long, then the next one begins
+    float there = smoothstep(0.32, 0.75, noise(vec2(k * 5.3 + 2.0, u.y * 0.17 + 0.37 * k)));               // each a few of its lengths long, then the next one begins
     // a long gentle back up to the crest, then a short steep lee: both ends of it lie flat, so where a crest dies out there is no step
     float back = t < 0.72 ? t / 0.72 : (1.0 - t) / 0.28, up = 6.0 * back * (1.0 - back);
     return vec3(t < 0.72 ? up / 0.72 : -up / 0.28, t < 0.72 ? 0.0 : up / 1.5, smoothstep(0.55, 0.95, back) * step(t, 0.72)) * there;
@@ -404,7 +405,9 @@ void fragment() {
     float mpx = length(fwidth(p));   // metres per pixel: the fine detail fades out before it can shimmer
     vec3 painted = COLOR.rgb;
     float bedded = 0.0;
-#ifdef FAR
+#ifdef OWN_CORNERS
+    bedded = max(0.0, -skirt);   // a chunk with buildings on it keeps corners finer than the land's picture: small craters by the base hold their rims
+#elif defined(FAR)
     vec2 land = (p - land_corner) / land_m;
     vec4 look = texture(land_look, land);
     vec2 rise = texture(land_rise, land).rg;
@@ -550,7 +553,7 @@ void fragment() {
         // from out here the open rock is a pale stain with a frayed edge
         float lies = bedded + 0.46 * (noise(p * 0.21 + 91.0) - 0.5) + 0.34 * (noise(p * 0.63 + 17.0) - 0.5);
         bed_open = 0.62 * smoothstep(0.12, 0.62, lies);
-        c = mix(c, c / grained * bed_colour, bed_open);
+        c = mix(c, c / grained * bed_colour * mix(0.95, 1.45, smoothstep(0.35, 0.65, fine(p * 0.33 + 3.0, mpx * 0.33))), bed_open);   // slabs swept clean and sand between them
     }
 #endif
 
@@ -657,7 +660,7 @@ void fragment() {
                 float dust = wear_dust * (1.0 - w0.b), late = w0.a, dark = w0.r * wear_dark;
                 // a track goes from relief to a soft dark line while it is still a few pixels wide: its lit and shaded edges were what broke into dashes
                 float relief = 1.0 - smoothstep(track_relief.x, track_relief.y, mpx);
-                dark *= (1.0 + 0.6 * (1.0 - relief)) * mix(1.0, far_paths, far);
+                dark *= (1.0 + track_relief.z * (1.0 - relief)) * mix(1.0, far_paths, far);
 #ifndef FAR
                 if (relief > 0.0) {
                     float e = max(texel, mpx) * 0.5 / wear_tile_m;
@@ -780,7 +783,8 @@ void fragment() {
 #ifndef BANK
     if (lies_.r * level > 0.02) {
         vec2 much = vec2(max(seen(ripple_seen_1, mpx), ripple_close * (1.0 - smoothstep(ripple_seen_1.x, ripple_seen_1.y, mpx))), seen(ripple_seen_2, mpx))
-            * smoothstep(0.10, 0.60, lies_.r + 0.45 * (fine(p * 0.19 + 41.0, mpx * 0.19) - 0.5)) * level * (1.0 - 0.6 * smoothstep(0.1, 0.9, base.b));
+            * smoothstep(0.10, 0.60, lies_.r + 0.45 * (fine(p * 0.19 + 41.0, mpx * 0.19) - 0.5)) * level * (1.0 - 0.6 * smoothstep(0.1, 0.9, base.b))
+            * (1.0 - texture(sheet_camp, suv).r) * (0.2 + 0.8 * smoothstep(0.35, 0.7, noise(p * 0.028 + 23.0))) * (1.0 - smoothstep(0.1, 0.5, pattern.x));
         vec3 r = vec3(0.0);
         if (much.x > 0.01) r += blown(wind_p, ripple_m.x) * much.x;
         if (much.y > 0.01) r += blown(wind_p + 37.0, ripple_m.y) * much.y;
