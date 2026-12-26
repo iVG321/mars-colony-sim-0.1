@@ -107,12 +107,12 @@ public sealed partial class TerrainLayer : Node3D
         for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
         for (int i = 0; i < _bigMeshes.Length; i++) _bigMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14);
 
-        _bed = new Bedrock(rules, map);
+        _bed = map.Stones.Bed;
         _ripplesEnd = rules.Ripples.BaseM;
         _chunksX = (int)Math.Ceiling(map.WidthM / ViewStyle.TerrainChunkM);
         _chunksY = (int)Math.Ceiling(map.DepthM / ViewStyle.TerrainChunkM);
         _chunks = new Chunk[_chunksX * _chunksY];
-        _sheets = new GroundSheets(rules, map, _stones, _bed, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
+        _sheets = new GroundSheets(rules, map, _bed, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
         foreach (var m in Soils.Append(_skirtMaterial)) { _sheets.On(m); m.SetShaderParameter("storm_aloft", ViewStyle.StormAloft); }
         _farStones = new FarStones(rules, _stones, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
         foreach (var m in Soils) _farStones.On(m);
@@ -532,19 +532,10 @@ public sealed partial class TerrainLayer : Node3D
     }
 
     /// <summary>The ground as the loose stones are laid on it now.</summary>
-    LooseStones.Under UnderStones() => _under is { } u && u.Land == _land ? u : _under = new LooseStones.Under(_land, RocksIn, PadsOn(_land), _keepClear, _bed);
+    LooseStones.Under UnderStones() => _under is { } u && u.Land == _land ? u : _under = new LooseStones.Under(_land, PadsOn(_land), _keepClear);
     LooseStones.Under? _under;
     Vector2 _ripplesEnd;
     Func<int, int, bool> PadsOn(Land land) => (i, j) => HasPads(land, i, j);
-
-    IEnumerable<(float X, float Z, float D)> RocksIn(Rect2 box)
-    {
-        float size = ViewStyle.TerrainChunkM;
-        for (int j = Math.Max(0, (int)(box.Position.Y / size)); j <= Math.Min(_chunksY - 1, (int)(box.End.Y / size)); j++)
-            for (int i = Math.Max(0, (int)(box.Position.X / size)); i <= Math.Min(_chunksX - 1, (int)(box.End.X / size)); i++)
-                foreach (var r in _chunks[j * _chunksX + i].Rocks)
-                    if (box.HasPoint(new Vector2(i * size + r.At.Origin.X, j * size + r.At.Origin.Z))) yield return (i * size + r.At.Origin.X, j * size + r.At.Origin.Z, r.At.Basis.X.Length());
-    }
 
     /// <summary>The light from the sky (WorldLayer.Fill), linear: what is left in a stone's shadow.</summary>
     public void Fill(Vector3 fill) => _stones.Fill(fill);
@@ -566,43 +557,10 @@ public sealed partial class TerrainLayer : Node3D
             list.Add(new Rock(new Transform3D(basis, local), colour.Lightened((float)rng.Uniform(0, 0.2)), sink * d, count * 0.618f % 1f, !block && diameterM >= ViewStyle.BigRockM));
             count++;
         }
-        var boulders = _terrain.Boulders;
-        for (int b = 0; b < boulders.Count; b++)
-            Add(boulders[b].X, boulders[b].Y, boulders[b].DiameterM, new SplitMix64(ViewStyle.PebbleSeed ^ (ulong)b), ViewStyle.Boulder, 0.1f);
-        var ground = _terrain.Ground;
-        for (int b = 0; b < ground.Boulders.Count; b++)
-        {
-            var g = ground.Boulders[b];
-            Add(g.X, g.Y, g.DiameterM, new SplitMix64(ViewStyle.PebbleSeed + 0x51ED27 * (ulong)(b + 1)), ViewStyle.Boulder, 0.05f);
-        }
-        for (int o = 0; o < ground.Outcrops.Count; o++)
-        {
-            var oc = ground.Outcrops[o];
-            var rng = new SplitMix64(oc.Noise);
-            int n = Math.Max(9, (int)(oc.RadiusM * oc.RadiusM * 0.12));   // a small knob is broken rock too, not a smooth mound
-            for (int k = 0; k < n; k++)
-            {
-                double x = oc.X + rng.Uniform(-1, 1) * oc.RadiusM, z = oc.Y + rng.Uniform(-1, 1) * oc.RadiusM;
-                if (ground.KindAt(x, z) != GroundKind.Outcrop) continue;
-                Add(x, z, rng.Uniform(1.5, Math.Max(2, oc.HeightM * 1.4)), rng, ViewStyle.OutcropRock, -0.15f);
-            }
-        }
-        // the relief's rubble (talus under the scarps, rock fields): a jumble of blocks on each blocked cell, sizes with a heavy tail
-        // (Golombek & Rapp 1997: mostly half-metre blocks, now and then a 2-3 m one)
-        var rubble = _map.Rubble;
-        double cell = _map.CellM;
-        for (int c = 0; c < rubble.Length; c++)
-        {
-            if (!rubble[c]) continue;
-            double rx = (c % _map.W + 0.5) * cell, ry = (c / _map.W + 0.5) * cell;
-            var rng = new SplitMix64(ViewStyle.PebbleSeed ^ ((ulong)c * 0x9E3779B1UL));
-            int n = 1 + (int)rng.Uniform(0, 2.5);
-            for (int k = 0; k < n; k++)
-            {
-                double size = 0.35 + 2.6 * Math.Pow(rng.Uniform(0, 1), 3.2);
-                Add(rx + rng.Uniform(-0.55, 0.55) * cell, ry + rng.Uniform(-0.55, 0.55) * cell, size, rng, ViewStyle.Boulder.Darkened((float)rng.Uniform(0, 0.25)), 0.12f, block: true);
-            }
-        }
+        // which there are, and where, is the map's (World/StoneField.cs)
+        StoneField.Blocks(_map, (x, z, size, rng, kind, darker) => Add(x, z, size, rng,
+            kind switch { StoneField.Block.Outcrop => ViewStyle.OutcropRock, StoneField.Block.Rubble => ViewStyle.Boulder.Darkened(darker), _ => ViewStyle.Boulder },
+            kind switch { StoneField.Block.Terrain => 0.1f, StoneField.Block.Ground => 0.05f, StoneField.Block.Outcrop => -0.15f, _ => 0.12f }, block: kind == StoneField.Block.Rubble));
         foreach (var (k, list) in byChunk)
         {
             _chunks[k].Rocks = list.ToArray();

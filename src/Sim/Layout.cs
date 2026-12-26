@@ -44,7 +44,7 @@ internal sealed class SitePlan
             things.Add(new SiteBox(g.X - g.W / 2, g.Y - g.D / 2, g.X + g.W / 2, g.Y + g.D / 2));
             boxes[s] = Grow(boxes[s], g.X - g.W / 2, g.Y - g.D / 2, g.X + g.W / 2, g.Y + g.D / 2);
         }
-        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things);
+        World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things, data.StonesJson);
     }
 
     /// <summary>

@@ -98,6 +98,8 @@ public static partial class Loader
             var hale = LoadHale(Path.Combine(dataDir, "hale.json"), earth);
             string worldPath = Path.Combine(dataDir, "world.json");
             string world = File.Exists(worldPath) ? File.ReadAllText(worldPath) : throw new DataException($"no {worldPath}: the map's data (World layer)");
+            string stonesPath = Path.Combine(dataDir, "stones.json");
+            string stones = File.Exists(stonesPath) ? File.ReadAllText(stonesPath) : throw new DataException($"no {stonesPath}: where the loose stones lie (World layer)");
             string vehiclesPath = Path.Combine(dataDir, "vehicles.json");
             var (vehicles, vrules) = File.Exists(vehiclesPath) ? LoadVehicles(vehiclesPath, resources, day, sol) : (new Dictionary<string, VehicleDef>(), null);
             if (vehicles.Count > 0 && !buildings.Values.Any(b => b.Special?.Kind == "vehicle_dock"))
@@ -114,7 +116,7 @@ public static partial class Loader
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
             string stepsPath = Path.Combine(dataDir, "steps.json");
             var steps = File.Exists(stepsPath) ? LoadSteps(stepsPath, buildings, earth, tech) : new StepsDef();
-            return new GameData { Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            return new GameData { Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }

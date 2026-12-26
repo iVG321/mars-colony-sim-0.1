@@ -60,6 +60,9 @@ public sealed class WorldMap
     /// <summary>The hidden deposits, the orbital hints and the fog grids' geometry (Scouting.cs).</summary>
     public Scouting Scout { get; private set; } = null!;
 
+    /// <summary>Where the loose stones lie (StoneField.cs).</summary>
+    public StoneField Stones { get; private set; } = null!;
+
     /// <summary>Bytes the baked arrays hold.</summary>
     public long Bytes => Height.LongLength * 4 + Kind.LongLength + Slope.LongLength + Rubble.LongLength;
 
@@ -73,8 +76,8 @@ public sealed class WorldMap
     }
 
     /// <summary>Draws and bakes the map for a colony's seed round its sites (each a box in sim metres; the first holds the base).
-    /// things: the starting buildings and ground patches one by one, which the rocks near the base keep clear of.</summary>
-    public static WorldMap Bake(DataSet d, ulong seed, IReadOnlyList<SiteBox> sites, IReadOnlyList<SiteBox> things)
+    /// things: the starting buildings and ground patches one by one, which the rocks near the base keep clear of. stones: data/stones.json, as text.</summary>
+    public static WorldMap Bake(DataSet d, ulong seed, IReadOnlyList<SiteBox> sites, IReadOnlyList<SiteBox> things, string stones)
     {
         bool natural = (seed & NaturalStart) != 0;
         seed &= ~NaturalStart;
@@ -124,6 +127,7 @@ public sealed class WorldMap
             d.Number("terrain.slopes.walk_max", "deg"), SlopeRules.From(d), 0) { Turns = TurnRules.From(d), Walks = WalkRules.From(d) };
         // the hidden deposits and orbital hints (step 2), from the same seed and the terrain just drawn
         map.Scout = new Scouting(d, map, terrain, (first.X0 + first.X1) / 2, (first.Y0 + first.Y1) / 2, seed);
+        map.Stones = new StoneField(stones, map);
         map.BakeMs = sw.Elapsed.TotalMilliseconds;
         return map;
     }
