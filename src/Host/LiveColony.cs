@@ -24,7 +24,7 @@ public sealed class LiveColony : IDisposable
     volatile bool _forecastBusy;
     double _speed;
     readonly ConcurrentQueue<(string Path, TaskCompletionSource<SaveCost> Done)> _saves = new();
-    readonly ConcurrentQueue<(string Id, TaskCompletionSource<ForecastSnapshot> Done)> _whatIfs = new();
+    readonly ConcurrentQueue<(IReadOnlyList<string> Ids, TaskCompletionSource<ForecastSnapshot> Done)> _whatIfs = new();
     readonly object _writeLock = new();
     readonly AutoResetEvent _wake = new(false);   // an order wakes the sim thread from its nap at once
     readonly string? _autosavePath;
@@ -77,7 +77,11 @@ public sealed class LiveColony : IDisposable
 
     public void Start() => _thread.Start();
 
-    public void Order(Order order) { _orders.Enqueue(order); _wake.Set(); }
+    public void Order(Order order) { _ordersGiven++; _orders.Enqueue(order); _wake.Set(); }
+
+    /// <summary>How many orders the view has given: once OrdersInLatest is as many, the snapshot shows them all. The view's thread only.</summary>
+    public long OrdersGiven => _ordersGiven;
+    long _ordersGiven;
 
     /// <summary>How many of the orders handed in the newest snapshot already shows: a view that watches it redraws its words the moment
     /// the order shows, not on its next routine refresh.</summary>
@@ -195,11 +199,11 @@ public sealed class LiveColony : IDisposable
         }
     }
 
-    /// <summary>The forecast with one building switched off (a what-if): the copy is taken between two ticks, run on a pool thread.</summary>
-    public Task<ForecastSnapshot> ForecastWithout(string buildingId)
+    /// <summary>The forecast with these buildings switched off (a what-if): the copy is taken between two ticks, run on a pool thread.</summary>
+    public Task<ForecastSnapshot> ForecastWithout(IReadOnlyList<string> buildingIds)
     {
         var done = new TaskCompletionSource<ForecastSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _whatIfs.Enqueue((buildingId, done));
+        _whatIfs.Enqueue((buildingIds, done));
         if (!_thread.IsAlive) TakeWhatIfs();
         return done.Task;
     }
@@ -209,7 +213,7 @@ public sealed class LiveColony : IDisposable
         while (_whatIfs.TryDequeue(out var req))
         {
             Func<ForecastSnapshot> job;
-            try { job = _host.PrepareWithout(req.Id); }
+            try { job = _host.PrepareWithout(req.Ids); }
             catch (Exception e) { req.Done.SetException(e); continue; }
             var done = req.Done;
             Task.Run(() =>

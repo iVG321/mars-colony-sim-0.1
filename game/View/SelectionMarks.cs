@@ -30,6 +30,8 @@ public sealed partial class SelectionMarks : Node3D
         AddChild(_lit.Node);
         _band.MaterialOverride = Flat(Accent, 0.9f);
         AddChild(_band);
+        _alike.MaterialOverride = _band.MaterialOverride;
+        AddChild(_alike);
         _hoverBand.MaterialOverride = Flat(HoverTint, 0.6f);
         AddChild(_hoverBand);
         _hoverRing.Mesh = RingSet.Torus();
@@ -227,20 +229,15 @@ public sealed partial class SelectionMarks : Node3D
         _band.Visible = true;
     }
 
-    readonly List<MeshInstance3D> _alike = new();
+    readonly MeshInstance3D _alike = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     IReadOnlyList<BuildingSnap>? _alikeNow;
 
-    /// <summary>A band round each of the buildings picked with it (null: none). Built once for a list.</summary>
+    /// <summary>A band round each of the buildings picked with it (null: none). One mesh for all, built once for a list.</summary>
     public void Alike(IReadOnlyList<BuildingSnap>? all)
     {
         if (ReferenceEquals(all, _alikeNow)) return;
         _alikeNow = all;
-        int n = all?.Count ?? 0;
-        for (int i = 0; i < Math.Max(n, _alike.Count); i++)
-        {
-            if (i >= _alike.Count) { _alike.Add(new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = _band.MaterialOverride }); AddChild(_alike[i]); }
-            _alike[i].Visible = i < n;
-            _alike[i].Mesh = i < n ? OnLand.Frame(all![i].Box.Grow(0.35), 0.45f, 0.1f) : null;
-        }
+        _alike.Visible = all is { Count: > 0 };
+        if (_alike.Visible) _alike.Mesh = OnLand.Frames(all!.Select(b => b.Box.Grow(0.35)), 0.45f, 0.1f);
     }
 }

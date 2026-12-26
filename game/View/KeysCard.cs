@@ -7,15 +7,15 @@ public sealed partial class KeysCard : Control
     [
         ("TIME", [("Space", "Pause, or run on"), ("1 to 4", "Speed " + string.Join(", ", GameSession.Ladder.Skip(1).Select(x => $"{x:0.#}×")))]),
         ("CAMERA", [("W A S D", "Move (or drag with the middle button)"), ("Q  E", "Turn"), ("Wheel", "Zoom to the mouse"), ("Alt + wheel", "Tilt"), ("Tab", "From above, or at an angle"), ("Z", "Watch a ship come down"), ("R", "Roofs off or on"), ("V", "Ice under the surveyed ground")]),
-        ("PLACING", [("Click", "Place it; with Shift, one more after it"), ("Q  E", "Turn it a little; bend a passage"), ("Ctrl + wheel", "The same with the mouse"), ("R", "Turn it a quarter; on a hatch, the next way that fits"), ("Ctrl", "Hold: no lining up with its neighbours"), ("Right click", "Put it away")]),
-        ("GAME", [("F1", "This window"), ("F3", "Frame rate, and what a frame costs"), ("Esc", "Close, drop the selection, then the menu")]),
+        ("PLACING", [("Click", "Place it; with Shift the next, while there are kits"), ("Drag", "A row of them, planned past the kits; a street of tubes"), ("Ctrl + Z", "Take back the last placing or cancelling"), ("Ctrl + C", "One more like the one picked"), ("Q  E", "Turn it a little; bend a passage"), ("Ctrl + wheel", "The same with the mouse"), ("R", "Turn it a quarter; on a hatch, the next way that fits"), ("Ctrl", "Hold: no lining up with its neighbours"), ("Right click", "Put it away")]),
+        ("GAME", [("P  O", "Power and air over the base"), ("F1", "This window"), ("F3", "Frame rate, and what a frame costs"), ("Esc", "Close, drop the selection, then the menu")]),
     ];
     static readonly (string Head, (string Key, string Does)[] Rows)[] Right =
     [
-        ("BUILDINGS", [("Click", "Its card"), ("PgUp PgDn", "Priority up or down"), ("X", "Switch it off or on"), ("Del", "Take it down"), ("M", "Details")]),
+        ("BUILDINGS", [("Click", "Its card. Twice: all of its kind on the screen"), ("Shift + click", "One more, or one less; a box takes many"), ("PgUp PgDn", "Priority up or down"), ("X", "Switch it off or on"), ("Del", "Take it down, or call the site off"), ("M", "Details")]),
         ("COLONISTS", [("Click", "Pick one; drag a box for more"), ("Right click", "Do this now: build, carry, work here, go there"), ("I", "Go inside and rest"), ("F", "Follow them"), ("X", "Stop the order"), (",   .", "Comma: the one before. Dot: the next one")]),
         ("VEHICLES", [("Right click", "Drive there"), ("I", "Survey: round the nearest orbital hint"), ("T", "Draw a route; double click sends it"), ("Right click", "Drawing: take the last step back"), ("H", "Come home")]),
-        ("OPEN", [("B  /", "Build, and search it"), ("N", "HALE-9's list: all that needs you"), ("C  G", "Colony, Goals"), ("L  K", "Earth, tech map"), ("U  J", "Crew: workplaces, job order"), ("Y  F2", "The log, the photo album"), ("P  O", "Power and air over the base")]),
+        ("OPEN", [("B  /", "Build, and search it"), ("N", "HALE-9's list: all that needs you"), ("C  G", "Colony, Goals"), ("L  K", "Earth, tech map"), ("U  J", "Crew: workplaces, job order"), ("Y  F2", "The log, the photo album")]),
     ];
     const float Row = 24, Head = 30, ColW = 430, DoesX = 108;
 

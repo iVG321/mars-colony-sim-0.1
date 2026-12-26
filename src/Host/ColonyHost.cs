@@ -271,10 +271,10 @@ public sealed class ColonyHost
     /// <summary>Copies the colony now; the job runs the copy ahead on any thread and leaves the colony alone.</summary>
     public Func<ForecastSnapshot> PrepareForecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.SeatCheckSols, Data.Earth.CheckCrewSols);
 
-    /// <summary>Copies the colony now with one building switched off; the job runs that copy ahead (spine confirm horizon) on any thread.
+    /// <summary>Copies the colony now with these buildings switched off; the job runs that copy ahead (spine confirm horizon) on any thread.
     /// The confirm before taking down or switching off a power source quotes it.</summary>
-    public Func<ForecastSnapshot> PrepareWithout(string buildingId)
-        => Forecaster.PrepareWithout(_colony, buildingId, Data.Spine.ConfirmCheckSols, Data.Crew.Need("co2_danger_kpa"));
+    public Func<ForecastSnapshot> PrepareWithout(IReadOnlyList<string> buildingIds)
+        => Forecaster.PrepareWithout(_colony, buildingIds, Data.Spine.ConfirmCheckSols, Data.Crew.Need("co2_danger_kpa"));
 
     public long Tick => _colony.Tick;
     public double TimeS => _colony.TimeS;

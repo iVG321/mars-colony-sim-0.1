@@ -520,7 +520,7 @@ public sealed partial class BuildingLayer : Node3D
     {
         int i = 0;
         _atWork.Clear();
-        if (s.Buildings.Count <= 60)
+        if (tags.Count > 0)
         {
             foreach (var c in s.Colonists) if (c.Doing == CrewDoing.Building && c.AtId != null) _atWork[c.AtId] = _atWork.GetValueOrDefault(c.AtId) + 1;
             foreach (var b in s.Buildings)

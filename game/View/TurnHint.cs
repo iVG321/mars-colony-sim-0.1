@@ -7,16 +7,17 @@ public sealed partial class TurnHint : Control
     const int Size1 = 13;
     const float KeyH = 19, Pad = 7, Tall = KeyH + 2 * Pad - 2;
     static readonly (string Key, string Does)[] Loose = [("Q  E", "or"), ("Ctrl + wheel", "turn"), ("R", "quarter turn")];
+    static readonly (string Key, string Does)[] InRows = [("Q  E", "or"), ("Ctrl + wheel", "turn"), ("Drag", "a row"), ("Shift", "one more")];
     static readonly (string Key, string Does)[] OnHatch = [("R", "next way that fits")];
     static readonly (string Key, string Does)[] Bends = [("Q  E", "or"), ("Ctrl + wheel", "bend"), ("R", "next way that fits")];
     (string Key, string Does)[] _rows = Loose;
 
     public TurnHint() { MouseFilter = MouseFilterEnum.Ignore; Visible = false; }
 
-    /// <summary>By the pointer, kept between the strip and the console. Hatch: it hangs on one, which sets its turn; bends: a passage there bends.</summary>
-    public void Show(Vector2 pointer, float top, float bottom, bool hatch, bool bends)
+    /// <summary>By the pointer, kept between the strip and the console. Hatch: it hangs on one, which sets its turn; bends: a passage there bends; row: a drag lays a row.</summary>
+    public void Show(Vector2 pointer, float top, float bottom, bool hatch, bool bends, bool row)
     {
-        var rows = !hatch ? Loose : bends ? Bends : OnHatch;
+        var rows = !hatch ? row ? InRows : Loose : bends ? Bends : OnHatch;
         if (rows != _rows || Size.X < 1) { _rows = rows; Size = new Vector2(Walk(false), Tall); QueueRedraw(); }
         float wide = GetViewportRect().Size.X;
         var at = pointer + new Vector2(26, 30);

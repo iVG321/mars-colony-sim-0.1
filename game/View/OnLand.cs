@@ -92,10 +92,24 @@ public static class OnLand
     public static Vector3? Hit(Camera3D cam, Vector2 screen) => Hit(cam.ProjectRayOrigin(screen), cam.ProjectRayNormal(screen));
 
     /// <summary>A frame round a building's shape, bar width t, laid on the ground: it turns with the building and goes up and down with the land.</summary>
-    public static ArrayMesh Frame(TurnedBox box, float t, float lift = 0.08f)
+    public static ArrayMesh Frame(TurnedBox box, float t, float lift = 0.08f) => Frames(new[] { box }, t, lift);
+
+    /// <summary>The same round many boxes, in one mesh.</summary>
+    public static ArrayMesh Frames(IEnumerable<TurnedBox> boxes, float t, float lift = 0.08f)
     {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
+        var at = new List<Vector3>();
+        foreach (var box in boxes) Frame(at, box, t, lift);
+        var mesh = new ArrayMesh();
+        if (at.Count == 0) return mesh;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = at.ToArray();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    static void Frame(List<Vector3> at, TurnedBox box, float t, float lift)
+    {
         Vector3 On(double lx, double ly) { var (px, py) = box.World(lx, ly); return new((float)px, At(px, py) + lift, (float)-py); }
         void Side(double ax, double ay, double bx, double by, double ox, double oy)   // from a to b in the box's frame, t wide toward (ox, oy)
         {
@@ -105,8 +119,8 @@ public static class OnLand
                 double f0 = k / (double)n, f1 = (k + 1) / (double)n;
                 double x0 = ax + (bx - ax) * f0, y0 = ay + (by - ay) * f0, x1 = ax + (bx - ax) * f1, y1 = ay + (by - ay) * f1;
                 Vector3 a = On(x0, y0), b = On(x1, y1), c = On(x1 + ox * t, y1 + oy * t), d = On(x0 + ox * t, y0 + oy * t);
-                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
-                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
+                at.Add(a); at.Add(b); at.Add(c);
+                at.Add(a); at.Add(c); at.Add(d);
             }
         }
         double hx = box.Hx, hy = box.Hy, w = hx + t, h = hy + t;
@@ -114,6 +128,5 @@ public static class OnLand
         Side(-w, -h, w, -h, 0, 1);
         Side(-w, -hy, -w, hy, 1, 0);
         Side(hx, -hy, hx, hy, 1, 0);
-        return st.Commit();
     }
 }

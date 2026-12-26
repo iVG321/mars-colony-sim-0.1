@@ -702,7 +702,7 @@ public static partial class Loader
             FullStoreShare = Val("full_store_share").GetDouble(), FullStoreFullShare = Val("full_store_full_share").GetDouble(),
             FullStoreUnder = List("full_store_under"),
             FullStoreWords = Val("full_store_words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
-            QuietBands = List("quiet_bands"), SparesPlanSols = Val("spares_plan_sols").GetDouble(), TagCrowd = Val("tag_crowd").GetInt32(), TagWords = Words(Val("tag_words")), DialFromK = Val("dial_from_c").GetDouble() + 273.15, DialStillH = Val("dial_still_h").GetDouble(), DoomFar = Words(Val("doom_far")),
+            QuietBands = List("quiet_bands"), SparesPlanSols = Val("spares_plan_sols").GetDouble(), TagCrowd = Val("tag_crowd").GetInt32(), FieldGapM = Val("field_gap_m").GetDouble(), TagWords = Words(Val("tag_words")), DialFromK = Val("dial_from_c").GetDouble() + 273.15, DialStillH = Val("dial_still_h").GetDouble(), DoomFar = Words(Val("doom_far")),
             CauseWords = Val("cause_words").EnumerateObject().ToDictionary(p => p.Name, p => Words(p.Value), StringComparer.Ordinal),
             Follows = Val("follows").EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetString()!, p.Value[1].GetString()!), StringComparer.Ordinal),
             SparesRoute = Val("spares_route").EnumerateArray().Select(x => (x.GetProperty("kind").GetString()!, x.GetProperty("does").GetString()!,

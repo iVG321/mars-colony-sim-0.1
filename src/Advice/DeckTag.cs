@@ -36,6 +36,7 @@ public static partial class Deck
             if (focus.Contains(at.Id)) continue;
             tags[at.Id] = new MapTag(Said(data.Hints.TagWords[why], ("n", l.Count.ToString(Inv)), ("pct", (l.Average(b => b.Dust) * 100).ToString("0", Inv))), why == "power" ? Tone.Warning : Tone.Notice);
         }
+        TagFields(tags, s, data, focus);
         return tags;
     }
 
@@ -59,12 +60,7 @@ public static partial class Deck
             string site = Why.Site(b, s);
             string done = string.Format(Inv, "{0} {1:0}%", b.Name, Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100));
             if (!site.StartsWith("waiting: ", StringComparison.Ordinal)) return (done, Tone.Calm);
-            string what = site[9..];
-            int paren = what.IndexOf(" (", StringComparison.Ordinal);
-            if (paren > 0) what = what[..paren];
-            int comma = what.IndexOf(',');
-            if (comma > 0) what = what[..comma];
-            return ($"{done}, waiting for {(what.StartsWith("crew", StringComparison.Ordinal) ? "crew" : what)}", Tone.Notice);
+            return ($"{done}, waiting for {WaitsFor(site)}", Tone.Notice);
         }
         if (b.Hole is HolePhase.Curing) return ("Patch curing", Tone.Calm);
         if (b.Hole != null) return ("Hull holed", Tone.Critical);
