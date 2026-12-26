@@ -71,7 +71,7 @@ public sealed record BuildingSnap(
     public int OperateSeats { get; init; }
     public int Operating { get; init; }
     public int OperateComing { get; init; }
-    /// <summary>The worker number the player set, -1 on auto; and how many of the crew are kept for it (named by the player, or posted by the colony).</summary>
+    /// <summary>The worker number the player set (for its site while it is one), -1 on auto; and how many of the crew are kept for it (named by the player, or posted by the colony).</summary>
     public int Staff { get; init; } = -1;
     public int Staffed { get; init; }
     /// <summary>A plant's night shift: how many it wants (0: none), and how many keep it.</summary>
@@ -218,6 +218,15 @@ public sealed record WorkSnap(
     public double SpoilDoneKg { get; init; }
     /// <summary>Levelling the ground it stands on, the first of its work (s, part of NeedS); 0 on flat ground.</summary>
     public double LevelS { get; init; }
+    /// <summary>How many can be put on it; past Seats each one more helps by CrowdShare only.</summary>
+    public int Places { get; init; }
+    public double CrowdShare { get; init; }
+    /// <summary>What carrying the rest here takes one pair of hands (s), and how long a sol somebody is at it, meals, washing and sleep off (h).</summary>
+    public double HaulS { get; init; }
+    public double SolWorkH { get; init; }
+    /// <summary>The hours it still takes this many people, with everything it needs at hand.</summary>
+    public double HoursWith(int people) => people <= 0 ? double.PositiveInfinity
+        : (Math.Max(0, NeedS - DoneS) / (Math.Min(people, Seats) + CrowdShare * Math.Max(0, people - Seats)) + HaulS / people) / 3600;
     /// <summary>The levelling is under way (nothing stands yet; it needs no materials).</summary>
     public bool Levelling => !Down && DoneS < LevelS - 1e-6;
     /// <summary>How far the levelling is, 0 to 1 (1 with none to do).</summary>
@@ -408,9 +417,11 @@ public sealed record CrewMemberSnap(
     /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
     /// <summary>Set once they are dead: what of, when, where.</summary>
     public DeathSnap? Death { get; init; }
-    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null;
+    public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null || SiteSeatId != null;
     /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
     public string? SeatId { get; init; }
+    /// <summary>The building whose site the player gave them a place on (they carry for it and build on it until it is done); null if none.</summary>
+    public string? SiteSeatId { get; init; }
     /// <summary>The building whose worker number keeps them (Staff), picked by the colony; null for a free hand.</summary>
     public string? PostId { get; init; }
     /// <summary>The corners of their leg between (X0, Y0) and (X1, Y1), as x, y pairs (round buildings outside, through doors inside); null

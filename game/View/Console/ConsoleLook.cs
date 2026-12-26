@@ -61,6 +61,19 @@ public static class ConsoleLook
     static (double Low, double Bad, double Slack) LedLines(string run) => (LedData.GetProperty(run).GetProperty("amber").GetDouble(), LedData.GetProperty(run).GetProperty("red").GetDouble(), LedData.GetProperty("slack").GetDouble());
     public static readonly (double Low, double Bad, double Slack) LedLevel = LedLines("level"), LedLoad = LedLines("load");
     public static readonly Color[] LedInks = new[] { "calm", "good", "low", "bad" }.Select(k => new Color(LedData.GetProperty("inks").GetProperty(k).GetString()!)).ToArray();
+    /// <summary>One lamp of a bar, the bulb in it and how that warms and cools (data/console.json "led": lamp, light, bulb).</summary>
+    public sealed record LampLook(float Long, float Gap, float High, float UpHigh, float UpGap, float UnderHigh, float Rim, float BarMost, float BarLeast,
+        float Edge, float Core, float CoreWide, float Unlit, float Spill, float SpillPx, float UpS, float DownS, Color Ember, float EmberShare);
+    static float LedF(string part, string key) => LedData.GetProperty(part).GetProperty(key).GetSingle();
+    public static readonly LampLook Lamp = new(LedF("lamp", "long"), LedF("lamp", "gap"), LedF("lamp", "high"), LedF("lamp", "up_high"), LedF("lamp", "up_gap"), LedF("lamp", "under_high"), LedF("lamp", "rim"),
+        LedF("lamp", "bar_most"), LedF("lamp", "bar_least"), LedF("light", "edge"), LedF("light", "core"), LedF("light", "core_wide"), LedF("light", "unlit"), LedF("light", "spill"), LedF("light", "spill_px"),
+        LedF("bulb", "up_s"), LedF("bulb", "down_s"), new Color(LedData.GetProperty("bulb").GetProperty("ember").GetString()!), LedF("bulb", "ember_share"));
+    static readonly JsonElement SeatData = Root.GetProperty("seats");
+    static float SeatF(string key) => SeatData.GetProperty(key).GetSingle();
+    static Color SeatInk(string key) => new(SeatData.GetProperty("inks").GetProperty(key).GetString()!);
+    /// <summary>The Workers panel's keys (SeatBoard.cs).</summary>
+    public static readonly SeatLook Seats = new(SeatF("most_high"), SeatF("big_shape"), SeatF("small_shape"), SeatF("gap"), SeatF("between"), SeatF("frame"), SeatF("words_from"), SeatF("name_wide"), SeatF("least_wide"), SeatF("head_wide"),
+        SeatInk("working"), SeatInk("coming"), SeatInk("break"), SeatInk("asleep"), SeatInk("asleep_tint"), SeatInk("moon"));
     public static readonly Color Backlight = new(Behind.GetProperty("ink").GetString()!);
     public static readonly float BacklightStrength = Behind.GetProperty("strength").GetSingle();
 
@@ -82,3 +95,7 @@ public static class ConsoleLook
     public static readonly IReadOnlyDictionary<string, string> Everyday = Root.GetProperty("search").EnumerateObject().Where(p => p.Name[0] != '_')
         .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
 }
+
+/// <summary>The Workers panel's sizes and lamps (data/console.json "seats").</summary>
+public sealed record SeatLook(float MostHigh, float BigShape, float SmallShape, float Gap, float Between, float Frame, float WordsFrom, float NameWide, float LeastWide, float HeadWide,
+    Color Working, Color Coming, Color Break, Color Asleep, Color AsleepTint, Color MoonInk);

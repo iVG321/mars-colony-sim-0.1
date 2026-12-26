@@ -13,12 +13,13 @@ public sealed record WorkRow(string Id, string Name, IReadOnlyList<RowKey> Keys,
 public static partial class Deck
 {
     /// <summary>The number in force: the player's, or on auto how many are at it or on the way.</summary>
-    public static int WorkersNow(BuildingSnap b) => b.Staff >= 0 ? Math.Max(b.Staff, b.Staffed) : b.Operating + b.OperateComing;
+    public static int WorkersNow(BuildingSnap b) => b.Work is { } w ? b.Staff >= 0 ? b.Staff : w.Seats : b.Staff >= 0 ? Math.Max(b.Staff, b.Staffed) : b.Operating + b.OperateComing;
 
     /// <summary>The number a press of a key asks for: -1 is auto. From auto it counts on from how many work there now.</summary>
-    public static int StaffStep(BuildingSnap b, string step) => step switch
+    public static int StaffStep(BuildingSnap b, string step) => b.Work is { } w ? step == "auto" && b.Staff >= 0 ? -1 : Math.Clamp(WorkersNow(b) + (step == "+1" ? 1 : step == "auto" ? 0 : -1), 0, w.Places) : step switch
     {
         "auto" => b.Staff >= 0 ? -1 : WorkersNow(b),
+        "close" => Math.Clamp((b.Staff < 0 ? b.OperateSeats : WorkersNow(b)) - 1, 0, b.OperateSeats),   // one place shut: from auto, all the others stay open
         _ => Math.Clamp(Math.Min(WorkersNow(b), b.OperateSeats) + (step == "+1" ? 1 : -1), 0, b.OperateSeats),
     };
 
@@ -36,7 +37,7 @@ public static partial class Deck
     }
 
     /// <summary>Not kept anywhere: they build, carry, repair, and fill the workplaces on auto.</summary>
-    public static int FreeHands(ColonySnapshot s) => s.Colonists.Count(c => c.Alive && !c.Child && c.PostId == null && c.SeatId == null);
+    public static int FreeHands(ColonySnapshot s) => s.Colonists.Count(c => c.Alive && !c.Child && c.PostId == null && c.SeatId == null && c.SiteSeatId == null);
 
     /// <summary>The card's care row, for a building that goes on without people, slower.</summary>
     static DeckRow? CareRow(BuildingSnap b) => b.Care is not { } care ? null
@@ -78,6 +79,8 @@ public static partial class Deck
     /// <summary>What the console says after a press.</summary>
     public static string StaffToast(ColonySnapshot s, BuildingSnap b, int count)
     {
+        if (b.Work is { } w)
+            return count < 0 ? $"{b.Name}: on auto, whoever is free builds it" : count == 0 ? $"{b.Name}: nobody. It waits" : string.Format(Inv, "{0}: {1} build{2} it and nobody else, {3}", b.Name, count, count == 1 ? "s" : "", SitePace(w, count));
         if (count < 0) return $"{b.Name}: on auto, crew come and go by themselves";
         if (count == 0) return b.Care is { } c ? string.Format(Inv, "{0}: nobody. It slows to {1:0}% over the next sols", b.Name, c.Empty * 100) : $"{b.Name}: nobody. It stops";
         int left = FreeHands(s) - Math.Max(0, count - b.Staffed);

@@ -180,7 +180,7 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
-                Staff = m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b]) ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
+                Staff = m.BWork[b] is var sw and >= 0 ? SiteNumber(sw) : m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b]) ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
                 Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) && !RunsAlone(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
                 Rounds = m.BOperate[b] is var al and >= 0 && RunsAlone(al) ? new RoundsSnap(m.OAlone[al], SeatShare(al), SinceVisitS(al) / 3600, m.OVisitEveryS[al] / 3600, m.OVisitSlowS[al] / 3600, m.OVisitStopS[al] / 3600, PlantHasWork(al)) : null,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
@@ -225,7 +225,7 @@ public sealed partial class Colony
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
                 OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo, SurveyShare = _cSpot[i] && _cJob[i] == JobGo ? SurveyShare(i, _time) : -1, Checks = _cJob[i] == JobGo && !_cSpot[i] && _cFor[i] >= 0 ? CheckAt(_cFor[i]) : null,
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
-                SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null, PostId = SeatOf(i) < 0 && PostOf(i) is var po and >= 0 ? m.BId[po] : null,
+                SeatId = PlaceNow(i).Plant, SiteSeatId = PlaceNow(i).Site, PostId = SeatOf(i) < 0 && _cSite[i] < 0 && PostOf(i) is var po and >= 0 ? m.BId[po] : null,
                 Death = _cDiedOf[i] == 0 ? null : new DeathSnap((DeathCause)_cDiedOf[i], _cDiedT[i] / m.SolS, _cDiedAt[i], _cDiedVal[i], _cDiedLine[i]),
                 LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]),
             });
@@ -366,9 +366,25 @@ public sealed partial class Colony
             Materials = mats, Ride = m.BRide[b], Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,
-            LevelS = m.WDown[w] ? 0 : m.BLevelS[b],
+            LevelS = m.WDown[w] ? 0 : m.BLevelS[b], Places = SitePlaces(w), CrowdShare = _crowdShare, HaulS = HaulLeftS(w), SolWorkH = m.Data.Crew.Need("site_work_h_per_sol"),
             SpoilKg = m.WSpoilKg[w], SpoilDoneKg = m.WNeedS[w] > 0 ? m.WSpoilKg[w] * Math.Min(1, _bDone[b] / m.WNeedS[w]) : 0,
         };
+    }
+
+    /// <summary>What carrying the rest to a site takes one pair of hands (s): the trips still to make, there and back, and the loading.</summary>
+    double HaulLeftS(int w)
+    {
+        var m = M;
+        int b = m.WBuilding[w];
+        double all = 0;
+        if (m.WDown[w]) return 0;
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
+        {
+            if (m.MAir[k] >= 0 || m.MSource[k] is var from && from < 0 || m.MCrate[k] <= 0) continue;
+            double dx = m.BX[b] - m.BX[from], dy = m.BY[b] - m.BY[from];
+            all += Math.Ceiling(MatRoom(k) / m.MCrate[k] - 1e-6) * (_loadS + 2 * Math.Sqrt(dx * dx + dy * dy) / _walkSpeed);
+        }
+        return all;
     }
 
     int CarryingFor(int b)

@@ -385,6 +385,7 @@ public static partial class Why
         }
         if (s?.Flare is { Active: true } && !b.Indoor) return $"waiting: nobody goes outside in the solar flare ({done})";
         if (w.Ride && s != null) return s.Storms.Any(x => x.OutsideHold) ? $"waiting: nobody drives out in the dust storm ({done})" : FarSite(b, s, done);
+        if (b.Staff == 0) return $"waiting: you sent nobody to build it ({done})";
         if (w.Down && w.Done >= 1 && s?.Vehicles.FirstOrDefault(v => v.HomePad == b.Id) is { } its) return $"waiting for its {Deck.Low(its.Name)} to come home: it goes back in the crate";
         // the material furthest behind is the wall: the work goes only as far as it lets it
         MaterialSnap? wall = null;

@@ -10,12 +10,13 @@ public sealed partial class TechMap
     sealed partial class BenchPane : Control
     {
         readonly TechMap _m;
-        readonly LedMemory _led = new();
+        readonly LedBoard _leds = new();
         BenchNow? _now;
         Texture2D? _face;
         public BenchPane(TechMap m)
         {
             _m = m;
+            AddChild(_leds);
             MouseFilter = MouseFilterEnum.Stop;
             Resized += QueueRedraw;
             GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && _now is { Job.Length: > 0 } b) _m.Pick(b.Job); };
@@ -55,7 +56,9 @@ public sealed partial class TechMap
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), MetalPaint.Fit(MetalPaint.Bold, b.Title, 17, room), 17, b.Job.Length > 0 ? MetalPaint.Ink : MetalPaint.InkDim);
             y += 18;
             foreach (var line in MetalPaint.Wrap(MetalPaint.Face, b.Line, 14, room, b.Job.Length > 0 && Size.Y < 104 ? 1 : 2)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, 14, b.Runs || b.Job.Length == 0 ? MetalPaint.InkDim : MetalPaint.Amber); y += 16; }
-            if (b.Job.Length > 0) Led.Along(this, new Rect2(x, Size.Y - edge - 10, room, 9), _led.Read("", b.Share, Meter.Progress, Tone.Calm, Led.LightsAlong(room)));
+            _leds.Begin();
+            if (b.Job.Length > 0) _leds.Put("job", new Rect2(x, Size.Y - edge - 11, room, 11), LedKind.Along, b.Share, Meter.Progress, Tone.Calm);
+            _leds.End();
         }
     }
 

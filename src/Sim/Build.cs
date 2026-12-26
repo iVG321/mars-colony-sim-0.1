@@ -218,7 +218,7 @@ public sealed partial class Colony
         for (int k = m.SiteWorkStart[site]; k < m.SiteWorkStart[site + 1]; k++)
         {
             int w = queue[k], b = m.WBuilding[w];
-            if (SiteHeld(b) || m.BRide[b]) continue;
+            if (SiteHeld(b) || m.BRide[b] || _wStaff[w] >= 0) continue;   // one with a number is its own people's (Staff.cs)
             if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
@@ -248,7 +248,7 @@ public sealed partial class Colony
             if (_cJob[i] == JobBuild)
             {
                 _wBuilders[w]++;
-                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wWorkers[w]++; _wSpeed[w] += SpiritSpeed(i) * PaceAt(f); }
+                if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i]) { _wSpeed[w] += SpiritSpeed(i) * PaceAt(f) * (_wWorkers[w] < m.WSeats[w] ? 1 : _crowdShare); _wWorkers[w]++; }
             }
             else if (_cJob[i] == JobHaul)
             {

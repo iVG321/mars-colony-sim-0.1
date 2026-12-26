@@ -20,6 +20,7 @@ public sealed partial class StaffList : Control
     public StaffList()
     {
         MouseFilter = MouseFilterEnum.Stop; ClipContents = true; TooltipText = " ";
+        AddChild(_leds);
         AddChild(_bar);
         _bar.Moved += at => { _scroll = Mathf.RoundToInt(at); QueueRedraw(); };
         MouseExited += () => { _mouse = new Vector2(-1, -1); QueueRedraw(); };
@@ -64,11 +65,12 @@ public sealed partial class StaffList : Control
         return RowAt(at) is var i and >= 0 ? MetalPaint.Tip(_rows[i].Tip) : "";
     }
 
-    readonly LedMemory _leds = new();
+    readonly LedBoard _leds = new();
 
     public override void _Draw()
     {
         _keys.Clear();
+        _leds.Begin();
         MetalPaint.Text(this, MetalPaint.Bold, new Vector2(4, 14), MetalPaint.Fit(MetalPaint.Bold, _hands.Text, 14, Size.X - 8), 14, MetalPaint.ToneInk(_hands.Tone, MetalPaint.Ink));
         foreach (var (x, head) in new[] { (4f, "WORKPLACE"), (NameW, "WORKERS"), (HereX, "NOW"), (StateX, "HOW IT RUNS") })
             MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, 34), head, 11, MetalPaint.InkFaint);
@@ -89,9 +91,10 @@ public sealed partial class StaffList : Control
             if (row.Bar is { } bar)
             {
                 float wide = Mathf.Min(room, 220);
-                Led.Under(this, new Rect2(StateX, y + RowH - 4.5f, wide, 3), _leds.Read(row.Id, bar, Meter.Level, row.Tone, Led.LightsAlong(wide)));
+                _leds.Put(row.Id, new Rect2(StateX, y + RowH - 5, wide, ConsoleLook.Lamp.UnderHigh), LedKind.Under, bar, Meter.Level, row.Tone);
             }
         }
+        _leds.End();
         _bar.Set(new Rect2(0, HeadH, Size.X, Size.Y - HeadH), _scroll, RowsShown(), _rows.Count);
     }
 }

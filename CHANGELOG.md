@@ -9,6 +9,9 @@
 - In a dust storm people go on building, hauling and digging near the base, only slower. Rovers and long trips wait. In a solar flare everybody still stays in.
 - Your money has its own display at the top, next to steel and spares. Point at it: the next ship and the goal that pays next. Click it: the Earth page. It lights up when it changes.
 - The second deck costs 100 kg of building parts and 20 kg of polymer (was 420 and 120), so it can stand by about sol 50. The upgrade card says who makes each material and how long it takes.
+- The bars on the console are small lamps behind glass now. They warm up and dim like old bulbs.
+- The Workers panel shows a key for every place: a face when it is taken, a plus when it is free, struck through when you closed it.
+- Building sites have the same places. Send 1 to 4 people, by name or not. They carry and build by turns until it stands, and nobody else gets pulled in. The card says how long it takes with that many.
 - People walk in curves, not along a ruler, and step round the bigger stones.
 - Going and coming use the same path, and a well worn one is now up to 25% quicker to walk (was 15%).
 - A new opening: check the life support, wipe the panels, then build in the order that plays best. HALE-9 skips what you did or did not want.

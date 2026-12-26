@@ -90,9 +90,26 @@ public sealed partial class RubberKey : Button
     bool _lit;
     /// <summary>A card on the key: a picture at the left, the name on up to two lines beside it, its state under that.
     /// Dim: it cannot be used yet. Tick: a small green tick on the picture, it stands already.</summary>
-    public sealed record Face(Texture2D? Picture, string State, Color StateInk, bool Locked, bool Dim = false, bool Tick = false);
+    public sealed record Face(Texture2D? Picture, string State, Color StateInk, bool Locked, bool Dim = false, bool Tick = false, Action<CanvasItem, Rect2>? Drawn = null);
     public Face? Card { get => _card; set { if (_card == value) return; _card = value; QueueRedraw(); } }
     Face? _card;
+
+    /// <summary>What is pressed into the rubber in place of a word: (on, the pad, how far it is down, the print's colour).</summary>
+    public Action<RubberKey, Rect2, float, Color>? Art { get => _art; set { _art = value; QueueRedraw(); } }
+    Action<RubberKey, Rect2, float, Color>? _art;
+    /// <summary>A small screen in the well in place of the pad: (on, the well, how far it is pressed, how far the mouse is on it).</summary>
+    public Action<RubberKey, Rect2, float, float>? Screen { get => _screen; set { _screen = value; QueueRedraw(); } }
+    Action<RubberKey, Rect2, float, float>? _screen;
+    /// <summary>The right button on it.</summary>
+    public event Action? RightPressed;
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } || RightPressed == null) return;
+        AcceptEvent();
+        Thunk(0.6f);
+        RightPressed();
+    }
 
     Glide _sink, _lamp, _hover;
     float _warm;               // how red the bulb goes as it dims: eased in and out, a key caught halfway keeps its colour
@@ -199,6 +216,7 @@ public sealed partial class RubberKey : Button
         float s = Mathf.Clamp(_sink.X, 0, 1), burn = Burn, travel = Heavy ? 3 : 2, h = _hover.X;
         var glow = Burning;
         DrawRect(well, new Color(0.012f, 0.012f, 0.014f));
+        if (_screen is { } screen) { screen(this, well, s, h); return; }
         // the lamp sits at the bottom of the well: its light stands in the gap round the pad
         if (burn > 0.01f)
         {
@@ -226,6 +244,7 @@ public sealed partial class RubberKey : Button
         float on = Mathf.Min(1, burn);
         if (PrintWord && Print is { } all) rest = all.Lerp(Colors.White, 0.25f * h);
         if (Disabled) rest = rest with { A = 0.45f };
+        if (_art is { } art) { art(this, pad, down - 1, rest.Lerp(lit, on)); return; }
         if (_card is { } card) { DrawCard(card, pad, down - 1, rest.Lerp(lit, on)); return; }
         if (_letter.Length > 0)
         {
@@ -275,6 +294,7 @@ public sealed partial class RubberKey : Button
         var well = new Rect2(new Vector2(pad.Position.X + edge, pad.Position.Y + edge).Round(), new Vector2(pic, pic).Round());
         DrawRect(well.Grow(1), new Color(0, 0, 0, 0.55f));
         if (card.Picture is { } tex) DrawTextureRect(tex, well, false, card.Locked || card.Dim ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Colors.White);
+        card.Drawn?.Invoke(this, well);
         if (card.Tick) MetalPaint.Tick(this, new Vector2(well.End.X - 9, well.End.Y - 9));
         float x = well.End.X + 9, room = pad.End.X - x - 6;
         int name = MetalPaint.Wrap(MetalPaint.Bold, Word, FontPx, room, 9).Count > 2 ? FontPx - 1 : FontPx, small = FontPx - 1;

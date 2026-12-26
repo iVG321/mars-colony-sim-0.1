@@ -48,6 +48,9 @@ public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
 /// <summary>The player gives a colonist a plant's seat to keep (they work it every day, breaking for meals and bed); "" takes it away.
 /// It stands in the plan until changed; a Stop order ends it too.</summary>
 public sealed record SeatOrder(int Colonist, string BuildingId) : Order;
+/// <summary>The player gives a colonist a place on a building site (or on one coming down): until the work is done they carry for it and build
+/// on it by turns, breaking for meals and bed. The same standing place as a plant's seat, so nobody holds two; "" takes it away.</summary>
+public sealed record SiteSeatOrder(int Colonist, string BuildingId) : Order;
 /// <summary>How many work at a building: Count, or -1 for auto (crew come by themselves). The colony picks who; anyone the player named for it
 /// (SeatOrder) counts, and under their number the last named are let go.</summary>
 public sealed record StaffOrder(string BuildingId, int Count) : Order;
@@ -185,6 +188,19 @@ public sealed class ColonyPlan
             }
             return;
         }
+        if (order is SiteSeatOrder ss)
+        {
+            string at = SiteMark + ss.BuildingId;
+            if (ss.BuildingId.Length == 0) { if (_seat.Remove(ss.Colonist)) Version++; }
+            else if (!(_seat.TryGetValue(ss.Colonist, out var was) && was == at))
+            {
+                _seat[ss.Colonist] = at; Version++;
+                // whoever is named for a site is all it takes, till the player opens another place
+                int named = _seat.Values.Count(b => b == at);
+                if (!_staff.TryGetValue(at, out var count) || count < named) _staff[at] = named;
+            }
+            return;
+        }
         if (order is StaffOrder sf)
         {
             if (sf.Count < 0) { if (_staff.Remove(sf.BuildingId)) Version++; return; }
@@ -212,10 +228,25 @@ public sealed class ColonyPlan
         _pending.Add(order);
     }
 
-    /// <summary>The seats the player assigned: colonist index to the plant's building id.</summary>
+    /// <summary>What stands before the building's id where the place is on its site, not at the finished building's work.</summary>
+    public const string SiteMark = "site:";
+
+    /// <summary>The site is built, taken down or cancelled: whoever had a place there is free again.</summary>
+    public void SiteDone(IReadOnlyCollection<int> crew)
+    {
+        foreach (int c in crew) if (_seat.TryGetValue(c, out var at) && at.StartsWith(SiteMark, StringComparison.Ordinal)) { _seat.Remove(c); Version++; }
+    }
+
+    /// <summary>The numbers set for building sites that are no more (on: is the building with this id still a site?).</summary>
+    public void SitesDone(Func<string, bool> on)
+    {
+        foreach (string at in _staff.Keys.Where(k => k.StartsWith(SiteMark, StringComparison.Ordinal) && !on(k[SiteMark.Length..])).ToList()) { _staff.Remove(at); Version++; }
+    }
+
+    /// <summary>The seats the player assigned: colonist index to the plant's building id (SiteMark before it: a place on that building's site).</summary>
     public IReadOnlyDictionary<int, string> Seats => _seat;
 
-    /// <summary>The worker number the player set for a building, -1 for auto.</summary>
+    /// <summary>The worker number the player set for a building (SiteMark before its id: for its site), -1 for auto.</summary>
     public int StaffOf(string buildingId) => _staff.TryGetValue(buildingId, out var n) ? n : -1;
 
     public bool NightAt(string buildingId) => _night.Contains(buildingId);

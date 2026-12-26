@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.Plan;
 
 namespace MarsColony.Sim;
 
@@ -15,6 +16,9 @@ namespace MarsColony.Sim;
 /// A plant with a robotics kit on it (upgrades.json "rounds") is the third: it runs alone, below its full rate, and somebody drops by every few hours.
 /// Its care is then the time since the last visit, 1 just now to 0 at the hour it stops. Whoever is free makes the rounds, so one person keeps several going;
 /// worker numbers, night shifts and named seats are for plants without one.
+///
+/// A building site has the same numbers (the plan's, under SiteMark). With one set, the site is its people's alone: they carry for it and build on it by
+/// turns till it stands, and nobody else goes there. On auto whoever is free builds, as many as its cost says, and others carry.
 /// </summary>
 public sealed partial class Colony
 {
@@ -23,6 +27,7 @@ public sealed partial class Colony
 
     [NotSaved] int[] _oStaff = Array.Empty<int>(); // per operate seat: the player's number, -1 auto
     [NotSaved] int[] _oNight = Array.Empty<int>(); // and how many again on the night shift, 0 none
+    [NotSaved] int[] _wStaff = Array.Empty<int>(); // per work: the player's number for that site, -1 auto
     [NotSaved] int _postVersion = -1, _postCrew = -1, _postDead = -1;
     [NotSaved] Model? _postModel;
     [NotSaved] double _postHour = double.NaN;
@@ -53,6 +58,8 @@ public sealed partial class Colony
         _oStaff = new int[m.OBuilding.Length];
         Array.Fill(_oStaff, -1);
         _oNight = new int[m.OBuilding.Length];
+        _wStaff = new int[m.WorkCount];
+        Array.Fill(_wStaff, -1);
         _postVersion = -1;
     }
 
@@ -100,7 +107,12 @@ public sealed partial class Colony
     /// <summary>The building the player's worker number keeps colonist i at, -1 for a free hand.</summary>
     int PostOf(int i) => i < _cPost.Length ? _cPost[i] : -1;
 
-    bool CanStaff(int i, int o) => _alive[i] && !Child(i) && M.BSite[M.OBuilding[o]] == _home[i] && Does(i, M.OWork[o]) && SeatOf(i) < 0;
+    /// <summary>The site the colony posted colonist i to, -1 if none.</summary>
+    int SitePostOf(int i) => PostOf(i) is var b and >= 0 && M.BWork[b] >= 0 ? b : -1;
+
+    bool CanSite(int i, int b) => _alive[i] && !Child(i) && M.BSite[b] == _home[i] && (Does(i, WorkKind.Build) || Does(i, WorkKind.Haul)) && SeatOf(i) < 0 && _cSite[i] < 0;
+
+    bool CanStaff(int i, int o) => _alive[i] && !Child(i) && M.BSite[M.OBuilding[o]] == _home[i] && Does(i, M.OWork[o]) && SeatOf(i) < 0 && SiteOf(i) < 0;
 
     /// <summary>The inputs phase: the plan's worker numbers as posts, looked at again when the plan, the layout or the crew changed and once
     /// an hour. Whoever has a post keeps it; a gap takes the free hand who lives nearest; short of people, the highest band is filled first.</summary>
@@ -121,12 +133,27 @@ public sealed partial class Colony
                 _oStaff[o] = Plan.StaffOf(id) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
                 _oNight[o] = Plan.NightAt(id) && !LookedAfter(o) ? _oStaff[o] >= 0 ? _oStaff[o] : m.OSeats[o] : 0;
             }
+        if (numbers)
+        {
+            for (int w = 0; w < _wStaff.Length; w++) _wStaff[w] = SiteNumber(w);
+            Plan.SitesDone(id => Array.IndexOf(m.BId, id) is var b and >= 0 && m.BWork[b] >= 0);
+            _postVersion = Plan.Version;
+        }
 
         int[] day = new int[_oStaff.Length], late = new int[_oStaff.Length];   // who is kept there, by shift
         for (int i = 0; i < n; i++) if (_alive[i] && SeatOf(i) is var s and >= 0) day[m.BOperate[s]]++;
+        int[] build = new int[_wStaff.Length];
+        for (int i = 0; i < n; i++) if (_alive[i] && _cSite[i] is var s and >= 0) build[m.BWork[s]]++;
         for (int i = 0; i < n; i++)
         {
             if (_cPost[i] < 0) { SetShift(i, false); continue; }
+            if (SitePostOf(i) is var at and >= 0)
+            {
+                if (_wStaff[m.BWork[at]] > build[m.BWork[at]] && CanSite(i, at)) { build[m.BWork[at]]++; continue; }
+                _cPost[i] = -1;
+                Repick(i);
+                continue;
+            }
             int o = m.BOperate[_cPost[i]];
             if (o >= 0 && (_cNight[i] ? _oNight[o] > late[o] : _oStaff[o] > day[o]) && CanStaff(i, o)) { (_cNight[i] ? late : day)[o]++; continue; }
             _cPost[i] = -1;
@@ -135,7 +162,6 @@ public sealed partial class Colony
         }
         var order = new List<(int O, bool Late)>();
         for (int o = 0; o < _oStaff.Length; o++) { if (_oStaff[o] > 0) order.Add((o, false)); if (_oNight[o] > 0) order.Add((o, true)); }
-        if (order.Count == 0) return;
         // short of people, the highest band first, and everybody's day before anybody's night
         order.Sort((a, b) => a.Late != b.Late ? a.Late.CompareTo(b.Late) : PlantBand(a.O) != PlantBand(b.O) ? PlantBand(a.O).CompareTo(PlantBand(b.O)) : a.O.CompareTo(b.O));
         for (int k = 0; k < order.Count; k++)
@@ -167,6 +193,41 @@ public sealed partial class Colony
                 SetShift(who, night);
                 have[o]++;
                 if (_cJob[who] != JobOperate || _cFor[who] != b) Repick(who);
+            }
+        }
+        SitePosts(build);
+        if (numbers)   // a site with a number is its own people's: the others there put it down
+            for (int i = 0; i < n; i++) if (_cJob[i] is JobBuild or JobHaul && _cFor[i] is var f and >= 0 && m.BWork[f] is var w and >= 0 && _wStaff[w] >= 0 && SiteOf(i) != f) Repick(i);
+    }
+
+    /// <summary>The player's number for site work w, at most its places; -1 on auto (and for a site too far to walk to, which is a driver's).</summary>
+    int SiteNumber(int w) => M.BRide[M.WBuilding[w]] ? -1 : Plan.StaffOf(ColonyPlan.SiteMark + M.BId[M.WBuilding[w]]) is var want and >= 0 ? Math.Min(want, SitePlaces(w)) : -1;
+
+    /// <summary>How many can be put on a site: more than its cost asks for crowd it and help less (crew.json site_crowd_share).</summary>
+    int SitePlaces(int w) => Math.Max(M.WSeats[w], (int)M.Data.Crew.Need("site_places"));
+
+    /// <summary>The sites' numbers filled, in the building queue's order: who is at it already, then the free hand who lives nearest.</summary>
+    void SitePosts(int[] build)
+    {
+        var m = M;
+        foreach (int w in WorkQueue())
+        {
+            int b = m.WBuilding[w];
+            while (build[w] < _wStaff[w])
+            {
+                int who = -1; double best = double.PositiveInfinity;
+                for (int i = 0; i < _alive.Length; i++)
+                {
+                    if (_cPost[i] >= 0 || _cPhase[i] == Riding || !CanSite(i, b)) continue;
+                    if (_cJob[i] is JobBuild or JobHaul && _cFor[i] == b) { who = i; break; }
+                    int home = HomeOf(i);
+                    double dx = m.BX[home] - m.BX[b], dy = m.BY[home] - m.BY[b], d = dx * dx + dy * dy;
+                    if (d < best) { best = d; who = i; }
+                }
+                if (who < 0) break;
+                _cPost[who] = b;
+                build[w]++;
+                if (_cFor[who] != b) Repick(who);
             }
         }
     }

@@ -32,16 +32,6 @@ public static partial class Deck
         : b.Room is { Stage: RoomStage.Opening, New: true } ? $"{b.Name}: it stays shut, its air goes back to the tanks"
         : b.Room!.Stage is RoomStage.InUse or RoomStage.Opening ? $"{b.Name}: closing up. Everyone moves out, its air goes back to the tanks" : $"{b.Name}: opening. It fills with air and warms up first";
 
-    /// <summary>The card's night shift row, for a plant that stands still without people.</summary>
-    static DeckRow? NightRow(BuildingSnap b)
-    {
-        if (b.SeatsToMan <= 0 || b.Care != null) return null;
-        bool on = b.NightStaff > 0;
-        return new DeckRow(on ? string.Format(Inv, "Night shift: {0} of {1}", b.NightStaffed, b.NightStaff) : "Night shift", "", on && b.NightStaffed < b.NightStaff ? Tone.Notice : Tone.Calm,
-            "As many again work here at night, up at 18:00 and to bed at 10:00, so it never stands still. The colony picks who; they are free hands no more")
-            { Keys = new[] { new RowKey("night:" + b.Id, on ? "On" : "Off", on ? "Send the night shift back to the day" : "Put a night shift on", true, on) } };
-    }
-
     public static string NightToast(ColonySnapshot s, BuildingSnap b, bool on)
     {
         int want = b.Staff > 0 ? b.Staff : b.OperateSeats, free = FreeHands(s);

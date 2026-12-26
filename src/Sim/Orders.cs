@@ -40,6 +40,7 @@ public sealed partial class Colony
     [NotSaved] int _prioVersion = -1;
     [NotSaved] double _restS, _stintS;
     [NotSaved] int[] _cSeat = Array.Empty<int>(); // per colonist: the plant the player gave them a seat at (from the Plan), -1 none
+    [NotSaved] int[] _cSite = Array.Empty<int>(); // per colonist: the building whose site the player gave them a place on (from the Plan), -1 none
     [NotSaved] int _seatVersion = -1;
     [NotSaved] Model? _seatModel;
     [NotSaved] double _orderAtS = double.NaN; // while orders are taken between ticks: the moment the player gave them (TakeOrdersNow)
@@ -161,16 +162,62 @@ public sealed partial class Colony
         if (Plan.Version == _seatVersion && ReferenceEquals(_seatModel, m) && _cSeat.Length == n) return;
         var old = _cSeat.Length == n && ReferenceEquals(_seatModel, m) ? _cSeat : null;
         _seatVersion = Plan.Version; _seatModel = m;
-        var seat = new int[n];
+        int[] seat = new int[n], onSite = new int[n];
         Array.Fill(seat, -1);
+        Array.Fill(onSite, -1);
+        List<int>? done = null;
         foreach (var (c, id) in Plan.Seats)
         {
             if (c < 0 || c >= n) continue;
+            if (id.StartsWith(ColonyPlan.SiteMark, StringComparison.Ordinal))
+            {
+                int s = Array.IndexOf(m.BId, id[ColonyPlan.SiteMark.Length..]);
+                if (s >= 0 && m.BWork[s] >= 0) onSite[c] = s; else (done ??= new List<int>()).Add(c);
+                continue;
+            }
             int b = Array.IndexOf(m.BId, id);
             if (b >= 0 && m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b])) seat[c] = b;
         }
-        _cSeat = seat;
-        if (old != null) for (int i = 0; i < n; i++) if (seat[i] >= 0 && seat[i] != old[i]) Repick(i);
+        if (done != null) { Plan.SiteDone(done); _seatVersion = Plan.Version; }
+        var oldSite = old != null ? _cSite : null;
+        (_cSeat, _cSite) = (seat, onSite);
+        if (old != null) for (int i = 0; i < n; i++) if (seat[i] >= 0 && seat[i] != old[i] || onSite[i] >= 0 && onSite[i] != oldSite![i]) Repick(i);
+    }
+
+    /// <summary>The place the player gave colonist i, for the picture: the plan's own word when it is newer than the last tick (an order given while the game stands still).</summary>
+    (string? Plant, string? Site) PlaceNow(int i)
+    {
+        if (Plan.Version == _seatVersion) return (SeatOf(i) is var p and >= 0 ? M.BId[p] : null, _cSite[i] is var s and >= 0 ? M.BId[s] : null);
+        if (!Plan.Seats.TryGetValue(i, out var id)) return (null, null);
+        bool site = id.StartsWith(ColonyPlan.SiteMark, StringComparison.Ordinal);
+        if (site) id = id[ColonyPlan.SiteMark.Length..];
+        int b = Array.IndexOf(M.BId, id);
+        return b < 0 ? (null, null) : site ? (null, M.BWork[b] >= 0 ? id : null) : (M.BOperate[b] >= 0 ? id : null, null);
+    }
+
+    /// <summary>The building whose site colonist i has a place on, -1 if none.</summary>
+    int SiteOf(int i) { SeatOf(i); return _cSite[i] >= 0 ? _cSite[i] : SitePostOf(i); }
+
+    /// <summary>What there is for colonist i on the site they have a place on: with somebody building and nobody fetching they bring the next load, else they build
+    /// as long as what is there lets them, else they fetch. On the site already, with the next load in somebody else's hands, they wait for it; else
+    /// they help elsewhere and look here again after it.</summary>
+    (byte Job, int For) SiteStep(int i, int b)
+    {
+        var m = M;
+        int w = m.BWork[b];
+        if (w < 0 || SiteHeld(b) || FlareHold || m.BRide[b]) return (JobNone, -1);
+        bool build = CanProgress(w), fetched = false, near = false;
+        for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { near |= _mInflight[k] > KitEps; fetched |= near || _mHaulers[k] + _mWaiting[k] > 0; }
+        if (build && _cAt[i] != b && _wBuilders[w] > 0)   // the crew there are through with what the materials allow before this one has walked over
+        {
+            var (x, y) = PositionAt(i, _time);
+            double left = (m.WDown[w] ? m.WNeedS[w] : WorkCap(w)) - _bDone[b];
+            build = left / _wBuilders[w] > Math.Sqrt((x - m.BX[b]) * (x - m.BX[b]) + (y - m.BY[b]) * (y - m.BY[b])) / _walkSpeed;
+        }
+        int load = m.WDown[w] || build && (_wBuilders[w] == 0 || fetched) ? -1 : HaulPick(w, -1);
+        if (load >= 0 && !SiteHeld(m.MSource[load])) { _mHaulers[load]++; _cMat[i] = load; return (JobHaul, b); }
+        if (build) { _wBuilders[w]++; return (JobBuild, b); }
+        return near && _cAt[i] == b && _cPhase[i] == AtPlace ? (JobGo, b) : (JobNone, -1);
     }
 
     /// <summary>Colonist i's assigned seat (a building index), -1 if none; rebuilt if the layout changed since.</summary>

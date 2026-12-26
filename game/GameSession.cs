@@ -721,10 +721,33 @@ public partial class GameSession : Node3D
                     if (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { } place)
                     {
                         int count = Deck.StaffStep(place, p[1]);
-                        _live.Order(new StaffOrder(place.Id, count));
+                        _live.Order(new StaffOrder(StaffAt(place), count));
                         Said?.Invoke(Deck.StaffToast(s, place, count));
                         _hudDirty = true;
                     }
+                }
+                else if (id.StartsWith("seat:", StringComparison.Ordinal)) { _hud.SeatFor = _hud.SeatFor == id[5..] ? null : id[5..]; _hudDirty = true; }
+                else if (id.StartsWith("goto:", StringComparison.Ordinal)) GoTo(id[5..]);
+                else if (id.StartsWith("seatany:", StringComparison.Ordinal))
+                {
+                    _hud.SeatFor = null;
+                    Press("staff:+1:" + id[8..]);
+                }
+                else if (id.StartsWith("seatgive:", StringComparison.Ordinal))
+                {
+                    var p = id.Split(':', 3);
+                    if (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { } place && int.Parse(p[1], Inv) is var who && who < s.Colonists.Count) GiveSeat(s.Colonists[who], place);
+                    _hud.SeatFor = null; _hudDirty = true;
+                }
+                else if (id.StartsWith("unseat:", StringComparison.Ordinal))
+                {
+                    var p = id.Split(':', 3);
+                    int who = int.Parse(p[1], Inv);
+                    _live.Order(new SeatOrder(who, ""));
+                    // a number set by the player goes down with them, else the colony would send somebody else at once
+                    if (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { Staff: > 0 } place) _live.Order(new StaffOrder(StaffAt(place), place.Staff - 1));
+                    Said?.Invoke($"{s.Colonists[who].Name}: a free hand again");
+                    _hudDirty = true;
                 }
                 else if (id.StartsWith("night:", StringComparison.Ordinal))
                 {
@@ -1702,6 +1725,7 @@ public partial class GameSession : Node3D
                     else if (_placing != null) StopPlacing();
                     else if (_cancelling || _goHere) Cancelling(false);
                     else if (_hud.CrewBack()) { }
+                    else if (_hud.SeatFor != null) { _hud.SeatFor = null; _hudDirty = true; }
                     else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
                     break;
@@ -2148,9 +2172,8 @@ public partial class GameSession : Node3D
                     break;
                 case OrderVerb.Rest: _live.Order(new RestOrder(i, at)); break;
                 case OrderVerb.Work:
-                    // a seat of their own at the plant: a running order of theirs is put down first
-                    if (s.Colonists[i].ByYou || s.Colonists[i].OrderWaiting || s.Colonists[i].OrderForId != null) _live.Order(new StopOrder(i, at));
-                    _live.Order(new SeatOrder(i, hit!.Id));
+                case OrderVerb.Site:
+                    GiveSeat(s.Colonists[i], hit!, at, say: false);
                     break;
                 default: _live.Order(new CrewOrder(i, hit!.Id, at)); break;
             }
@@ -2158,6 +2181,17 @@ public partial class GameSession : Node3D
         Said?.Invoke(Deck.Ordered(who, intent));
         _marks.Ping(px, py, r, ok: true);
         _hudDirty = true;
+    }
+
+    /// <summary>What a worker number is set for: the building, or while it is one its site.</summary>
+    static string StaffAt(BuildingSnap b) => b.Work != null ? ColonyPlan.SiteMark + b.Id : b.Id;
+
+    /// <summary>A place of their own at a plant or on a building site, the same from a click on the panel and a right click on the building: a running order of theirs is put down first.</summary>
+    void GiveSeat(CrewMemberSnap c, BuildingSnap place, double at = double.NaN, bool say = true)
+    {
+        if (c.ByYou || c.OrderWaiting || c.OrderForId != null) _live.Order(new StopOrder(c.Index, double.IsNaN(at) ? CrewLayer.WalkTime(c, _live.TimeNowS) : at));
+        _live.Order(place.Work != null ? new SiteSeatOrder(c.Index, place.Id) : new SeatOrder(c.Index, place.Id));
+        if (say) Said?.Invoke(place.Work is { Down: false } ? $"{c.Name} builds {place.Name} until it stands" + (place.Staff < 0 ? ", and nobody else. Open another place for more hands" : "") : $"{c.Name} works at {place.Name} from now on");
     }
 
     string? PickedVehicle => _selected != null && _selected.StartsWith("veh:", StringComparison.Ordinal) ? _selected[4..] : null;

@@ -4,7 +4,7 @@ using MarsColony.Snapshot;
 namespace MarsColony.Advice;
 
 /// <summary>What a right click with crew selected would do over a target: the order the view sends, and the words by the pointer.</summary>
-public enum OrderVerb : byte { None, GoSpot, Go, Build, Haul, TakeDown, Work, Fix, Rest, Route, Refused }
+public enum OrderVerb : byte { None, GoSpot, Go, Build, Haul, TakeDown, Work, Site, Fix, Rest, Route, Refused }
 
 /// <summary>An order's preview: its verb, the words ("Work at Regolith smelter", "Can't: no kit here or on the pad") and whether it can go.</summary>
 public sealed record OrderIntent(OrderVerb Verb, string Words, bool Ok)
@@ -38,6 +38,15 @@ public static partial class Deck
         if (home != null && b.Site != home.Site) return Refuse($"Can't: {b.Name} is at another site");
         if (b.Work is { } w)
         {
+            if (!w.Ride && w.Seats > 0)
+            {
+                // a place on the site, the same as clicking a free seat on its card
+                if (alive.All(c => c.SiteSeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a place on {b.Name} already" : $"They have places on {b.Name} already");
+                int held = s.Colonists.Count(c => c.Alive && c.SiteSeatId == b.Id && !alive.Contains(c)), left = w.Places - held;
+                if (left <= 0) return Refuse(string.Format(Inv, "Can't: every place on {0} is given ({1})", b.Name, w.Places));
+                string does = w.Down ? $"Take down {b.Name}" : w.Levelling ? $"Level the ground for {b.Name}" : $"Build {b.Name}";
+                return alive.Count > left ? new OrderIntent(OrderVerb.Site, string.Format(Inv, "{0} ({1} seat{2} free: the first {1})", does, left, left == 1 ? "" : "s"), true) { Take = left } : new OrderIntent(OrderVerb.Site, does + who, true);
+            }
             if (w.Down) return new OrderIntent(OrderVerb.TakeDown, $"Take down {b.Name}" + who, true);
             double frac = w.Materials.Count == 0 ? 1 : w.Materials.Min(m => m.NeedKg > 0 && !m.Piped ? m.HaveKg / m.NeedKg : 1);
             bool canBuild = w.Levelling || w.Built < frac - 1e-9;
