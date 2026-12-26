@@ -10,6 +10,8 @@
 - People you send to look at a building come back from it, and the crew list says what they are out for: checking the water, cleaning panels, pulling a core.
 - A building site counts up once, from levelling the ground to done.
 - A tutorial card for the long wait while the smelter goes up.
+- Stones sit in the ground now: a soft dark seam where each one meets it, a dark foot, the warm ground glowing back onto its sides, and shadows that stay long until the light goes.
+- Big boulders look like broken rock: a few long cracks, layers, chipped edges, dust on top.
 
 ## v0.2 (26 December 2026)
 

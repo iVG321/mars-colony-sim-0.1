@@ -1,0 +1,45 @@
+# Rocks that sit in the ground (branch task/rocks)
+
+Ivo, 26 December 2026, on a picture of 18:21: "this is low sun at half 6 pm, everything looks incredible apart from the way the stones are lit... Something is missing... Maybe a cheap
+visual trick, I don't know? Ambient occlusion?" On the paint-over: "yes that's it! that was missing". On a boulder: "that's a nice rock by the way, it's just the texture". And: "make
+sure we stay efficient though. Needs to work at different zoom levels and has to survive pop in in the act of zooming. Needs to be cheap to cover the whole visible play area and
+change with sun angle".
+
+A look only: no stone moved, nothing in the sim, nothing in the save.
+
+## What was wrong
+
+- **Their shadows went out before the light did.** The stones' shadows lay along the real sun and stopped when it stood about 1 degree high. The scene's light never stands lower than
+  about 14 degrees and burns on until the real sun is some way under the horizon. At 18:21 the sun is at -0.5: buildings threw long shadows, the stones none at all. Now both follow the
+  one light (`light_way`, WorldLayer).
+- **No contact.** SSAO hardly touches what the sun lights (0.15), and its 1.8 m is too coarse for a stone.
+- **One light from all sides.** A stone's sides got the same blue evening sky as its top, so it looked lilac on red ground.
+- **Boulders:** no broken face was bigger than on a stone of 34 cm radius, so a big rock had hundreds of little ones: scales in the light, camouflage in the shade.
+
+## What there is now (data/stones.json, `seat` and `boulders`)
+
+- **The seam:** a ring round each stone's foot, dark at the stone and gone half a radius further out (`seam.gdshader`). It is there without sun. It leans away from a low light.
+- **The foot:** the lowest of the stone gets little of the sky, and has some of the soil's colour on it.
+- **The ground's light:** what looks sideways or down sees the ground, not the sky. It gets the light the ground really throws back at that hour, in the soil's own colour
+  (`seat.gdshaderinc`). Nothing about it is set by the clock: it follows from the light.
+- **By the light of the hour** (`by_light`): the dark is what is missing of the *sky's* light, so it shows most by a low sun. In full at dusk, 0.45 at noon and at night, 0.7 in a storm.
+  At full strength at noon every little stone had an inked outline. Stones under 6 pixels of radius have less of it for the same reason (`seam_px`).
+- **Far off:** the picture of all stones (FarStones) is looked up once more, moved away from the light by as far as that stands low: seam and shadow in one. The map's own rocks are in
+  that picture now too, for the shade about their feet. Near seam and far seam trade places over the same pixel sizes as before (0.10 to 0.26 m a pixel). From about 600 m up there is
+  less and less of it, or the plain turns spotty.
+- **Boulders** wider than 0.45 m of radius have a skin of their own (`boulder_skin`): one broken pattern about as big as the rock, so a few long cracks; layers right through it; edges
+  chipped here and there; dust on what looks up. The shapes are the same. One broken face has one tone now, where each of its triangles had one.
+
+## What it costs
+
+A stone, its shadow and its seam are one piece now (one mesh of three parts) where stone and shadow were two, and the shadow shares its corners (15 where it had 63). The map's rocks
+have their seams as pieces of their own, and only as near as a seam can be seen.
+
+## Pictures
+
+`docs/shots/rocks`: the same views before and after at dawn, noon, dusk and night; the boulders; `zoom.mp4`, boots to the whole map.
+Frame to frame the zoom never jumps by more than 1.03 times its neighbours (1.04 before).
+
+## Thought through, not built
+
+- The seam in the shadow's own piece: each spot of ground takes one shadow only (stencil), so where two stones lie close one's seam would cut a bright rim into the other's shadow.
