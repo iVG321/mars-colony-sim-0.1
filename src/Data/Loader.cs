@@ -1098,8 +1098,12 @@ public static partial class Loader
             if (t.Value.ValueKind != JsonValueKind.Object) continue;
             var wf = t.Value.TryGetProperty("waits_for", out var wfe) && wfe.ValueKind == JsonValueKind.Object ? wfe : (JsonElement?)null;
             var du = t.Value.TryGetProperty("drain_unless", out var due) && due.ValueKind == JsonValueKind.Object ? due : (JsonElement?)null;
+            var sf = t.Value.TryGetProperty("spare_fill", out var sfe) && sfe.ValueKind == JsonValueKind.Object ? sfe : (JsonElement?)null;
+            int spareBand = sf is { } s0 ? Array.IndexOf(bands, Str(s0, "band")) : -1;
+            if (sf != null && spareBand < 0) throw new DataException($"spine.json store_targets.{t.Name}.spare_fill: no such band");
             targets[t.Name] = new StoreTarget
             {
+                SpareBand = spareBand, SpareOverSols = sf is { } s1 ? Num(s1, "over_sols", 0) : 0, SpareAgainSols = sf is { } s2 ? Num(s2, "again_under_sols", 0) : 0,
                 DrainUnless = du is { } d0 ? Str(d0, "resource") : null, DrainUnlessKg = du is { } d1 ? Num(d1, "kg", 0) : 0, BatchH = Num(t.Value, "batch_h", 0),
                 WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
@@ -1120,7 +1124,7 @@ public static partial class Loader
             : throw new DataException($"spine.json: missing {{ \"value\" }} for '{k}'");
         return new Spine
         {
-            Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k") },
+            Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k"), CatchUpS = V(heat, "comfort_catch_up_min") * 60 },
             Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),
             Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below"), CleanFirstOrderSols = V(wear, "clean_first_order_sols") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,

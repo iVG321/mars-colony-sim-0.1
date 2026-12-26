@@ -627,7 +627,7 @@ public sealed partial class Colony
         WentDark();
         for (int d = 0; d < m.DemandCount; d++)
         {
-            _p.DNet[d] = m.DNet[d]; _p.DBand[d] = _dBand[d]; _p.DConv[d] = m.DConv[d]; _p.DOwner[d] = m.DOwner[d];
+            _p.DNet[d] = m.DNet[d]; _p.DBand[d] = m.DKind[d] == 0 ? FillBand(m.DConv[d], _dBand[d], _p.DBand[d]) : _dBand[d]; _p.DConv[d] = m.DConv[d]; _p.DOwner[d] = m.DOwner[d];
             int idx = m.DIndex[d];
             switch (m.DKind[d])
             {

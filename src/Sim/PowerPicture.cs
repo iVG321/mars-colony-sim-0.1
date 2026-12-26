@@ -41,6 +41,22 @@ public sealed partial class Colony
     /// is enough for it one minute and not the next, and it would switch on and off for an hour. Once running it may slow down as far as its min_load.</summary>
     [NotSaved] bool[] _cDark = Array.Empty<bool>();
 
+    /// <summary>The band converter c asks in this tick: its own (own), or the last one while it only tops up a tank that holds plenty for everyone (spine store_targets spare_fill).
+    /// was: the band it asked in last tick, so between the two marks it stays where it is.</summary>
+    int FillBand(int c, int own, int was)
+    {
+        var m = M;
+        if (m.NetFillBand == null || own == 0) return own;
+        for (int k = 0; k < m.COutCount[c]; k++)
+        {
+            int n = m.COutNet[m.COutStart[c] + k];
+            if (n < 0 || m.NetRes[n] != m.ResO2Tank || m.NetOwner[n] >= 0 || m.O2Spare is not { } t || own >= t.SpareBand || double.IsNaN(m.NetFillBand[n * m.Bands + own])) continue;
+            double sol = AliveCount * m.CrewO2 * m.SolS;   // what everyone breathes in a sol
+            return _netLevel[n] >= (_posed && was == t.SpareBand ? t.SpareAgainSols : t.SpareOverSols) * sol ? t.SpareBand : own;
+        }
+        return own;
+    }
+
     void WentDark()
     {
         if (_cDark.Length != M.ConvCount) _cDark = new bool[M.ConvCount]; else Array.Clear(_cDark);

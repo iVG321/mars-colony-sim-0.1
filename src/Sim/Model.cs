@@ -21,6 +21,8 @@ internal sealed class Model
     public readonly string[] ResId;
     public readonly ResourceKind[] ResKind;
     public readonly double[] ResMolar;
+    public readonly int ResO2Tank;                 // the O2 tanks, and when filling them waits for spare power (spine store_targets spare_fill; null: never)
+    public readonly StoreTarget? O2Spare;
     public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResCompost, ResSpares, ResScrap, ResMs;
     /// <summary>Every resource's words for the player, from data (one map, shared by every snapshot).</summary>
     public readonly IReadOnlyDictionary<string, ResourceLabel> Labels;
@@ -315,6 +317,7 @@ internal sealed class Model
         ResMolar = ResId.Select(r => data.Resources[r].MolarMass).ToArray();
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
+        ResO2Tank = R("o2_bottled"); O2Spare = data.Spine.StoreTargets.TryGetValue("o2_bottled", out var o2t) && o2t.SpareBand >= 0 ? o2t : null;
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
         ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResCompost = R("compost"); ResSpares = R("spares"); ResScrap = R("scrap"); ResMs = R(data.Earth.MsResource);
         var labels = new Dictionary<string, ResourceLabel>(StringComparer.Ordinal);

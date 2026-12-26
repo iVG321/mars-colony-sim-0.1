@@ -41,7 +41,7 @@ public static partial class Deck
             {
                 var by = makers.FirstOrDefault(b => !b.Off && !b.WornOut) ?? makers[0];
                 double sol = f?.SolFlows.GetValueOrDefault(res)?.MadeKg ?? 0;
-                string pace = f == null ? "" : sol > 0.05 ? string.Format(Inv, ", {0:0.0} kg a sol now: about {1}", sol, Sols(Math.Ceiling((need - have) / sol)))
+                string pace = f == null ? "" : sol > 0.05 ? string.Format(Inv, ", {0:0.0} kg a sol now: about {1:0} {2}", sol, Math.Ceiling((need - have) / sol), need - have <= sol ? "sol" : "sols")
                     : by.Off ? ", and it is switched off" : ", and nothing comes of it now: its card says why";
                 rows.Add((head + $"The {Low(by.Name)} makes it{pace}", false));
                 continue;

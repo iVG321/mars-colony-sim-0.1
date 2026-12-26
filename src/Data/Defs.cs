@@ -259,6 +259,9 @@ public sealed class StoreTarget
     /// <summary>Fill target per band index (share of the net's capacity), NaN where the band keeps fill_to: makers in a lower band stop
     /// short, so the life support makers (the water recycler) always have room. Null if none.</summary>
     public double[]? FillToFracByBand;
+    /// <summary>The band a maker with a fill target of its own band asks for power in while the net holds plenty (-1: none): from SpareOverSols of the whole crew's use of it, until it falls under SpareAgainSols.</summary>
+    public int SpareBand = -1;
+    public double SpareOverSols, SpareAgainSols;
     /// <summary>Makers of this resource wait while the site holds under WaitsForKg of that one (parts wait for spares: the steel goes to the lathe first). Null if they never wait.</summary>
     public string? WaitsFor;
     public double WaitsForKg;
@@ -278,6 +281,8 @@ public sealed class HeatRules
     public required double ComfortFloorK { get; init; }
     /// <summary>The radiator sheds heat above this (K).</summary>
     public required double CoolAboveK { get; init; }
+    /// <summary>How long the comfort heater takes to make up a room's last bit under the comfort floor (s).</summary>
+    public required double CatchUpS { get; init; }
 }
 
 /// <summary>spine.json wear: when a part counts as worn, what it gives then, and when a panel wants cleaning.</summary>
