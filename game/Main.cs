@@ -62,7 +62,7 @@ public partial class Main : Node3D
         Machines.Book.AllRun = _args.TryGetValue("machines", out var mach) && mach == "run";
         if (_args.TryGetValue("clips", out var sheets)) { AddChild(new ClipSheet(sheets)); return; }
         SoundDesk.Open(this, _dataDir, _args);
-        _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText };
+        _menu = new MenuScreen { Slots = () => _slots, LastSaveText = LastSaveText, Version = GameSettings.ReadVersion(_dataDir) };
         AddChild(_menu);
         _menu.NewGamePressed += tight => Curtain("Landing", () => { _args.Remove("scenario"); StartNew(tight, 0, new Dictionary<string, string>(StringComparer.Ordinal) { ["lessons"] = "", ["opening"] = "" }, speed: 1); });   // a game picked on the menu is the one it names, not the --scenario the game opened with (play-200.bat). --lessons, --opening for a game started from the command line
         _menu.ContinuePressed += () => { if (_slots.Newest() is { } n) Curtain("Loading", () => LoadSlot(n.Slot)); };

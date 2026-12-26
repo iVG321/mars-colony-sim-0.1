@@ -1,0 +1,29 @@
+# What changed
+
+## v0.2 (26 December 2026)
+
+The first numbered version of the rebuild. The headline: Mars looks like a place now.
+
+**Buildings and machines**
+- Painted models, much closer to the concept pictures, down to the pictures in the build menu.
+- Machines move while they work: diggers, smelter, workshop arms, airlock doors, wind turbines, rover suspension.
+- Take the roofs off and see inside your rooms.
+- Ships land, and you can watch.
+
+**The ground**
+- Stones big and small, and wind ripples, that hold up from close in to far out.
+- Rover tracks and footpaths wear in where people really go. A proper road takes years.
+- Dust storms bury them again.
+
+**Night**
+- Lamps along the paths and flood masts over the yards come on at dusk, and stutter out in a blackout.
+
+**Controls and camera**
+- One steel console with rubber keys. The top strip stays still while the numbers change.
+- A smoother camera, including the middle mouse drag. Never more than 240 frames a second, vsync on or off.
+
+**Also in this one**
+- A new crew page, with everyone sorted by who needs you.
+- A guided first evening, so a new colony knows what to build next.
+- Lay a row of buildings by dragging, and pick or cancel many at once.
+- Sound: wind, room hum, machines, and HALE-9's signals.

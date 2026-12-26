@@ -40,6 +40,12 @@ public static class GameSettings
         _mostHz = Engine.MaxFps > 0 ? Math.Min(Engine.MaxFps, FrameCapHz) : FrameCapHz;
         Pace(double.MaxValue);
     }
+    /// <summary>The game's version number (data/display.json).</summary>
+    public static string ReadVersion(string dataDir)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dataDir, "display.json")));
+        return doc.RootElement.GetProperty("game_version").GetProperty("value").GetString()!;
+    }
     /// <summary>For measuring only (--frame-times): no cap from here on.</summary>
     public static void LiftFrameCap() { _mostHz = 0; Engine.MaxFps = 0; }
 
