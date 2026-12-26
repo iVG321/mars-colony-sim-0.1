@@ -22,3 +22,6 @@ they had: a colony remembers whether it hunts (`_iceHunt`), and the old patch st
 **Tutorial cards** (`data/lessons.json`): `stands:KIND` tells one when the first of a building stands, in the same order.
 
 **A bug this found.** Somebody sent to a building with nothing to do there never came back, and wore themselves out. They come back now.
+
+**The lab.** The soil test (`E-1`, the tech tree's first box) is the step right after the lab. While the smelter waits for dirt or goes up,
+Earth's buildings and the grow module wait too: their builders came off the digger.
