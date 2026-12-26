@@ -275,7 +275,7 @@ internal sealed class NavMap
     /// <summary>Keeps the footprints a bent way could come near: a base for a thousand has hundreds, a walk passes a few.</summary>
     void Near(Grid g, double x0, double y0, double x1, double y1, ReadOnlySpan<double> via)
     {
-        double ax = Math.Min(x0, x1), bx = Math.Max(x0, x1), ay = Math.Min(y0, y1), by = Math.Max(y0, y1), far = 2 * (_m.World.Walks.BendM + _m.World.Walks.StrayM) + _body;
+        double ax = Math.Min(x0, x1), bx = Math.Max(x0, x1), ay = Math.Min(y0, y1), by = Math.Max(y0, y1), far = 2 * (_m.World.Walks.BendM + _m.World.Walks.StrayM) + _body + 5;   // 5: the most a stone pushes it on top
         for (int k = 0; k < via.Length; k += 2) { ax = Math.Min(ax, via[k]); bx = Math.Max(bx, via[k]); ay = Math.Min(ay, via[k + 1]); by = Math.Max(by, via[k + 1]); }
         ax -= far; ay -= far; bx += far; by += far;
         _on = g; _boxN = 0;

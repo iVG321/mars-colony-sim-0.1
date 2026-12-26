@@ -67,6 +67,7 @@ public sealed class StoneField
         _bedRule = new(F(bed, "per_km2"), Two(bed, "size_m").A, Two(bed, "size_m").B, Two(bed, "narrow").A, Two(bed, "narrow").B, F(bed, "apron"), F(bed, "steepest_deg"), F(bed, "soft"), F(bed, "skirt"));
         Bed = new Bedrock(_bedRule, map);
         _rocks = new(RocksByChunk);
+        Task.Run(() => _rocks.Value);   // sorted beside the load, or the first walk of the colony pays for it in one slow tick
         _big = new ConcurrentDictionary<(int, int, int), BigStone[][]>();
     }
 
