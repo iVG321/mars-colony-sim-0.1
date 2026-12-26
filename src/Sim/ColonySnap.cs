@@ -246,7 +246,7 @@ public sealed partial class Colony
             if (m.ResKind[m.NetRes[c.Net]] == ResourceKind.Data) continue;   // calls and results wait their turn: LinkSnap tells it
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
                 c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null)
-                { Spare = SpareLamps(c.Demand) && m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net] == m.ResPower });
+                { Spare = SpareLamps(c.Demand) && m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net] == m.ResPower, StepAt = StepOf(c, out double back), BackAt = back });
         }
 
         var stores = new List<StoreSnap>();

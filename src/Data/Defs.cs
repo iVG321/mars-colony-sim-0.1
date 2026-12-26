@@ -319,6 +319,11 @@ public sealed class Spine
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>
     public required double[] ReserveFloor { get; init; }
+    /// <summary>A band resting at its floor draws on the battery again this share over it (spine battery.resume_over); the most any band keeps in a field building's own battery (battery.alone_floor).</summary>
+    public double ResumeOver { get; init; }
+    public double AloneFloor { get; init; }
+    /// <summary>A machine that went dark at its step starts again once there is power for this share of what it wants (battery.start_share).</summary>
+    public double StartShare { get; init; }
     /// <summary>Share of its capacity a battery built during play holds when it stands up (spine battery.arrival_charge).</summary>
     public double BatteryArrivalCharge { get; init; }
     public required double MinLoadDefault { get; init; }
@@ -657,7 +662,7 @@ public sealed record CatalogueItem(string Label, double Price, bool Seat, string
 /// Insolation is the share of clear-sky sunlight that reaches the ground (the one scalar the sim multiplies into sunlight);
 /// PeakWind is the wind at the peak against the same hour in clear air. SI: seconds.</summary>
 public sealed record StormDef(string Id, string Label, double StartMinS, double StartMaxS, double WarnS, double RampS, double HoldS, double DecayS,
-    double PeakInsolation, double OutsideHoldBelow, double PanelDustGain, double PeakWind);
+    double PeakInsolation, double OutsideHoldBelow, double PanelDustGain, double PeakWind, double OutsideWorkShare);
 
 /// <summary>HALE-9's voice (data/hale.json). Words by key, with {} filled in; and the levers of when something is worth his card.</summary>
 public sealed class HaleDef

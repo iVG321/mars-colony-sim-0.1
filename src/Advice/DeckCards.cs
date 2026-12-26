@@ -328,8 +328,10 @@ public static partial class Deck
             new("Made", Kw1(s.GenerationW)),
             new("Used", Kw1(s.LoadW)),
         };
-        int shortOf = s.Cuts.Where(c => c.Resource == "power" && !c.Spare).Select(c => c.BuildingId).Distinct().Count();
-        power.Add(shortOf > 0 ? new DeckRow("Short of power", Plural(shortOf, "building"), Tone.Warning, "The Power tab says which, and why") : new DeckRow("Everything has power", "", Tone.Good));
+        var rests = Resting(s);
+        int shortOf = s.Cuts.Where(c => c.Resource == "power" && !c.Spare && !rests.Contains(c.BuildingId)).Select(c => c.BuildingId).Distinct().Count();
+        power.Add(shortOf > 0 ? new DeckRow("Short of power", Plural(shortOf, "building"), Tone.Warning, "The Power tab says which, and why")
+            : rests.Count > 0 ? new DeckRow("Resting", Plural(rests.Count, "building"), Tone.Calm, "The battery is at their step: they go on with the sun, or once it has charged. The Power tab says which") : new DeckRow("Everything has power", "", Tone.Good));
 
         DeckRow Store(StoreSnap x, string tip = "") => new(x.Name, Mass(x.Level), x.Level >= x.Capacity * 0.995 && x.Capacity > 0 && tip.Length > 0 ? Tone.Notice : Tone.Calm,
             $"{x.Name}: {Mass(x.Level)} of {Mass(x.Capacity)}" + (tip.Length > 0 ? ". " + tip : "")) { Bar = x.Capacity > 0 ? Math.Clamp(x.Level / x.Capacity, 0, 1) : null };

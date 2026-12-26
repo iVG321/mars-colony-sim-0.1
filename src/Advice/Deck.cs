@@ -380,7 +380,7 @@ public static partial class Deck
             if (main.Reason is CutWhy.InputShort or CutWhy.Short && (main.Reason == CutWhy.InputShort ? main.LimitResource : main.Resource) is { } lacks && data.Resources.TryGetValue(lacks, out var lr) && lr.RunsOut.Length > 0) { dry.TryAdd(lacks, b.Id); continue; }
             // a plant that waits its turn for steel, scrap or a pair of hands is an ordinary day: its card says so, and the plan that needs it does
             if (!power && data.Hints.QuietBands.Contains(b.Band)) continue;
-            if (power && b.OperateSeats > 0 && b.Care == null) { if (perBuilding.Count < 6) perBuilding.Add(new Need(b.Name, $"waits for power: {Reason(s.Labels, main.Reason, main.Band, "power")}", BandTone(main.Band), "power", b.Id) { Of = "power", As = "dark" }); }
+            if (power && b.OperateSeats > 0 && b.Care == null) { if (perBuilding.Count < 6) perBuilding.Add(new Need(b.Name, Why.Rests(main) ? Why.Rest(main) : $"waits for power: {Reason(s.Labels, main.Reason, main.Band, "power")}", BandTone(main.Band), "power", b.Id) { Of = "power", As = "dark" }); }
             else if (perBuilding.Count < 6)
             {
                 string line = Why.Line(b, cuts, heat: false);
@@ -395,7 +395,7 @@ public static partial class Deck
         if (cutBuildings <= 6) needs.AddRange(perBuilding);
         else
             foreach (var ((band, why, power), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
-                needs.Add(new Need($"{Plural(count, "building")} short: {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
+                needs.Add(new Need($"{Plural(count, "building")} {(power && why == CutWhy.BatteryFloor && BandTone(band) < Tone.Warning ? "resting" : "short")}: {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
         foreach (var (res, dryAt) in dry)
         {
             if (f?.StockOuts.Any(o => o.Resource == res && Near(o.Sols, data)) == true) continue;   // its clock says it below

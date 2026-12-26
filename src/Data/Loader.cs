@@ -795,7 +795,7 @@ public static partial class Loader
                 double wind = V(e, "peak_wind");
                 if (wind < 1) throw new DataException($"events.json storm {Str(e, "id")}: peak_wind is 1 (it brings no wind) or more");
                 storms.Add(new StormDef(Str(e, "id"), Str(e, "label"), a, b, V(e, "warn_sols") * sol, V(e, "ramp_sols") * sol, V(e, "hold_sols") * sol, V(e, "decay_sols") * sol,
-                    peak, V(e, "outside_hold_below"), V(e, "panel_dust_gain"), wind));
+                    peak, V(e, "outside_hold_below"), V(e, "panel_dust_gain"), wind, Math.Clamp(V(e, "outside_work_share"), 0.01, 1)));
             }
         (double Lo, double Hi) Range(JsonElement e, string k)
         {
@@ -1128,7 +1128,7 @@ public static partial class Loader
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),
             Bands = bands,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
-            ReserveFloor = floors,
+            ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1),
             BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),

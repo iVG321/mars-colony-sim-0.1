@@ -118,6 +118,7 @@ public static partial class Why
             return $"{b.Name} {(ice.First ? "waiting: its first pool is still melting" : "off: the pool froze")}, it needs power beside it";
         if (b.OwnGrid && main.Resource == "power" && main.Reason is (CutWhy.BatteryFloor or CutWhy.Short or CutWhy.StoreRate))
             return $"{who} {state}: its battery is down to its reserve, it goes with the power beside it";
+        if (Rests(main)) return share <= 1e-9 ? $"{who} {Rest(main)}" : $"{who} {state}: {Rest(main)}";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 
@@ -205,6 +206,7 @@ public static partial class Why
             string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;
             if (res == "power")
             {
+                if (Rests(main)) return Rest(main);
                 var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
                 return why == CutWhy.BatteryFloor ? $"waiting: power (the battery is low, so {Band(main.Band)} waits)" : "waiting: power";
             }
@@ -327,7 +329,7 @@ public static partial class Why
 
     public static string Clean(JobSnap j)
         => j.Working > 0 ? string.Format(Inv, "being cleaned, {0:0}%", Math.Floor(j.Done * 100)) : j.Crew > 0 ? "crew on the way to clean it"
-            : j.StormHeld ? "cleaning holds until outside work goes on" : "cleaning waits for crew";
+            : j.StormHeld ? "cleaning waits: the storm would only dust it again" : "cleaning waits for crew";
 
     /// <summary>A temperature in Celsius: "21 °C".</summary>
     public static string C(double k) => string.Format(Inv, "{0:0} °C", Math.Round(k - 273.15) + 0.0);   // + 0.0: no "-0"
@@ -361,10 +363,12 @@ public static partial class Why
         if (w.Crew > 0)
         {
             if (tools != null) return $"waiting: power ({done})";
-            if (w.Levelling) return $"levelling its ground, {pct} done";
-            return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
+            string slow = !b.Indoor && s?.Storms.Min(x => (double?)x.WorkPace) is < 0.95 ? ", slower in the dust storm" : "";
+            if (w.Levelling) return $"levelling its ground, {pct} done{slow}";
+            return w.Down ? $"being taken down, {pct}{slow}" : $"being built, {pct}{slow}";
         }
-        if (w.Ride && s != null) return FarSite(b, s, done);
+        if (s?.Flare is { Active: true } && !b.Indoor) return $"waiting: nobody goes outside in the solar flare ({done})";
+        if (w.Ride && s != null) return s.Storms.Any(x => x.OutsideHold) ? $"waiting: nobody drives out in the dust storm ({done})" : FarSite(b, s, done);
         if (w.Down && w.Done >= 1 && s?.Vehicles.FirstOrDefault(v => v.HomePad == b.Id) is { } its) return $"waiting for its {Deck.Low(its.Name)} to come home: it goes back in the crate";
         // the material furthest behind is the wall: the work goes only as far as it lets it
         MaterialSnap? wall = null;
@@ -442,6 +446,13 @@ public static partial class Why
         parts.Add(string.Format(Inv, l.WorkS < 36000 ? "{0:0.0} more crew-hours" : "{0:0} more crew-hours", l.WorkS / 3600));
         return string.Join(", ", parts);
     }
+
+    /// <summary>An ordinary rest at the battery's step: a band that may wait (not the homes, not life support) leaves what is stored to those that may not.</summary>
+    public static bool Rests(CutSnap c) => !double.IsNaN(c.StepAt) && c.Band is not ("life_support" or "homes");
+
+    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; with some sun, "on sunlight alone, battery under 75%".</summary>
+    public static string Rest(CutSnap c) => (c.GotPerS > 1e-9 ? "on sunlight alone, " : "resting, ")
+        + string.Format(Inv, double.IsNaN(c.BackAt) ? "battery under {0:0}%" : "until the battery is at {1:0}%", c.StepAt * 100, c.BackAt * 100);
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {

@@ -7,9 +7,12 @@
 
   "battery": {
     "note": "One store with a reserve floor per band: a band may draw the battery down to its floor and no further. Emergency packs are not part of it. Floors are shares of the net's battery capacity.",
-    "reserve_floor": { "life_support": 0.0, "homes": 0.2, "food": 0.2, "industry": 0.5, "research": 0.5 },
+    "reserve_floor": { "life_support": 0.0, "homes": 0.2, "food": 0.5, "industry": 0.75, "research": 0.66 },
     "status": "lever",
-    "source": "M1 starting values (Ivo's brief, 2026-12-15): life support may empty it, homes and food keep 20%, industry and research keep 50%. Ivo tunes",
+    "source": "Ivo, 2026-12-26: \"industry stops under 75, secondary buildings stop below 66%, other things at 50% and so on so it feels like a smart system\". Which band stands on which step is Claude's suggestion. Before: homes and food 20%, industry and research 50% (M1). A floor limits only what a band takes out of the battery: what the sun and the reactors make still reaches it",
+    "resume_over": { "value": 0.05, "unit": "1", "status": "lever", "source": "Claude's suggestion, 2026-12-26", "note": "A band resting at its floor may draw on the battery again once it is this share over the floor, not at the first drop: a machine that runs all or nothing would switch on and off every few minutes at the step" },
+    "start_share": { "value": 0.6, "unit": "1", "status": "lever", "source": "Claude's suggestion, 2026-12-26", "note": "A machine that went dark at its step starts again once there is power for this share of all it wants (or its own min_load, if that is more); running, it may slow down as far as its min_load. Without it the last sun of the evening switched machines on and off for an hour" },
+    "alone_floor": { "value": 0.2, "unit": "1", "status": "lever", "source": "Claude's suggestion, 2026-12-26", "note": "The most any band keeps in a battery out on a field building's own grid (an outpost's): nobody else draws on it, so there is nothing to save it for. What food kept there before the steps" },
     "arrival_charge": { "value": 0.5, "unit": "fraction", "status": "lever", "source": "Ivo, 2026-12-19: new battery banks arrive half charged", "note": "Share of its capacity a battery built during play holds when it stands up: the charge it shipped with (lithium packs are stored and shipped part charged). Booked into the energy ledger as energy that came with the kit. An empty bank joined to the net dropped the battery's share and the industry floor cut the smelter" }
   },
 

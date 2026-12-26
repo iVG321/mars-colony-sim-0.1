@@ -105,7 +105,7 @@ public static partial class Deck
         var w = data.Hints.CauseWords["power"]; var at = site.Work!;
         Offer Say(string key, params (string, string)[] more) => new(null, null, Said(Said(w[key], more), ("kind", KindWord(data, site.Kind)), ("pct", Math.Floor(at.Done * 100).ToString("0", Inv))));
         if (at.Crew > 0) return Say(at.ToolsGotW < at.ToolsAskedW * 0.999 ? "site_dark" : "site_on");
-        if (StormNow(s) is { OutsideHold: true } storm) return Say("site_storm", ("clear", SolClock(s, storm.EndSol)));
+        if (at.Ride && StormNow(s) is { OutsideHold: true } storm) return Say("site_storm", ("clear", SolClock(s, storm.EndSol)));
         if (s.Flare is { Active: true }) return Say("site_flare");
         if (Hands(s, site).Count == 0) return Say(s.Colonists.Any(c => c.Alive && c.JobFor == site.Id) ? "site_on" : "site_waits");
         return Say("site_waits") with { Press = "crewto:" + site.Id, Verb = Said(w["site_send"], ("kind", KindWord(data, site.Kind))) };

@@ -26,6 +26,43 @@ public sealed partial class Colony
         _cutLast = Enumerable.Repeat(_time, M.Bands).ToArray();
     }
 
+    /// <summary>The share of a battery band b may not draw it under now: its step, and a little over it while it rests there, so a machine does not blink at the step.</summary>
+    double BatteryFloor(int n, int b)
+    {
+        double floor = M.Spine.ReserveFloor[b];
+        if (M.NetOwner[n] >= 0) return Math.Min(floor, M.Spine.AloneFloor);
+        return floor > 0 && Resting(b) ? Math.Min(1, floor + M.Spine.ResumeOver) : floor;
+    }
+
+    /// <summary>The battery's floor keeps power from band b, or did a moment ago.</summary>
+    bool Resting(int b) => b < _cutSince.Length && !double.IsNaN(_cutSince[b]);
+
+    /// <summary>Per converter: the last tick left it dark at its battery's step. It starts again only once there is power for a good share of what it wants (spine battery.start_share): at dawn and dusk the sun
+    /// is enough for it one minute and not the next, and it would switch on and off for an hour. Once running it may slow down as far as its min_load.</summary>
+    [NotSaved] bool[] _cDark = Array.Empty<bool>();
+
+    void WentDark()
+    {
+        if (_cDark.Length != M.ConvCount) _cDark = new bool[M.ConvCount]; else Array.Clear(_cDark);
+        if (!_posed) return;
+        for (int i = 0; i < _r.CutCount; i++)
+        {
+            ref readonly var c = ref _r.Cuts[i];
+            if (M.DConv[c.Demand] is var k and >= 0 && _r.ConvRun[k] <= 0 && (c.Reason == CutReason.BatteryFloor || c.Cause == CutReason.BatteryFloor) && M.NetRes[c.Reason == CutReason.InputShort && c.LimitNet >= 0 ? c.LimitNet : c.Net] == M.ResPower) _cDark[k] = true;
+        }
+    }
+
+    /// <summary>The battery's step this cut comes from (NaN: from something else), and where its band goes on from there: NaN too while the battery is under the step itself.</summary>
+    double StepOf(in Cut c, out double back)
+    {
+        back = double.NaN;
+        int n = c.Reason == CutReason.InputShort && c.LimitNet >= 0 ? c.LimitNet : c.Net;
+        if (M.NetRes[n] != M.ResPower || M.NetOwner[n] >= 0 || (c.Reason == CutReason.BatteryFloor ? c.Reason : c.Cause) != CutReason.BatteryFloor) return double.NaN;
+        double step = M.Spine.ReserveFloor[c.Band];
+        if (_p.StoreCap[n] > 0 && _p.StoreLevel[n] >= step * _p.StoreCap[n]) back = Math.Min(1, step + M.Spine.ResumeOver);
+        return step;
+    }
+
     void WatchCuts()
     {
         var m = M;

@@ -22,8 +22,9 @@ public static partial class Deck
         if (overlay == "power")
         {
             var cut = s.Cuts.Where(c => c.Resource == "power" && !c.Spare).Select(c => c.BuildingId).ToHashSet(StringComparer.Ordinal);
+            var rests = Resting(s);
             foreach (var b in s.Buildings)
-                if (PowerChip(b, cut.Contains(b.Id)) is var chip && focus.Contains(b.Id)) tags[b.Id] = new MapTag(PowerTag(b), chip?.Tone ?? Tone.Calm);
+                if ((rests.Contains(b.Id) ? new MapTag("Resting", Tone.Calm, Chip: true) : PowerChip(b, cut.Contains(b.Id))) is var chip && focus.Contains(b.Id)) tags[b.Id] = new MapTag(PowerTag(b), chip?.Tone ?? Tone.Calm);
                 else if (chip is { } c) tags[b.Id] = c;
             return tags;
         }
@@ -42,6 +43,10 @@ public static partial class Deck
                 tags[b.Id] = new MapTag(full, RoomTrouble(s, b)?.Tone ?? AirChip(air[b.Site], data) switch { { Chip: true } => Tone.Calm, var bad => bad.Tone });
         return tags;
     }
+
+    /// <summary>The buildings without all their power only because the battery is at their step: an ordinary night, no shortage.</summary>
+    static HashSet<string> Resting(ColonySnapshot s)
+        => s.Cuts.Where(c => c.Resource == "power" && !c.Spare).GroupBy(c => c.BuildingId).Where(g => g.All(Why.Rests)).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
 
     static MapTag? PowerChip(BuildingSnap b, bool cut)
     {
