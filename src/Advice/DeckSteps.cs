@@ -6,7 +6,7 @@ namespace MarsColony.Advice;
 /// <summary>
 /// What to build next (data/steps.json): the pinned order of a first evening. Each step not done yet is judged like one of Earth's goals (DeckGoals.cs) and
 /// stands before them, so HALE-9's card, the first row of what needs you, the glowing key of the build menu and the hint bot all say the same thing. Done is
-/// read off the colony itself (it stands, the radar has been out, the core was tested): nothing is kept, and what the player built in another order is ticked off too.
+/// read off the colony itself (it stands, the panels are clean, a drill has its ground): nothing is kept but the check-ups, and what the player built in another order is ticked off too.
 /// </summary>
 public static partial class Deck
 {
@@ -16,7 +16,7 @@ public static partial class Deck
     /// <summary>What he says of a goal or a step.</summary>
     static string Of(GoalSnap g, GameData data) => IsStep(g) ? data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == g.Id)?.Why ?? "" : data.Hale.Goals.GetValueOrDefault(g.Id, "");
 
-    /// <summary>"Step 3 of 13", or null for one of Earth's goals.</summary>
+    /// <summary>"Step 3 of 15", or null for one of Earth's goals.</summary>
     static string? StepAt(GoalSnap g, GameData data)
     {
         if (!IsStep(g)) return null;
@@ -28,47 +28,163 @@ public static partial class Deck
     /// <summary>The list still has something to say: a new colony with its own tech map, in its first sols.</summary>
     static bool StepsOn(ColonySnapshot s, GameData data) => s.Sol <= data.Steps.UntilSol && s.Tech is { AllOpen: false } && data.Steps.Steps.Count > 0;
 
-    /// <summary>The steps not done yet, in order.</summary>
+    /// <summary>The steps not done yet, in order: those the player passed over (steps.json passed_after) at the end, and a check-up or a wipe passed over not at all.</summary>
+    static List<StepDef> StepsLeft(Look at)
+    {
+        var all = at.Data.Steps.Steps;
+        var done = all.Select(d => StepDone(at, d)).ToArray();
+        var left = new List<StepDef>(); var passed = new List<StepDef>();
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (done[i]) continue;
+            int later = 0;
+            for (int k = i + 1; k < all.Count; k++) if (done[k]) later++;
+            if (later < at.Data.Steps.PassedAfter) left.Add(all[i]);
+            else if (all[i].Do is not ("check" or "clean")) passed.Add(all[i]);
+        }
+        left.AddRange(passed);
+        return left;
+    }
+
+    static double StepNeed(ColonySnapshot s, StepDef d) => d.CountGoal is { } cg ? s.Earth!.Goals.FirstOrDefault(x => x.Id == cg)?.Need ?? d.Count : d.Count;
+    static int StepUp(Look at, string kind) => at.S.Buildings.Count(b => b.Work == null && Counts(at.Data, b.Kind, kind));
+
+    static bool StepDone(Look at, StepDef d)
+    {
+        var (s, data) = (at.S, at.Data);
+        if (d.Place is { } kind) return StepUp(at, kind) >= StepNeed(s, d);
+        return d.Do switch
+        {
+            "check" => StopsLeft(s, data, d).Count == 0,
+            "clean" => !s.Buildings.Any(b => b.Cleaning != null),
+            "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
+            _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending,
+        };
+    }
+
+    /// <summary>The steps not done yet, each judged.</summary>
     static IEnumerable<GoalNow> StepsNow(Look at, Purse purse, IReadOnlyList<Need> rows)
     {
         var (s, data) = (at.S, at.Data);
         if (!StepsOn(s, data)) yield break;
-        foreach (var d in data.Steps.Steps)
+        foreach (var d in StepsLeft(at))
         {
             var g = new GoalSnap(StepMark + d.Id, d.Label, 0, GoalState.Open, double.NaN, 0, 1, "");
-            GoalNow Is(GoalStep step, string? building = null) => new(g, step, "", null, building);
-            GoalNow Do(string verb, string press) => new(g, GoalStep.Do, "", new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
+            GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
+            GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
             if (d.Place is { } kind)
             {
-                double need = d.CountGoal is { } cg ? s.Earth!.Goals.FirstOrDefault(x => x.Id == cg)?.Need ?? d.Count : d.Count;
-                int up = s.Buildings.Count(b => b.Work == null && Counts(data, b.Kind, kind));
-                if (up >= need) continue;
-                yield return Judge(at, purse, g with { Need = need, Have = up }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows);
+                double need = StepNeed(s, d);
+                yield return Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows);
+            }
+            else if (d.Do == "check")
+            {
+                var left = StopsLeft(s, data, d);
+                g = g with { Need = left.Count + d.Stops.Count(x => s.Tech!.Checked.Contains(x.Kind)), Have = d.Stops.Count(x => s.Tech!.Checked.Contains(x.Kind)) };
+                string read = s.Tech!.Checked.Count > 0 ? d.Stops.FirstOrDefault(x => x.Kind == s.Tech.Checked[^1]).Said ?? "" : "";
+                if (read.Length > 0) read = Said(read, ("o2", s.Air.Count > 0 ? s.Air[0].O2Kpa.ToString("0", Inv) : "0"), ("water", at.Has("water_clean").ToString("#,0", Inv)), ("battery", (s.BatteryFrac * 100).ToString("0", Inv)));
+                int go = CheckTrip(s, data, "check:" + d.Id).Count;
+                yield return go > 0 ? Do(SendWord(data, go), "check:" + d.Id, read) : Is(left.Any(b => SentTo(s, b)) ? GoalStep.Going : GoalStep.Wait, null, read);
+            }
+            else if (d.Do == "clean")
+            {
+                var dusty = s.Buildings.Where(b => b.Cleaning != null).ToList();
+                string why = Said(d.Why, ("pct", (dusty.Average(b => b.Dust) * 100).ToString("0", Inv)));
+                bool sent = dusty.Any(b => b.Cleaning!.Crew > 0 || SentTo(s, b));
+                int go = sent ? 0 : CleanTrips(s).Trips.Count(t => t.Who.Doing != CrewDoing.Sleeping);
+                yield return go > 0 ? Do(SendWord(data, go), "clean:", why) : Is(sent ? GoalStep.Going : GoalStep.Wait, null, why);
             }
             else if (d.Do == "survey")
             {
-                bool been = s.Scout?.Radar.Any(x => x != 0) == true;
-                if (s.Vehicles.FirstOrDefault(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey) is not null) { if (!been) yield return Is(GoalStep.Going); continue; }
-                if (been || !s.Vehicles.Any(v => v.Radar > 0)) continue;
-                yield return SurveyVehicle(s, data) is { } v2 ? Do("Send " + Low(v2.Name), "survey:" + v2.Id) : Is(GoalStep.Wait);
-            }
-            else if (d.Do == "core")
-            {
-                if (CoreAt(s, data) is not { } f || Tested(s, data) || s.Vehicles.Any(v => v.Radar > 0) && s.Scout?.Radar.Any(x => x != 0) != true) continue;   // after the radar
-                if (s.Colonists.Any(c => c.Alive && c.OrderAt is { } o && Within(f, o.X, o.Y))) yield return Is(GoalStep.Going);
-                else yield return s.LocalHour >= data.Steps.CoreHours.From && s.LocalHour <= data.Steps.CoreHours.To && CoreHands(s, data).Count > 0 && !OutsideHeld(s)
-                    ? Do(CoreHands(s, data).Count == 1 ? "Send 1 person" : $"Send {CoreHands(s, data).Count} people", "core:" + f.Id) : Is(GoalStep.Wait);
+                var (step, why, verb, press) = IceWay(s, data);
+                yield return press != null ? Do(verb!, press, why) : Is(step, null, why);
             }
             else if (d.Do == "test" && s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is { } x)
             {
-                if (x.Why is LabWhy.Done or LabWhy.Sending) continue;
                 if (x.Why == LabWhy.Running) yield return Is(GoalStep.Going, s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id);
-                else yield return x.Why == LabWhy.Ok ? Do("Test the core", "lab:exp:" + x.Id) : Is(GoalStep.Later);
+                else yield return x.Why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:exp:" + x.Id) : Is(GoalStep.Later);
             }
         }
     }
 
-    static bool Within(GroundPatch g, double x, double y) => Math.Abs(x - g.X) <= g.W / 2 && Math.Abs(y - g.Y) <= g.D / 2;
+    static string SendWord(GameData data, int n) => n == 1 ? data.Steps.Words["send_one"] : Said(data.Steps.Words["send_many"], ("n", n.ToString(Inv)));
+
+    /// <summary>What he adds under a step's reason: what an earlier step still waits for while the crew get on with this one, or that there are more machines than hands.</summary>
+    static string StepAside(ColonySnapshot s, GameData data, GoalBoard board, GoalNow now)
+    {
+        if (!IsStep(now.Goal)) return "";
+        var w = data.Steps.Words;
+        foreach (var g in board.Open)
+        {
+            if (g == now || g.Step != GoalStep.Wait || !IsStep(g.Goal) || data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == g.Goal.Id)?.Place is not { } kind || !data.Buildings.TryGetValue(kind, out var def)) continue;
+            var stock = Stores(s);
+            double Has(string res) => stock.TryGetValue(res, out var x) ? x.Level : 0;
+            var l = def.Cost.Local.Where(x => Has(x.Key) < x.Value).OrderBy(x => Has(x.Key) / x.Value).FirstOrDefault();
+            if (l.Key != null) return Said(w["waits"], ("kind", KindWord(data, kind)), ("have", Has(l.Key).ToString("#,0", Inv)), ("need", l.Value.ToString("#,0", Inv)), ("what", Why.Res(s.Labels, l.Key)));
+        }
+        int people = s.Crew.Alive - s.Crew.Children, seats = s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.OperateSeats);
+        return seats > people ? Said(w["turns"], ("people", people.ToString(Inv)), ("seats", seats.ToString(Inv))) : "";
+    }
+
+    // ---- check-ups ---------------------------------------------------------------------------------------------------
+
+    static bool AtHand(CrewMemberSnap c) => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving);
+
+    /// <summary>Somebody has the player's order to this building.</summary>
+    static bool SentTo(ColonySnapshot s, BuildingSnap b) => s.Colonists.Any(c => c.Alive && c.HasOrder && !c.ToSpot && c.OrderAt is { } o && Math.Abs(o.X - b.X) + Math.Abs(o.Y - b.Y) < 0.5);
+
+    /// <summary>What nobody has looked over yet: the first building standing of each stop's kind.</summary>
+    static List<BuildingSnap> StopsLeft(ColonySnapshot s, GameData data, StepDef d) => d.Stops.Where(x => s.Tech?.Checked.Contains(x.Kind) != true)
+        .Select(x => s.Buildings.FirstOrDefault(b => b.Work == null && Counts(data, b.Kind, x.Kind))).OfType<BuildingSnap>().ToList();
+
+    /// <summary>The check-up's button ("check:STEP"): one person to each stop nobody has been sent to, as far as there are free hands.</summary>
+    public static IReadOnlyList<(CrewMemberSnap Who, BuildingSnap At)> CheckTrip(ColonySnapshot s, GameData data, string press)
+    {
+        if (OutsideHeld(s) || data.Steps.Steps.FirstOrDefault(d => "check:" + d.Id == press) is not { } step) return Array.Empty<(CrewMemberSnap, BuildingSnap)>();
+        return s.Colonists.Where(AtHand).Zip(StopsLeft(s, data, step).Where(b => !SentTo(s, b))).ToList();
+    }
+
+    /// <summary>What the player reads after sending them.</summary>
+    public static string CheckToast(IReadOnlyList<(CrewMemberSnap Who, BuildingSnap At)> trip)
+        => trip.Count == 0 ? "Nobody is free to go now" : string.Join(" · ", trip.Select(t => $"{FirstName(t.Who.Name)}: {Low(t.At.Name)}"));
+
+    // ---- the first ice -----------------------------------------------------------------------------------------------
+
+    static bool GroundFor(ColonySnapshot s, string? groundKind) => groundKind == null || s.Ground.Any(g => g.Kind == groundKind);
+    static bool IceKnown(ColonySnapshot s, GameData data) => data.Buildings.Values.Any(d => d.SitsOn != null && GroundFor(s, d.SitsOn));
+
+    /// <summary>What the radar found near the base and no core has proved yet, the nearest first.</summary>
+    static FoundDepositSnap? IceToProve(ColonySnapshot s)
+    {
+        if (s.Buildings.FirstOrDefault(b => b.Indoor) is not { } home) return null;
+        return s.Scout?.Found.Where(f => f.ByRadar && f.Near).MinBy(f => (f.X - home.X) * (f.X - home.X) + (f.Y - home.Y) * (f.Y - home.Y));
+    }
+
+    /// <summary>How the ice near the base is found: the rover round the circles, then people for a core of what its radar saw. Press null: nothing to press now.</summary>
+    static (GoalStep Step, string Why, string? Verb, string? Press) IceWay(ColonySnapshot s, GameData data)
+    {
+        var w = data.Steps.Words;
+        if (IceToProve(s) is { } f)
+        {
+            if (s.Colonists.Any(c => c.Alive && c.ToSpot && c.OrderAt is { } o && (o.X - f.X) * (o.X - f.X) + (o.Y - f.Y) * (o.Y - f.Y) <= f.RadiusM * f.RadiusM)) return (GoalStep.Going, w["core_out"], null, null);
+            int go = CoreHands(s, data).Count;
+            return s.LocalHour >= data.Steps.CoreHours.From && s.LocalHour <= data.Steps.CoreHours.To && go > 0 && !OutsideHeld(s)
+                ? (GoalStep.Do, w["found"], SendWord(data, go), "core:" + f.Index.ToString(Inv)) : (GoalStep.Wait, w["found_wait"], null, null);
+        }
+        if (s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey)) return (GoalStep.Going, w["radar_out"], null, null);
+        int left = s.Scout?.NearLeft ?? 0;
+        string missed = left == 0 || left == s.Scout!.NearHints ? "" : left == 1 ? w["missed_last"] : Said(w["missed"], ("n", left.ToString(Inv)));
+        return SurveyVehicle(s, data) is { } v ? (GoalStep.Do, missed, Said(w["send_rover"], ("rover", Low(v.Name))), "survey:" + v.Id) : (GoalStep.Wait, missed.Length > 0 ? missed : w["rover_wait"], null, null);
+    }
+
+    /// <summary>A row whose button places what stands on ice, with no ice on the map yet: finding it comes first. Null: it has its ground, or needs none.</summary>
+    static Need? NeedsIce(Look at, Need n)
+    {
+        if (n.Press is not { } p || !p.StartsWith("place:", StringComparison.Ordinal) || !at.Data.Buildings.TryGetValue(p[6..], out var d) || GroundFor(at.S, d.SitsOn)) return null;
+        var (_, why, verb, press) = IceWay(at.S, at.Data);
+        return n with { Verb = press != null ? verb : null, Press = press, Detail = why.Length > 0 ? why : n.Detail };
+    }
+
     static bool OutsideHeld(ColonySnapshot s) => StormNow(s) is { OutsideHold: true } || s.Flare is { Active: true };
 
     /// <summary>Does a building count as this kind: it is one, or it was built over one.</summary>
@@ -78,24 +194,13 @@ public static partial class Deck
         return false;
     }
 
-    static bool Tested(ColonySnapshot s, GameData data) => data.Steps.Steps.Any(d => d.Do == "test" && s.Tech?.Experiments.Any(x => x.Id == d.Exp && x.Why is LabWhy.Done or LabWhy.Sending or LabWhy.Running) == true);
+    /// <summary>Who goes for the core.</summary>
+    static IReadOnlyList<CrewMemberSnap> CoreHands(ColonySnapshot s, GameData data) => s.Colonists.Where(AtHand).Take(data.Steps.CorePeople).ToList();
 
-    /// <summary>The icy patch beside the base that nobody has brought a core in from and nothing digs yet, the nearest one; null: none.</summary>
-    static GroundPatch? CoreAt(ColonySnapshot s, GameData data)
-    {
-        if (s.Buildings.FirstOrDefault(b => b.Indoor) is not { } home) return null;
-        var open = s.Ground.Where(g => s.Tech?.Cored.Contains(g.Id) != true && !s.Buildings.Any(b => Within(g, b.X, b.Y)) && data.Buildings.Values.Any(d => d.SitsOn == g.Kind)).ToList();
-        return open.Count == 0 ? null : open.MinBy(g => (g.X - home.X) * (g.X - home.X) + (g.Y - home.Y) * (g.Y - home.Y));
-    }
-
-    /// <summary>Who goes for the core: grown up, well, awake and on nothing the player gave them.</summary>
-    static IReadOnlyList<CrewMemberSnap> CoreHands(ColonySnapshot s, GameData data) => s.Colonists
-        .Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving)).Take(data.Steps.CorePeople).ToList();
-
-    /// <summary>The core step's button ("core:PATCH"): who goes and where each of them stands, a few steps apart on the ice.</summary>
+    /// <summary>The core's button ("core:DEPOSIT"): who goes and where each of them stands, a few steps apart on the ice.</summary>
     public static IReadOnlyList<(int Colonist, string Name, double X, double Y)> CoreTrip(ColonySnapshot s, GameData data, string press)
     {
-        if (!press.StartsWith("core:", StringComparison.Ordinal) || s.Ground.FirstOrDefault(g => g.Id == press[5..]) is not { Id: not null } ice) return Array.Empty<(int, string, double, double)>();
+        if (!press.StartsWith("core:", StringComparison.Ordinal) || s.Scout?.Found.FirstOrDefault(f => f.Index.ToString(Inv) == press[5..]) is not { } ice) return Array.Empty<(int, string, double, double)>();
         return CoreHands(s, data).Select((c, i) => (c.Index, FirstName(c.Name), ice.X + 2.5 * i, ice.Y)).ToList();
     }
 

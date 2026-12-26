@@ -83,9 +83,9 @@ public sealed class TechSnap
     public double CleanWaterKg { get; init; }
     /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:...", "freed:...": the job a save came with is gone from the map).</summary>
     public string Note { get; init; } = "";
+    /// <summary>The kinds of building whose life support check-up is done, in that order (data/steps.json stops).</summary>
+    public IReadOnlyList<string> Checked { get; init; } = Array.Empty<string>();
     /// <summary>The build menu's tiers that are open (Data TierDef.Key).</summary>
-    /// <summary>The icy patches (ColonySnapshot.Ground ids) somebody has brought a core in from.</summary>
-    public IReadOnlyList<string> Cored { get; init; } = Array.Empty<string>();
     public IReadOnlySet<string> OpenTiers { get; init; } = new HashSet<string>();
     /// <summary>The scenario opened every node (the dev colonies).</summary>
     public bool AllOpen { get; init; }

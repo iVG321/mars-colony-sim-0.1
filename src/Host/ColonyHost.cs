@@ -205,7 +205,7 @@ public sealed class ColonyHost
         var h = data.Hints;
         var found = new HashSet<int>(fog.Found.Select(f => f.Index));
         var loop = world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, (morning ? Math.Min(v.DawnBatteryM, v.DawnDarkM) : Math.Min(v.ReachBatteryM, v.ReachDarkM)) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
-        // the first drive of all goes over the pale patch beside the base on its way out
+        // the first drive of all goes over the icy patch beside the base on its way out, in a colony that landed with one
         if (loop != null && Array.TrueForAll(fog.Radar, x => x == 0) && s.Ground.Count > 0 && s.Ground.MinBy(g => (g.X - v.X) * (g.X - v.X) + (g.Y - v.Y) * (g.Y - v.Y)) is { Id: not null } near) loop.Insert(0, (near.X, near.Y));
         return loop;
     }

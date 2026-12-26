@@ -182,6 +182,7 @@ public static partial class Loader
             RunningS = Num(r, "running_h", 0) * 3600,
             GoalCounts = r.TryGetProperty("goal_counts", out var gc) ? Numbers(gc) : new Dictionary<string, double>(),
             Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
+            IceHunt = r.TryGetProperty("ice_hunt", out var ih) && ih.ValueKind == JsonValueKind.True, PanelDust = Math.Clamp(Num(r, "panel_dust", 1), 0.01, 1),
             TechOpen = r.TryGetProperty("tech", out var tk) && tk.ValueKind == JsonValueKind.String && tk.GetString() == "open",
             Sites = sites, Links = links, Script = script, Scale = scale,
             Seed = r.TryGetProperty("seed", out var sd2) ? sd2.GetUInt64() : null,
@@ -662,9 +663,13 @@ public static partial class Loader
         var steps = new List<StepDef>();
         foreach (var e in r.GetProperty("steps").EnumerateArray())
         {
-            var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"));
+            var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
+            {
+                Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "said"))).ToList() : Array.Empty<(string, string)>(),
+            };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
-            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("survey" or "core" or "test")) throw new DataException($"steps.json {s.Id}: place names a building, or do is survey, core or test");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey or test");
+            if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");
             if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");
             if (s.CountGoal != null && !earth.Goals.Any(g => g.Id == s.CountGoal)) throw new DataException($"steps.json {s.Id}: earth.json has no goal '{s.CountGoal}'");
             steps.Add(s);
@@ -672,10 +677,10 @@ public static partial class Loader
         var h = Val("core_hours");
         var d = new StepsDef
         {
-            Steps = steps, UntilSol = Val("until_sol").GetDouble(), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
+            Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).Select(x => x.Kind).ToHashSet(StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
             Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
         };
-        foreach (var k in new[] { "count", "then" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
+        foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "waits", "turns" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
         return d;
     }
 

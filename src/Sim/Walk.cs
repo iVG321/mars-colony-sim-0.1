@@ -238,7 +238,7 @@ public sealed partial class Colony
             }
             if (_cJob[i] is JobDrive or JobShelter) _cGoal[i] = _cFor[i];
             else if (_cJob[i] == JobPatch) _cGoal[i] = _cCarry[i] > 0 ? _cFor[i] : m.SiteKitPad[_home[i]];
-            else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(_cSpot[i] && t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay at the spot is up
+            else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay is up, at a spot or at a building
             else if (_cJob[i] is JobEat or JobRest && t < _cStay[i]) _cGoal[i] = home;
             else if (_cJob[i] == JobUse && t < _cStay[i]) _cGoal[i] = _cFor[i];
             else if (_cJob[i] is JobHaul or JobBuild)

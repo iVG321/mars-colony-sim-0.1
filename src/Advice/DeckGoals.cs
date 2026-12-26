@@ -32,7 +32,7 @@ public static partial class Deck
         var (s, data) = (at.S, at.Data);
         var open = new List<GoalNow>();
         if (s.Earth is not { } e) return new GoalBoard(open, null, null, false);
-        bool sitesBusy = Busy(s, data);
+        bool sitesBusy = Busy(s, data) || StepsOn(s, data) && HandsFull(s, data);
         int toDo = 0; bool going = false;
         open.AddRange(StepsNow(at, purse, rows));
         int steps = open.Count;
@@ -62,6 +62,16 @@ public static partial class Deck
         double workS = 0;
         foreach (var b in s.Buildings) if (b.Work is { Down: false } w && Supplied(w)) workS += Math.Max(0, w.NeedS - w.DoneS);
         return workS > data.Hale.BusySols * data.Hale.WorkHPerSol * 3600 * Math.Max(1, s.Crew.Alive - s.Crew.Children);
+    }
+
+    /// <summary>In a new colony every pair of hands counts: those at a machine and those the sites ask for are all there are, so a new job would only take them off the last one.</summary>
+    static bool HandsFull(ColonySnapshot s, GameData data)
+    {
+        int free = s.Crew.Alive - s.Crew.Children;
+        foreach (var b in s.Buildings)
+            if (b.Work is { Down: false } w) { if (Supplied(w) && data.Buildings.TryGetValue(b.Kind, out var d)) free -= d.Cost.Crew; }
+            else if (b.Work == null) free -= b.Operating;
+        return free <= 0;
     }
 
     static bool Supplied(WorkSnap w) => w.Materials.All(x => x.IsKit || x.Piped || x.HaveKg + x.CarriedKg + x.SourceKg >= x.NeedKg - 1e-6);

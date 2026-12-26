@@ -698,6 +698,8 @@ public sealed record FoundDepositSnap(int Index, string Family, double X, double
     /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>
     public bool ByRadar { get; init; }
     public double Confidence { get; init; } = 1;
+    /// <summary>The first ice, hidden near the base: a core pulled on foot proves it, and a drill can stand there.</summary>
+    public bool Near { get; init; }
 }
 
 /// <summary>The scouting fog (vehicles step 2): the explored and surveyed bit grids (the map's Scouting geometry says what a bit means)
@@ -706,6 +708,9 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 {
     /// <summary>Cells under a vehicle's ground radar strip (the surveyed grid's geometry).</summary>
     public ulong[] Radar { get; init; } = Array.Empty<ulong>();
+    /// <summary>The circles near the base that may hold the first ice: how many orbit marked (0: this colony had its ice from the start), and how many nobody has looked at yet.</summary>
+    public int NearHints { get; init; }
+    public int NearLeft { get; init; }
 }
 
 public sealed class ColonySnapshot

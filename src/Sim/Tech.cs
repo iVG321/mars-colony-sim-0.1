@@ -382,11 +382,23 @@ public sealed partial class Colony
 
     const string CoreMark = "core:";
 
+    const string CheckMark = "check:";
+
+    /// <summary>Somebody the player sent has been at building b: a life support check-up is done if it is one of its stops (data/steps.json), while that list lasts
+    /// (kept in _tMade like the cores).</summary>
+    void Checked(int b)
+    {
+        var steps = M.Data.Steps;
+        if (!Tk.On || _time / M.SolS > steps.UntilSol) return;
+        for (string? k = M.BKind[b]; k != null; k = M.Data.Buildings.TryGetValue(k, out var d) ? d.Upgrades : null)
+            if (steps.CheckKinds.Contains(k) && Array.IndexOf(_tMade, CheckMark + k) < 0) _tMade = _tMade.Append(CheckMark + k).ToArray();
+    }
+
     /// <summary>Somebody sent to icy ground beside the base has stood on it as long as a survey takes: the first core from that patch comes in with them
     /// (kept in _tMade, so the save needs nothing new).</summary>
     void CoreIn(double x, double y, int who)
     {
-        if (!Tk.On) return;
+        if (!Tk.On || Scout.NearPatchW > 0) return;   // a colony that hunts for its ice: CoreNear (Survey.cs)
         foreach (var g in _sites.Ground)
         {
             if (Math.Abs(x - g.X) > g.W / 2 || Math.Abs(y - g.Y) > g.D / 2 || Array.IndexOf(_tMade, CoreMark + g.Id) >= 0) continue;
@@ -491,7 +503,7 @@ public sealed partial class Colony
         {
             Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
             Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, AllOpen = _techAll,
-            PointsToMs = Tk.PointsToMs, Cored = _tMade.Where(m => m.StartsWith(CoreMark, StringComparison.Ordinal)).Select(m => m[CoreMark.Length..]).ToList(), OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
+            PointsToMs = Tk.PointsToMs, Checked = _tMade.Where(m => m.StartsWith(CheckMark, StringComparison.Ordinal)).Select(m => m[CheckMark.Length..]).ToList(), OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
         };
         _techSnap = snap; _techSnapKey = key;
         return snap;

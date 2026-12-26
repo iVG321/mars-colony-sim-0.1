@@ -20,7 +20,7 @@ public static partial class Deck
         var picks = TechPicks(at);
         if (!StepsOn(s, data)) return picks;
         var lab = picks.Where(p => p.Research).Take(PicksMost - 1);
-        var next = data.Steps.Steps.FirstOrDefault(d => d.Place is { } k && at.Placed.GetValueOrDefault(k) == 0 && !s.Tech!.Locks.ContainsKey(k) && data.Tech.NodeOf(k) >= 0);
+        var next = StepsLeft(at).FirstOrDefault(d => d.Place is { } k && at.Placed.GetValueOrDefault(k) == 0 && !s.Tech!.Locks.ContainsKey(k) && data.Tech.NodeOf(k) >= 0);
         return next == null ? lab.ToList() : lab.Prepend(new TechPick(data.Tech.Nodes[data.Tech.NodeOf(next.Place!)].Id, next.Why.TrimEnd('.'), next.Verb ?? "", "place:" + next.Place, false)).ToList();
     }
 

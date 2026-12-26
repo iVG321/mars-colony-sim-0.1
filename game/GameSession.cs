@@ -838,6 +838,15 @@ public partial class GameSession : Node3D
                     }
                     _hudDirty = true;
                 }
+                else if (id == "clean:") { CleanPanels(s); _hudDirty = true; }
+                else if (id.StartsWith("check:", StringComparison.Ordinal))
+                {
+                    // the life support check-ups: one person to each stop, the ordinary "go there"
+                    var trip = Deck.CheckTrip(s, _data, id);
+                    foreach (var (who, at) in trip) _live.Order(new CrewOrder(who.Index, at.Id));
+                    Said?.Invoke(Deck.CheckToast(trip));
+                    _hudDirty = true;
+                }
                 else if (id.StartsWith("core:", StringComparison.Ordinal))
                 {
                     // the core step: two people walk to the ice, the ordinary "go here"
@@ -871,7 +880,14 @@ public partial class GameSession : Node3D
     /// <summary>A building that stands on a deposit out on the map (an ice well): the camera goes to the biggest one found, unless it is in view already.</summary>
     void ShowWhereItGoes(ColonySnapshot s)
     {
-        if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def) || def.DigsFamily is not { } family) return;
+        if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def) ) return;
+        if (def.SitsOn is { } on && s.Ground.Where(g => g.Kind == on).Select(g => (MarsColony.Data.GroundPatch?)g).FirstOrDefault() is { } patch)
+        {
+            var there = new Vector3((float)patch.X, 0, (float)-patch.Y);
+            if (_rig.Focus.DistanceTo(there) >= patch.W / 2 + 40) { _rig.Focus = there; _rig.ZoomTo(Mathf.Max(90f, (float)patch.W)); }
+            return;
+        }
+        if (def.DigsFamily is not { } family) return;
         if (s.Scout?.Found.Where(f => f.Family == family).OrderByDescending(f => f.WaterKg).FirstOrDefault() is not { } spot) return;
         var at = new Vector3((float)spot.X, 0, (float)-spot.Y);
         if (_rig.Focus.DistanceTo(at) < spot.RadiusM + 40) return;
@@ -1107,6 +1123,7 @@ public partial class GameSession : Node3D
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
             _world.Apply(s);
+            _world.Ground(s.Ground);
             _pipes.Apply(s);
             _power.Apply(s, _data);
             _holes.Apply(s);

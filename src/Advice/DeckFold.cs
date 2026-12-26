@@ -249,11 +249,12 @@ public static partial class Deck
 
     /// <summary>A row whose button places a kind the tech map still locks, with one step down its chain instead: a dark parent that is open, with a kit of its own on the
     /// pad, lights it (one already placed lights when that stands: no second one for it); an open node starts its research or fetches the
-    /// samples it waits for; else the map on the node (Tech.cs, DeckTech.cs). Null: not locked.</summary>
+    /// samples it waits for; else the map on the node (Tech.cs, DeckTech.cs). Nothing locks it but it stands on ice nobody has found: the way to that (DeckSteps.cs). Null: free to place.</summary>
     static Need? Unlock(Look at, Need n)
     {
         var (s, data) = (at.S, at.Data);
-        if (n.Press is not { } pr || !pr.StartsWith("place:", StringComparison.Ordinal) || s.Tech is not { } tm || !tm.Locks.TryGetValue(pr[6..], out var lk)) return null;
+        if (n.Press is not { } pr || !pr.StartsWith("place:", StringComparison.Ordinal) || s.Tech is not { } tm) return null;
+        if (!tm.Locks.TryGetValue(pr[6..], out var lk)) return NeedsIce(at, n);
         if (lk.ByTier) return TierStep(at, n, tm, lk, 0) ?? n with { Verb = "Tech map: " + LockShort(tm, lk, data), Press = "tech:" + lk.Node };
         string? step = lk.NeedsResearch ? null : lk.DarkParents.Select(tm.Node).Where(p => p is { Stage: TechStage.Open } && !p.Kinds.Any(k => s.Buildings.Any(b => b.Kind == k.Kind && b.Work is not { Down: true })))
             .SelectMany(p => p!.Kinds).Select(k => k.Kind).FirstOrDefault(k => !tm.Locks.ContainsKey(k) && at.KitWaits(k));
