@@ -340,6 +340,7 @@ void vertex() {
     }
     if (tag.w == LEAF && mod(floor(docked / exp2(tag.x)), 2.0) > 0.5) VERTEX = vec3(0.0, 0.01, 0.0);   // something is docked there: no leaf
 #endif
+    VERTEX *= 1.0;   // the card then lays its depth down with this very shader: with the engine's plain one (no corner shade, from 135 m out) it came out a hair nearer, and walls had holes
     fuv = UV;
     fhalf = UV2;
     mpos = VERTEX;

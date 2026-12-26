@@ -112,7 +112,7 @@ public sealed partial class TerrainLayer : Node3D
         _chunksY = (int)Math.Ceiling(map.DepthM / ViewStyle.TerrainChunkM);
         _chunks = new Chunk[_chunksX * _chunksY];
         _sheets = new GroundSheets(rules, map, _stones, _bed, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
-        foreach (var m in Soils.Append(_skirtMaterial)) _sheets.On(m);
+        foreach (var m in Soils.Append(_skirtMaterial)) { _sheets.On(m); m.SetShaderParameter("storm_aloft", ViewStyle.StormAloft); }
         var coarse = new MeshData[_chunks.Length][];
         Parallel.For(0, _chunks.Length, k => coarse[k] = Coarser(land, k % _chunksX, k / _chunksX));
         _sheets.Lay();

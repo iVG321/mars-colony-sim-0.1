@@ -129,6 +129,7 @@ public static class ViewStyle
     // shader pass 2, a storm on the ground: dust streams over the plain at about the near-surface storm wind (Viking landers measured gusts of
     // 25-30 m/s in the 1977 storms; a look only, the streaks drift at a fraction of it so they read as motion at every zoom)
     public static readonly Vector2 StormWindMps = new(9f, 4f);
+    public const float StormAloft = 3.2f;    // the big plumes seen from high up ride where it blows harder: some 30 m/s, as strong as Mars gets
     public const double StormPaceMost = 3;   // a storm blows faster with the game, up to this many times: more would flicker
     public static readonly Color Boulder = new(0.44f, 0.32f, 0.25f);
     // terrain slice 1 (2026-12-08), after HiRISE colour browse images: bright transverse ripples, ejecta a shade off the plain either way,

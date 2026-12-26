@@ -127,6 +127,7 @@ uniform float storm = 0.0;
 uniform vec3 storm_dust : source_color = vec3(0.78, 0.45, 0.26);
 uniform vec2 storm_wind = vec2(9.0, 4.0);
 uniform vec2 storm_blown = vec2(0.0);
+uniform float storm_aloft = 3.2;   // the big plumes ride higher up, where it blows this many times harder
 
 // the plan view (12-22): while a building is being placed, contours every half metre, amber on ground that slopes, red where it is too steep
 // or rocky to build on (COLOR.a = 0, from the same rules as the sim's check)
@@ -521,7 +522,7 @@ void fragment() {
         }
         if (far > 0.0) {
             // the broad shifts: several hundred metres along the wind, a third of that across, soft-edged. In a storm they make way for what really blows
-            float broad = tones.a, bands = 1.0 - 0.85 * smoothstep(0.02, 0.30, storm);
+            float broad = tones.a, bands = 1.0 - 0.85 * smoothstep(0.01, 0.15, storm);
             pale = mix(pale, max(0.95 * smoothstep(0.48, 0.8, broad) * bands, far_keep * pale), far);
             dark = mix(dark, max(0.9 * smoothstep(0.52, 0.2, broad) * bands, far_keep * dark), far);
         }
@@ -834,11 +835,11 @@ void fragment() {
         c = mix(c, mix(vec3(lum), c, 0.6) * 0.9 + storm_dust * 0.08, 0.25 * storm);    // the dust in the air flattens the ground
         c = mix(c, storm_dust * 1.05, streak * storm * 0.45);
         if (far > 0.0) {
-            vec2 hp = to_wind * (p - storm_blown * 1.8);
+            vec2 hp = to_wind * (p - storm_blown * storm_aloft);
             hp.y += 70.0 * noise(hp * vec2(0.0035, 0.006) + 13.0);                                             // they snake
             float big = 0.62 * noise(hp * vec2(0.0026, 0.0125) + 41.0) + 0.38 * noise(hp * vec2(0.0075, 0.036) + 23.0);
             float torn = 0.7 + 0.3 * noise(sp * vec2(0.02, 0.11) + 5.0);
-            float rising = smoothstep(0.01, 0.30, storm);
+            float rising = smoothstep(0.0, 0.12, storm);
             c = mix(c, storm_dust * vec3(1.02, 1.0, 0.98), smoothstep(0.47, 0.74, big) * torn * far * rising * 0.50);
             c *= 1.0 - 0.16 * smoothstep(0.46, 0.26, big) * far * rising;                                        // and between them the ground lies darker
         }
