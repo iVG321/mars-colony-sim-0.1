@@ -76,6 +76,7 @@ public sealed partial class Colony
             _cSurveyFrom[i] = double.PositiveInfinity;
             int who = i;   // its own variable: the loop's would be kept on the heap for every tick
             if (sc.Disc(_fogMapped, true, x, y, sc.SurveyRadiusM, c => FindIn(c, who)) > 0) _fogVersion++;
+            if (_cSpot[i] && _cJob[i] == JobGo) CoreIn(x, y, who);
         }
     }
 

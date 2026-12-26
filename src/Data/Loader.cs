@@ -668,7 +668,7 @@ public static partial class Loader
         var h = Val("core_hours");
         var d = new StepsDef
         {
-            Steps = steps, UntilSol = Val("until_sol").GetDouble(), CorePeople = Val("core_people").GetInt32(), CoreWalkM = Val("core_walk_m").GetDouble(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
+            Steps = steps, UntilSol = Val("until_sol").GetDouble(), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
             Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
         };
         foreach (var k in new[] { "count", "then" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");

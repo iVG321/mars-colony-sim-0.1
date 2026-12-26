@@ -204,7 +204,10 @@ public sealed class ColonyHost
         if (s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { } v || s.Scout is not { } fog) return null;
         var h = data.Hints;
         var found = new HashSet<int>(fog.Found.Select(f => f.Index));
-        return world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
+        var loop = world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
+        // the first drive of all goes over the pale patch beside the base on its way out
+        if (loop != null && Array.TrueForAll(fog.Radar, x => x == 0) && s.Ground.Count > 0 && s.Ground.MinBy(g => (g.X - v.X) * (g.X - v.X) + (g.Y - v.Y) * (g.Y - v.Y)) is { Id: not null } near) loop.Insert(0, (near.X, near.Y));
+        return loop;
     }
 
     /// <summary>The Survey button: the loop vehicleId would go round now and what it would cost, or null with none in reach. For a worker thread: it plans the drive.</summary>

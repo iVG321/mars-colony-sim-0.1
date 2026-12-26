@@ -380,6 +380,22 @@ public sealed partial class Colony
     /// <summary>A deposit a colonist's survey found: they bring its cores in.</summary>
     void SamplesFromSurvey() { if (Tk.On) _samples += Tk.SamplesPerSurveyFind; }
 
+    const string CoreMark = "core:";
+
+    /// <summary>Somebody sent to icy ground beside the base has stood on it as long as a survey takes: the first core from that patch comes in with them
+    /// (kept in _tMade, so the save needs nothing new).</summary>
+    void CoreIn(double x, double y, int who)
+    {
+        if (!Tk.On) return;
+        foreach (var g in _sites.Ground)
+        {
+            if (Math.Abs(x - g.X) > g.W / 2 || Math.Abs(y - g.Y) > g.D / 2 || Array.IndexOf(_tMade, CoreMark + g.Id) >= 0) continue;
+            _tMade = _tMade.Append(CoreMark + g.Id).ToArray();
+            SamplesFromSurvey();
+            NoteBy(LogKind.Found, M.Data.Ground.TryGetValue(g.Kind, out var gd) ? gd.Name : g.Kind, who);
+        }
+    }
+
     /// <summary>Deposit k, found by vehicle v's radar: its samples ride aboard until it is back on a pad. They are its hint's too.</summary>
     void SamplesFromRadar(int v, int k)
     {
@@ -475,7 +491,7 @@ public sealed partial class Colony
         {
             Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
             Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, AllOpen = _techAll,
-            PointsToMs = Tk.PointsToMs, OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
+            PointsToMs = Tk.PointsToMs, Cored = _tMade.Where(m => m.StartsWith(CoreMark, StringComparison.Ordinal)).Select(m => m[CoreMark.Length..]).ToList(), OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
         };
         _techSnap = snap; _techSnapKey = key;
         return snap;

@@ -672,9 +672,8 @@ public sealed class StepsDef
     public IReadOnlyList<StepDef> Steps { get; init; } = Array.Empty<StepDef>();
     /// <summary>Past this sol the list is over.</summary>
     public double UntilSol { get; init; }
-    /// <summary>The core sample: how many people go, how far they may walk (m), and between which hours they set out.</summary>
+    /// <summary>The core sample: how many people go, and between which hours they set out.</summary>
     public int CorePeople { get; init; } = 2;
-    public double CoreWalkM { get; init; }
     public (double From, double To) CoreHours { get; init; } = (7, 14);
     public IReadOnlyDictionary<string, string> Words { get; init; } = new Dictionary<string, string>();
 }

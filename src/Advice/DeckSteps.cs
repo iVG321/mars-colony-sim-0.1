@@ -48,16 +48,16 @@ public static partial class Deck
             else if (d.Do == "survey")
             {
                 bool been = s.Scout?.Radar.Any(x => x != 0) == true;
-                if (s.Vehicles.FirstOrDefault(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey) is not null) { if (!been || CoreAt(s, data) == null) yield return Is(GoalStep.Going); continue; }
+                if (s.Vehicles.FirstOrDefault(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey) is not null) { if (!been) yield return Is(GoalStep.Going); continue; }
                 if (been || !s.Vehicles.Any(v => v.Radar > 0)) continue;
                 yield return SurveyVehicle(s, data) is { } v2 ? Do("Send " + Low(v2.Name), "survey:" + v2.Id) : Is(GoalStep.Wait);
             }
             else if (d.Do == "core")
             {
-                if (CoreAt(s, data) is not { } f || Tested(s, data)) continue;
-                if (s.Colonists.Any(c => c.Alive && c.OrderAt is { } o && Near(o.X - f.X, o.Y - f.Y, f.RadiusM))) yield return Is(GoalStep.Going);
+                if (CoreAt(s, data) is not { } f || Tested(s, data) || s.Vehicles.Any(v => v.Radar > 0) && s.Scout?.Radar.Any(x => x != 0) != true) continue;   // after the radar
+                if (s.Colonists.Any(c => c.Alive && c.OrderAt is { } o && Within(f, o.X, o.Y))) yield return Is(GoalStep.Going);
                 else yield return s.LocalHour >= data.Steps.CoreHours.From && s.LocalHour <= data.Steps.CoreHours.To && CoreHands(s, data).Count > 0 && !OutsideHeld(s)
-                    ? Do(CoreHands(s, data).Count == 1 ? "Send 1 person" : $"Send {CoreHands(s, data).Count} people", "core:" + f.Index.ToString(Inv)) : Is(GoalStep.Wait);
+                    ? Do(CoreHands(s, data).Count == 1 ? "Send 1 person" : $"Send {CoreHands(s, data).Count} people", "core:" + f.Id) : Is(GoalStep.Wait);
             }
             else if (d.Do == "test" && s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is { } x)
             {
@@ -68,7 +68,7 @@ public static partial class Deck
         }
     }
 
-    static bool Near(double dx, double dy, double r) => dx * dx + dy * dy <= r * r;
+    static bool Within(GroundPatch g, double x, double y) => Math.Abs(x - g.X) <= g.W / 2 && Math.Abs(y - g.Y) <= g.D / 2;
     static bool OutsideHeld(ColonySnapshot s) => StormNow(s) is { OutsideHold: true } || s.Flare is { Active: true };
 
     /// <summary>Does a building count as this kind: it is one, or it was built over one.</summary>
@@ -80,22 +80,22 @@ public static partial class Deck
 
     static bool Tested(ColonySnapshot s, GameData data) => data.Steps.Steps.Any(d => d.Do == "test" && s.Tech?.Experiments.Any(x => x.Id == d.Exp && x.Why is LabWhy.Done or LabWhy.Sending or LabWhy.Running) == true);
 
-    /// <summary>The ice the radar found that nobody has stood on yet, the nearest one within a walk; null: none.</summary>
-    static FoundDepositSnap? CoreAt(ColonySnapshot s, GameData data)
+    /// <summary>The icy patch beside the base that nobody has brought a core in from and nothing digs yet, the nearest one; null: none.</summary>
+    static GroundPatch? CoreAt(ColonySnapshot s, GameData data)
     {
-        if (s.Scout is not { } fog || s.Buildings.FirstOrDefault(b => b.Indoor) is not { } home) return null;
-        return fog.Found.Where(f => f.ByRadar && data.Buildings.Values.Any(d => d.DigsFamily == f.Family) && Near(f.X - home.X, f.Y - home.Y, data.Steps.CoreWalkM))
-            .OrderBy(f => (f.X - home.X) * (f.X - home.X) + (f.Y - home.Y) * (f.Y - home.Y)).FirstOrDefault();
+        if (s.Buildings.FirstOrDefault(b => b.Indoor) is not { } home) return null;
+        var open = s.Ground.Where(g => s.Tech?.Cored.Contains(g.Id) != true && !s.Buildings.Any(b => Within(g, b.X, b.Y)) && data.Buildings.Values.Any(d => d.SitsOn == g.Kind)).ToList();
+        return open.Count == 0 ? null : open.MinBy(g => (g.X - home.X) * (g.X - home.X) + (g.Y - home.Y) * (g.Y - home.Y));
     }
 
     /// <summary>Who goes for the core: grown up, well, awake and on nothing the player gave them.</summary>
     static IReadOnlyList<CrewMemberSnap> CoreHands(ColonySnapshot s, GameData data) => s.Colonists
         .Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving)).Take(data.Steps.CorePeople).ToList();
 
-    /// <summary>The core step's button ("core:DEPOSIT"): who goes and where each of them stands, a few steps apart on the ice.</summary>
+    /// <summary>The core step's button ("core:PATCH"): who goes and where each of them stands, a few steps apart on the ice.</summary>
     public static IReadOnlyList<(int Colonist, string Name, double X, double Y)> CoreTrip(ColonySnapshot s, GameData data, string press)
     {
-        if (!press.StartsWith("core:", StringComparison.Ordinal) || !int.TryParse(press[5..], out int k) || s.Scout?.Found.FirstOrDefault(f => f.Index == k) is not { } ice) return Array.Empty<(int, string, double, double)>();
+        if (!press.StartsWith("core:", StringComparison.Ordinal) || s.Ground.FirstOrDefault(g => g.Id == press[5..]) is not { Id: not null } ice) return Array.Empty<(int, string, double, double)>();
         return CoreHands(s, data).Select((c, i) => (c.Index, FirstName(c.Name), ice.X + 2.5 * i, ice.Y)).ToList();
     }
 
