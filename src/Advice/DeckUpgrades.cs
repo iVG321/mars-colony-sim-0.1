@@ -81,7 +81,7 @@ public static partial class Deck
         }
         if (u.Global && s.Buildings.Any(o => data.Buildings[o.Kind].Fit == u)) return "The crew are fitting it at another one";
         if (s.Tech is { } t && t.Locks.TryGetValue(u.JobKind(b.Kind), out var lk))
-            return lk.NeedsResearch ? $"Research {NodeLabel(t, lk.Node)} in the science lab first (K)" : $"Needs {string.Join(" and ", lk.DarkParents.Select(p => NodeLabel(t, p)))} first (tech map, K)";
+            return lk.ByTier ? TierWords(lk, data) : lk.NeedsResearch ? $"Research {NodeLabel(t, lk.Node)} in the science lab first (K)" : $"Needs {string.Join(" and ", lk.DarkParents.Select(p => NodeLabel(t, p)))} first (tech map, K)";
         return null;
     }
 

@@ -238,7 +238,7 @@ public static partial class Deck
                     yield return new Need($"{node.Label}: {tl.Samples} of {Plural(node.Samples, "sample")}",
                         "a rover brings one home per hint it scans, a hauler one per dig load", Tone.Notice, "goals", null)
                         { Verb = $"Send {Low(v.Name)} to survey", Press = "survey:" + v.Id, Of = "lead:" + kind, Far = true };
-                yield return at.Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind, Far = true };
+                yield return at.Place($"{ld.Name}: {LockShort(tl, lk, data)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind, Far = true };
             }
             else if (h.LeadBuilds.Contains(kind) && at.Placed.GetValueOrDefault(kind) == 0)
             {

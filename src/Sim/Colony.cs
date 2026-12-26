@@ -122,6 +122,7 @@ public sealed partial class Colony
         c.InitTech(scenario.TechOpen);
         c.InitExpeditions();
         c.OpenUnderway(scenario);
+        c.TiersOpen();
         c.WarmDriveMaps();
         foreach (var line in scenario.Script) c.Plan.Schedule(line);
         c.Preview();
@@ -844,6 +845,7 @@ public sealed partial class Colony
 
         // the lab's job moves as far as its benches ran (Tech.cs)
         if (m.LabBench.Length > 0) LabApply(dt);
+        if (_tick % TierLookTicks == 0) TiersOpen();
         CareApply(dt);
         CommsApply(dt);
 

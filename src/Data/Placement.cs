@@ -169,7 +169,7 @@ public static class Placement
             if (yard.Ok && InYard(d, x, y, rot, it)) yard = new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
             if (yard.Ok && InYard(od, o.X, o.Y, o.Rot, me)) yard = new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
             bool same = o.Kind == kind;
-            double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
+            double need = Clearance.Between(d, od, same);
             if (Row(d, rot, od, o.Rot) is { } row) (need, gap) = InRow(row, rot, x - o.X, y - o.Y, d, od, o.Rot);
             if (gap < need - Eps && need - gap > worstShort)
             {
@@ -253,7 +253,7 @@ public static class Placement
             return side < row.SideM - Eps && end < row.EndM - Eps;
         }
         bool same = o.Kind == d.Id;
-        double need = Math.Max(d.Clearance.Against(od, same), od.Clearance.Against(d, same));
+        double need = Clearance.Between(d, od, same);
         return gx * gx + gy * gy < (need - Eps) * (need - Eps);
     }
 

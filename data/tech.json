@@ -24,6 +24,63 @@
     "dark_steps_shown": { "value": -1, "unit": "1", "status": "lever", "source": "old docs/TECH-MAP.md section 1: the whole map is visible from sol 1 (Factorio-like); a locked node is drawn dim", "note": "How many dark steps past the lit frontier a locked node still shows its name and buildings; past that it is fog (a '?' box). -1: every node shows (the old map). 1: only the next ring past what is lit" }
   },
 
+  "tiers": {
+    "_about": "The build menu's tiers (Ivo, 2026-12-24): what is open to build. A tier opens when the one below stands AND has made something, and stays open. from: one of these kinds stands (ran: true, and has run); made: something of each of these has been made here since the landing (a|b: either); by_sol: open from this sol whatever stands. The first tier of a group is always open. A standing building of a tier opens that tier too, so an old save keeps what it has. A kind on a tier no longer waits for the parents of its tech map node: those only draw the lines. Research works as before: what is built of Mars-made material, and the kits Earth holds back, still wait for the lab.",
+    "industry": [
+      { "kinds": ["regolith_digger", "smelter", "workshop"] },
+      { "kinds": ["brick_press", "polymer_plant", "metal_shop", "storage_yard"], "from": ["workshop"], "made": ["steel", "parts|spares"], "note": "The first steel and the first thing the workshop makes of it" },
+      { "kinds": ["steelworks", "polymer_works", "supply_works"], "from": ["brick_press", "polymer_plant", "metal_shop"], "made": ["bricks|polymer"], "note": "Claude's reading of 'has made something': the first brick or the first polymer" }
+    ],
+    "power": [
+      { "kinds": ["solar_tile", "battery_bank"] },
+      { "kinds": ["wind_turbine", "regolith_panel", "kilopower", "kilopower_small"], "from": ["solar_tile"], "note": "The landed tiles have made power already: open from the start" },
+      { "kinds": ["surface_reactor", "wind_turbine_tall", "solar_array", "battery_bank_mk2", "battery_hall"], "from": ["wind_turbine", "regolith_panel"], "ran": true, "note": "The landed Kilopower does not count: something the player put up does" },
+      { "kinds": ["fission_plant", "wind_plant", "reactor_radiator", "radiator_field"], "from": ["surface_reactor", "wind_turbine_tall", "solar_array"], "ran": true }
+    ],
+    "water": [
+      { "kinds": ["ice_drill", "ice_melter"] },
+      { "kinds": ["water_tank_farm", "water_recycler", "dig_site", "soil_oven"], "from": ["ice_melter"], "made": ["ice"], "ran": true, "note": "The first water from Mars ice" },
+      { "kinds": ["ice_well", "ice_pipeline"], "from": ["water_tank_farm", "water_recycler", "dig_site", "soil_oven"] },
+      { "kinds": ["water_works"], "from": ["ice_well", "ice_pipeline"] }
+    ],
+    "air": [
+      { "kinds": ["oxygen_unit", "hamster_wheel"] },
+      { "kinds": ["atmosphere_processor", "gas_tank_farm", "amine_scrubber"], "from": ["oxygen_unit", "hamster_wheel"], "ran": true },
+      { "kinds": ["oxygen_plant", "atmosphere_processor_mk2", "gas_works"], "from": ["atmosphere_processor", "amine_scrubber"], "ran": true },
+      { "kinds": ["oxygen_works", "air_plant", "gas_plant"], "from": ["oxygen_plant", "atmosphere_processor_mk2", "gas_works"], "ran": true }
+    ],
+    "food": [
+      { "kinds": ["grow_module"] },
+      { "kinds": ["composter", "algae_tanks"], "from": ["grow_module"], "made": ["food"] },
+      { "kinds": ["greenhouse", "grow_bay"], "from": ["composter", "algae_tanks"], "ran": true },
+      { "kinds": ["farm_hall", "protein_plant", "food_works"], "from": ["greenhouse", "grow_bay"], "ran": true }
+    ],
+    "habitat": [
+      { "kinds": ["crew_quarters", "passage", "airlock"] },
+      { "kinds": ["wash_station", "common_room", "gym", "habitat_inflatable", "storm_bunker"], "from": ["crew_quarters", "passage"], "by_sol": 25, "note": "Must be open before the first flare (sols 30 to 50, events.json): it holds the radiation shelter. So from sol 25 it is open whatever stands. The landed airlock does not count" },
+      { "kinds": ["base_t2", "habitat_vault", "passage_buried", "airlock_mars"], "from": ["wash_station", "common_room", "gym", "habitat_inflatable", "storm_bunker"] },
+      { "kinds": ["habitat_gallery", "habitat_complex", "base_t3", "suit_hall"], "from": ["base_t2", "habitat_vault", "airlock_mars"] }
+    ],
+    "research": [
+      { "kinds": ["science_lab"] },
+      { "kinds": ["comms_mast"], "from": ["science_lab"] },
+      { "kinds": ["laser_link"], "from": ["comms_mast"] }
+    ],
+    "vehicles": [
+      { "kinds": ["charging_pad"] },
+      { "kinds": ["crew_rover_pad"], "from": ["charging_pad"], "note": "The landed pads count: the rovers have charged there. Open from the start" },
+      { "kinds": ["pressurised_rover_pad", "auto_hauler_pad"], "from": ["crew_rover_pad"] }
+    ]
+  },
+
+  "kind_needs": {
+    "_about": "What one kind asks for on top of its tier (Ivo, 2026-12-24): one of from stands, and something of each of made was made here. The digger no longer needs the workshop, the smelter no longer needs the lab",
+    "brick_press": { "from": ["regolith_digger"] },
+    "polymer_plant": { "from": ["brick_press"], "note": "Digger and press; the press asks for the digger itself" },
+    "metal_shop": { "from": ["workshop"], "made": ["bricks"] },
+    "slag_heap": { "from": ["smelter", "steelworks"], "note": "Nothing to heap before that" }
+  },
+
   "nodes": {
     "land": { "label": "Land", "row": 1, "slot": 3.5, "chain": "trunk", "parents": [],
       "words": "Where you came down: the base, the airlock, the first homes from Earth and their passages" },
@@ -49,7 +106,7 @@
       "words": "Where research happens: one job at a time, for a box on this map or an experiment that Earth pays for" },
     "ws": { "label": "Workshop", "row": 5, "slot": 4, "chain": "ind", "parents": ["sol", "ww"], "research": { "name": "Storage yard and the Second deck", "lab_hours": 4, "samples": 0 },
       "words": "Spares and building parts from steel" },
-    "reg": { "label": "Regolith", "row": 5, "slot": 3, "chain": "ind", "parents": ["ws"], "research": { "name": "Blocks from slag", "lab_hours": 6, "samples": 1 },
+    "reg": { "label": "Regolith", "row": 5, "slot": 3, "chain": "ind", "parents": ["sol"], "research": { "name": "Blocks from slag", "lab_hours": 6, "samples": 1 },
       "words": "The digger, the brick press and regolith solar panels." },
     "gr": { "label": "Grow racks", "row": 3, "slot": 5.5, "chain": "food", "parents": ["life"],
       "words": "Potatoes on racks under LEDs, fed from a bottle. Food without soil: about one colonist a module" },
@@ -59,7 +116,7 @@
       "words": "Real soil under glass, and the way off Earth's food. Mars dirt is full of perchlorate, and baking it out takes the big reactor." },
     "comms": { "label": "Comms", "row": 5, "slot": 7, "chain": "lab", "parents": ["sol"],
       "words": "The comms mast: twenty times the base dish's line to Earth. Lights the sample scans in the lab" },
-    "steel": { "label": "Steel", "row": 6, "slot": 3, "chain": "ind", "parents": ["reg", "ws", "ww", "lab"], "research": { "name": "Building with Mars steel", "lab_hours": 12, "samples": 2 },
+    "steel": { "label": "Steel", "row": 6, "slot": 3, "chain": "ind", "parents": ["reg"], "research": { "name": "Building with Mars steel", "lab_hours": 12, "samples": 2 },
       "words": "The regolith smelter: the first metal made here." },
     "kilo": { "label": "Reactor 40 kW", "row": 6, "slot": 8, "chain": "power", "parents": ["lab", "ws", "ww"], "research": { "name": "A site for the 40 kW reactor", "does": "Earth asks for a site survey and a handling plan before it sends one", "lab_hours": 8, "samples": 0, "for_kits": true },
       "words": "The surface reactor: 40 kW through nights and storms." },
@@ -101,6 +158,7 @@
     "E-6": { "label": "Reactor data review", "lab_hours": 8, "water_kg": 0, "water_lost_kg": 0, "points": 10, "result_gb": 1, "requires": [] },
     "E-7": { "label": "Brick binder batch", "lab_hours": 14, "water_kg": 100, "water_lost_kg": 70, "points": 25, "result_gb": 4, "requires": ["kilopower"] },
     "E-8": { "label": "Furnace heat test", "lab_hours": 10, "water_kg": 20, "water_lost_kg": 2, "points": 15, "requires": ["sintering_plant"], "requires_kind": "sintering_plant", "result_gb": 2 },
+    "E-10": { "label": "Ice core test", "lab_hours": 4, "water_kg": 0, "water_lost_kg": 0, "samples": 1, "points": 5, "result_gb": 0.5, "requires": [], "note": "The first evening (Ivo, 2026-12-25: the lab tests the core and Earth pays for it): one sample of the first ice, HALE-9's step before the drill (data/steps.json). It locks nothing. Hours, points and size are Claude's suggestion" },
     "E-9": { "label": "Sample scans", "lab_hours": 10, "water_kg": 0, "water_lost_kg": 0, "samples": 1, "points": 3, "result_gb": 10, "repeat": true, "requires": ["comms"], "note": "Comms (12-22): the lab's standing job, one rover sample cut and scanned slice by slice for the labs on Earth. Can be done again and again; the file is big, so it asks for a mast. All levers" }
   }
 }

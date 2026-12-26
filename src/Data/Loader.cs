@@ -109,7 +109,9 @@ public static partial class Loader
             foreach (var g in earth.Goals)
                 if (g.Sites > sites.Sites.Count) throw new DataException($"earth.json goal {g.Id}: {g.Sites} sites, but expeditions.json has {sites.Sites.Count}");
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
-            return new GameData { Hale = hale, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
+            string stepsPath = Path.Combine(dataDir, "steps.json");
+            var steps = File.Exists(stepsPath) ? LoadSteps(stepsPath, buildings, earth, tech) : new StepsDef();
+            return new GameData { Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -280,12 +282,36 @@ public static partial class Loader
                     Num(e, "points", 0), req, hidden)
                 { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean() });
             }
+        var tiers = new List<TierDef>();
+        var kindTier = new Dictionary<string, TierDef>(StringComparer.Ordinal);
+        var kindNeeds = new Dictionary<string, KindNeedsDef>(StringComparer.Ordinal);
+        string[] Kinds(JsonElement e, string k)
+        {
+            var l = List(e, k);
+            return l.FirstOrDefault(x => !buildings.ContainsKey(x)) is { } odd ? throw new DataException($"{path}: tiers: '{odd}' is not a building kind") : l;
+        }
+        if (r.TryGetProperty("tiers", out var tg))
+            foreach (var g in tg.EnumerateObject())
+            {
+                if (g.Name.StartsWith('_') || g.Value.ValueKind != JsonValueKind.Array) continue;
+                int n = 0;
+                foreach (var e in g.Value.EnumerateArray())
+                {
+                    var t = new TierDef(g.Name, ++n, Kinds(e, "kinds"), Kinds(e, "from"), List(e, "made"), e.TryGetProperty("ran", out var ran) && ran.ValueKind == JsonValueKind.True, Num(e, "by_sol", double.PositiveInfinity));
+                    if (n > 1 && t.From.Count + t.Made.Count == 0) throw new DataException($"{path}: tiers: {g.Name} {n} needs a rule (from or made)");
+                    foreach (var k in t.Kinds) if (!kindTier.TryAdd(k, t)) throw new DataException($"{path}: tiers: '{k}' stands on two");
+                    tiers.Add(t);
+                }
+            }
+        if (r.TryGetProperty("kind_needs", out var kn))
+            foreach (var k in kn.EnumerateObject())
+                if (!k.Name.StartsWith('_')) kindNeeds[buildings.ContainsKey(k.Name) ? k.Name : throw new DataException($"{path}: kind_needs: '{k.Name}' is not a building kind")] = new KindNeedsDef(Kinds(k.Value, "from"), List(k.Value, "made"));
         var samples = r.TryGetProperty("samples", out var sm) ? sm : default;
         var lab = r.TryGetProperty("lab", out var lb) ? lb : default;
         var fog = r.TryGetProperty("fog", out var fg) ? fg : default;
         return new TechDef
         {
-            Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps,
+            Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps, Tiers = tiers, KindTier = kindTier, KindNeeds = kindNeeds,
             MarsMade = new HashSet<string>(List(r, "mars_made"), StringComparer.Ordinal),
             SamplesStart = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "start", 0) : 0,
             SamplesPerRadarFind = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_radar_find", 0) : 0,
@@ -470,7 +496,9 @@ public static partial class Loader
         if (c.TryGetProperty("row", out var r))
             row = new RowGap(r.TryGetProperty("group", out var g) && g.GetString() is { Length: > 0 } name ? name : throw new DataException($"{id}: clearance row needs a group"),
                 Num(r, "side", 0), Num(r, "end", 0));
-        return new Clearance(Num(c, "all", 0), Num(c, "homes", 0), Num(c, "same", 0)) { Rooms = Num(c, "rooms", 0), Row = row };
+        return new Clearance(Num(c, "all", 0), Num(c, "homes", 0), Num(c, "same", 0)) {
+            Rooms = Num(c, "rooms", 0), Row = row, NearKinds = c.TryGetProperty("near", out var near) ? Words(near, "kinds") : Array.Empty<string>(), NearM = c.TryGetProperty("near", out var nm) ? Num(nm, "m", 1) : 0,
+        };
     }
 
     static BuildCost ParseCost(string id, JsonElement h)
@@ -619,6 +647,32 @@ public static partial class Loader
         if (h.Calm.Count == 0 || h.WorkHPerSol <= 0) throw new DataException("hale.json: calm needs a line, and work_h_per_sol is over 0");
         foreach (var id in h.Goals.Keys) if (!earth.Goals.Any(g => g.Id == id)) throw new DataException($"hale.json goals: earth.json has no goal '{id}'");
         return h;
+    }
+
+    static StepsDef LoadSteps(string path, IReadOnlyDictionary<string, BuildingDef> buildings, EarthDef earth, TechDef tech)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        var r = doc.RootElement;
+        JsonElement Val(string k) => r.TryGetProperty(k, out var x) && x.TryGetProperty("value", out var v) ? v : throw new DataException($"steps.json: missing {{ \"value\" }} for '{k}'");
+        string? Opt(JsonElement e, string k) => e.TryGetProperty(k, out var x) ? x.GetString() : null;
+        var steps = new List<StepDef>();
+        foreach (var e in r.GetProperty("steps").EnumerateArray())
+        {
+            var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"));
+            if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("survey" or "core" or "test")) throw new DataException($"steps.json {s.Id}: place names a building, or do is survey, core or test");
+            if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");
+            if (s.CountGoal != null && !earth.Goals.Any(g => g.Id == s.CountGoal)) throw new DataException($"steps.json {s.Id}: earth.json has no goal '{s.CountGoal}'");
+            steps.Add(s);
+        }
+        var h = Val("core_hours");
+        var d = new StepsDef
+        {
+            Steps = steps, UntilSol = Val("until_sol").GetDouble(), CorePeople = Val("core_people").GetInt32(), CoreWalkM = Val("core_walk_m").GetDouble(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
+            Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
+        };
+        foreach (var k in new[] { "count", "then" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
+        return d;
     }
 
     static HintsDef LoadHints(string path, IReadOnlyDictionary<string, BuildingDef> buildings, EarthDef earth)

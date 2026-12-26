@@ -16,14 +16,36 @@ public static partial class Deck
     public static KindLockSnap? Lock(ColonySnapshot s, string kind) => s.Tech is { } t && t.Locks.TryGetValue(kind, out var lk) ? lk : null;
 
     /// <summary>"needs Workshop first" / "needs Steel researched": the short words under a locked build menu chip.</summary>
-    public static string LockShort(TechSnap t, KindLockSnap lk) => lk.NeedsResearch
+    public static string LockShort(TechSnap t, KindLockSnap lk, GameData data) => lk.ByTier ? "needs " + TierWants(lk, data) : lk.NeedsResearch
         ? $"needs {NodeLabel(t, lk.Node)} researched"
         : $"needs {string.Join(" + ", lk.DarkParents.Select(p => NodeLabel(t, p)))} first";
+
+    /// <summary>What a tier, or the kind itself, waits for, in a few words: "a workshop", "the first steel and the first parts", "a wind turbine or a regolith solar panel".</summary>
+    static string TierWants(KindLockSnap lk, GameData data)
+    {
+        if (lk.Wants.Length > 0)
+        {
+            var names = lk.Wants.Select(k => "a " + Low(KindName(data, k))).Select(n => n.Length > 2 && "aeio".Contains(n[2]) ? "an" + n[1..] : n).ToList();
+            return names.Count <= 2 ? string.Join(" or ", names) : $"{string.Join(", ", names.Take(2))} or something like it";
+        }
+        if (lk.Makes.Length == 0) return "what you have in " + lk.Group + " to run first";
+        return string.Join(" and ", lk.Makes.Select(m => "the first " + (data.Resources.TryGetValue(m.Split('|')[0], out var r) ? r.Name.ToLowerInvariant() : m)));
+    }
+
+    /// <summary>The whole of it, a sentence each: what opens the tier, or the kind.</summary>
+    public static string TierWords(KindLockSnap lk, GameData data)
+    {
+        string wants = TierWants(lk, data);
+        string who = lk.Tier > 0 ? $"{Cap(lk.Group)} {lk.Tier} opens" : "It opens";
+        return lk.Wants.Length > 0 ? $"{who} once {wants} stands" + (lk.Makes.Length > 0 ? " and has made something." : ".")
+            : lk.Makes.Length > 0 ? $"{who} with {wants}." : $"{who} as soon as what you have there has run.";
+    }
 
     /// <summary>The whole reason, for a tooltip or a refused placement.</summary>
     public static string LockWords(TechSnap t, KindLockSnap lk, GameData data)
     {
         string name = KindName(data, lk.Kind);
+        if (lk.ByTier) return $"{name}: not yet. {TierWords(lk, data)}";
         if (lk.NeedsResearch && lk.Kit)
             return $"Earth sends a {name.ToLowerInvariant()} only once {NodeLabel(t, lk.Node)} is researched in the science lab (K)";
         if (lk.NeedsResearch)
@@ -102,6 +124,7 @@ public static partial class Deck
         LabWhy.Busy => "the lab is busy: one job at a time",
         LabWhy.NoLab => "build a science lab first",
         LabWhy.Done => "done",
+        LabWhy.Locked when missing.Length == 0 => "its buildings are not open yet",
         LabWhy.Locked => $"needs {string.Join(" and ", missing.Select(p => NodeLabel(t, p)))} first",
         LabWhy.Samples => $"not enough rock samples: {t.Samples} here{(t.SamplesAboard > 0 ? $", {t.SamplesAboard} on the rover" : "")}. Send the scout rover on a survey",
         LabWhy.NoGain => "nothing to research here: you can build all of it already",
@@ -167,8 +190,9 @@ public static partial class Deck
     public static string LabTagWord(int tag, TechSnap t) => tag == 2 ? "Research needs rock samples first" : t.Labs == 0 ? "Research, once there is a lab" : t.Job != null ? "Can be researched next" : "Can be researched now";
 
     /// <summary>What opens a locked box: one line per box that leads to it and stands empty.</summary>
-    public static IEnumerable<string> OpensBy(TechNodeSnap n, TechSnap t)
+    public static IEnumerable<string> OpensBy(TechNodeSnap n, TechSnap t, GameData data)
     {
+        if (n.DarkParents.Length == 0 && n.Stage == TechStage.Locked && n.Kinds.Select(k => t.Locks.GetValueOrDefault(k.Kind)).Where(l => l is { ByTier: true }).MinBy(l => l!.Tier) is { } held) yield return TierWords(held, data);
         foreach (var p in n.DarkParents.Select(t.Node))
         {
             if (p == null) continue;

@@ -49,7 +49,7 @@ public static partial class Deck
     {
         foreach (var kind in at.Data.Hints.UnlockLeads)
             if (t.Locks.TryGetValue(kind, out var lk) && !lk.NeedsResearch && LeadDue(at, kind)
-                && lk.DarkParents.Select(t.Node).FirstOrDefault(n => n != null && LabTag(n, t) > 0 && HasUse(at, n)) is { } n)
+                && lk.DarkParents.Append(lk.Node).Select(t.Node).FirstOrDefault(n => n != null && LabTag(n, t) > 0 && HasUse(at, n)) is { } n)
                 return LabPick(at, t, n, $"It is on the way to the {KindWord(at.Data, kind)}", kind);
         return null;
     }
@@ -98,7 +98,7 @@ public static partial class Deck
                     { Verb = p.Press!.StartsWith("lab:", StringComparison.Ordinal) ? $"Research {n.Label}{p.Verb["Research it".Length..]}" : p.Verb, Press = p.Press, Of = p.Lead != null ? "lead:" + p.Lead : null };
             yield break;
         }
-        if (s.Sol < data.Hints.LabFromSol || at.ShortNights || DoomAhead(f)) yield break;
+        if (s.Sol < data.Hints.LabFromSol || StepsOn(s, data) || at.ShortNights || DoomAhead(f)) yield break;
         var kind = data.Buildings.Values.FirstOrDefault(d => d.Buildable && d.Menu != null && d.Parts.Any(x => x.Law == "lab_bench"))?.Id;
         if (kind != null && at.Placed.GetValueOrDefault(kind) == 0 && at.KitWaits(kind))
             yield return at.Place("No science lab yet", "Its kit waits on the pad. The bigger reactor, the greenhouse and everything built here need one first", Tone.Notice, kind, "goals");

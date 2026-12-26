@@ -470,7 +470,7 @@ public static partial class Deck
         var board = Board(at, purse, sorted, everyGoal);
         PutGoal(sorted, board, data);
         var rows = sorted.Take(MaxNeeds).Select(Said).ToList();
-        return new Voice(rows, CardOf(s, f, data, rows, board), board.Open);
+        return new Voice(rows, CardOf(s, f, data, rows, board), board.Open.Where(g => !IsStep(g.Goal)).ToList());
 
         Need Said(Need n) => Unheard(n, s.Link is { Down: true }) is var u && u.Steps.Count + u.Under.Count == 0 ? u with { Detail = Sentence(u.Detail) }
             : u with { Detail = Sentence(u.Detail), Steps = u.Steps.Select(Said).ToList(), Under = u.Under.Select(Said).ToList() };

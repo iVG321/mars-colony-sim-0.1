@@ -184,10 +184,10 @@ public sealed partial class TechMap : Control
             }
         }
         if (n.Words.Length > 0) _side.AddChild(Line(Deck.Stop(n.Words), MetalPaint.InkDim, 14));
-        if (n.DarkParents.Length > 0)
+        if (n.DarkParents.Length > 0 || n.Stage == TechStage.Locked)
         {
             _side.AddChild(Head("TO OPEN IT"));
-            foreach (var l in Deck.OpensBy(n, t)) _side.AddChild(Line(l, MetalPaint.Amber, 14));
+            foreach (var l in Deck.OpensBy(n, t, data)) _side.AddChild(Line(l, MetalPaint.Amber, 14));
         }
 
         bool done = n.Stage is TechStage.Researched or TechStage.MadeOnMars;
