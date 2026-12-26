@@ -1068,6 +1068,7 @@ public partial class GameSession : Node3D
     /// <summary>The one in the hand goes down where the ghost stands. Planned: dragged there, so it may wait for a kit.</summary>
     void PlaceHere(bool planned = false)
     {
+        if (_placing != null && !_ghost.Visible) return;   // no ghost on the ground (a click on the sky): what was last checked is no spot for this
         if (_placing == null || !_placeCheck.Ok) { if (_placing != null) { Said?.Invoke($"Cannot place it here: {_placeWords}"); SoundDesk.Current?.Ui("refuse"); } return; }
         var s = _live.Latest; var def = _data.Buildings[_placing];
         if (!planned && NoKitFor(s, def)) { Said?.Invoke($"No {def.KitWord} left for a {def.Name}. Drag to plan {(def.Pressurised ? "one" : "a row")} all the same"); SoundDesk.Current?.Ui("refuse"); return; }
@@ -1552,11 +1553,16 @@ public partial class GameSession : Node3D
         return pts;
     }
 
-    /// <summary>The mouse as the last mouse event put it (all events, the console's too): the ghost follows it.</summary>
+    /// <summary>The mouse as the last mouse event put it (all events, the console's too): the ghost follows it.
+    /// And every press is forgotten here first: only one that goes on to <see cref="_UnhandledInput"/> began in the world.
+    /// A console key that hides itself when pressed lets its release through to the world, where it must count for nothing.</summary>
     public override void _Input(InputEvent e)
     {
         if (e is InputEventMouse m) _mouse = m.Position;
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _leftInWorld = false;
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) _rPressAt = new(-99, -99);
     }
+    bool _leftInWorld;   // the left button's press began in the world: its drag and its release are the world's
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -1634,7 +1640,9 @@ public partial class GameSession : Node3D
                 else OrderAt(rc.Position);
             }
         }
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _leftInWorld = true;
         if (RouteMouse(e)) return;
+        if (!_leftInWorld) return;   // below: the left drag and release, of a press that began here
         if (e is InputEventMouseMotion sm && (sm.ButtonMask & MouseButtonMask.Left) != 0 && _placing != null && _street == null && _data.Buildings.TryGetValue(_placing, out var sd) && sd.Street
             && sm.Position.DistanceTo(_pressAt) >= 8 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY && OnLand.Hit(_rig.Camera, _pressAt) is { } s0)
             { _street = new() { (s0.X, -s0.Z) }; _streetPlan = null; }
@@ -1651,7 +1659,7 @@ public partial class GameSession : Node3D
         {
             if (mb.Pressed)
             {
-                (_pressAt, _boxing, _double, _row) = (mb.Position, false, mb.DoubleClick, null);
+                (_pressAt, _boxing, _double, _row, _street, _streetPlan) = (mb.Position, false, mb.DoubleClick, null, null, null);
                 _pressSpot = _placing != null && _ghost.Visible ? new Spot(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot) : null;
             }
             else if (_street != null) LayStreet();
