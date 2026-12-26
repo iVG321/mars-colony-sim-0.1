@@ -1,0 +1,22 @@
+{
+  "_about": "What to build next in a new colony (Ivo, 2026-12-25: 'So far so good. Pin that as the working version'). HALE-9 suggests these in this order and ticks off what stands or was done; it is never a lock, and a step that cannot be done now (no kit here, dark outside, nights that run short) lets the next one speak. Real trouble still comes first, and Earth's goals (earth.json) go on paying meanwhile and lead again once the list is done. The hint bot follows the same list. place: a building to put up, count of them standing or under way (count_goal: as many as this goal of earth.json asks for here). do: survey (the scout rover's first loop: over the pale patch beside the base and on to a hint with real ice under it), core (two people walk to that patch and pull a sample), test (the lab runs the experiment). label: the thing in plain words; verb: its button; why: one line, 45 letters at most, so it stands whole on the card in the smallest window.",
+  "until_sol": { "value": 60, "unit": "sol", "status": "lever", "note": "Claude's suggestion: past this sol the list is over, whatever is missing: a colony loaded later, or one that went its own way, is not told about its first digger" },
+  "core_people": { "value": 2, "unit": "people", "status": "lever", "source": "Ivo, 2026-12-25: two people pull a core sample", "note": "How many go" },
+  "core_hours": { "value": [7, 14], "unit": "h", "status": "lever", "source": "the scout check (Runner ScoutBot)", "note": "They set out between these hours, so they are back before dark" },
+  "words": { "value": { "count": "Step {n} of {all}", "then": "After that: {step}" }, "unit": "", "status": "lever", "note": "The card's small words for a step" },
+  "steps": [
+    { "id": "panels", "label": "Stand up the four solar panels", "verb": "Place panel", "place": "solar_tile", "count_goal": "tiles", "why": "The base is fine. The battery wants more sun." },
+    { "id": "survey", "label": "Look for ice with the scout rover", "do": "survey", "why": "The white patch may be ice. Radar will tell." },
+    { "id": "digger", "label": "Place the digger", "verb": "Place digger", "place": "regolith_digger", "why": "Steel starts as red dirt. This digs it." },
+    { "id": "core", "label": "Pull a core from the ice", "do": "core", "why": "Radar says ice. Bring me a piece of it." },
+    { "id": "lab", "label": "Place the science lab", "verb": "Place lab", "place": "science_lab", "why": "It tells us if that ice is fit to drink." },
+    { "id": "test", "label": "Test the ice core", "do": "test", "exp": "E-10", "why": "Earth pays for the answer. Then we drill." },
+    { "id": "battery", "label": "Place a second battery", "verb": "Place battery", "place": "battery_bank", "count": 2, "why": "Dust storms come. Panels hate them." },
+    { "id": "drill", "label": "Place the ice drill", "verb": "Place ice drill", "place": "ice_drill", "why": "Our own water, from under the white patch." },
+    { "id": "melter", "label": "Place the ice melter", "verb": "Place ice melter", "place": "ice_melter", "why": "The drill brings up ice. Nobody drinks ice." },
+    { "id": "smelter", "label": "Place the smelter", "verb": "Place smelter", "place": "smelter", "why": "Red dirt in, steel out." },
+    { "id": "workshop", "label": "Place the workshop", "verb": "Place workshop", "place": "workshop", "why": "Steel in, spare parts out. Things break." },
+    { "id": "grow", "label": "Place the grow module", "verb": "Place grow module", "place": "grow_module", "why": "Potatoes under lamps. You will want them." },
+    { "id": "quarters", "label": "Place the crew quarters", "verb": "Place crew quarters", "place": "crew_quarters", "why": "More people are coming. They expect a bed." }
+  ]
+}

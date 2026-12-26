@@ -238,7 +238,7 @@ public static partial class Deck
                     yield return new Need($"{node.Label}: {tl.Samples} of {Plural(node.Samples, "sample")}",
                         "a rover brings one home per hint it scans, a hauler one per dig load", Tone.Notice, "goals", null)
                         { Verb = $"Send {Low(v.Name)} to survey", Press = "survey:" + v.Id, Of = "lead:" + kind, Far = true };
-                yield return at.Place($"{ld.Name}: {LockShort(tl, lk)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind, Far = true };
+                yield return at.Place($"{ld.Name}: {LockShort(tl, lk, data)}", "on the tech map (K)", Tone.Notice, kind, "goals") with { Of = "lead:" + kind, Far = true };
             }
             else if (h.LeadBuilds.Contains(kind) && at.Placed.GetValueOrDefault(kind) == 0)
             {
@@ -299,7 +299,7 @@ public static partial class Deck
         if (h.PartsKinds.FirstOrDefault(k => at.Placed.GetValueOrDefault(k) == 0 && CanStart(s, data, at.Stock, k)) is not { } kind) return null;
         return new Want("steel", null, s.Sol)
         {
-            Say = _ => One(at.Place("The steel lies there, the parts bench can't keep up", string.Format(Inv, "the {0} wants {1:0} kg of parts more, {2:0} sols of work round the clock", lack.Site, lack.Kg, lack.Sols), Tone.Notice, kind, "industry")),
+            Say = _ => One(at.Place("The steel lies there, the parts bench can't keep up", InSols("the {0} wants {1:0} kg of parts more, {2:0} sols of work round the clock", lack.Site, lack.Kg, lack.Sols), Tone.Notice, kind, "industry")),
         };
     }
 
@@ -314,7 +314,7 @@ public static partial class Deck
         return new Want("steel", null, s.Sol)
         {
             Say = purse => One(KindOffer(s, data, at.Stock, kinds) is { Press: { } mp } more && (!mp.StartsWith("depot:", StringComparison.Ordinal) || purse.MayBuy("steel", s.Earth!.Depot.First(d => d.Item == mp[6..]).Price))
-                ? more.On(new Need("Building sites wait for steel", string.Format(Inv, "they want {0:0} kg more, {1:0} sols of the {2}'s work round the clock", wantKg, sols, KindWord(data, h.MetalKinds.First(k => at.Placed.GetValueOrDefault(k) > 0))), Tone.Notice, "industry", null)) : null),
+                ? more.On(new Need("Building sites wait for steel", InSols("they want {0:0} kg more, {1:0} sols of the {2}'s work round the clock", wantKg, sols, KindWord(data, h.MetalKinds.First(k => at.Placed.GetValueOrDefault(k) > 0))), Tone.Notice, "industry", null)) : null),
         };
     }
 

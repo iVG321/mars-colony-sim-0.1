@@ -40,6 +40,10 @@ public sealed partial class WorldText : CanvasLayer
 
     /// <summary>The dials over rooms that are opening: placed first, the words keep off them.</summary>
     public HatchDials? Dials;
+    /// <summary>The ice on the map: placed last, clear of the words.</summary>
+    public IceTags? Ice;
+    /// <summary>Where the ice tags may stand (the map between the console's strips), HALE-9's corner, and the pointer while it is on the map.</summary>
+    public (Rect2 Free, Rect2 Corner, Vector2? Pointer) IceRoom;
     /// <summary>How far the camera looks from (m).</summary>
     public float ViewM;
 
@@ -92,6 +96,7 @@ public sealed partial class WorldText : CanvasLayer
                 _taken.Add(box);
                 _placed.Add((text, t.Modulate, box, t.Stem ? at : null, t.Chip, t.People));
             }
+            Ice?.Place(cam, screen.Size, IceRoom.Free, IceRoom.Corner, _taken, IceRoom.Pointer);
         }
         _sheet.QueueRedraw();
     }
@@ -108,6 +113,7 @@ public sealed partial class WorldText : CanvasLayer
     void Paint()
     {
         var ink = new Color(0, 0, 0, 0.85f);
+        Ice?.Paint(_sheet);
         Dials?.Paint(_sheet);
         foreach (var (_, colour, box, foot, _, _) in _placed)
             if (foot is { } ft) _sheet.DrawLine(new Vector2(ft.X, box.End.Y), ft, colour with { A = 0.6f }, 1.5f);

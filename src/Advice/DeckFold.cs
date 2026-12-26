@@ -232,6 +232,21 @@ public static partial class Deck
         };
     }
 
+    /// <summary>A tier that is not open yet: the building of the tier below that would open it, or the maker of what it waits for, whose kit is here; if that one waits
+    /// too, what opens it. Null: nothing to press, it is on its way (it stands, and has yet to make something) or its kit has to come first.</summary>
+    static Need? TierStep(Look at, Need n, TechSnap tm, KindLockSnap lk, int deep)
+    {
+        if (deep > 4) return null;
+        bool Up(string k) => at.Placed.GetValueOrDefault(k) > 0;
+        // what has to stand; else, for each thing still to be made, its makers when none is here yet
+        var asked = lk.Wants.Length > 0 ? new List<string[]> { lk.Wants }
+            : lk.Makes.Select(m => at.Data.Buildings.Values.Where(d => d.Buildable && d.Menu != null && m.Split('|').Any(r => Makes(d, r))).Select(d => d.Id).ToArray()).ToList();
+        foreach (var k in asked.Where(a => !a.Any(Up)).SelectMany(a => a).Where(at.KitWaits))
+            if (!tm.Locks.TryGetValue(k, out var under)) return n with { Verb = "Place " + Low(at.Name(k)), Press = "place:" + k };
+            else if (under.ByTier && TierStep(at, n, tm, under, deep + 1) is { } first) return first;
+        return null;
+    }
+
     /// <summary>A row whose button places a kind the tech map still locks, with one step down its chain instead: a dark parent that is open, with a kit of its own on the
     /// pad, lights it (one already placed lights when that stands: no second one for it); an open node starts its research or fetches the
     /// samples it waits for; else the map on the node (Tech.cs, DeckTech.cs). Null: not locked.</summary>
@@ -239,6 +254,7 @@ public static partial class Deck
     {
         var (s, data) = (at.S, at.Data);
         if (n.Press is not { } pr || !pr.StartsWith("place:", StringComparison.Ordinal) || s.Tech is not { } tm || !tm.Locks.TryGetValue(pr[6..], out var lk)) return null;
+        if (lk.ByTier) return TierStep(at, n, tm, lk, 0) ?? n with { Verb = "Tech map: " + LockShort(tm, lk, data), Press = "tech:" + lk.Node };
         string? step = lk.NeedsResearch ? null : lk.DarkParents.Select(tm.Node).Where(p => p is { Stage: TechStage.Open } && !p.Kinds.Any(k => s.Buildings.Any(b => b.Kind == k.Kind && b.Work is not { Down: true })))
             .SelectMany(p => p!.Kinds).Select(k => k.Kind).FirstOrDefault(k => !tm.Locks.ContainsKey(k) && at.KitWaits(k));
         var rn = lk.NeedsResearch ? tm.Node(lk.Node) : null;
@@ -249,6 +265,6 @@ public static partial class Deck
             ? n with { Verb = string.Format(Inv, "Research {0} in the lab ({1}{2})", rn.Label, Hours(rn.ResearchS), rn.Samples > 0 ? $", {Plural(rn.Samples, "sample")}" : ""), Press = "lab:node:" + rn.Id }
             : rover != null
             ? n with { Verb = $"Send the {Low(rover.Name)} to survey (samples for {rn!.Label})", Press = "survey:" + rover.Id }
-            : n with { Verb = "Tech map: " + LockShort(tm, lk), Press = "tech:" + lk.Node };
+            : n with { Verb = "Tech map: " + LockShort(tm, lk, data), Press = "tech:" + lk.Node };
     }
 }

@@ -342,6 +342,12 @@ public static class MetalPaint
             ci.DrawRect(new Rect2(r.Position.X + inset + Next() * run, r.Position.Y + 1, 2 + Next() * 3, 1 + Next()), new Color(0.55f, 0.55f, 0.57f, 0.55f * strength));
     }
 
+    public static void Tick(CanvasItem ci, Vector2 c)
+    {
+        ci.DrawCircle(c, 7f, new Color(0.02f, 0.03f, 0.03f, 0.85f));
+        ci.DrawPolyline(new[] { c + new Vector2(-3.6f, 0.2f), c + new Vector2(-1f, 2.9f), c + new Vector2(3.9f, -2.9f) }, Green, 1.9f, true);
+    }
+
     public static void Padlock(CanvasItem ci, Vector2 c, Color ink)
     {
         ci.DrawArc(c + new Vector2(0, -1), 2.6f, Mathf.Pi, Mathf.Tau, 8, ink, 1.4f);

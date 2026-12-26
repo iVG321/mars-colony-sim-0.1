@@ -7,11 +7,15 @@ namespace MarsColony.Advice;
 /// <summary>How loud a word is: the console colours by it (calm ink, notice blue, warning amber, critical red).</summary>
 public enum Tone { Calm, Good, Notice, Warning, Critical }
 
+/// <summary>How a row's meter is read. Progress (and any plain amount): one calm colour. Level: a low one is bad. Load: a high one is.</summary>
+public enum Meter { Progress, Level, Load }
+
 /// <summary>One line of a console column: what, how much, its tone, and its hover.</summary>
 public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, string Tip = "", string? Pick = null)
 {
-    /// <summary>How full it is, 0 to 1: drawn as a thin bar under the line. Null: no bar.</summary>
+    /// <summary>How full it is, 0 to 1: the lights of its meter. Null: no meter.</summary>
     public double? Bar { get; init; }
+    public Meter Meter { get; init; }
     /// <summary>Small keys at the row's right end, in place of its number (the worker number: − 3 of 8 + Auto). Null: none.</summary>
     public IReadOnlyList<RowKey>? Keys { get; init; }
     /// <summary>In a column with a middle one (what it takes and what it makes): the amount there.</summary>
@@ -23,6 +27,8 @@ public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows)
 {
     /// <summary>A few words at the right end of the head.</summary>
     public string Note { get; init; } = "";
+    /// <summary>Its meters stand up side by side, each with its number beside it and its name under it, where the panel has the room.</summary>
+    public bool Standing { get; init; }
     /// <summary>The head of a middle column of amounts (DeckRow.Mid); empty: there is none.</summary>
     public string Mid { get; init; } = "";
 }
@@ -91,11 +97,15 @@ public sealed record StripCell(string Id, string Label, string Value, string Uni
 {
     /// <summary>A plain sentence under the hover's rows.</summary>
     public DeckRow? Note { get; init; }
-    /// <summary>The label is news (a storm over the sun display), not a name.</summary>
-    public bool LabelLit { get; init; }
+    /// <summary>The weather display's left part: the sky now.</summary>
+    public SkyWords? Sky { get; init; }
     /// <summary>Several amounts side by side in one display (cabin air: O₂, CO₂, N₂). A need that names one of them lights that one.</summary>
     public IReadOnlyList<StripPart> Parts { get; init; } = Array.Empty<StripPart>();
 }
+
+/// <summary>The sky now: its state (data/console.json weather.states has the word, the sign and the colour of each) and how long till or
+/// how long left, empty when there is nothing to count.</summary>
+public sealed record SkyWords(string State, string Small);
 
 /// <summary>One of the amounts of a cell that shows several.</summary>
 public sealed record StripPart(string Id, string Sign, string Value, string Unit);
@@ -141,7 +151,7 @@ public static partial class Deck
         return new StripCell("clock", "CLOCK", "", "", rows);
     }
 
-    static readonly string[] StripOrder = { "power", "battery", "air", "water", "food", "industry", "spares", "crew", "temp", "sun" };
+    static readonly string[] StripOrder = { "power", "battery", "air", "water", "food", "industry", "spares", "crew", "temp", "weather" };
 
     public static IReadOnlyList<StripCell> Strip(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
@@ -219,7 +229,7 @@ public static partial class Deck
                     .. (spares.Count > 0 ? ShipsBringing(s, spares[0].Id) : Array.Empty<DeckRow>()),
                     new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
                         outAt is { } o3 && o3 < f!.HorizonSols ? Tone.Warning : outAt != null ? Tone.Notice : Tone.Good,
-                        f == null ? "" : string.Format(Inv, "The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
+                        f == null ? "" : InSols("The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
                         (f.SparesOutSols != null ? "Under one repair's worth inside the forecast"
                             : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
                     new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm,
@@ -258,12 +268,7 @@ public static partial class Deck
                     f?.DeathsAhead > 0 ? LeadTone(f.DeathSols ?? f.HorizonSols, data) : Tone.Calm),
             }));
 
-        bool day = s.SunElevationDeg > 0;
-        cells.Add(new StripCell("sun", SunHead(s) ?? "SUN", day ? Num(s.SunlightWm2, "0") : "Night", day ? "W/m²" : "", new[]
-        {
-            new DeckRow("Sunlight on flat ground", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)),
-            new DeckRow("Sun elevation", string.Format(Inv, "{0:0.0}°", s.SunElevationDeg)),
-        }.Concat(StormTip(s, f)).ToList()) { LabelLit = SunHead(s) != null });
+        cells.Add(new StripCell("weather", "WEATHER", Whole(s.OutsideK - 273.15), "°C", WeatherTip(s, f)) { Sky = Sky(s) });
         // the player's order, the same at every size (Ivo, 25 Dec)
         if (steel != null) cells.Add(steel);
         return cells.OrderBy(x => Array.IndexOf(StripOrder, x.Id)).ToList();
@@ -465,7 +470,7 @@ public static partial class Deck
         var board = Board(at, purse, sorted, everyGoal);
         PutGoal(sorted, board, data);
         var rows = sorted.Take(MaxNeeds).Select(Said).ToList();
-        return new Voice(rows, CardOf(s, f, data, rows, board), board.Open);
+        return new Voice(rows, CardOf(s, f, data, rows, board), board.Open.Where(g => !IsStep(g.Goal)).ToList());
 
         Need Said(Need n) => Unheard(n, s.Link is { Down: true }) is var u && u.Steps.Count + u.Under.Count == 0 ? u with { Detail = Sentence(u.Detail) }
             : u with { Detail = Sentence(u.Detail), Steps = u.Steps.Select(Said).ToList(), Under = u.Under.Select(Said).ToList() };
@@ -510,7 +515,7 @@ public static partial class Deck
 
     /// <summary>A wear part's sols to its break at the run it has now, in words; null when it stands or barely turns (a clock past any
     /// colony's life says nothing: an idling lathe read 86954408264700 sols).</summary>
-    public static string? WearLeft(WearSnap w, string words) => w.SolsToBreak is { } t && t <= LongestClockSols ? string.Format(Inv, words, t) : null;
+    public static string? WearLeft(WearSnap w, string words) => w.SolsToBreak is { } t && t <= LongestClockSols ? InSols(words, t) : null;
     const double LongestClockSols = 2000;   // three Mars years: the words' limit, not the sim's
 
     /// <summary>A site (or a building coming down): what it waits on, its kit, its work, who is on it.</summary>
@@ -821,6 +826,11 @@ public static partial class Deck
     /// <summary>" -> CO2 over the danger line sol 41": what a forecast break leads to, by the sol it happens; empty when nothing follows in the horizon.</summary>
     public static string BreakThen(ForecastSnapshot f)
         => f.BreakThenSols is { } t ? string.Format(Inv, " → {0} sol {1:0}", f.BreakThenWhat, Math.Floor(f.StartSol + t)) : "";
+
+    /// <summary>string.Format for words with whole sols in them: "1 sol", never "1 sols".</summary>
+    internal static string InSols(string words, params object?[] with) => OneSol().Replace(string.Format(Inv, words, with), "1 sol");
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![\d.,])1 sols\b")]
+    private static partial System.Text.RegularExpressions.Regex OneSol();
 
     static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
 

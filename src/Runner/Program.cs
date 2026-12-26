@@ -198,6 +198,7 @@ public static class Program
                 host.Order(new VehicleGoOrder(go.Vehicle.Id, site.X, site.Y));
             }
             else if (press.StartsWith("crewto:", StringComparison.Ordinal)) { var up = s.Buildings.First(b => b.Id == press[7..]); foreach (var c in Deck.Hands(s, up)) host.Order(new CrewOrder(c.Index, up.Id)); }
+            else if (press.StartsWith("core:", StringComparison.Ordinal)) { var trip = Deck.CoreTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var c in trip) host.Order(new GoOrder(c.Colonist, c.X, c.Y)); }
             else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(new LabOrder(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))

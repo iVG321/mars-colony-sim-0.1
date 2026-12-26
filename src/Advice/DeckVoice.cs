@@ -90,14 +90,14 @@ public static partial class Deck
     static OneCard GoalCard(ColonySnapshot s, GameData data, GoalNow now, Need? row, string after)
     {
         var g = now.Goal; var w = data.Hale.Card;
-        string voice = data.Hale.Goals.GetValueOrDefault(g.Id, "");
+        string voice = Of(g, data);
         // the last of it is a site: how far that is says more than "0 of 1"
         var (have, need) = GoalCount(g, data);
         var site = need - have <= 1 ? s.Buildings.FirstOrDefault(b => b.Id == now.BuildingId)?.Work : null;
         if (site is { Down: true }) site = null;
         return new OneCard(CardKind.Goal, Tone.Good, w[now.Step switch { GoalStep.Going => "going", GoalStep.Wait => "wait", _ => "goal" }], g.Label)
         {
-            Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = string.Format(Inv, "+{0:0} {1}", g.Pays, s.Earth!.Unit), Bar = site?.Done ?? GoalShare(g, data),
+            Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = StepAt(g, data) is { } step ? step : string.Format(Inv, "+{0:0} {1}", g.Pays, s.Earth!.Unit), Bar = site?.Done ?? GoalShare(g, data),
             Why = now.Why.Length > 0 ? Brief(now.Why) : voice, Aside = now.Why.Length > 0 ? voice : "",
             Verb = row?.Verb, Press = row?.Press, BuildingId = row?.Press == null ? now.BuildingId : null, After = after, From = row, GoalId = g.Id,
         };
@@ -176,7 +176,7 @@ public static partial class Deck
             "site" => string.Format(Inv, "{0:0} of {1:0} brought home", have, need),
             "born" => string.Format(Inv, "{0:0} of {1:0} born", have, need),
             "%" => string.Format(Inv, "{0:0}% of {1:0}%", have, need),
-            "quiet" => string.Format(Inv, "{0:0} of {1:0} sols", have, need),
+            "quiet" => InSols("{0:0} of {1:0} sols", have, need),
             "crew" => string.Format(Inv, "{0:0} of {1:0} people", have, need),
             _ => string.Format(Inv, "{0:0} of {1:0}", have, need),
         };

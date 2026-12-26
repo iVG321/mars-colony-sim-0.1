@@ -11,6 +11,8 @@ namespace MarsColony.View;
 public sealed partial class TopStrip : Control
 {
     public event Action<int>? SpeedPressed;   // 0 pause, 1-4 the ladder
+    /// <summary>A display was clicked: its id (the crew's opens the Crew tab).</summary>
+    public event Action<string>? CellPressed;
 
     sealed class Cell
     {
@@ -155,9 +157,18 @@ public sealed partial class TopStrip : Control
             }
             return Mathf.Ceil(x + l.Pad);
         }
-        string head = c.Words.Id == "sun" ? "SUN" : LabelOf(c, l);   // a storm's word over the sun is fitted into the width it has
-        return Mathf.Ceil(Mathf.Max(Reading(c.Words.Id, l, true), W(MetalPaint.Caps, head, l.Label)) + 2 * l.Pad);
+        if (c.Words.Sky != null) return Mathf.Ceil(SkyWidth(l) + 2 * PartGap + Reading(c.Words.Id, l, true) + 2 * l.Pad);
+        return Mathf.Ceil(Mathf.Max(Reading(c.Words.Id, l, true), W(MetalPaint.Caps, LabelOf(c, l), l.Label)) + 2 * l.Pad);
     }
+
+    /// <summary>The sky's part of the weather display: the sign, the longest word there is, the longest count beside it.</summary>
+    static float SkyWidth(ConsoleLook.StripLook l)
+    {
+        float word = ConsoleLook.Skies.Values.Max(k => W(MetalPaint.Bold, k.Word, l.Value)), small = ConsoleLook.SkySmall.Max(k => W(MetalPaint.Face, k, l.Unit));
+        return SkySign(l) + SkyGap(l) + (l.SkyStacked ? Mathf.Max(word, small) : word + SignGap + small);
+    }
+    static float SkySign(ConsoleLook.StripLook l) => Mathf.Round((l.Value + l.Label + 4) * ConsoleLook.SkySign);
+    static float SkyGap(ConsoleLook.StripLook l) => Mathf.Round(l.Value * 0.35f);
 
     static float ClockWidth(ConsoleLook.StripLook l) => Mathf.Ceil(W(MetalPaint.Bold, "Sol 888", l.Value + 1) + 9 + W(MetalPaint.Face, "88:88", l.Unit + 2) + 2 * l.Pad);
 
@@ -240,11 +251,35 @@ public sealed partial class TopStrip : Control
         SunkDisplay.Glass(_face, r,
             c.Alarm == Tone.Critical ? new Color(0.30f, 0.06f, 0.05f) : c.Alarm == Tone.Warning ? new Color(0.14f, 0.10f, 0.04f) : null,
             c.Alarm == Tone.Critical ? MetalPaint.Red : c.Alarm == Tone.Warning ? MetalPaint.Amber with { A = 0.85f } : ReferenceEquals(_hover, c) ? new Color(1, 1, 1, 0.2f) : null);
-        var ink = c.Alarm == Tone.Critical ? new Color(1f, 0.62f, 0.55f) : c.Alarm == Tone.Warning ? MetalPaint.Amber : w.LabelLit ? MetalPaint.ToneInk(Tone.Notice, MetalPaint.InkFaint) : MetalPaint.InkFaint;
+        var ink = c.Alarm == Tone.Critical ? new Color(1f, 0.62f, 0.55f) : c.Alarm == Tone.Warning ? MetalPaint.Amber : MetalPaint.InkFaint;
         float x = r.Position.X + l.Pad, room = r.Size.X - 2 * l.Pad, baseY = r.End.Y - Mathf.Round(l.Value * 0.3f);
+        float whole = r.End.X - l.Pad;
+        if (w.Sky != null)
+        {
+            var sky = ConsoleLook.Skies[w.Sky.State];
+            float sign = SkySign(l), divide = whole - Reading(w.Id, l, true) - PartGap;
+            Signs.Draw(_face, sky.Sign, new Vector2(x, Mathf.Round(r.GetCenter().Y - sign / 2)), sign, sky.Ink);
+            x += sign + SkyGap(l);
+            float after = MetalPaint.Text(_face, MetalPaint.Bold, new Vector2(x, baseY), sky.Word, l.Value, sky.Ink);
+            if (w.Sky.Small.Length > 0 && !l.SkyStacked)
+            {
+                int small = MetalPaint.FitSize(MetalPaint.Face, w.Sky.Small, l.Unit, 8, divide - PartGap - after - SignGap);
+                MetalPaint.Text(_face, MetalPaint.Face, new Vector2(after + SignGap, baseY), w.Sky.Small, small, MetalPaint.InkDim);
+            }
+            _face.DrawLine(new Vector2(divide - 0.5f, r.Position.Y + 6), new Vector2(divide - 0.5f, r.End.Y - 5), new Color(1, 1, 1, 0.14f), 1f);
+            room = divide - PartGap - x;
+        }
         string label = LabelOf(c, l);
+        if (w.Sky is { Small.Length: > 0 } && l.SkyStacked) (label, ink) = (w.Sky.Small, MetalPaint.InkDim);
         int px = MetalPaint.FitSize(MetalPaint.Caps, label, l.Label, 8, room);
         MetalPaint.Text(_face, MetalPaint.Caps, new Vector2(x, r.Position.Y + l.Label + 2), MetalPaint.Fit(MetalPaint.Caps, label, px, room), px, ink);
+        if (w.Sky != null)
+        {
+            // the temperature stands at the right end, so a sign or a digit less does not push it about
+            float wide = W(MetalPaint.Bold, w.Value, l.Value) + 4 + W(MetalPaint.Face, w.Unit, l.Unit), space = Reading(w.Id, l, true);
+            Amount(new Vector2(whole - Mathf.Min(wide, space), baseY), w.Id, w.Value, w.Unit, space, Tone.Calm);
+            return;
+        }
         if (w.Parts.Count == 0) { Amount(new Vector2(x, baseY), w.Id, w.Value, w.Unit, room, c.Alarm); return; }
         for (int i = 0; i < w.Parts.Count && i < c.PartX.Count; i++)
         {
@@ -269,6 +304,7 @@ public sealed partial class TopStrip : Control
 
     public override void _GuiInput(InputEvent e)
     {
+        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb && _cells.FirstOrDefault(c => !c.Hidden && c.Rect.HasPoint(mb.Position)) is { } hit) { CellPressed?.Invoke(hit.Words.Id); AcceptEvent(); return; }
         if (e is InputEventMouseMotion m) Hover(_clockCell.Words != null && _clockCell.Rect.HasPoint(m.Position) ? _clockCell : _cells.FirstOrDefault(c => !c.Hidden && c.Rect.HasPoint(m.Position)));
     }
 
@@ -281,11 +317,12 @@ public sealed partial class TopStrip : Control
     {
         if (ReferenceEquals(c, _hover)) return;
         _hover = c;
+        MouseDefaultCursorShape = c?.Words?.Id == "crew" ? CursorShape.PointingHand : CursorShape.Arrow;
         _face.QueueRedraw();
         if (c == null || c.Words.Tip.Count == 0) { Tip.Visible = false; return; }
         Tip.Show(c.Words);
         var size = Tip.GetCombinedMinimumSize();
-        Tip.Position = new Vector2(Mathf.Clamp(c.Rect.Position.X, 4, Size.X - size.X - 4), StripH + 4);
+        Tip.Position = new Vector2(Mathf.Clamp(c.Rect.Position.X, 4, Mathf.Max(4, Size.X - RightTaken - size.X - 4)), StripH + 4);
         Tip.Size = size;
         Tip.Visible = true;
     }

@@ -123,9 +123,9 @@ public static partial class Deck
     public static string HandsToast(BuildingSnap site, IReadOnlyList<CrewMemberSnap> hands)
         => hands.Count == 0 ? $"Nobody is free for the {Low(site.Name)} now" : $"{And(hands.Select(c => FirstName(c.Name)).ToList())}: off to the {Low(site.Name)}";
 
-    /// <summary>The experiment an idle lab could start now that pays best for its hours (each pays once: tech.json), or null.</summary>
-    static ExperimentSnap? Earns(ColonySnapshot s) => s.Tech is { PointsToMs: > 0 } t
-        ? t.Experiments.Where(x => x.Why == LabWhy.Ok && x.Points > 0).OrderByDescending(x => x.Points / Math.Max(1, x.LabS)).FirstOrDefault() : null;
+    /// <summary>The experiment an idle lab could start now that pays best for its hours, or null. again: the one that can be done again and again (tech.json repeat) counts too.</summary>
+    static ExperimentSnap? Earns(ColonySnapshot s, bool again = true) => s.Tech is { PointsToMs: > 0 } t
+        ? t.Experiments.Where(x => x.Why == LabWhy.Ok && x.Points > 0 && (again || !x.Repeat)).OrderByDescending(x => x.Points / Math.Max(1, x.LabS)).FirstOrDefault() : null;
 
     static string EarnVerb(ExperimentSnap x) => string.Format(Inv, "Run {0} in the lab ({1})", x.Label, Hours(x.LabS));
 

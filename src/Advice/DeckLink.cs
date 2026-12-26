@@ -29,7 +29,7 @@ public static partial class Deck
                 + (!double.IsFinite(l.WaitSols) ? "" : string.Format(Inv, "\nAll home in about {0}", Sols(l.WaitSols)))) { Bar = 1 - Math.Clamp(l.WaitingGb / Math.Max(1e-9, l.Results.Sum(r => r.SizeGb)), 0, 1) });
         else rows.Add(new("Lab results waiting", "none", Tone.Calm, "The lab's experiments pay when their results are home. None waits now"));
         rows.Add(new("Calls home", string.Format(Inv, "{0:0}%", l.CallsShare * 100), l.CallsShare < 0.5 ? Tone.Notice : Tone.Calm,
-            string.Format(Inv, "The share of their calls the crew have been getting. Everybody calling every sol takes {0} GB. Few calls pull moods down, the homesick most", Gb(l.CallsAskGbSol))) { Bar = l.CallsShare });
+            string.Format(Inv, "The share of their calls the crew have been getting. Everybody calling every sol takes {0} GB. Few calls pull moods down, the homesick most", Gb(l.CallsAskGbSol))) { Bar = l.CallsShare, Meter = Meter.Level });
         rows.Add(new("A message takes", string.Format(Inv, "{0:0} min", l.DelayMin), Tone.Calm, "One way, at the speed of light. It is 4 to 21 minutes as the planets go round, and no dish makes it shorter"));
         if (l.FlareNoticeH > 0)
             rows.Add(new("Flare warning", string.Format(Inv, "{0:0.#} h ahead", l.FlareNoticeH), l.FlareNoticeH > 1.01 ? Tone.Good : Tone.Calm,
@@ -113,7 +113,7 @@ public static partial class Deck
     {
         if (s.Link is not { Down: false } l || l.Dishes.Any(d => d.Why == DishWhy.Quiet) || s.Buildings.Any(b => b.Work is { Down: false } && data.Hints.LinkKinds.Contains(b.Kind))) return null;   // a better one is going up, or it is power that lacks
         if (l.Results.Count > 0 && l.WaitSols > data.Hints.LinkWaitSols)
-            return (string.Format(Inv, l.Results.Count == 1 ? "{0} takes {1:0} sols to get home" : "{0} take {1:0} sols to get home", Results(l), l.WaitSols), string.Format(Inv, "{0} GB at {1} GB a sol, and it pays {2:0} when it is there", Gb(l.WaitingGb), Gb(l.GbSol), l.WaitingMs));
+            return (InSols(l.Results.Count == 1 ? "{0} takes {1:0} sols to get home" : "{0} take {1:0} sols to get home", Results(l), l.WaitSols), string.Format(Inv, "{0} GB at {1} GB a sol, and it pays {2:0} when it is there", Gb(l.WaitingGb), Gb(l.GbSol), l.WaitingMs));
         if (l.CallsShare < data.Hints.LinkCallsShare && l.CallsAskGbSol > l.GbSol * data.Hints.LinkCallsShare)
             return (string.Format(Inv, "The crew get {0:0}% of their calls home", l.CallsShare * 100), string.Format(Inv, "everybody calling takes {0} GB a sol and we send {1}", Gb(l.CallsAskGbSol), Gb(l.GbSol)));
         return null;

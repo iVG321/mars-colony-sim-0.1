@@ -28,27 +28,28 @@ public sealed partial class Hud
         if (sel.Building is { } b)
         {
             bool site = b.Work is { Down: false }, all = sel.Alike > 1, standing = b.Work == null;
+            var picked = sel.Many is { Count: > 1 } more ? more : new[] { b };
             var next = Deck.Upgrade(s, _data, b);
+            bool better = !all && Improves(s, b);
             var card = new DeckKey?[]
             {
-                new("upgrades", "Upgrades", "", site ? "First it has to stand" : !Improves(s, b) ? "Nothing better to make of it yet"
-                    : next is { } up ? $"Its next tier ({up.To.Name}), and what else can be fitted to it" : Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"Mars-made parts for this building: slots {sw}" : "Mars-made parts for every building of its kind", Improves(s, b), UpgradesOpen && Improves(s, b)),
+                new("upgrades", "Upgrades", "", all ? "One at a time: pick it alone" : site ? "First it has to stand" : !better ? "Nothing better to make of it yet"
+                    : next is { } up ? $"Its next tier ({up.To.Name}), and what else can be fitted to it" : Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"Mars-made parts for this building: slots {sw}" : "Mars-made parts for every building of its kind", better, UpgradesOpen && better),
                 Details(sel, "Every part, flow and store, with the numbers"),
             };
             string many = all ? $"All {sel.Alike}: " : "";
-            DeckKey off = Deck.RoomLever(b) is { } room ? new("switch", room.Label, "X", all ? "One room at a time" : room.Tip, room.Can && !all)
-                : sel.SwitchedOn is { } on ? new("switch", on ? "Switch off" : "Switch on", "X", sel.OneByOne ? "It makes power: one at a time" : many + (on ? "Switch it off: its parts stop asking" : "Switch it back on"), !sel.OneByOne)
+            DeckKey off = Deck.RoomLever(b) is { } room && picked.All(x => Deck.RoomLever(x) != null) ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
+                : sel.SwitchedOn is { } on ? new("switch", on ? "Switch off" : "Switch on", "X", many + (on ? "Switch off: the parts stop asking for anything" : "Switch back on"))
                 : new("switch", "Switch off", "X", site ? "It is still being built" : "This one has no switch", false);
-            var (tip, can) = standing ? Deck.DismantleLever(s, b, _data) : ("It is coming down already", false);
+            var (tip, can) = all && !site ? (many + "take them down. You see what comes back before you say yes", Deck.CanDismantle(s, picked).Count > 0) : standing ? Deck.DismantleLever(s, b, _data) : ("It is coming down already", false);
             return (card, new DeckKey?[]
             {
                 off,
-                new("alike", "Select similar", "", all ? $"{sel.Alike} picked. Press for this one alone" : $"Select all similar: every {b.Name} on the screen. Switch off and priority then go to all of them", true, all),
+                new("alike", "Select all similar", "2x click", all ? $"{sel.Alike} picked. Press for this one alone" : $"Every {b.Name}{(site ? " site" : "")} on the screen, as a double click on it does. Every key then goes to all of them; Shift and a click adds one", true, all),
                 CopyKey(s, b),
                 new("up", "Priority up", "PgUp", sel.CanUp ? many + "Power and materials go to it before others of its kind" : Deck.NoBandUp(b), sel.CanUp),
                 new("down", "Priority down", "PgDn", sel.CanDown ? many + "Power and materials go to it after others of its kind" : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
-                all ? new("remove", "Take down", "Del", "One at a time: pick it alone first", false)
-                    : site ? new("remove", "Cancel site", "Del", "Take the site away: its kit, delivered or in the crew's hands, goes back to the cargo pad")
+                site ? new("remove", all ? "Cancel sites" : "Cancel site", "Del", many + (all ? "take the sites away" : "Take the site away") + ": its kit, delivered or in the crew's hands, goes back to the cargo pad. Ctrl+Z lays it out again")
                     : new("remove", "Take down", "Del", tip, can),
             });
         }
@@ -60,19 +61,21 @@ public sealed partial class Hud
             }, new DeckKey?[]
             {
                 new("rest", "Go inside", "I", c.Alive ? "Go inside and rest: they put down their job and rest at home for a while, then back to their day" : "They are dead", c.Alive),
-                new("stop", "Stop order", "X", c.HasOrder ? "Stop the order they are on: they put it down and go back to their own day" : "They are on no order of yours", c.Alive && c.HasOrder),
+                new("stop", "Stop", "X", c.HasOrder ? "Stop the order they are on: they put it down and go back to their own day" : "They are on no order of yours", c.Alive && c.HasOrder),
                 new("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)", c.Alive, sel.Following),
-                new("tab:jobs", "Job order", "J", "Which work they take first: build, haul, operate, repair, dig"),
-                Person(-1), Person(+1),
+                GoHere(c.Alive && !c.Child),
+                new("tab:jobs", "Jobs", "J", "Which work they take first: build, haul, operate, repair, dig. The next one is on the dot key, the one before on the comma"),
+                null,
             });
         if (sel.Group is { Count: > 0 } g)
             return (new DeckKey?[] { new("tab:crew", "All crew", "", "Everyone's work: the Crew tab"), null }, new DeckKey?[]
             {
                 new("rest", "Go inside", "I", "All of them: go inside and rest a while"),
-                new("stop", "Stop orders", "X", "Stop the orders they are on: back to their own day", g.Any(x => x.Alive && x.HasOrder)),
+                new("stop", "Stop", "X", "Stop the orders they are on: back to their own day", g.Any(x => x.Alive && x.HasOrder)),
                 new("follow", "Follow", "F", "One at a time: pick one of them", false),
-                new("tab:jobs", "Job order", "J", "Which work they take first"),
-                Person(-1), Person(+1),
+                GoHere(g.Any(x => x.Alive && !x.Child)),
+                new("tab:jobs", "Jobs", "J", "Which work they take first"),
+                null,
             });
         if (sel.Vehicle is { } v)
         {
@@ -118,16 +121,30 @@ public sealed partial class Hud
             });
         }
         if (sel.Ship != null) return (new DeckKey?[] { new("look", "Look there", "", "The camera goes to it"), null }, NoKeys);
-        return (NoKeys, new DeckKey?[] { null, null, null, null, null, PrintCount >= 0 ? new DeckKey("album", "Photo", "F2", "The photo album") : null });
+        var t = Tools;
+        int dusty = s.CleaningsOpen, troubles = Deck.Troubles(Needs).Count;
+        bool loose = troubles == 0 && Needs.Any(n => n.Tone >= Tone.Warning);   // trouble with no place to go to: his list has it
+        return (NoKeys, new DeckKey?[]
+        {
+            new("undo", "Undo", "Ctrl Z", t.Undo != null ? $"Take back the last one: {t.Undo}. Press again for the one before it" : "Nothing placed or called off yet", t.Undo != null),
+            new("cancelsites", "Cancel sites", "drag", t.Sites == 0 ? "No site is waiting or being built" : $"Then drag a box over the sites to call off ({Plural(t.Sites, "site")} now), or click one. Shift: more than one box", t.Sites > 0 || t.Cancelling, t.Cancelling),
+            new("clean", "Clean panels", "", dusty == 0 ? "No panel is dusty enough to be worth the walk" : $"Send whoever is free to wipe the dust off {Plural(dusty, "panel")} now", dusty > 0),
+            new("trouble", "Next trouble", "", troubles > 0 ? $"Go to the next thing that needs you ({troubles} now)" : loose ? "What is wrong has no place to go to: HALE-9's list says what it is" : "No trouble anywhere", troubles > 0 || loose),
+            new("idle", "Idle crew", "", t.Idle > 0 ? $"Pick everyone with nothing to do ({t.Idle} now): a right click then gives them all a job" : "Nobody is idle now", t.Idle > 0),
+            PrintCount >= 0 ? new DeckKey("album", "Photo", "F2", "The photo album") : null,
+        });
     }
 
-    static DeckKey Person(int step) => step < 0 ? new("person:-1", "Previous person", ",", "Pick the one before and go to them") : new("person:+1", "Next person", ".", "Pick the next one and go to them");
+    /// <summary>The right click, from the pad.</summary>
+    DeckKey GoHere(bool can) => new("gohere", "Go here", "right click", can ? "Then click where to: the ground, a site, a plant, the pad. A right click there does the same at once" : "They cannot be sent anywhere", can, Tools.GoHere);
+
+    static string Plural(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
 
     /// <summary>One more of the same: its kind in the hand, turned as this one is.</summary>
     DeckKey CopyKey(ColonySnapshot s, BuildingSnap b)
     {
         var def = Deck.CopyOf(_data, b);
         var no = def == null ? "There is only ever the one that came with the lander" : Deck.Lock(s, def.Id) is { } held && s.Tech is { } map ? Deck.LockWords(map, held, _data) : null;
-        return new("copy", "Copy", "", no ?? $"Place another {def!.Name}, turned the same way", no == null);
+        return new("copy", "Copy", "Ctrl C", no ?? $"Place another {def!.Name}, turned the same way", no == null);
     }
 }

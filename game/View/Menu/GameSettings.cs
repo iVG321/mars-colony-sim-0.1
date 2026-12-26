@@ -41,6 +41,11 @@ public static class GameSettings
     public static bool Lessons { get; private set; } = true;
     public static HashSet<string> LessonsLearnt { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The Crew tab's drawers as the player left them: their order from the left and which are bolted down, by their ids in data/console.json.</summary>
+    public static IReadOnlyList<string> CrewOrder { get; private set; } = Array.Empty<string>();
+    public static IReadOnlyList<string> CrewBolts { get; private set; } = Array.Empty<string>();
+    public static void SetCrewDrawers(IEnumerable<string> order, IEnumerable<string> bolts) { (CrewOrder, CrewBolts) = (order.ToList(), bolts.ToList()); Save(); }
+
     /// <summary>Reads the file; window and size only when the command line did not set them (a --resolution shot keeps its size).</summary>
     public static void Load(Window root, bool keepWindow)
     {
@@ -62,6 +67,8 @@ public static class GameSettings
             if (cfg.HasSection("balance")) foreach (var id in cfg.GetSectionKeys("balance")) if (id != "standard") Balance[id] = Math.Clamp((int)cfg.GetValue("balance", id, 100), 0, BalanceMost);
             Lessons = (bool)cfg.GetValue("game", "lessons", Lessons);
             foreach (var id in ((string)cfg.GetValue("game", "lessons_learnt", "")).Split(',', StringSplitOptions.RemoveEmptyEntries)) LessonsLearnt.Add(id);
+            CrewOrder = ((string)cfg.GetValue("crew", "order", "")).Split(',', StringSplitOptions.RemoveEmptyEntries);
+            CrewBolts = ((string)cfg.GetValue("crew", "bolts", "")).Split(',', StringSplitOptions.RemoveEmptyEntries);
         }
         if (!keepWindow) ApplyWindow(root);
         ApplyScale(root);
@@ -157,6 +164,8 @@ public static class GameSettings
         cfg.SetValue("display", "vsync", Vsync);
         cfg.SetValue("game", "lessons", Lessons);
         cfg.SetValue("game", "lessons_learnt", string.Join(',', LessonsLearnt));
+        cfg.SetValue("crew", "order", string.Join(',', CrewOrder));
+        cfg.SetValue("crew", "bolts", string.Join(',', CrewBolts));
         cfg.SetValue("audio", "volume", (double)Volume);
         cfg.SetValue("audio", "world", (double)WorldVolume);
         cfg.SetValue("audio", "signals", (double)SignalVolume);

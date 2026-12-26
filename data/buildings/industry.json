@@ -251,7 +251,7 @@
     "header": {
       "name": "Slag heap", "low": true,
       "footprint": [5, 5],
-      "clearance": { "all": 3, "rooms": 6, "row": { "group": "heap", "side": 3, "end": 3 } },
+      "clearance": { "all": 3, "rooms": 6, "row": { "group": "heap", "side": 3, "end": 3 }, "near": { "kinds": ["regolith_digger", "smelter", "steelworks", "brick_press"], "m": 1 } },
       "ports": [],
       "marked": true,
       "pile": { "resource": "slag", "at": [0, 0], "max_r_m": 2.5, "density_kg_m3": 1500 },

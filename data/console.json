@@ -22,7 +22,7 @@
       "spares":   { "widest": "8,888", "unit": "kg" },
       "crew":     { "widest": "8,888", "unit": "" },
       "temp":     { "widest": "−88", "unit": "°C" },
-      "sun":      { "widest": "Night", "unit": "W/m²" }
+      "weather":  { "widest": "−88", "unit": "°C" }
     },
     "_cells": "Each display is made for its widest reading and keeps that width; a longer one is set in smaller letters.",
     "looks": [
@@ -31,11 +31,28 @@
       { "value": 16, "label": 10, "unit": 11, "pad": 5, "speed": 32, "gap": 0, "part_units": true },
       { "value": 15, "label": 9, "unit": 10, "pad": 5, "speed": 28, "gap": 0, "part_units": false },
       { "value": 14, "label": 9, "unit": 9, "pad": 3, "speed": 26, "gap": 0, "part_units": false },
-      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 24, "gap": 0, "part_units": false }
+      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 20, "gap": 0, "part_units": false, "sky_stacked": true }
     ],
-    "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last.",
-    "leave_out": ["sun", "temp", "industry", "spares", "crew"],
-    "_leave_out": "A window too narrow for the tightest look (a small one with the interface scaled up) goes without these, in this order. By the window's size only, never by a value. The battery is never one of them."
+    "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last. sky_stacked: how long a storm or flare has left stands over its word instead of after it.",
+    "leave_out": ["temp", "industry", "spares", "crew", "food", "water"],
+    "_leave_out": "A window too narrow for the tightest look (a small one with the interface scaled up) goes without these, in this order. By the window's size only, never by a value. The battery is never one of them, and neither is the weather: it always stands, with the temperature outside."
+  },
+
+  "weather": {
+    "_about": "The weather display: a sign, the sky's word, how long till or left, and the temperature outside. Made for its longest word and longest count, so it is one width in every state.",
+    "widest_small": ["8.8 sols left", "88 sols left", "in 88 sols", "88 min left"],
+    "sign": 0.8,
+    "_sign": "The sign's size, as a share of the display's height.",
+    "states": {
+      "clear_day":    { "word": "Clear",  "sign": "sky_sun",   "ink": "96DB96" },
+      "clear_night":  { "word": "Clear",  "sign": "sky_moon",  "ink": "96DB96" },
+      "hazy":         { "word": "Hazy",   "sign": "sky_haze",  "ink": "E6C88F" },
+      "cloudy":       { "word": "Cloudy", "sign": "sky_cloud", "ink": "A9CCE3" },
+      "storm_coming": { "word": "STORM",  "sign": "sky_wind",  "ink": "FFBA4D" },
+      "storm":        { "word": "STORM",  "sign": "sky_wind",  "ink": "FF8C38" },
+      "flare":        { "word": "FLARE",  "sign": "sky_flare", "ink": "FF6152" }
+    },
+    "_states": "hazy and cloudy wait for the day the simulation has haze and clouds: nothing shows them yet."
   },
 
   "hale": {
@@ -45,8 +62,77 @@
   },
 
   "deck": {
-    "high": [[480, 138], [720, 152], [900, 168], [1080, 187]],
+    "high": [[480, 156], [720, 172], [900, 190], [1080, 212]],
     "_high": "The bottom strip, one height for every tab, by the window's height. What is longer scrolls."
+  },
+
+  "crew": {
+    "_about": "The Crew tab's people: steel drawers side by side on a rail (CrewDrawers.cs), one face a person, everybody in exactly one row of one drawer.",
+    "drawers": [
+      { "id": "help", "name": "HELP NOW",       "trouble": "red",   "ink": "FF543E", "weight": 0 },
+      { "id": "eye",  "name": "KEEP AN EYE ON", "trouble": "amber", "ink": "FFB43C", "weight": 2.0 },
+      { "id": "work", "name": "AT WORK",  "ink": "ECEAE2", "light": "68D870", "dim": "FFFFFF", "weight": 1.6, "rows": [
+        { "name": "BUILD",  "who": ["Building", "/Build"] },
+        { "name": "REPAIR", "who": ["Repairing", "Patching", "Cleaning", "FetchingSpares", "/Repair", "/Patch", "/Spares"] },
+        { "name": "RUN",    "who": ["Operating", "Tending", "Chore", "/Operate", "/Tend"] },
+        { "name": "HAUL",   "who": ["Hauling", "/Haul"] },
+        { "name": "DRIVE",  "who": ["Driving", "/Drive"] },
+        { "name": "DIG",    "who": ["dig"] }
+      ] },
+      { "id": "off",  "name": "OFF DUTY", "ink": "B9BEC2", "dim": "BEC3C8", "weight": 0.9, "rows": [
+        { "name": "EAT",  "who": ["Eating"] },
+        { "name": "WASH", "who": ["Washing"] },
+        { "name": "FREE", "who": ["*"] },
+        { "name": "WALK", "who": ["Walking", "WaitingLock"] }
+      ] },
+      { "id": "bed",  "name": "ASLEEP",   "ink": "B9BEC2", "dim": "8A9ACC", "weight": 0.8, "who": ["Sleeping"] }
+    ],
+    "_drawers": "A person goes where their trouble puts them, else to the first row that fits what they do: ASLEEP, then dig, then the rows in this order. who: 'Building' what they are at right now, '/Build' the job they are on whatever they do for it (the walk there, the airlock), 'dig' running a machine that digs, '*' whoever fits nowhere else. A drawer without rows holds its people in one crowd. ink: the number in its header; light: the line of light under a face; dim: what the faces are tinted with. weight: how much of the room that is left a head in it asks for.",
+    "troubles": [
+      { "name": "AIR",   "of": ["Air"] },
+      { "name": "FOOD",  "of": ["Thirst", "Hunger"] },
+      { "name": "COLD",  "of": ["Cold", "Heat"] },
+      { "name": "SICK",  "of": ["Sick"] },
+      { "name": "TIRED", "of": ["Tired"] },
+      { "name": "MOOD",  "of": ["Mood", "BadDay"] }
+    ],
+    "_troubles": "The rows HELP NOW and KEEP AN EYE ON share, from the top. More rows, here or in a drawer, make every row lower, down to row.least; then the drawers scroll.",
+    "lines": { "air_low": 0.9, "air_red": 0.5, "need_low": 0.5, "need_red": 0.25, "worn": 0.8 },
+    "_lines": "What is left of the air in a suit or room, and of water and food (1 is all well), under which somebody wants watching, and under which they need help now. worn: slower than this at their work for want of sleep. Cold, sick and low spirits have lines of their own in the sim's data.",
+    "row": { "least": 14, "most": 30, "header": 19, "rail": 6, "gap": 5 },
+    "tiles": { "name_wide": 124, "doing_wide": 236, "spread": 3, "help_most": 0.3 },
+    "_tiles": "A small crew gets names beside the faces, a very small one what they do as well: where a third (spread) of all of them would fit side by side. help_most: how much of the width HELP NOW may take.",
+    "order": { "fuller": 1.2, "and": 2, "after_h": 0.5, "close_h": 0.05, "close_red_h": 0.5, "close_least_s": 1.5, "close_red_least_s": 4 },
+    "_order": "Two drawers change places when the right one holds this many times more and so many heads on top, for so long (game hours). An empty drawer closes after close_h, the red one after close_red_h, never sooner than the real seconds beside them.",
+    "motion": { "slide": 6.2, "width": 5.5, "drag": 22, "bolt": 16, "lift_s": 1.15, "glide": 6.0, "wave": 20, "wave_s": 0.4, "pace": [[1, 1], [2, 1.15], [5, 1.6], [10, 2.2]] },
+    "_motion": "The springs (how fast, per second), how long a drawer that changes places is lifted, from how many changes at once the faces move as one wave and how long that takes to set off. pace: at so many times the game's own speed, all of it goes so much quicker.",
+    "row_wide": 460,
+    "_row_wide": "A group opened as a list stands in as many columns as each can be this wide.",
+    "marks": { "danger": "F24D42", "unhappy": "FAB840", "getting_by": "6BDBDB", "content": "73DB80" },
+    "_marks": "The lamp of somebody in a list: needs help now, wants watching, getting by, content."
+  },
+
+  "led": {
+    "_about": "The meters: a ladder of lights in a sunk slot (LedMeter.cs). The whole of it turns amber, then red. level: a low one is bad (a need, the battery, a part's condition); load: a high one is (the rays somebody has had). Anything else, progress or a plain amount, stays calm. slack: how far past the line a value must go before the colour turns back.",
+    "level": { "amber": 0.45, "red": 0.25 },
+    "load": { "amber": 0.6, "red": 0.9 },
+    "slack": 0.02,
+    "inks": { "calm": "6CC4CC", "good": "7FEB8B", "low": "FFC24A", "bad": "FF6350" }
+  },
+
+  "backlight": {
+    "_about": "The faint warm light behind every dark display, as in an old car stereo: brightest along its bottom edge. One colour, one strength (0 none).",
+    "ink": "FF8C2C",
+    "strength": 0.075
+  },
+
+  "ice": {
+    "_about": "The ice tags on the map: letter size and stem in pixels, their colours. stem_most: a tag goes this far up or down to be clear of the base and of the others, then only its dot stands. rich_name: what the one great ice sheet is called everywhere it is shown (Ivo, 25 Dec 2026: no tonnes).",
+    "px": 14, "stem": 26, "rich_px": 18, "rich_stem": 38, "stem_most": 150,
+    "ink": "8FD0EE", "maybe": "FFBA4D",
+    "area_alpha": 0.12,
+    "_area_alpha": "How strong the shade is over the ground of a spot nobody has looked at yet.",
+    "rich_name": "Rich deposit"
   },
 
   "search": {

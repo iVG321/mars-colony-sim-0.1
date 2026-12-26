@@ -12,8 +12,17 @@ public static partial class Deck
 {
     const int PicksMost = 2;
 
-    /// <summary>The boxes he marks now: what answers a trouble the colony has (hints.json research_for), then what the leads (unlock_leads) wait for.</summary>
-    public static IReadOnlyList<TechPick> TechPicks(ColonySnapshot s, ForecastSnapshot? f, GameData data) => TechPicks(new Look(s, f, data));
+    /// <summary>The boxes he marks now: what answers a trouble the colony has (hints.json research_for), then what the leads (unlock_leads) wait for.
+    /// In a new colony the building he marks is the next one of his list (data/steps.json), so the map and his card never point at two things; the lab's own pick stays beside it.</summary>
+    public static IReadOnlyList<TechPick> TechPicks(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    {
+        var at = new Look(s, f, data);
+        var picks = TechPicks(at);
+        if (!StepsOn(s, data)) return picks;
+        var lab = picks.Where(p => p.Research).Take(PicksMost - 1);
+        var next = data.Steps.Steps.FirstOrDefault(d => d.Place is { } k && at.Placed.GetValueOrDefault(k) == 0 && !s.Tech!.Locks.ContainsKey(k) && data.Tech.NodeOf(k) >= 0);
+        return next == null ? lab.ToList() : lab.Prepend(new TechPick(data.Tech.Nodes[data.Tech.NodeOf(next.Place!)].Id, next.Why.TrimEnd('.'), next.Verb ?? "", "place:" + next.Place, false)).ToList();
+    }
 
     static IReadOnlyList<TechPick> TechPicks(Look at)
     {
@@ -49,7 +58,7 @@ public static partial class Deck
     {
         foreach (var kind in at.Data.Hints.UnlockLeads)
             if (t.Locks.TryGetValue(kind, out var lk) && !lk.NeedsResearch && LeadDue(at, kind)
-                && lk.DarkParents.Select(t.Node).FirstOrDefault(n => n != null && LabTag(n, t) > 0 && HasUse(at, n)) is { } n)
+                && lk.DarkParents.Append(lk.Node).Select(t.Node).FirstOrDefault(n => n != null && LabTag(n, t) > 0 && HasUse(at, n)) is { } n)
                 return LabPick(at, t, n, $"It is on the way to the {KindWord(at.Data, kind)}", kind);
         return null;
     }
@@ -98,7 +107,7 @@ public static partial class Deck
                     { Verb = p.Press!.StartsWith("lab:", StringComparison.Ordinal) ? $"Research {n.Label}{p.Verb["Research it".Length..]}" : p.Verb, Press = p.Press, Of = p.Lead != null ? "lead:" + p.Lead : null };
             yield break;
         }
-        if (s.Sol < data.Hints.LabFromSol || at.ShortNights || DoomAhead(f)) yield break;
+        if (s.Sol < data.Hints.LabFromSol || StepsOn(s, data) || at.ShortNights || DoomAhead(f)) yield break;
         var kind = data.Buildings.Values.FirstOrDefault(d => d.Buildable && d.Menu != null && d.Parts.Any(x => x.Law == "lab_bench"))?.Id;
         if (kind != null && at.Placed.GetValueOrDefault(kind) == 0 && at.KitWaits(kind))
             yield return at.Place("No science lab yet", "Its kit waits on the pad. The bigger reactor, the greenhouse and everything built here need one first", Tone.Notice, kind, "goals");

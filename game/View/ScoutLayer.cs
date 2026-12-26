@@ -1,3 +1,5 @@
+using MarsColony.Advice;
+using MarsColony.Data;
 using MarsColony.Snapshot;
 using MarsColony.View.Models;
 using MarsColony.World;
@@ -5,8 +7,8 @@ using MarsColony.World;
 namespace MarsColony.View;
 
 /// <summary>
-/// Scouting on the map (vehicles design step 2): the fog over unexplored ground, the orbital hints as fuzzy rings with their honest odds
-/// ("ice? 65%"), the found deposits with what they hold, and the survey's ice map handed to the ground shader (a faint frost on found
+/// Scouting on the map (vehicles design step 2): the fog over unexplored ground, the ice tags (IceTags) of the orbital hints and the found
+/// deposits with the soft shade or outline each has on the ground, and the survey's ice map handed to the ground shader (a faint frost on found
 /// deposits always; the full heatmap of mapped ground on the ice view, key V). Reads the snapshot's fog bits and the map's baked deposits;
 /// redraws only when the fog version moves.
 ///
@@ -39,10 +41,13 @@ public sealed partial class ScoutLayer : Node3D
     int _foundShown = -1;
     bool _iceFull;
 
-    // hints and finds: a ring and a label each
-    readonly List<(HintSpot Hint, MeshInstance3D Ring, WorldTag Label, StandardMaterial3D Mat)> _hints = new();
-    readonly Dictionary<int, WorldTag> _finds = new();
+    // hints and finds: a tag each, and its place on the ground, made the first time it is shown
+    readonly Dictionary<IceTags.Mark, HintSpot> _hints = new();
+    readonly Dictionary<IceTags.Mark, int> _finds = new();
+    readonly Dictionary<IceTags.Mark, MeshInstance3D> _ground = new();
     Node3D _marks = null!;
+    bool _sending;
+    public IceTags Tags { get; } = new();
     ulong[] _radar = System.Array.Empty<ulong>();   // the radar strips alone
 
     public bool IceView => _iceFull;
@@ -56,7 +61,6 @@ public sealed partial class ScoutLayer : Node3D
         BuildIce();
         _marks = new Node3D { Name = "Hints" };
         AddChild(_marks);
-        foreach (var h in _sc.Hints) AddHint(h);
         if (s.Scout is { } fog) Apply(fog, 0);
     }
 
@@ -155,6 +159,7 @@ public sealed partial class ScoutLayer : Node3D
     {
         _iceFull = full;
         foreach (var m in _terrain.Soils) { m.SetShaderParameter("ice_on", 1f); m.SetShaderParameter("ice_full", full ? 1f : 0f); }
+        if (_marks != null) ShowGround();
     }
 
     /// <summary>The newly surveyed cells get their water share (the map's own ice field and deposits); a new find marks its cells.</summary>
@@ -201,85 +206,189 @@ public sealed partial class ScoutLayer : Node3D
 
     // ---------------------------------------------------------------- hints and finds
 
-    static readonly Color HintColour = new(1.0f, 0.72f, 0.25f), FoundColour = new(0.55f, 0.9f, 1.0f), DryColour = new(0.6f, 0.6f, 0.6f);
-
-    void AddHint(HintSpot h)
-    {
-        var mat = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = HintColour with { A = 0.8f },
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled, NoDepthTest = false,
-        };
-        var ring = new MeshInstance3D { Mesh = RingMesh(h.X, h.Y, h.RadiusM, 3f), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        _marks.AddChild(ring);
-        var label = new WorldTag { Text = Odds(h), Modulate = HintColour, Position = Local(h.X, h.Y, 6f) };
-        _marks.AddChild(label);
-        _hints.Add((h, ring, label, mat));
-    }
-
     /// <summary>hints.json survey_radar_done_share: a hint this far under a radar strip is settled.</summary>
     public double ScannedShare { get; init; } = 1;
+    const double DryShare = 0.6;   // surveyed this far with nothing found: dry
 
-    static string Odds(HintSpot h) => $"ice? {h.Odds * 100:0}%";
+    public GameData Data { get; init; } = null!;
 
+    /// <summary>What the one great deposit is called, or null for any other.</summary>
+    public string? RichName(int deposit) => _sc.Deposits[deposit].Type == DepositMap.IceSheet ? ConsoleLook.IceRichName : null;
+
+    /// <summary>The tags anew: the finds, the great one first, then every hint nobody has settled yet. A dry one and one scanned with nothing found have none.</summary>
     void UpdateMarks(ScoutSnap fog)
     {
-        var found = fog.Found.ToDictionary(f => f.Index);
-        foreach (var (h, ring, label, mat) in _hints)
+        var found = fog.Found.Select(f => f.Index).ToHashSet();
+        var had = _finds.ToDictionary(p => p.Value, p => p.Key);
+        var maybe = _hints.ToDictionary(p => p.Value.Id, p => p.Key);
+        Tags.Marks.Clear();
+        foreach (var f in fog.Found.OrderBy(f => RichName(f.Index) == null).ThenByDescending(f => f.WaterKg))
+        {
+            string? rich = RichName(f.Index);
+            if (!had.TryGetValue(f.Index, out var m)) _finds[m = new IceTags.Mark { At = Local(f.X, f.Y, 0.3f) + Position, Rich = rich != null }] = f.Index;
+            (m.Sure, m.Words) = (!f.ByRadar, Deck.IceFound(f, rich, Data));
+            Tags.Marks.Add(m);
+        }
+        foreach (var h in _sc.Hints)
         {
             double mapped = _sc.HintSurveyed(fog.Surveyed, h);
-            if (h.DepositIndex >= 0 && found.ContainsKey(h.DepositIndex))
+            bool settled = h.DepositIndex >= 0 && found.Contains(h.DepositIndex) || mapped >= DryShare || _radar.Length > 0 && _sc.HintSurveyed(_radar, h) >= ScannedShare;
+            maybe.TryGetValue(h.Id, out var m);
+            if (settled)
             {
-                label.Visible = false;   // the find's own label says it
-                label.Text = "ice found"; label.Modulate = FoundColour; mat.AlbedoColor = FoundColour with { A = 0.5f };
+                if (m != null) { _hints.Remove(m); if (_ground.Remove(m, out var gone)) gone.QueueFree(); }
+                continue;
             }
-            else if (mapped >= 0.6)
-            {
-                label.Text = $"dry ({mapped * 100:0}% mapped)"; label.Modulate = DryColour; mat.AlbedoColor = DryColour with { A = 0.45f };
-            }
-            else if (_radar.Length > 0 && _sc.HintSurveyed(_radar, h) >= ScannedShare)   // its survey loop is done (HALE-9 offers no more to it): the ring says so instead of still asking
-            {
-                label.Text = $"scanned: no ice under the strip\n{mapped * 100:0}% mapped"; label.Modulate = DryColour; mat.AlbedoColor = DryColour with { A = 0.45f };
-            }
-            else label.Text = mapped >= 0.02 ? $"{Odds(h)} · {mapped * 100:0}% mapped" : Odds(h);
+            if (m == null) _hints[m = new IceTags.Mark { At = Local(h.X, h.Y, 0.3f) + Position, Maybe = true }] = h;
+            m.Words = Deck.IceMaybe(h.Odds, mapped);
+            Tags.Marks.Add(m);
         }
-        foreach (var f in fog.Found)
+        ShowGround();
+    }
+
+    /// <summary>A survey is being sent (the route tool is open): every spot still to be looked at shows its ground.</summary>
+    public void Sending(bool on, (double X, double Y)? pointer)
+    {
+        _sending = on;
+        _aimed = pointer is { } p ? _hints.FirstOrDefault(h => (h.Value.X - p.X) * (h.Value.X - p.X) + (h.Value.Y - p.Y) * (h.Value.Y - p.Y) < h.Value.RadiusM * h.Value.RadiusM).Key : null;
+        ShowGround();
+    }
+    IceTags.Mark? _aimed;
+
+    void ShowGround()
+    {
+        foreach (var m in Tags.Marks)
         {
-            string text = f.ByRadar
-                ? $"{Capital(f.Family)}?\nradar: {f.Confidence * 100:0}% sure\n~{f.WaterKg / 1000:#,0} t water (a guess)\nsurvey on foot to be sure"
-                : $"{Capital(f.Family)}\n{f.WaterFraction * 100:0}% ice, {f.DepthM:0.#} m down\n~{f.WaterKg / 1000:#,0} t water";
-            if (_finds.TryGetValue(f.Index, out var had)) { had.Text = text; continue; }   // a radar find surveyed on foot: the sure words
-            var label = new WorldTag { Text = text, Modulate = FoundColour, Priority = 1, Position = Local(f.X, f.Y, 10f) };
-            _marks.AddChild(label);
-            _finds[f.Index] = label;
-            var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = FoundColour with { A = 0.7f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-            _marks.AddChild(new MeshInstance3D { Mesh = RingMesh(f.X, f.Y, Math.Max(15, f.RadiusM * 0.6), 2f), MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            bool on = ReferenceEquals(m, Tags.Hovered) || m.Maybe && (_sending || _iceFull || ReferenceEquals(m, _aimed));
+            if (_ground.TryGetValue(m, out var g)) { if (g.Visible != on) g.Visible = on; }
+            else if (on) _marks.AddChild(_ground[m] = Ground(m));
         }
     }
 
-    static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    MeshInstance3D Ground(IceTags.Mark m) => new()
+    {
+        Mesh = _hints.TryGetValue(m, out var h) ? Shade(h.X, h.Y, h.RadiusM) : Outline(_sc.Deposits[_finds[m]]),
+        MaterialOverride = InkOf(m.Maybe ? ConsoleLook.IceMaybeInk with { A = ConsoleLook.IceAreaAlpha } : ConsoleLook.IceInk),
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+    };
+
+    static ShaderMaterial InkOf(Color ink)
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/ice_ground.gdshader") };
+        m.SetShaderParameter("ink", ink);
+        return m;
+    }
 
     /// <summary>A point of the map (sim metres) in this node's frame, lifted off the ground by up metres.</summary>
     Vector3 Local(double x, double y, float up) => new((float)_map.MapX(x), (float)_map.HeightAt(x, y) + up, (float)_map.MapY(y));
 
-    /// <summary>A flat band round a circle that follows the ground, in dashes (a fuzzy orbital circle, not a fence).</summary>
-    ArrayMesh RingMesh(double x, double y, double r, float width)
+    const float LiftM = 0.5f;
+
+    /// <summary>The ground of a spot nobody has looked at: a soft round shade that fades out at its edge.</summary>
+    ArrayMesh Shade(double x, double y, double r)
     {
-        var verts = new List<Vector3>();
-        int n = Math.Max(48, (int)(2 * Math.PI * r / 6));
-        for (int k = 0; k < n; k++)
+        const int turns = 72;
+        int steps = Math.Max(8, (int)(r / 6));
+        var verts = new List<Vector3>(); var tints = new List<Color>(); var order = new List<int>();
+        for (int j = 0; j <= steps; j++)
+            for (int k = 0; k < turns; k++)
+            {
+                double a = 2 * Math.PI * k / turns, rr = r * j / steps;
+                verts.Add(Local(x + rr * Math.Cos(a), y + rr * Math.Sin(a), LiftM));
+                tints.Add(new Color(1, 1, 1, 1 - Mathf.SmoothStep(0.55f, 1f, (float)j / steps)));
+                if (j == 0) continue;
+                int n = (k + 1) % turns, p = (j - 1) * turns, q = j * turns;
+                order.AddRange(new[] { p + k, q + k, q + n, p + k, q + n, p + n });
+            }
+        return Made(verts, tints, order);
+    }
+
+    /// <summary>A deposit's own outline on the ground: a thin bright line with a soft glow each side. Its small holes and crumbs are left out.</summary>
+    ArrayMesh Outline(DepositSpot d)
+    {
+        float line = (float)Math.Clamp(d.RadiusM * 0.004, 0.3, 0.9), glow = (float)Math.Clamp(d.RadiusM * 0.036, 1.6, 6.5);
+        var verts = new List<Vector3>(); var tints = new List<Color>(); var order = new List<int>();
+        (float Off, float A)[] across = { (-glow, 0), (-line, 0.3f), (-line, 0.95f), (line, 0.95f), (line, 0.3f), (glow, 0) };
+        foreach (var loop in Loops(d.Shape))
         {
-            if (k % 4 == 3) continue;   // dashes
-            double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
-            Vector3 P(double a, double rr) { double px = x + rr * Math.Cos(a), py = y + rr * Math.Sin(a); return Local(px, py, 0.4f); }
-            var a = P(a0, r - width / 2); var b = P(a0, r + width / 2); var c = P(a1, r + width / 2); var d = P(a1, r - width / 2);
-            verts.AddRange(new[] { a, b, c, a, c, d });
+            int first = verts.Count, n = loop.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var (p, q) = (loop[(i + n - 1) % n], loop[(i + 1) % n]);
+                var side = new Vector2(p.Y - q.Y, q.X - p.X).Normalized();
+                foreach (var (off, alpha) in across)
+                {
+                    var at = loop[i] + side * off;
+                    verts.Add(Local(_map.SimX(at.X), _map.SimY(at.Y), LiftM));
+                    tints.Add(new Color(1, 1, 1, alpha));
+                }
+                for (int k = 0; k + 1 < across.Length; k += k == 0 || k == 2 ? 2 : 1)
+                {
+                    int a = first + i * across.Length + k, b = first + (i + 1) % n * across.Length + k;
+                    order.AddRange(new[] { a, a + 1, b + 1, a, b + 1, b });
+                }
+            }
         }
+        return Made(verts, tints, order);
+    }
+
+    static ArrayMesh Made(List<Vector3> verts, List<Color> tints, List<int> order)
+    {
+        var mesh = new ArrayMesh();
+        if (order.Count == 0) return mesh;
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
-        var mesh = new ArrayMesh();
+        arrays[(int)Mesh.ArrayType.Color] = tints.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
+    }
+
+    /// <summary>The outer edges of a deposit (map metres), walked round its shape on a grid and rounded off: the biggest body and any at least a quarter as long.</summary>
+    static List<List<Vector2>> Loops(WaterDeposit d)
+    {
+        const double at = 0.02;   // as Scouting.DepositInCell
+        double step = Math.Max(1.5, d.RadiusM / 45);
+        int n = (int)Math.Ceiling(2 * d.RadiusM / step) + 3;
+        double x0 = d.X - d.RadiusM - step, y0 = d.Y - d.RadiusM - step;
+        var v = new double[n, n];
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) v[i, j] = DepositMap.Shape(d, x0 + i * step, y0 + j * step) - at;
+        // marching squares: every cut edge of the grid (told by its corner and direction) leads to the next, the ice always on the same hand
+        var next = new Dictionary<(int, int, bool), (int, int, bool)>();
+        for (int j = 0; j + 1 < n; j++)
+            for (int i = 0; i + 1 < n; i++)
+            {
+                bool a = v[i, j] > 0, b = v[i + 1, j] > 0, c = v[i + 1, j + 1] > 0, e = v[i, j + 1] > 0;
+                (int, int, bool) top = (i, j, true), right = (i + 1, j, false), bottom = (i, j + 1, true), left = (i, j, false);
+                // each side: into the cell where the ice is on one hand, out where it is on the other
+                var ins = new List<(int, int, bool)>(2); var outs = new List<(int, int, bool)>(2);
+                if (a != b) (a ? outs : ins).Add(top);
+                if (b != c) (b ? outs : ins).Add(right);
+                if (c != e) (c ? outs : ins).Add(bottom);
+                if (e != a) (e ? outs : ins).Add(left);
+                for (int k = 0; k < Math.Min(ins.Count, outs.Count); k++) next[ins[k]] = outs[k];
+            }
+        Vector2 Cut((int I, int J, bool Along) g)
+        {
+            double p = v[g.I, g.J], q = g.Along ? v[g.I + 1, g.J] : v[g.I, g.J + 1], t = p / (p - q);
+            return new Vector2((float)(x0 + (g.I + (g.Along ? t : 0)) * step), (float)(y0 + (g.J + (g.Along ? 0 : t)) * step));
+        }
+        var loops = new List<(List<Vector2> Points, float Area)>();
+        while (next.Count > 0)
+        {
+            var start = next.Keys.First(); var g = start;
+            var points = new List<Vector2>();
+            while (next.Remove(g, out var to)) { points.Add(Cut(g)); g = to; }
+            if (points.Count < 8) continue;
+            for (int pass = 0; pass < 2; pass++)
+                points = points.Select((p, i) => (points[(i + points.Count - 1) % points.Count] + 2 * p + points[(i + 1) % points.Count]) / 4).ToList();
+            float area = 0;
+            for (int i = 0; i < points.Count; i++) area += points[i].Cross(points[(i + 1) % points.Count]) / 2;
+            loops.Add((points, area));
+        }
+        if (loops.Count == 0) return new();
+        var big = loops.MaxBy(l => Math.Abs(l.Area));   // the biggest body turns the way the bodies turn; the holes turn the other way
+        return loops.Where(l => l.Area * big.Area > 0 && l.Points.Count * 4 >= big.Points.Count).Select(l => l.Points).ToList();
     }
 }

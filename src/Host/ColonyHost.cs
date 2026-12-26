@@ -204,7 +204,10 @@ public sealed class ColonyHost
         if (s.Vehicles.FirstOrDefault(x => x.Id == vehicleId) is not { } v || s.Scout is not { } fog) return null;
         var h = data.Hints;
         var found = new HashSet<int>(fog.Found.Select(f => f.Index));
-        return world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
+        var loop = world.Scout.SurveyLoop(fog.Surveyed, fog.Radar, found, v.X, v.Y, Math.Min(v.ReachBatteryM, v.ReachDarkM) * h.SurveyReachShare, h.SurveyDoneShare, h.SurveyRadarDoneShare);
+        // the first drive of all goes over the pale patch beside the base on its way out
+        if (loop != null && Array.TrueForAll(fog.Radar, x => x == 0) && s.Ground.Count > 0 && s.Ground.MinBy(g => (g.X - v.X) * (g.X - v.X) + (g.Y - v.Y) * (g.Y - v.Y)) is { Id: not null } near) loop.Insert(0, (near.X, near.Y));
+        return loop;
     }
 
     /// <summary>The Survey button: the loop vehicleId would go round now and what it would cost, or null with none in reach. For a worker thread: it plans the drive.</summary>
@@ -268,10 +271,10 @@ public sealed class ColonyHost
     /// <summary>Copies the colony now; the job runs the copy ahead on any thread and leaves the colony alone.</summary>
     public Func<ForecastSnapshot> PrepareForecast(double horizonSols) => Forecaster.Prepare(_colony, horizonSols, Data.Crew.Need("co2_danger_kpa"), Data.Earth.SeatCheckSols, Data.Earth.CheckCrewSols);
 
-    /// <summary>Copies the colony now with one building switched off; the job runs that copy ahead (spine confirm horizon) on any thread.
+    /// <summary>Copies the colony now with these buildings switched off; the job runs that copy ahead (spine confirm horizon) on any thread.
     /// The confirm before taking down or switching off a power source quotes it.</summary>
-    public Func<ForecastSnapshot> PrepareWithout(string buildingId)
-        => Forecaster.PrepareWithout(_colony, buildingId, Data.Spine.ConfirmCheckSols, Data.Crew.Need("co2_danger_kpa"));
+    public Func<ForecastSnapshot> PrepareWithout(IReadOnlyList<string> buildingIds)
+        => Forecaster.PrepareWithout(_colony, buildingIds, Data.Spine.ConfirmCheckSols, Data.Crew.Need("co2_danger_kpa"));
 
     public long Tick => _colony.Tick;
     public double TimeS => _colony.TimeS;

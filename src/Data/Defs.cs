@@ -83,6 +83,13 @@ public sealed record Clearance(double All, double Homes, double Same)
     public double Rooms { get; init; }
     /// <summary>Panels that stand in rows: what two of one group turned the same way keep between them, in place of the rings.</summary>
     public RowGap? Row { get; init; }
+    /// <summary>The kinds it works with may stand this near (m), whatever the rings of either say: a slag heap by its smelter.</summary>
+    public IReadOnlyList<string> NearKinds { get; init; } = Array.Empty<string>();
+    public double NearM { get; init; }
+    /// <summary>What two buildings keep between them.</summary>
+    public static double Between(BuildingDef a, BuildingDef b, bool sameKind)
+        => a.Clearance.NearKinds.Contains(b.Id) ? a.Clearance.NearM : b.Clearance.NearKinds.Contains(a.Id) ? b.Clearance.NearM
+            : Math.Max(a.Clearance.Against(b, sameKind), b.Clearance.Against(a, sameKind));
     public double Largest => Math.Max(Math.Max(All, Rooms), Math.Max(Homes, Same));
     public double Against(BuildingDef other, bool sameKind)
         => Math.Max(Math.Max(All, other.Pressurised ? Rooms : 0), Math.Max(other.IsHome ? Homes : 0, sameKind ? Same : 0));
@@ -531,6 +538,7 @@ public sealed class GameData
     public VehicleRules? VehicleRules { get; init; }
     /// <summary>The tech map and the science lab's rules (data/tech.json).</summary>
     public TechDef Tech { get; init; } = new();
+    public StepsDef Steps { get; init; } = new();
     /// <summary>What comes back from a building taken apart, and when one is outgrown (data/salvage.json).</summary>
     public SalvageDef Salvage { get; init; } = new();
 
@@ -594,8 +602,10 @@ public sealed record ExpeditionDef(string Id, string Label, string Words, double
 /// <summary>One of HALE-9's first lessons: what it says, and what ends it (any of the atoms; none: Next only).</summary>
 public sealed record LessonDef(string Id, string Title, string Text, IReadOnlyList<string> Done)
 {
-    /// <summary>The moment it waits for ("suitport"), told once whenever that comes; null: one of the row of first lessons.</summary>
-    public string? When { get; init; }
+    /// <summary>The moment it waits for ("suitport"), told once.</summary>
+    public string When { get; init; } = "";
+    /// <summary>One of the first lessons: only in the first sols (lessons.json until_sol), and Skip all ends them.</summary>
+    public bool First { get; init; }
     /// <summary>A button on its card: the word on it and the console key it presses ("tech"). Null: none.</summary>
     public string? Verb { get; init; }
     public string? Press { get; init; }
@@ -652,6 +662,22 @@ public sealed class HaleDef
     public IReadOnlyDictionary<string, string> People { get; init; } = None;
     /// <summary>By the id of a goal of data/earth.json.</summary>
     public IReadOnlyDictionary<string, string> Goals { get; init; } = None;
+}
+
+/// <summary>One thing HALE-9 suggests in a new colony (data/steps.json): a building to place (Count of them; CountGoal: as many as that goal of Earth's asks for),
+/// or something to do: "survey", "core" or "test" (the experiment Exp).</summary>
+public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb);
+
+/// <summary>What to build next, in order (data/steps.json). Never a lock.</summary>
+public sealed class StepsDef
+{
+    public IReadOnlyList<StepDef> Steps { get; init; } = Array.Empty<StepDef>();
+    /// <summary>Past this sol the list is over.</summary>
+    public double UntilSol { get; init; }
+    /// <summary>The core sample: how many people go, and between which hours they set out.</summary>
+    public int CorePeople { get; init; } = 2;
+    public (double From, double To) CoreHours { get; init; } = (7, 14);
+    public IReadOnlyDictionary<string, string> Words { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>HALE-9's hint levers (data/hints.json).</summary>
@@ -723,6 +749,8 @@ public sealed class HintsDef
     public double SparesPlanSols { get; init; }
     /// <summary>From this many buildings with the same trouble on, one tag over the base speaks for all of them.</summary>
     public int TagCrowd { get; init; } = 3;
+    /// <summary>Waiting sites of one kind this near to each other (m, side to side) are one field, with one tag.</summary>
+    public double FieldGapM { get; init; } = 12;
     /// <summary>The dial over a room that is opening: the cold its heat slice starts to count from, and from how many hours to go a slice stands still.</summary>
     public double DialFromK { get; init; }
     public double DialStillH { get; init; }
@@ -961,6 +989,17 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
     public bool Repeat { get; init; }
 }
 
+/// <summary>One tier of a group of the build menu (data/tech.json tiers): its kinds, and what opens it. The first tier of a group has no rule and is always open.
+/// From: one of these has to stand (Ran: and have run); Made: of each entry ("parts|spares": either) something has been made here; BySol: open from then on whatever stands.</summary>
+public sealed record TierDef(string Group, int Tier, IReadOnlyList<string> Kinds, IReadOnlyList<string> From, IReadOnlyList<string> Made, bool Ran, double BySol)
+{
+    /// <summary>How the colony remembers that it opened.</summary>
+    public string Key => "tier:" + Group + ":" + Tier;
+}
+
+/// <summary>What one kind asks for besides its tier: one of these stands, and something of each of these was made here.</summary>
+public sealed record KindNeedsDef(IReadOnlyList<string> From, IReadOnlyList<string> Made);
+
 /// <summary>The tech map and the lab's rules (data/tech.json). Empty (no nodes): nothing is gated.</summary>
 public sealed class TechDef
 {
@@ -983,6 +1022,12 @@ public sealed class TechDef
     public int FogStepsShown { get; init; } = -1;
 
     public bool On => Nodes.Count > 0;
+
+    /// <summary>The tiers, group by group, the lowest first; each kind's own (null: on no tier, its node's parents hold it back); and what single kinds ask for on top.</summary>
+    public IReadOnlyList<TierDef> Tiers { get; init; } = Array.Empty<TierDef>();
+    public IReadOnlyDictionary<string, TierDef> KindTier { get; init; } = new Dictionary<string, TierDef>();
+    public IReadOnlyDictionary<string, KindNeedsDef> KindNeeds { get; init; } = new Dictionary<string, KindNeedsDef>();
+    public TierDef? TierOf(string kind) => KindTier.GetValueOrDefault(kind);
 
     public int NodeOf(string kind) => KindNode.TryGetValue(kind, out var n) ? n : -1;
 

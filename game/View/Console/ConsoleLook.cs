@@ -6,7 +6,7 @@ namespace MarsColony.View;
 /// is made for, and the everyday words the Build tab's search knows.</summary>
 public static class ConsoleLook
 {
-    public sealed record StripLook(int Value, int Label, int Unit, float Pad, float Speed, float Gap, bool PartUnits);
+    public sealed record StripLook(int Value, int Label, int Unit, float Pad, float Speed, float Gap, bool PartUnits, bool SkyStacked);
 
     static readonly JsonElement Root = Read();
     static JsonElement Read()
@@ -41,9 +41,39 @@ public static class ConsoleLook
 
     public static readonly IReadOnlyList<StripLook> StripLooks = Root.GetProperty("strip").GetProperty("looks").EnumerateArray().Select(l => new StripLook(
         l.GetProperty("value").GetInt32(), l.GetProperty("label").GetInt32(), l.GetProperty("unit").GetInt32(), l.GetProperty("pad").GetSingle(), l.GetProperty("speed").GetSingle(),
-        l.GetProperty("gap").GetSingle(), l.GetProperty("part_units").GetBoolean())).ToList();
+        l.GetProperty("gap").GetSingle(), l.GetProperty("part_units").GetBoolean(), l.TryGetProperty("sky_stacked", out var ss) && ss.GetBoolean())).ToList();
 
     public static readonly IReadOnlyList<string> StripLeaveOut = Root.GetProperty("strip").GetProperty("leave_out").EnumerateArray().Select(x => x.GetString()!).ToList();
+
+    /// <summary>How the weather display shows a sky.</summary>
+    public sealed record SkyLook(string Word, string Sign, Color Ink);
+    static readonly JsonElement Weather = Root.GetProperty("weather");
+    public static readonly string[] SkySmall = Weather.GetProperty("widest_small").EnumerateArray().Select(x => x.GetString()!).ToArray();
+    public static readonly float SkySign = Weather.GetProperty("sign").GetSingle();
+    public static readonly IReadOnlyDictionary<string, SkyLook> Skies = Weather.GetProperty("states").EnumerateObject()
+        .ToDictionary(p => p.Name, p => new SkyLook(p.Value.GetProperty("word").GetString()!, p.Value.GetProperty("sign").GetString()!, new Color(p.Value.GetProperty("ink").GetString()!)), StringComparer.Ordinal);
+
+    // the meters' lights (LedMeter.cs) and the light behind the dark displays (SunkDisplay.cs)
+    static readonly JsonElement LedData = Root.GetProperty("led"), Behind = Root.GetProperty("backlight");
+    static (double Low, double Bad, double Slack) LedLines(string run) => (LedData.GetProperty(run).GetProperty("amber").GetDouble(), LedData.GetProperty(run).GetProperty("red").GetDouble(), LedData.GetProperty("slack").GetDouble());
+    public static readonly (double Low, double Bad, double Slack) LedLevel = LedLines("level"), LedLoad = LedLines("load");
+    public static readonly Color[] LedInks = new[] { "calm", "good", "low", "bad" }.Select(k => new Color(LedData.GetProperty("inks").GetProperty(k).GetString()!)).ToArray();
+    public static readonly Color Backlight = new(Behind.GetProperty("ink").GetString()!);
+    public static readonly float BacklightStrength = Behind.GetProperty("strength").GetSingle();
+
+    // the ice tags on the map
+    static readonly JsonElement Ice = Root.GetProperty("ice");
+    public static readonly int IcePx = Ice.GetProperty("px").GetInt32(), IceRichPx = Ice.GetProperty("rich_px").GetInt32();
+    public static readonly float IceStem = Ice.GetProperty("stem").GetSingle(), IceRichStem = Ice.GetProperty("rich_stem").GetSingle(), IceStemMost = Ice.GetProperty("stem_most").GetSingle(),
+        IceAreaAlpha = Ice.GetProperty("area_alpha").GetSingle();
+    public static readonly Color IceInk = new(Ice.GetProperty("ink").GetString()!), IceMaybeInk = new(Ice.GetProperty("maybe").GetString()!);
+    public static readonly string IceRichName = Ice.GetProperty("rich_name").GetString()!;
+
+    // the Crew tab's People page
+    public static readonly JsonElement Crew = Root.GetProperty("crew");
+    public static readonly float RowWide = Crew.GetProperty("row_wide").GetSingle();
+    static readonly Color[] _marks = new[] { "danger", "unhappy", "getting_by", "content" }.Select(k => new Color(Crew.GetProperty("marks").GetProperty(k).GetString()!)).ToArray();
+    public static Color MarkInk(MarsColony.Advice.CrewMark m) => _marks[(int)m];
 
     /// <summary>What a player may call a kind of building, by kind.</summary>
     public static readonly IReadOnlyDictionary<string, string> Everyday = Root.GetProperty("search").EnumerateObject().Where(p => p.Name[0] != '_')

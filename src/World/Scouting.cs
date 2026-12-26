@@ -201,10 +201,21 @@ public sealed class Scouting
     /// <summary>The survey loop the Survey button, HALE-9's samples button and a vehicle that keeps surveying take for a vehicle at (vx, vy): three points round the nearest
     /// orbital hint not yet settled (its deposit found, doneShare of its circle surveyed on foot, or radarDoneShare under a radar strip),
     /// with its whole circle within reachM. Null when no hint is left in reach. A few sums a hint: on a button press, or every survey_look_h for a vehicle that keeps surveying.</summary>
+    /// The first loop of all (no radar strip on the map yet) goes to the nearest hint with ice under it, and its last point lies on the ice: a new player's
+    /// first survey never comes home with nothing (Ivo and Claude, 2026-12-25). After that the odds on the hints are honest.
     /// <param name="past">Pass over the nearest this many.</param>
     public List<(double X, double Y)>? SurveyLoop(ulong[] surveyed, ulong[] radar, ISet<int> foundDeposits, double vx, double vy, double reachM, double doneShare, double radarDoneShare, int past = 0)
     {
         HintSpot? best = null; double bd = double.MaxValue;
+        bool first = Array.TrueForAll(radar, x => x == 0);
+        if (first && Hints.Where(h => h.DepositIndex >= 0 && Deposits[h.DepositIndex].Family == IcyRegolith && !foundDeposits.Contains(h.DepositIndex) && HintSurveyed(surveyed, h) < doneShare)
+            .Select(h => (H: h, D: Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy)))).Where(q => q.D + q.H.RadiusM <= reachM).OrderBy(q => q.D).Skip(past).Select(q => q.H).FirstOrDefault() is { } sure)
+        {
+            var ice = Deposits[sure.DepositIndex];
+            var loop = Round(sure, vx, vy, false);
+            loop[^1] = (ice.X, ice.Y);
+            return loop;
+        }
         foreach (var h in past == 0 ? Hints : (IEnumerable<HintSpot>)Hints.OrderBy(h => (h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy)))
         {
             double d = Math.Sqrt((h.X - vx) * (h.X - vx) + (h.Y - vy) * (h.Y - vy));
@@ -216,7 +227,11 @@ public sealed class Scouting
             bd = d; best = h;
         }
         if (best is not { } hint) return null;
-        bool again = radar.Length > 0 && HintSurveyed(radar, hint) > 0;
+        return Round(hint, vx, vy, radar.Length > 0 && HintSurveyed(radar, hint) > 0);
+    }
+
+    static List<(double X, double Y)> Round(HintSpot hint, double vx, double vy, bool again)
+    {
         var pts = new List<(double X, double Y)>(3);
         for (int k = 0; k < 3; k++)
         {

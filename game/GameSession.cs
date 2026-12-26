@@ -304,7 +304,7 @@ public partial class GameSession : Node3D
         AddChild(_holes);
         SoilLayer.Prewarm(_data);
         AddChild(_soil);
-        _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare };
+        _scout = new ScoutLayer { ScannedShare = _data.Hints.SurveyRadarDoneShare, Data = _data };
         AddChild(_scout);
         _scout.Build(_host.World, _world.Terrain, s);
         if (args.ContainsKey("ice")) _scout.SetIceView(true);   // --ice: start on the ice view (shots)
@@ -395,7 +395,7 @@ public partial class GameSession : Node3D
         _nameTag = SelectionMarks.Tag(new Color(1, 0.92f, 0.6f), 5);
         AddChild(_nameTag);
         AddChild(_labels = new WorldText());
-        if (!_args.ContainsKey("no-hud") && !_backdrop) _labels.Dials = new HatchDials(_openingRules, _data);
+        if (!_args.ContainsKey("no-hud") && !_backdrop) (_labels.Dials, _labels.Ice) = (new HatchDials(_openingRules, _data), _scout.Tags);
 
         if (SoundDesk.Current is { } desk) _sound = new SoundScene(desk);
         _hud = new Hud();
@@ -409,7 +409,7 @@ public partial class GameSession : Node3D
         _end.MenuPressed += () => MainMenuWanted?.Invoke();
         _hud.PerfShown = args.TryGetValue("perf", out var perf) ? perf != "off" : GameSettings.FrameLine && !_backdrop;   // F3 in play, kept for the next start
         _hud.PerfSim = PerfSim;
-        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "power" or "goals" or "build" or "earth" or "crew" or "workers" or "jobs" or "log") _hud.SetTab(tab);
+        if (args.TryGetValue("tab", out var tab) && tab is "colony" or "power" or "goals" or "build" or "earth" or "crew" or "people" or "workers" or "jobs" or "log") _hud.SetTab(tab);
         if (args.TryGetValue("ghost", out var gh))
         {
             var a = gh.Split(',');
@@ -502,25 +502,26 @@ public partial class GameSession : Node3D
     {
         var (title, body, tone) = Deck.PowerLoss(_live.Latest, b, false, _live.Forecast, null);
         _hud.Confirm.Show(title, body, tone, "Switch off");
-        AskWithout(b);
+        AskWithout(new[] { b });
     }
 
-    void AskWithout(BuildingSnap b)
+    void AskWithout(IReadOnlyList<BuildingSnap> all)
     {
-        _askId = b.Id; _whatIf = null;
+        _askId = all[0].Id; _whatIf = null;
+        _askMany = all.Count > 1 ? all.Select(b => b.Id).ToList() : null;
         int serial = ++_askSerial;
-        _live.ForecastWithout(b.Id).ContinueWith(t => { if (serial == _askSerial && t.IsCompletedSuccessfully) _whatIf = t.Result; });
+        _live.ForecastWithout(all.Select(b => b.Id).ToList()).ContinueWith(t => { if (serial == _askSerial && t.IsCompletedSuccessfully) _whatIf = t.Result; });
     }
 
     void ConfirmedPowerLoss()
     {
         if (_askId == null) return;
-        _live.Order(new SwitchOrder(_askId, false));
-        _askId = null;
+        foreach (var id in _askMany ?? new List<string> { _askId }) _live.Order(new SwitchOrder(id, false));
+        _askId = null; _askMany = null;
         _hudDirty = true;
     }
 
-    void CloseAsk() { _hud.Confirm.Close(); _hud.Dismantle.Close(); _askId = null; }
+    void CloseAsk() { _hud.Confirm.Close(); _hud.Dismantle.Close(); _askId = null; _askMany = null; }
 
     /// <summary>The card before building b is taken apart; it says why when it cannot be.</summary>
     void AskDismantle(BuildingSnap b)
@@ -530,13 +531,23 @@ public partial class GameSession : Node3D
         if (_data.Buildings[b.Kind].Marked) { _live.Order(new DismantleOrder(b.Id, false)); Said?.Invoke($"{b.Name}: spot cleared"); return; }   // nothing to keep or strip: no card
         CloseAsk();
         _hud.Dismantle.Show(Deck.Dismantle(s, _data, b, _live.Forecast, null));
-        AskWithout(b);
+        AskWithout(new[] { b });
     }
 
     /// <summary>While the confirm is up: its words, again once the what-if is back.</summary>
     void ConfirmWords(ColonySnapshot s)
     {
         if (_askId == null || !_hud.Confirm.Open && !_hud.Dismantle.Open) return;
+        if (_askMany != null)
+        {
+            // those that went in the meantime are out of it
+            var all = Asked(s);
+            if (_hud.Dismantle.Open) all = Deck.CanDismantle(s, all);
+            if (all.Count == 0) CloseAsk();
+            else if (_hud.Dismantle.Open) _hud.Dismantle.Show(Deck.DismantleAll(s, _data, all, _askLeft, _live.Forecast, _whatIf));
+            else { var (_, words, loud) = Deck.PowerLoss(s, all, false, _live.Forecast, _whatIf); _hud.Confirm.Words(words, loud); }
+            return;
+        }
         var b = s.Buildings.FirstOrDefault(x => x.Id == _askId);
         if (b == null) { CloseAsk(); return; }
         if (_hud.Dismantle.Open)
@@ -559,7 +570,13 @@ public partial class GameSession : Node3D
         {
             case "up": foreach (var x in PickedBuildings(s)) if (CanBump(s, x).Up) _live.Order(new BumpOrder(x.Id, -1)); break;
             case "down": foreach (var x in PickedBuildings(s)) if (CanBump(s, x).Down) _live.Order(new BumpOrder(x.Id, +1)); break;
-            case "alike": if (b != null) PickAlike(s, b); break;
+            case "alike": if (b != null) PickAlike(s, b, toggle: true); break;
+            case "undo": if (_route != null) UndoRoute(); else _undoAsked = true; break;
+            case "cancelsites": Cancelling(!_cancelling); break;
+            case "clean": CleanPanels(s); break;
+            case "trouble": NextTrouble(); break;
+            case "idle": IdleCrew(s); break;
+            case "gohere": _goHere = !_goHere && SelectedCrew(s).Count > 0; break;
             case "copy": if (b != null) Copy(s, b); break;
             case "person:-1": NextPerson(s, -1); break;
             case "person:+1": NextPerson(s, +1); break;
@@ -571,13 +588,11 @@ public partial class GameSession : Node3D
                 Said?.Invoke(_scout.IceView ? "Ice view: the ground your crew have surveyed, dry slate to icy cyan to white ice" : "Ice view off");
                 break;
             case "search":
+                if (CrewPage.Is(Tab) && (!Picked || TabOver)) { _hud.SetTab(CrewPage.People); _hud.Search(); break; }
                 _moreOpen = false; StopPlacing(); _hud.SetTab("build"); OpenTabOver();
                 _hud.Search();
                 break;
-            case "switch" when b != null && _alike is { } many && ReferenceEquals(many, Alike):
-                if (sel.OneByOne || Deck.RoomLever(b) != null) break;
-                foreach (var x in PickedBuildings(s)) if (x.Switchable && x.Off == b.Off) _live.Order(new SwitchOrder(x.Id, b.Off));
-                break;
+            case "switch" when b != null && Alike != null: SwitchMany(s, PickedBuildings(s)); break;
             case "switch":
                 if (b != null && (b.Switchable || Deck.RoomLever(b) != null))
                 {
@@ -644,8 +659,8 @@ public partial class GameSession : Node3D
                 else { _hud.SetTab("build"); OpenTabOver(); }
                 break;
             case "remove":
-                if (b?.Work is { Down: false }) _live.Order(new CancelOrder(b.Id));
-                else if (Alike != null) Said?.Invoke("One at a time: pick it alone first");
+                if (b != null && Waits(b)) CancelSites(PickedBuildings(s).Where(Waits).ToList());
+                else if (Alike != null) AskDismantle(s, PickedBuildings(s));
                 else if (b is { Work: null }) AskDismantle(b);
                 break;
             default:
@@ -707,6 +722,12 @@ public partial class GameSession : Node3D
                     _live.Order(new StandardOrder(p[1], level)); Said?.Invoke(Deck.StandardToast(p[1], level)); _hudDirty = true;
                 }
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
+                else if (id.StartsWith("person:", StringComparison.Ordinal))
+                {
+                    // the Crew tab: a click picks them and the page stays, a second one sends the camera there
+                    string who = "crew:" + id[7..];
+                    if (_selected == who && TabOver) LookAt(who); else { Select(who); OpenTabOver(); }
+                }
                 else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))
                 {
                     // a depot chip, or a hint's button: one drop capsule, paid now; the words come back with the snapshot
@@ -746,6 +767,7 @@ public partial class GameSession : Node3D
                     // HALE-9's row: the building is picked and its card comes up; nothing happens before a yes
                     if (s.Buildings.FirstOrDefault(x => x.Id == id[10..]) is { } old) { _group = null; Select(old.Id); AskDismantle(old); }
                 }
+                else if (id is "keepall:" or "stripall:") DismantleMany(s, id[0] == 's');
                 else if (id.StartsWith("keep:", StringComparison.Ordinal) || id.StartsWith("strip:", StringComparison.Ordinal))
                 {
                     bool strip = id[0] == 's';
@@ -761,7 +783,7 @@ public partial class GameSession : Node3D
                 {
                     if (s.Buildings.FirstOrDefault(x => x.Id == id[8..]) is { } old && Deck.Upgrade(s, _data, old) is { } up)
                     {
-                        if (up.No == null) _live.Order(new PlaceOrder(up.To.Id, old.X, old.Y, old.RotDeg));
+                        if (up.No == null) { _live.Order(new PlaceOrder(up.To.Id, old.X, old.Y, old.RotDeg)); Did(true, up.To.Name, new[] { new Spot(up.To.Id, old.X, old.Y, old.RotDeg) }); }
                         Said?.Invoke(up.No ?? $"{up.To.Name} laid out over the {old.Name}: {up.Cost}");
                     }
                 }
@@ -802,6 +824,15 @@ public partial class GameSession : Node3D
                     }
                     _hudDirty = true;
                 }
+                else if (id.StartsWith("core:", StringComparison.Ordinal))
+                {
+                    // the core step: two people walk to the ice, the ordinary "go here"
+                    var trip = Deck.CoreTrip(s, _data, id);
+                    foreach (var one in trip) _live.Order(new GoOrder(one.Colonist, one.X, one.Y));
+                    Said?.Invoke(Deck.CoreToast(trip));
+                    if (trip.Count > 0) Select("crew:" + trip[0].Colonist.ToString(Inv));
+                    _hudDirty = true;
+                }
                 else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
                 else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
                 else if (id.StartsWith("survey:", StringComparison.Ordinal))
@@ -814,9 +845,10 @@ public partial class GameSession : Node3D
                 {
                     // the tech map holds the kind back: say why and open the map on its node
                     Said?.Invoke(Deck.LockWords(tm, lk, _data));
-                    _hud.Tech.Show(lk.Node); _hudDirty = true;
+                    if (!lk.ByTier) _hud.Tech.Show(lk.Node);   // a tier opens by itself: nothing to do there
+                    _hudDirty = true;
                 }
-                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
+                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _cancelling = _goHere = false; _row = null; _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;
         }
         _hudDirty = true;
@@ -836,7 +868,7 @@ public partial class GameSession : Node3D
 
     void StopPlacing()
     {
-        _placing = null; _street = null; _streetPlan = null;
+        _placing = null; _street = null; _streetPlan = null; _row = null;
         _ghostPinned = null;
         _ghost.Visible = false;
         _hudDirty = true;
@@ -858,6 +890,7 @@ public partial class GameSession : Node3D
         }
         var (x, y) = at.Value;
         if (_street != null) { StreetTo(s, def, x, y); return; }
+        if (_row != null) { RowTo(s, def, x, y); return; }
         double rot = _placeRot;
         if (def.Upgrades != null && ColonyHost.SnapToUpgrade(_data, s, def.Id, x, y, 12) is { } over) (x, y, rot) = over;   // an upgrade goes onto the building it improves
         // a room can only stand on a free hatch: near one it jumps there and turns to fit, away from all it is carried
@@ -894,10 +927,16 @@ public partial class GameSession : Node3D
             if (_nightOf != night) { _nightOf = night; _nightWords = Deck.NightWords(s, _live.Forecast, _data, def.Id) is { Length: > 0 } n ? "\n" + n : ""; }
             words += _nightWords;
         }
+        // how many are left, by the pointer; with none of its kits a click places nothing, only a drag does, on purpose
+        var kits = KitsNow(s, def);
+        (_kitWords, _kitsNone) = kits is { } k ? (k.Words, k.Left == 0) : ("", false);
+        bool none = !carried && kits is { Limit: true, Left: 0 } && _placeCheck.Ok;
+        _noKit = none;
+        if (none) words = $"no {kits!.Value.Word} left: drag to plan {(def.Pressurised ? "one" : "a row")} without";
         if (!carried && Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var blocker = !carried && _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
-        _ghost.Show(def, _data, x, y, rot, _placeCheck, carried, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.Show(def, _data, x, y, rot, _placeCheck, carried || none, words, blocker, _buildings.HeightOfKind(def.Id));
         _ghost.InTheWay(_data, def, x, y, rot, carried ? PlaceCheck.Fine : _placeCheck, s);
         _ghost.KeptGround(_data, def, x, y, rot, s);
         _ghost.Perimeters(_data, def, x, y, rot, s);
@@ -914,9 +953,8 @@ public partial class GameSession : Node3D
         }
         var plan = _streetPlan;
         int n = plan.Pieces.Count;
-        double kits = def.KitResource is { } kit && def.Cost.KitKg > 0 ? s.Buildings.SelectMany(b => b.Stores).Where(t => t.Resource == kit).Sum(t => t.Level) / def.Cost.KitKg : -1;
         string words = n == 0 ? plan.Stop : string.Format(Inv, "{0} {1}, {2:0} m", n, n == 1 ? "tube" : "tubes", plan.Metres)
-            + (kits >= 0 && kits + 0.01 < n ? string.Format(Inv, "; {0:0} on the pad, the rest wait for kits", Math.Floor(kits + 0.01)) : "") + (plan.Stop.Length > 0 ? ", " + plan.Stop : "");
+            + RowKits(s, def, n) + (plan.Stop.Length > 0 ? ", " + plan.Stop : "");
         if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
         var end = n > 0 ? (plan.Pieces[^1].X, plan.Pieces[^1].Y) : (x, y);
         _ghost.ShowStreet(def, _data, plan.Pieces, n > 0, words, end.Item1, end.Item2, _buildings.HeightOfKind(def.Id));
@@ -928,8 +966,7 @@ public partial class GameSession : Node3D
         _street = null; _streetPlan = null;
         if (_placing == null || plan == null) return;
         if (plan.Pieces.Count == 0) { Said?.Invoke($"No street here: {plan.Stop}"); return; }
-        foreach (var p in plan.Pieces) _live.Order(new PlaceOrder(p.Kind, p.X, p.Y, p.Rot));
-        Said?.Invoke(string.Format(Inv, "A street of {0} laid out, {1:0} m", plan.Pieces.Count == 1 ? "one tube" : plan.Pieces.Count + " tubes", plan.Metres));
+        Lay(plan.Pieces);
         if (!Input.IsKeyPressed(Key.Shift)) StopPlacing();
     }
 
@@ -1025,12 +1062,15 @@ public partial class GameSession : Node3D
         _placeRot = next;
     }
 
-    void PlaceHere()
+    /// <summary>The one in the hand goes down where the ghost stands. Planned: dragged there, so it may wait for a kit.</summary>
+    void PlaceHere(bool planned = false)
     {
         if (_placing == null || !_placeCheck.Ok) { if (_placing != null) { Said?.Invoke($"Cannot place it here: {_placeWords}"); SoundDesk.Current?.Ui("refuse"); } return; }
+        var s = _live.Latest; var def = _data.Buildings[_placing];
+        if (!planned && NoKitFor(s, def)) { Said?.Invoke($"No {def.KitWord} left for a {def.Name}. Drag to plan {(def.Pressurised ? "one" : "a row")} all the same"); SoundDesk.Current?.Ui("refuse"); return; }
         SoundDesk.Current?.Ui("place");
         _live.Order(new PlaceOrder(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot));
-        if (!Input.IsKeyPressed(Key.Shift)) StopPlacing();
+        Placed(s, def);
     }
 
     public override void _Process(double delta)
@@ -1047,6 +1087,7 @@ public partial class GameSession : Node3D
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;
+            KeepPicked(s);
             if (OnLand.Take(s, _host.World, k => TyreMarks.IsPad(_data, k)) is { } shaped) _world.Terrain.Reshape(OnLand.Now!, shaped);
             if (_buildings.NeedsBuild(s)) { _buildings.Build(s, _data); _buildings.SetCutaway(_buildings.Cutaway); _locks.Build(s, _data); _hudDirty = true; }
             _locks.Apply(s);
@@ -1057,6 +1098,7 @@ public partial class GameSession : Node3D
             _soil.Apply(s, _data, _buildings);
             if (_labels.Dials?.Apply(s, _buildings.HeightOfKind) is { } opened) foreach (string id in opened) _buildings.LightUp(id);
             _buildings.Apply(s);
+            _scout.Tags.Stands(s, _data, _buildings.HeightOfKind);
             _upgradeMarks.Draw(s, _data, _buildings);
             _banks.Apply(s, _upgradeMarks, _power, _locks);
             _yard.Apply(s, _locks, _power);
@@ -1091,6 +1133,7 @@ public partial class GameSession : Node3D
         _world.ShadowReach(_rig.ViewDistance);
         _devils.Show(now, s.SolS, s.LocalHour + (now - s.TimeS) / s.SolS * 24, _world.Storm, _world.Night);
         if (s.Scout is { } fog) _scout.Apply(fog, delta);
+        IceLook(s);
         // every frame, not only with a new snapshot: a sheet baked on a worker must land while the game is paused too
         _crew.Prints.Fill(_world.Fill); _world.Terrain.Fill(_world.Fill);
         _crew.Prints.Age((float)s.Sol);
@@ -1139,7 +1182,8 @@ public partial class GameSession : Node3D
         _vehicles.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), PickedVehicle, _route, _routeCost, _band, _canDrive);
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
-        if (_ghost.Visible && _placing != null && _street == null && _ghostPinned == null && !_frozen && _hud.Visible) _turnHint.Show(_mouse, _hud.StripBottomY, _hud.DeckTopY, _hatch != null, _data.Buildings[_placing].Bend != null);
+        Undo(s, ordersIn);
+        if (_ghost.Visible && _placing != null && _street == null && _row == null && _ghostPinned == null && !_frozen && _hud.Visible) _turnHint.Show(_mouse, _hud.StripBottomY, _hud.DeckTopY, _hatch != null, _data.Buildings[_placing].Bend != null, Rows(_data.Buildings[_placing]), _kitWords, _kitsNone);
         else _turnHint.Visible = false;
         PlaceMarker(s, now);
         FrameTimes.Mark("crates, ships, rovers");
@@ -1152,7 +1196,8 @@ public partial class GameSession : Node3D
             _hudDirty = false;
             _hudAt = wall;
             ConfirmWords(s);
-            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok, _jobsLit, TabOver, _scout.IceView);
+            _hud.Tools = Tools(s);
+            _hud.Refresh(s, _live.Forecast, SelectionOf(s), _overlay, _buildings.Cutaway, CameraGround(), now, _placing, _ghost.Visible ? _placeWords : null, _placeCheck.Ok && (_row != null || _street != null || !_noKit), _jobsLit, TabOver, _scout.IceView);
             _hudMs = (Stopwatch.GetTimestamp() - h0) * 1000.0 / Stopwatch.Frequency;
             if (!_backdrop) { AutoSlow(_hud.Needs); _sound?.Needs(_hud.Needs, _speedIndex > 0); }
             if (_args.ContainsKey("lessons") && _opening is not { Playing: true }) Lessons(s);
@@ -1189,9 +1234,18 @@ public partial class GameSession : Node3D
             return;
         }
         string mode = _args["frame-times"];
-        var t = new FrameTimes { Rounds = mode is "fair" or "machines" ? 8 : 1 };
+        var t = new FrameTimes { Rounds = mode is "fair" or "machines" or "crew" ? 8 : 1 };
         var view = GetViewport();
         t.Step("everything on");
+        if (mode == "crew")   // what the Crew tab's drawers cost beside another tab, at 1x and with everybody changing places at the top speed
+        {
+            _hud.SetTab("log");
+            t.Step("the crew page", () => _hud.SetTab(CrewPage.People), () => _hud.SetTab("log"));
+            t.Step("log, top speed", () => SetSpeed(Ladder.Length - 1), () => SetSpeed(1));
+            t.Step("crew page, top speed", () => { SetSpeed(Ladder.Length - 1); _hud.SetTab(CrewPage.People); }, () => { SetSpeed(1); _hud.SetTab("log"); });
+            AddChild(t);
+            return;
+        }
         if (mode == "machines")
         {
             t.Step("machines standing still", () => _buildings.Still = true, () => _buildings.Still = false);
@@ -1240,7 +1294,7 @@ public partial class GameSession : Node3D
         if (!Picked || TabOver) l.Saw("tab_" + Tab);
         if (_hud.Tech.Open) l.Saw("tech");
         if (_hud.Hale.ListOpen) l.Saw("tab_needs");
-        l.Refresh(s, _data);
+        if (_hud.Voice is { } voice) l.Refresh(s, _data, voice);
     }
 
     // ---- a ship coming down: the game slows for it, says so, and Z moves the camera so that both it and the base are in the picture
@@ -1388,8 +1442,8 @@ public partial class GameSession : Node3D
     Dictionary<string, MapTag> Tags(ColonySnapshot s)
     {
         _tagHover = _hoverBuilding;
-        if (s.Buildings.Count > 60) return new(StringComparer.Ordinal);
-        var focus = new[] { _hoverBuilding, _selected }.OfType<string>().ToArray();
+        var focus = new[] { _hoverBuilding, Alike == null ? _selected : null }.OfType<string>().ToArray();
+        if (s.Buildings.Count > 60) return Deck.FieldTags(s, _data, focus);
         if (_overlay != null) return Deck.OverlayTags(s, _data, _overlay, focus);
         return Deck.Tags(s, _data, focus);
     }
@@ -1431,7 +1485,9 @@ public partial class GameSession : Node3D
         var (canUp, canDown) = CanBump(s, b);
         var same = PickedBuildings(s);
         if (same.Count > 1) { canUp = same.Any(x => CanBump(s, x).Up); canDown = same.Any(x => CanBump(s, x).Down); }
-        return new Selection(b, null, canUp, canDown, b.Switchable ? !b.Off : null, _moreOpen) { Alike = same.Count > 1 ? same.Count : 0, OneByOne = same.Count > 1 && IsPowerSource(b) };
+        var levers = same.Count > 1 ? same.Where(x => x.Switchable && Deck.RoomLever(x) == null).ToList() : same.Where(x => x.Switchable).ToList();
+        bool? on = levers.Count > 0 ? levers.Any(x => !x.Off) : null;
+        return new Selection(b, null, canUp, canDown, on, _moreOpen) { Many = same.Count > 1 ? same : Array.Empty<BuildingSnap>() };
     }
 
     /// <summary>Whether a building can go a band up or down from where it stands.</summary>
@@ -1439,35 +1495,6 @@ public partial class GameSession : Node3D
     {
         int max = _data.Spine.BumpBands, at = b.BumpedBand != null ? Array.IndexOf(s.Bands, b.BumpedBand) : -1;
         return (at > 1 && b.Bump > -max, at >= 1 && at < s.Bands.Length - 1 && b.Bump < max);
-    }
-
-    // ---- Select similar: all of a kind on the screen, picked with the one whose card is open. A new pick lets them go.
-    HashSet<string>? _alike; string? _alikeOf;
-    List<BuildingSnap>? _alikeBands; int _alikeLayout;
-    HashSet<string>? Alike => _alike != null && _alikeOf == _selected ? _alike : null;
-
-    /// <summary>The building picked, first, and those picked with it.</summary>
-    List<BuildingSnap> PickedBuildings(ColonySnapshot s)
-    {
-        var ids = Alike;
-        return s.Buildings.Where(x => x.Id == _selected || ids != null && ids.Contains(x.Id)).OrderByDescending(x => x.Id == _selected).ToList();
-    }
-
-    void PickAlike(ColonySnapshot s, BuildingSnap of)
-    {
-        if (Alike != null) { _alike = null; return; }
-        var view = GetViewport().GetVisibleRect().Size;
-        var seen = new Rect2(0, _hud.StripBottomY, view.X, _hud.DeckTopY - _hud.StripBottomY);
-        var cam = _rig.Camera;
-        bool OnScreen(BuildingSnap x)
-        {
-            var p = new Vector3((float)x.X, OnLand.At(x.X, x.Y), (float)-x.Y);
-            return !cam.IsPositionBehind(p) && seen.HasPoint(cam.UnprojectPosition(p));
-        }
-        var ids = s.Buildings.Where(x => x.Kind == of.Kind && x.Work == null == (of.Work == null) && (x.Id == of.Id || OnScreen(x))).Select(x => x.Id).ToHashSet();
-        if (ids.Count < 2) { Said?.Invoke($"No other {of.Name} on the screen"); return; }
-        (_alike, _alikeOf, _moreOpen) = (ids, _selected, false);
-        Said?.Invoke($"{ids.Count} × {of.Name} picked");
     }
 
     /// <summary>One more of the same in the hand, turned as this one is.</summary>
@@ -1531,6 +1558,11 @@ public partial class GameSession : Node3D
     {
         if (_frozen) return;
         if (e is InputEventKey ak && ak.Pressed && AlbumKey(ak.Keycode)) { GetViewport().SetInputAsHandled(); return; }
+        if (e is InputEventKey ck && ck.Pressed && !ck.Echo && (ck.CtrlPressed || Input.IsKeyPressed(Key.Ctrl)) && ck.Keycode is Key.Z or Key.C)
+        {
+            Press(ck.Keycode == Key.Z ? "undo" : "copy");
+            return;
+        }
         if (e is InputEventKey k && k.Pressed && !k.Echo)
         {
             switch (k.Keycode)
@@ -1579,12 +1611,15 @@ public partial class GameSession : Node3D
                     else if (_hud.Tech.Open) { _hud.Tech.Close(); _hudDirty = true; }
                     else if (_route != null) { DropRoute(); _hudDirty = true; }
                     else if (_placing != null) StopPlacing();
+                    else if (_cancelling || _goHere) Cancelling(false);
+                    else if (_hud.CrewBack()) { }
                     else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
                     break;
             }
         }
         if (e is InputEventMouseButton rb && rb.ButtonIndex == MouseButton.Right && rb.Pressed && _placing != null) { StopPlacing(); return; }
+        if (e is InputEventMouseButton rx && rx.ButtonIndex == MouseButton.Right && rx.Pressed && (_cancelling || _goHere)) { Cancelling(false); _rPressAt = new(-99, -99); return; }
         if (e is InputEventMouseButton rc && rc.ButtonIndex == MouseButton.Right)
         {
             // a right click (no drag: a drag turns the camera) with crew picked: "do this now" at what is under the mouse
@@ -1599,24 +1634,45 @@ public partial class GameSession : Node3D
         if (e is InputEventMouseMotion sm && (sm.ButtonMask & MouseButtonMask.Left) != 0 && _placing != null && _street == null && _data.Buildings.TryGetValue(_placing, out var sd) && sd.Street
             && sm.Position.DistanceTo(_pressAt) >= 8 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY && OnLand.Hit(_rig.Camera, _pressAt) is { } s0)
             { _street = new() { (s0.X, -s0.Z) }; _streetPlan = null; }
+        // a drag with anything else in hand: a row of them. A room or an upgrade has its one spot, so there the drag only means "without a kit"
+        if (e is InputEventMouseMotion rm && (rm.ButtonMask & MouseButtonMask.Left) != 0 && _placing != null && _row == null && _street == null && _pressSpot is { } from && _data.Buildings.TryGetValue(_placing, out var rd) && !rd.Street && Rows(rd)
+            && rm.Position.DistanceTo(_pressAt) >= 8 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY) _row = (from, null, (from.X, from.Y));
         if (e is InputEventMouseMotion mm && (mm.ButtonMask & MouseButtonMask.Left) != 0 && _placing == null)
         {
             // a left drag over the world: a box round colonists
             if (!_boxing && mm.Position.DistanceTo(_pressAt) >= 6 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY) _boxing = true;
-            if (_boxing) { _boxEnd = mm.Position; _box.Show(_pressAt, mm.Position); }
+            if (_boxing) { _boxEnd = mm.Position; _box.Show(_pressAt, mm.Position, _cancelling); }
         }
         if (e is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
         {
-            if (mb.Pressed) { _pressAt = mb.Position; _boxing = false; }
+            if (mb.Pressed)
+            {
+                (_pressAt, _boxing, _double, _row) = (mb.Position, false, mb.DoubleClick, null);
+                _pressSpot = _placing != null && _ghost.Visible ? new Spot(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot) : null;
+            }
             else if (_street != null) LayStreet();
-            else if (_boxing) { _boxing = false; _box.Hide(); BoxSelect(_pressAt, mb.Position); }
+            else if (_row != null) LayRow();
+            else if (_boxing)
+            {
+                _boxing = false; _box.Hide();
+                if (_cancelling) CancelInBox(_live.Latest, _pressAt, mb.Position); else BoxSelect(_pressAt, mb.Position);
+            }
+            else if (_placing != null && _pressSpot != null && mb.Position.DistanceTo(_pressAt) >= 8 && !Rows(_data.Buildings[_placing])) PlaceHere(planned: true);
             else if (mb.Position.DistanceTo(_pressAt) < 6)
             {
                 if (_placing != null) PlaceHere();
+                else if (_cancelling) { if (BuildingAt(mb.Position, _live.Latest) is { } site && Waits(site)) { CancelSites(new[] { site }); if (!Input.IsKeyPressed(Key.Shift)) Cancelling(false); } else Said?.Invoke("No site there: drag a box over the ones to call off"); }
+                else if (_goHere) { _goHere = false; _hudDirty = true; OrderAt(mb.Position); }
                 else Pick(mb.Position);
             }
         }
     }
+
+    Spot? _pressSpot;    // where the ghost stood when the button went down: a dragged row starts there
+    bool _double;        // that press was the second of a double click
+
+    /// <summary>A kind that can stand in a row: not a room (it goes onto a hatch), an upgrade or a field building.</summary>
+    static bool Rows(BuildingDef d) => !d.Pressurised && d.Upgrades == null && d.Digs == null && !d.Street;
 
     static int Level(CrewMemberSnap c, int w) => c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal;
 
@@ -1651,6 +1707,7 @@ public partial class GameSession : Node3D
             foreach (int i in inside) if (!had.Contains(i)) had.Add(i);
             inside = had;
         }
+        if (inside.Count == 0 && BoxBuildings(s, a, b)) return;   // nobody in it: the buildings
         if (inside.Count == 1) { _group = null; Select($"crew:{inside[0]}"); return; }
         _selected = null;
         _group = inside.Count > 1 ? inside : null;
@@ -1712,15 +1769,33 @@ public partial class GameSession : Node3D
     void UpdateHover(ColonySnapshot s)
     {
         _hoverCrew = -1; _hoverBuilding = null; _intent = null;
-        if (_frozen || _boxing || _placing != null || _mouse.X < 0 || _mouse.Y > _hud.DeckTopY || _mouse.Y < _hud.StripBottomY) return;
+        if (_boxing && !_frozen) { _intent = BoxIntent(s); return; }
+        if (_frozen || _placing != null || _mouse.X < 0 || _mouse.Y > _hud.DeckTopY || _mouse.Y < _hud.StripBottomY) return;
         if (GetViewport().GuiGetHoveredControl() is { MouseFilter: Control.MouseFilterEnum.Stop }) return;
         if (_route != null) { _intent = RouteIntent(s); return; }
+        if (_cancelling)
+        {
+            _hoverBuilding = BuildingAt(_mouse, s) is { } on && Waits(on) ? on.Id : null;
+            _intent = new OrderIntent(OrderVerb.TakeDown, _hoverBuilding != null ? "Cancel this site, or drag over many" : "Drag over the sites to cancel", true) { Warns = true };
+            return;
+        }
         _hoverCrew = CrewAt(_mouse);
         if (_hoverCrew < 0) _hoverBuilding = BuildingAt(_mouse, s)?.Id;
         // crew picked: what a right click here would do (over another colonist a click picks them: no order)
         var crew = SelectedCrew(s);
         if (crew.Count > 0 && _hoverCrew < 0 && GroundAt(_mouse) != null)
             _intent = Deck.Intent(s, crew.Select(i => s.Colonists[i]).ToList(), _hoverBuilding != null ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null);
+    }
+
+    /// <summary>The ice tags' room on the screen, and the ground of the spots a survey could go to: all of them with the route tool open, with crew
+    /// picked the one under the pointer.</summary>
+    void IceLook(ColonySnapshot s)
+    {
+        var view = GetViewport().GetVisibleRect().Size;
+        bool onMap = _hud.Visible && !_boxing && _mouse.X >= 0 && _mouse.Y > _hud.StripBottomY && _mouse.Y < _hud.DeckTopY && GetViewport().GuiGetHoveredControl() is not { MouseFilter: Control.MouseFilterEnum.Stop };
+        var free = _hud.Visible ? new Rect2(0, _hud.StripBottomY, view.X, _hud.DeckTopY - _hud.StripBottomY) : new Rect2(Vector2.Zero, view);
+        _labels.IceRoom = (free, _hud.Visible && _hud.Hale.Visible ? _hud.Hale.GetGlobalRect() : default, onMap ? _mouse : null);
+        _scout.Sending(_route != null, onMap && _route == null && SelectedCrew(s).Count > 0 ? GroundAt(_mouse) : null);
     }
 
     /// <summary>The intent words by the pointer, green when the order can go, red with the reason when it cannot; the cursor to match.</summary>
@@ -1800,11 +1875,11 @@ public partial class GameSession : Node3D
         if (_tellScouting && !_hud.Lesson.Visible && Time.GetTicksMsec() > _tellFrom)   // after HALE-9's lessons, not over them
         {
             _tellScouting = false;
-            Said?.Invoke($"The yellow rings: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
+            Said?.Invoke($"The amber tags: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
         }
         foreach (var f in fog.Found)
             if (_findsSeen.Add(f.Index))
-                Said?.Invoke($"Ice found: {f.Family}, {f.WaterFraction * 100:0}% ice {f.DepthM:0.#} m down, about {f.WaterKg / 1000:#,0} t of water");
+                Said?.Invoke(Deck.IceNews(f, _scout.RichName(f.Index)));
     }
     HashSet<int>? _findsSeen;
     bool _tellScouting;
@@ -1995,6 +2070,9 @@ public partial class GameSession : Node3D
         if (SiteLayer.At(s, g.X, -g.Z) is { } known) { Select($"site:{known.Id}"); return; }
         if (ShipLayer.At(s, g.X, -g.Z) is { } ship) { Select($"ship:{ship.Index}"); return; }
         var hit = BuildingAt(screen, s);
+        bool more = Input.IsKeyPressed(Key.Shift);
+        if (hit != null && _double) { PickAlike(s, hit, toggle: false, more); return; }   // all of its kind on the screen; Shift: with those picked
+        if (hit != null && more && _group == null && PickedBuilding(s) != null) { PickAlso(s, hit); return; }
         _group = null;
         if (hit != null) Select(hit.Id);
         else { _selected = null; _moreOpen = false; _hudDirty = true; }
@@ -2004,7 +2082,7 @@ public partial class GameSession : Node3D
     {
         if (id != _selected) SoundDesk.Current?.Ui("click", 0.5f);
         _selected = id;
-        _group = null; _alike = null;
+        _group = null; _alike = null; _goHere = false;
         _tabOverOn = false;   // a click on a thing opens its card, even when it was the one still picked under a tab
         _hudDirty = true;
     }
@@ -2017,7 +2095,7 @@ public partial class GameSession : Node3D
     {
         _marker.Visible = false; _nameTag.Visible = false;
         if (Alike == null) _alikeBands = null;
-        else if (_alikeBands == null || _alikeLayout != s.LayoutVersion) (_alikeBands, _alikeLayout) = (PickedBuildings(s), s.LayoutVersion);
+        else if (_alikeBands == null || _alikeLayout != s.LayoutVersion || _alikeShown != Alike) (_alikeBands, _alikeLayout, _alikeShown) = (PickedBuildings(s), s.LayoutVersion, Alike);
         _marks.Alike(_alikeBands);
         float floorY = _buildings.IndoorFloorY;
         if (_group != null && _group.Count > 0)

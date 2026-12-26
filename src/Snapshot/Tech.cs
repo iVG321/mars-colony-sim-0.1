@@ -30,6 +30,14 @@ public sealed record KindLockSnap(string Kind, string Node, bool NeedsResearch, 
 {
     /// <summary>NeedsResearch holds back its Earth kit as well: it cannot be ordered or bought yet either.</summary>
     public bool Kit { get; init; }
+    /// <summary>Held back by its tier (Group, Tier from 2) or by what the kind itself asks for (Tier 0): one of Wants has to stand (empty: one does), something of each of
+    /// Makes ("parts|spares": either) has to be made here. Both empty with a Tier: what stands has yet to run.</summary>
+    public string Group { get; init; } = "";
+    public int Tier { get; init; }
+    public string[] Wants { get; init; } = Array.Empty<string>();
+    public string[] Makes { get; init; } = Array.Empty<string>();
+    /// <summary>Neither the lab nor the tech map's lines: something has to stand or be made first.</summary>
+    public bool ByTier => !NeedsResearch && DarkParents.Length == 0;
 }
 
 /// <summary>A lab experiment: bench seconds, clean water drawn over its run and the part burned (kg), points paid once its result is home, and whether
@@ -75,6 +83,10 @@ public sealed class TechSnap
     public double CleanWaterKg { get; init; }
     /// <summary>The lab's last word, coded ("done:node:steel", "refused:exp:E-3:Floor", "started:...", "cancelled:...", "freed:...": the job a save came with is gone from the map).</summary>
     public string Note { get; init; } = "";
+    /// <summary>The build menu's tiers that are open (Data TierDef.Key).</summary>
+    /// <summary>The icy patches (ColonySnapshot.Ground ids) somebody has brought a core in from.</summary>
+    public IReadOnlyList<string> Cored { get; init; } = Array.Empty<string>();
+    public IReadOnlySet<string> OpenTiers { get; init; } = new HashSet<string>();
     /// <summary>The scenario opened every node (the dev colonies).</summary>
     public bool AllOpen { get; init; }
 

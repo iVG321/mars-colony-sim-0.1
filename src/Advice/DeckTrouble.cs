@@ -245,8 +245,4 @@ public static partial class Deck
 
     /// <summary>The colonists out there on the player's order, for the "Call them in" button.</summary>
     public static IReadOnlyList<CrewMemberSnap> OutOnOrders(ColonySnapshot s) => s.Colonists.Where(c => c.Alive && c.Outside && c.HasOrder && c.Doing != CrewDoing.Driving).ToList();
-
-    /// <summary>The sun cell's word while a flare is on its way or on; null with none.</summary>
-    static (string Aux, Tone Tone)? FlareAux(ColonySnapshot s) => s.Flare is { Active: true } fl
-        ? (fl.Phase == FlarePhase.Early ? string.Format(Inv, "flare {0:0.0} h", (fl.StartSol - s.Sol) * s.SolS / 3600) : fl.Phase == FlarePhase.Warned ? string.Format(Inv, "flare {0:0} min", Math.Max(1, (fl.StartSol - s.Sol) * s.SolS / 60)) : "flare on", Tone.Warning) : null;
 }

@@ -23,11 +23,8 @@ public sealed partial class DeckBody : Control
     readonly EarthList _catalogue = new();
     readonly DeckColumns _manifest = new();
     readonly BuildCard _buildCard = new();
-    readonly MetalStrip _pageStrip = new() { Frame = 3 }, _pageStrip2 = new() { Frame = 3 };
-    readonly RubberKey _pageWork = new(), _pageJobs = new();      // the Crew tab's two pages
-    string _page = "workers";
-    readonly WorkGrid _jobs = new();
-    readonly StaffList _staff = new();
+    readonly CrewPage _crew = new();
+    readonly RubberKey[] _pages = CrewPage.Keys.Select(_ => new RubberKey()).ToArray();     // the Crew tab's own keys, in the tabs' metal
     readonly PowerPanel _power = new();
     readonly DeckColumns _columns = new();
     readonly ScrollBox _columnsBox, _powerBox, _manifestBox;     // whatever is longer than the console is high scrolls: the console itself never changes
@@ -44,8 +41,8 @@ public sealed partial class DeckBody : Control
     const float Under = 4;
     /// <summary>From the top of the body to the content under the tab keys.</summary>
     float TabTop => TabLook(Size.X).High + Under;
-    /// <summary>The key that is down: the Crew tab's two pages are one tab.</summary>
-    string TabKey => _tab is "workers" or "jobs" ? "crew" : _tab;
+    /// <summary>The key that is down: the Crew tab's three pages are one tab.</summary>
+    string TabKey => CrewPage.Is(_tab) ? "crew" : _tab;
 
     public DeckBody() => (_columnsBox, _powerBox, _manifestBox) = (new ScrollBox(_columns), new ScrollBox(_power), new ScrollBox(_manifest));
 
@@ -60,6 +57,14 @@ public sealed partial class DeckBody : Control
         // right of the tabs, in the same metal: what only tells is a display, what can be pressed is a key
         _tabs.AddChild(_hint);
         foreach (var k in new[] { _back, _lab, _goals }) _tabs.AddKey(k);
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            string id = CrewPage.Keys[i].Id;
+            _pages[i].Pressed += () => _crew.Key(id);
+            _pages[i].Visible = false;
+            _tabs.AddKey(_pages[i]);
+        }
+        _crew.KeysChanged += HoldPages;
         _back.Pressed += () => KeyPressed?.Invoke("card");
         _goals.Pressed += () => TabPressed?.Invoke("goals");
         _lab.Pressed += () => KeyPressed?.Invoke("tech");
@@ -70,17 +75,8 @@ public sealed partial class DeckBody : Control
         AddChild(_manifestBox);
         _build.Looks += (chip, x) => _buildCard.Show(chip, new Vector2(_build.Position.X + x, 0), Size.X);
         AddChild(_buildCard);
-        foreach (var (strip, key, word, id, tip) in new[] { (_pageStrip, _pageWork, "WORKPLACES", "workers", "How many work where (U)"), (_pageStrip2, _pageJobs, "JOB ORDER", "jobs", "Who does which work first (J)") })
-        {
-            key.Show(word, null, null, TabLamp, null, tip);
-            key.Pressed += () => TabPressed?.Invoke(id);
-            strip.AddKey(key);
-            AddChild(strip);
-        }
-        AddChild(_jobs);
-        _jobs.Pressed += id => KeyPressed?.Invoke(id);
-        AddChild(_staff);
-        _staff.Pressed += id => KeyPressed?.Invoke(id);
+        AddChild(_crew);
+        _crew.Pressed += id => { if (id.StartsWith("tab:", StringComparison.Ordinal)) TabPressed?.Invoke(id[4..]); else KeyPressed?.Invoke(id); };
         AddChild(_powerBox);
         _power.Picked += id => NeedPressed?.Invoke(id);
         _power.KeyPressed += id => KeyPressed?.Invoke(id);
@@ -139,14 +135,16 @@ public sealed partial class DeckBody : Control
         if (Room(goals)) Put(_goals, goals);
         float lab = Mathf.Clamp(Mathf.Ceil(_lab.Inner) + 2 * look.Pad, 56, Small ? 120 : 190);
         if (_labSaid.Length > 0 && Room(lab)) Put(_lab, lab);
+        var pages = PageKeys(look, tabs, right);
         // the display takes what is left, whatever it says, so nothing beside it moves when the words change
-        float left = Mathf.Min(360, right - tabs + _tabs.Cap - 2 * look.Frame - (Small ? 1 : 12));
-        bool room = left >= 100;
+        float left = Mathf.Min(360, right - (pages.Count > 0 ? _pagesEnd + look.Frame : tabs - _tabs.Cap) - 2 * look.Frame - (Small ? 1 : 12));
+        bool room = left >= (pages.Count > 0 ? 150 : 100);
         _hint.Visible = _back.Visible = false;
-        if (room) Put(_hintGold ? _back : _hint, left);
+        if (room && (pages.Count == 0 || _hintGold)) Put(_hintGold ? _back : _hint, left);     // the Crew tab's keys leave no room for words of help: only for the way back
         _hint.FontPx = look.Font - 2;
         SayHint();
         _side.Reverse();
+        _side.InsertRange(0, pages);
         _tabs.Lay(look, w, _side);
         float top = TabTop;
         void Whole(Control c, bool on) { c.Visible = on; c.Position = new Vector2(0, top); c.Size = new Vector2(w, h - top); }
@@ -163,24 +161,8 @@ public sealed partial class DeckBody : Control
         _manifestBox.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
         _manifest.Small = true;
         _manifest.QueueRedraw();
-        // the crew's two pages: their keys stand at the left, one over the other
         bool crew = _nothing && TabKey == "crew";
-        float pageW = Mathf.Clamp(Mathf.Round(w * 0.11f), 96, 150), pageH = Mathf.Min(44, Mathf.Floor((h - top - 3) / 2));
-        foreach (var (strip, key, at, on) in new[] { (_pageStrip, _pageWork, 0, _tab == "workers"), (_pageStrip2, _pageJobs, 1, _tab == "jobs") })
-        {
-            strip.Visible = crew;
-            (strip.Position, strip.Size) = (new Vector2(0, top + at * (pageH + 3)), new Vector2(pageW, pageH));
-            (key.Position, key.Size) = (new Vector2(strip.Cap + 3, 3), new Vector2(pageW - 2 * strip.Cap - 6, pageH - 6));
-            key.FontPx = MetalPaint.FitSize(MetalPaint.Bold, "WORKPLACES", 13, 10, key.Size.X - 10);
-            key.Latch(on, false);
-            strip.Wells(new[] { new Rect2(key.Position, key.Size) });
-        }
-        foreach (Control c in new Control[] { _jobs, _staff })
-        {
-            c.Visible = crew && (c == _jobs) == (_tab == "jobs");
-            c.Position = new Vector2(pageW + 12, top);
-            c.Size = new Vector2(w - pageW - 12, h - top);
-        }
+        Whole(_crew, crew);
         _power.Small = Small;
         Whole(_powerBox, _nothing && _tab == "power");
         Whole(_columnsBox, _nothing && !_powerBox.Visible && !_build.Visible && !earth && !crew);
@@ -188,19 +170,66 @@ public sealed partial class DeckBody : Control
         _columns.QueueRedraw();
     }
 
+    /// <summary>The Crew tab's pages and its search, right of the tabs and smaller than they are: with words, else as signs, else in a row of their own on the page.
+    /// Returns their wells; tabs: where the tabs' metal ends; right: where the goals begin.</summary>
+    List<Rect2> PageKeys(RowLook look, float tabs, float right)
+    {
+        bool crew = _nothing && TabKey == "crew";
+        var wells = new List<Rect2>();
+        foreach (var k in _pages) k.Visible = false;
+        if (!crew) { _crew.OwnKeys = false; return wells; }
+        const float Low = 2, Between = 7;     // how much lower than a tab, and the metal between two
+        float x = tabs - _tabs.Cap + 12, y = look.Rail + look.Frame + Low, high = look.High - 2 * y, room = right - 4 - x;
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            var f = CrewPage.Keys[i];
+            (_pages[i].FontPx, _pages[i].SignPx, _pages[i].Space) = (look.Font - 1, 0, look.Space);
+            _pages[i].Show(f.Word, f.Sign, f.Count, f.Lamp, f.Print, f.Tip);
+        }
+        float words = _pages.Sum(k => Mathf.Ceil(k.Inner)), gaps = Between * (_pages.Length - 1), pad = Mathf.Min(look.Pad - 2, Mathf.Floor((room - words - gaps) / (2 * _pages.Length)));
+        bool signs = pad < 4;
+        if (signs)
+        {
+            float sign = Mathf.Min(17, high - 6);
+            for (int i = 0; i < _pages.Length; i++) { var f = CrewPage.Keys[i]; (_pages[i].SignPx, _pages[i].Space) = (sign, 0); _pages[i].Show("", f.Sign, null, f.Lamp, null, f.Word[0] + f.Word[1..].ToLowerInvariant() + ". " + f.Tip); }
+            words = _pages.Sum(k => Mathf.Ceil(k.Inner));
+            pad = Mathf.Min(9, Mathf.Floor((room - words - gaps) / (2 * _pages.Length)));
+        }
+        _crew.OwnKeys = pad < 3;
+        HoldPages();
+        if (_crew.OwnKeys) return wells;
+        foreach (var k in _pages)
+        {
+            float wide = Mathf.Ceil(k.Inner) + 2 * pad;
+            (k.Visible, k.Position, k.Size) = (true, new Vector2(x, y), new Vector2(wide, high));
+            k.QueueRedraw();
+            wells.Add(new Rect2(k.Position, k.Size));
+            x += wide + Between;
+        }
+        _pagesEnd = x;
+        return wells;
+    }
+    float _pagesEnd;
+
+    void HoldPages() { for (int i = 0; i < _pages.Length; i++) _pages[i].Latch(CrewPage.Keys[i].Id == _crew.KeyDown, false); }
+
     const float EarthShare = 0.58f;
     readonly List<Rect2> _side = new();     // the wells right of the tabs, left to right
 
     public void SetTab(string tab)
     {
-        if (tab == "crew") tab = _page;       // the page it was left on
+        if (tab == "crew") tab = CrewPage.People;
         bool same = tab == _tab;
         _tab = tab;
-        if (TabKey == "crew") _page = tab;
+        if (TabKey == "crew") { _crew.Page(tab); HoldPages(); }
         _tabs.Hold(TabKey, true);
         if (same) return;
+        if (tab == "build") _build.Opened();
         Arrange();
     }
+
+    /// <summary>The build menu shows the key HALE-9 asks for, lit.</summary>
+    public bool BuildGlows => _build.Glows;
 
     public void ShowNothing(IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
         IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, PlacingNow? placing, IReadOnlyList<JobRow> jobs, IReadOnlyList<WorkRow> work, (string, Tone) hands, string? overHint = null, PowerCard? power = null)
@@ -216,6 +245,7 @@ public sealed partial class DeckBody : Control
             "earth" => "Click buys. On the next launch, right click takes one off.",
             "build" => placing != null ? "" : "Click one, then click the ground. / searches.",
             "power" => "Click a building for its card: there it moves up or down.",
+            "people" => "Click somebody to pick them, again to go there.",
             "workers" => "Set how many work where. The colony picks who.",
             "log" => "Newest first. A line with a photo opens it.",
             "jobs" => "Click a word to change it, a heading for everyone.",
@@ -223,8 +253,8 @@ public sealed partial class DeckBody : Control
         });
         if (_tab == "build") _build.Show(build, placing);
         else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); _manifestBox.Fit(w => _manifest.WantFor(manifest, w)); }
-        else if (_tab == "jobs") _jobs.Show(jobs);
-        else if (_tab == "workers") _staff.Show(work, hands);
+        else if (_tab == "jobs") _crew.Grid.Show(jobs);
+        else if (_tab == "workers") _crew.Staff.Show(work, hands);
         else if (_tab == "power" && power != null) { _powerBox.Fit(w => _power.WantFor(power, w)); _power.Show(power); }
         else ShowColumns(_tab == "goals" ? goals : colony, _tab);
     }
@@ -273,10 +303,14 @@ public sealed partial class DeckBody : Control
         _card.Show(card, thumb, keys, face);
     }
 
-    /// <summary>The Build tab's search field opens (/).</summary>
-    public void Search() => _build.Search(true);
+    /// <summary>The Crew tab's people, from a snapshot (every page shows its counts).</summary>
+    public CrewPage Crew => _crew;
+
+    /// <summary>The search field opens (/): the Crew tab's while its people show, else the Build tab's.</summary>
+    public bool CrewBack() => _crew.Visible && _crew.Back();
+    public void Search() { if (_tab == CrewPage.People && _nothing) _crew.Search(true); else _build.Search(true); }
     /// <summary>It is open, and takes the keys: letters typed into it are no orders.</summary>
-    public bool Searching => _build.Visible && _build.Searching;
+    public bool Searching => _build.Visible && _build.Searching || _crew.Visible && _crew.Searching;
 }
 
 /// <summary>Columns of label and number rows, each under a small head. A long column splits in two where there is width for it, and a line of
@@ -352,6 +386,51 @@ public sealed partial class DeckColumns : Control
         return lines;
     }
 
+    // ---- the meters ----
+
+    readonly LedMemory _leds = new();
+
+    /// <summary>A row with lights and a number beside its name.</summary>
+    static bool Metered(DeckRow row) => row.Bar != null && row.Right.Length > 0 && row.Keys == null && row.Mid.Length == 0;
+
+    /// <summary>Where a column's meters stand between its names and its numbers, all of them in one line under each other; null: no room, they lie under the words.</summary>
+    (float X, float Wide)? MeterAt(DeckColumn col, float w)
+    {
+        float left = 0, right = 0;
+        foreach (var r in col.Rows)
+            if (Metered(r)) (left, right) = (Mathf.Max(left, MetalPaint.Width(MetalPaint.Face, r.Left, FontSize)), Mathf.Max(right, MetalPaint.Width(MetalPaint.Bold, r.Right, FontSize)));
+        float room = w - left - right - 20;
+        return left == 0 || room < LedLeast ? null : (Mathf.Round(left + 10), Mathf.Floor(Mathf.Min(room, LedMost)));
+    }
+    const float LedLeast = 40, LedMost = 150, StandWide = 38;
+
+    /// <summary>Its meters stand up: every row has one, and there is room for all of them side by side.</summary>
+    static bool Stands(DeckColumn col, float w) => col.Standing && col.Rows.Count > 0 && w / col.Rows.Count >= StandWide && col.Rows.All(r => r.Bar != null);
+
+    /// <summary>The meters standing side by side: the number at the top right of each, its name under it.</summary>
+    void DrawStanding(DeckColumn col, float x, float w, float high)
+    {
+        float each = Mathf.Floor(w / col.Rows.Count), top = HeadH + 5, foot = high - 21, wide = Mathf.Clamp(each * 0.28f, 13, 17);
+        int size = FontSize;
+        for (int i = 0; i < col.Rows.Count; i++)
+        {
+            var row = col.Rows[i];
+            float at = x + 2 + i * each;
+            var slot = new Rect2(Mathf.Round(at), top, Mathf.Round(wide), foot - top);
+            var now = _leds.Read(col.Head + row.Left, row.Bar!.Value, row.Meter, row.Tone, Led.LightsUp(slot.Size.Y));
+            Led.Up(this, slot, now);
+            var ink = Led.WordInk(now.Hue) ?? MetalPaint.Ink;
+            // "74%" is 74 here; a unit that is no percent stands small under its number
+            var says = row.Right.TrimEnd('%').Split(' ', 2);
+            float right = slot.End.X + 5, room = at + each - right - 2;
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(right, top + size - 1), MetalPaint.Fit(MetalPaint.Bold, says[0], size, room + 4), size, ink);
+            if (says.Length > 1) MetalPaint.Text(this, MetalPaint.Face, new Vector2(right, top + 2 * size), MetalPaint.Fit(MetalPaint.Face, says[1], size - 2, room + 4), size - 2, MetalPaint.InkDim);
+            int name = MetalPaint.FitSize(MetalPaint.Face, row.Left, size, 9, each - 3);
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(at, high - 5), MetalPaint.Fit(MetalPaint.Face, row.Left, name, each - 3), name, ink);
+            _tips.Add((new Rect2(at - 2, HeadH, each, high - HeadH), $"{row.Left}: {row.Right}" + (row.Tip.Length > 0 ? "\n" + row.Tip : "")));
+        }
+    }
+
     int LinesOf(DeckRow row, float w) => w < 40 || row.Mid.Length > 0 ? 1 : row.Keys != null ? NamedAbove(row, w) ? 2 : 1 : Lay(row, w).Count;
 
     /// <summary>A keyed row with a name and no room for it beside its keys: the name takes the line above them.</summary>
@@ -360,7 +439,8 @@ public sealed partial class DeckColumns : Control
     int LinesOf(Strip st, float w)
     {
         int n = 0;
-        for (int k = st.From; k < st.To; k++) n += LinesOf(st.Col.Rows[k], w);
+        bool beside = MeterAt(st.Col, w) != null;
+        for (int k = st.From; k < st.To; k++) n += beside && Metered(st.Col.Rows[k]) ? 1 : LinesOf(st.Col.Rows[k], w);
         return Math.Max(1, n);
     }
 
@@ -373,7 +453,7 @@ public sealed partial class DeckColumns : Control
             int at = 0;
             for (int i = 1; i < list.Count; i++) if (list[i].To - list[i].From > list[at].To - list[at].From) at = i;
             int rows = list[at].To - list[at].From, next = list.Where((_, i) => i != at).Select(x => x.To - x.From).DefaultIfEmpty(0).Max();
-            if (rows <= SplitOver || rows <= next + 2 || list[at].Col.Mid.Length > 0) break;
+            if (rows <= SplitOver || rows <= next + 2 || list[at].Col.Mid.Length > 0 || Stands(list[at].Col, (width - Gap * (list.Count - 1)) / list.Count)) break;
             int mid = list[at].From + (rows + 1) / 2;
             var tail = new Strip(list[at].Col, mid, list[at].To, true);
             list[at] = list[at] with { To = mid };
@@ -410,7 +490,7 @@ public sealed partial class DeckColumns : Control
         var strips = Strips(cols, width);
         if (strips.Count == 0) return 0;
         var ws = Widths(strips, width);
-        return HeadH + strips.Select((st, i) => LinesOf(st, ws[i])).Max() * Line + 3;
+        return HeadH + strips.Select((st, i) => Stands(st.Col, ws[i]) ? 3 : LinesOf(st, ws[i])).Max() * Line + 3;
     }
 
     public override void _Draw()
@@ -456,6 +536,8 @@ public sealed partial class DeckColumns : Control
                 string note = col.Mid.Length > 0 ? col.Note : MetalPaint.Fit(MetalPaint.Face, col.Note, 12, next ? w : w - MetalPaint.Width(MetalPaint.Caps, col.Head, 11) - 14);
                 MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + w - MetalPaint.Width(MetalPaint.Face, note, 12), 12), note, 12, col.Mid.Length > 0 ? MetalPaint.InkFaint : MetalPaint.InkDim.Lightened(0.2f));
             }
+            if (Stands(col, w)) { DrawStanding(col, x, w, high); continue; }
+            var meter = MeterAt(col, w);
             float midEnd = x + Mathf.Round(w * 0.68f);
             if (col.Mid.Length > 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(midEnd - MetalPaint.Width(MetalPaint.Face, col.Mid, 12), 12), col.Mid, 12, MetalPaint.InkFaint);
             if (col.Rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, HeadH + line - 4), "nothing", size, MetalPaint.InkFaint);
@@ -490,6 +572,20 @@ public sealed partial class DeckColumns : Control
                     used++;
                     continue;
                 }
+                if (meter is { } m && Metered(row))
+                {
+                    // the name, its lights, the number
+                    var now = _leds.Read(col.Head + row.Left, row.Bar!.Value, row.Meter, row.Tone, Led.LightsAlong(m.Wide));
+                    var word = Led.WordInk(now.Hue);
+                    MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), row.Left, size, word ?? MetalPaint.InkDim.Lerp(ink, row.Tone == Tone.Calm ? 0.25f : 0.6f));
+                    MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + w - MetalPaint.Width(MetalPaint.Bold, row.Right, size), y - 4), row.Right, size, word ?? ink);
+                    Led.Along(this, new Rect2(x + m.X, y - line + 4, m.Wide, line - 7), now);
+                    var hit = new Rect2(x, y - line, w, line);
+                    if (row.Tip.Length > 0) _tips.Add((hit, row.Tip));
+                    if (row.Pick != null) _picks.Add((hit, row.Pick));
+                    used++;
+                    continue;
+                }
                 bool plain = row.Right.Length == 0;
                 var laid = Lay(row, w);
                 if (!plain && laid.Count > 1 && (spare -= laid.Count - 1) < 0)
@@ -511,8 +607,7 @@ public sealed partial class DeckColumns : Control
                 if (row.Bar is { } bar)
                 {
                     float by = y + (lines - 1) * line - 1.5f;
-                    DrawRect(new Rect2(x, by, w, 2.5f), new Color(1, 1, 1, 0.10f));
-                    DrawRect(new Rect2(x, by, w * (float)Math.Clamp(bar, 0, 1), 2.5f), (row.Tone == Tone.Calm ? MetalPaint.Teal : ink) with { A = 0.75f });
+                    Led.Under(this, new Rect2(x, by + 1, w, 3), _leds.Read(col.Head + row.Left, bar, row.Meter, row.Tone, Led.LightsAlong(w)));
                 }
                 var r = new Rect2(x, y - line, w, line * lines);
                 string whole = plain ? row.Left : $"{row.Left}: {row.Right}";

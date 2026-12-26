@@ -24,7 +24,7 @@ public sealed partial class ConsoleDeck : Control
     Vector2 _laidFor;
     Rect2 _mapWell;
 
-    public float DeckH { get; private set; } = 187;
+    public float DeckH { get; private set; } = 212;
     public float TotalH => DeckH;
 
     public DeckBody Body => _body;
@@ -67,7 +67,7 @@ public sealed partial class ConsoleDeck : Control
         float high = DeckH - Trim - 2 - Foot, y = Trim + 2;
         // the map and the pad go by the height; a narrow window takes from both alike
         float squeeze = Mathf.Clamp(view.X / 1200f, 0.72f, 1);
-        float mapW = Mathf.Round(high * 1.24f * squeeze), padW = Mathf.Round(high * 1.32f * Mathf.Max(squeeze, 0.98f));
+        float mapW = Mathf.Round(high * 1.08f * squeeze), padW = Mathf.Round(high * 1.15f * Mathf.Max(squeeze, 0.98f));
         float keyH = Mathf.Round(Mathf.Clamp(high * 0.18f, 22, 30));
         _mapWell = new Rect2(5, y, mapW, high - keyH - 2);
         (Map.Position, Map.Size) = (_mapWell.Position + new Vector2(4, 4), _mapWell.Size - new Vector2(8, 8));
@@ -98,6 +98,7 @@ public sealed partial class ConsoleDeck : Control
         // the bay the middle lies in, and the posts beside it
         var bay = new Rect2(_body.Position - new Vector2(4, 1), _body.Size + new Vector2(8, 3));
         DrawRect(bay, new Color(0.055f, 0.062f, 0.070f));
+        SunkDisplay.Backlight(this, bay);
         DrawLine(bay.Position, new Vector2(bay.End.X, bay.Position.Y), new Color(0, 0, 0, 0.8f), 1.5f);
         foreach (float x in new[] { bay.Position.X - 4, bay.End.X + 4 })
         {

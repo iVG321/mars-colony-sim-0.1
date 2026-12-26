@@ -6,7 +6,9 @@ namespace MarsColony.Sim;
 
 /// <summary>
 /// The tech map and the science lab (data/tech.json, journal docs/journal/tech-map.md; ported from the old game's tech map, rules only).
-/// - A node is open when its parents are all lit, lit when it is open and one of its kinds (or a lit_by kind) stands. Worked out again only
+/// - A kind on a tier (tech.json tiers) can be placed once its tier is open: something of the tier below stands and has made something. An opened tier
+///   stays open (kept in _tMade beside the nodes made here, so the save needs nothing new), and a standing building of a tier opens it too.
+/// - A node is open when a tier of one of its kinds is (a node with no kind on a tier: when its parents are all lit), lit when it is open and one of its kinds (or a lit_by kind) stands. Worked out again only
 ///   when the layout or the research changes (a key compared on read), never per tick per node, never per colonist.
 /// - A kind is placed (and its kit put on a manifest) only while its node is open; a kind built from Mars-made material also needs the node
 ///   researched. The first such kind that stands marks the node made on Mars.
@@ -18,6 +20,8 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     internal const byte HeldIdle = 10, HeldWaits = 11;
+    /// <summary>How often the closed tiers are looked at (ticks): a building starts, it does not matter to the minute when its tier hears of it.</summary>
+    const int TierLookTicks = 10;
 
     // ---- state (saved, copied by Clone)
     bool _techAll;                                   // the scenario opened every node (the dev colonies)
@@ -41,7 +45,7 @@ public sealed partial class Colony
     [NotSaved] readonly HashSet<string> _tStanding = new(StringComparer.Ordinal);
     [NotSaved] (int Layout, int Done, int Made) _tKey = (-1, -1, -1);
     [NotSaved] TechSnap? _techSnap;
-    [NotSaved] (int Layout, int Done, int Made, string Job, int Samples, int XDone) _techSnapKey;
+    [NotSaved] (int Layout, int Done, int Made, string Job, int Samples, int XDone, int Needs) _techSnapKey;
 
     TechDef Tk => M.Data.Tech;
 
@@ -86,20 +90,67 @@ public sealed partial class Colony
         for (int i = 0; i < n; i++)   // parents come first in the data's order
         {
             var node = nodes[i];
-            bool open = true;
+            bool open = true, tiered = false, reached = false;
+            foreach (var k in node.Kinds) if (Tk.TierOf(k) is { } kt) { tiered = true; reached |= TierOpen(kt); }
             int steps = 0;
             foreach (var p in node.Parents)
             {
                 int pi = Tk.Index[p];
                 if (!_tLit[pi]) { open = false; steps = Math.Max(steps, _tSteps[pi] + 1); }
             }
-            _tOpen[i] = open || _techAll;
-            _tSteps[i] = _tOpen[i] ? 0 : steps;
+            _tOpen[i] = (tiered ? reached : open) || _techAll;
+            _tSteps[i] = _tOpen[i] ? 0 : Math.Max(1, steps);
             bool stands = false;
             foreach (var k in node.Kinds) if (_tStanding.Contains(k)) { stands = true; break; }
             if (!stands) foreach (var k in node.LitBy) if (_tStanding.Contains(k)) { stands = true; break; }
             _tLit[i] = _tOpen[i] && stands;
         }
+    }
+
+    /// <summary>The tier is open: it always was, it opened once, or a building of it (or of one above) stands. Read while _tStanding is fresh.</summary>
+    bool TierOpen(TierDef t)
+    {
+        if (t.Tier == 1 || _techAll || Array.IndexOf(_tMade, t.Key) >= 0) return true;
+        foreach (var o in Tk.Tiers) if (o.Group == t.Group && o.Tier >= t.Tier) foreach (var k in o.Kinds) if (_tStanding.Contains(k)) return true;
+        return false;
+    }
+
+    /// <summary>Has something of this been made here since the landing ("parts|spares": either).</summary>
+    bool WasMade(string res) { foreach (var r in res.Split('|')) if (Array.IndexOf(M.ResId, r) is var i and >= 0 && i < _made.Length && _made[i] > KitEps) return true; return false; }
+
+    /// <summary>A standing building of one of these kinds runs right now.</summary>
+    bool Runs(IReadOnlyList<string> kinds)
+    {
+        var m = M;
+        for (int c = 0; c < Math.Min(m.ConvCount, _r.ConvRun.Length); c++) if (_r.ConvRun[c] > 0 && kinds.Contains(m.BKind[m.CBuilding[c]]) && m.BState[m.CBuilding[c]] == LayoutEntry.Standing) return true;
+        for (int g = 0; g < Math.Min(m.GBuilding.Length, _genWBy.Length); g++) if (_genWBy[g] > 0 && kinds.Contains(m.BKind[m.GBuilding[g]]) && m.BState[m.GBuilding[g]] == LayoutEntry.Standing) return true;
+        return false;
+    }
+
+    /// <summary>Opens every tier whose time has come. A few looks every TierLookTicks, hardly any once all are open.</summary>
+    void TiersOpen()
+    {
+        if (!Tk.On || _techAll) return;
+        TechRefresh();
+        foreach (var t in Tk.Tiers)
+        {
+            if (TierOpen(t)) continue;
+            bool due = _time / M.SolS >= t.BySol;
+            if (!due) due = (t.From.Count == 0 || t.From.Any(_tStanding.Contains)) && t.Made.All(WasMade) && (!t.Ran || Runs(t.From));
+            if (due) _tMade = _tMade.Append(t.Key).ToArray();
+        }
+        TechRefresh();
+    }
+
+    /// <summary>What a kind's tier, or the kind itself, still waits for; null: nothing.</summary>
+    KindLockSnap? TierLock(string kind, string node)
+    {
+        KindLockSnap Held(int tier, string group, IReadOnlyList<string> from, IReadOnlyList<string> made)
+            => new(kind, node, false, Array.Empty<string>()) { Group = group, Tier = tier, Wants = from.Any(_tStanding.Contains) ? Array.Empty<string>() : from.ToArray(), Makes = made.Where(r => !WasMade(r)).ToArray() };
+        var t = Tk.TierOf(kind);
+        if (t != null && !TierOpen(t)) return Held(t.Tier, t.Group, t.From, t.Made);
+        if (Tk.KindNeeds.TryGetValue(kind, out var n) && !_tStanding.Contains(kind) && Held(0, t?.Group ?? "", n.From, n.Made) is var own && own.Wants.Length + own.Makes.Length > 0) return own;
+        return null;
     }
 
     /// <summary>Why a kind cannot be placed (or its kit ordered) yet, or null when it can. Research counts for placing a
@@ -108,9 +159,11 @@ public sealed partial class Colony
     {
         if (!Tk.On || _techAll) return null;
         int at = Tk.NodeOf(kind);
-        if (at < 0 || M.Data.Buildings.TryGetValue(kind, out var mark) && mark.Marked) return null;   // nothing to research about a spot on the ground
         TechRefresh();
+        if (TierLock(kind, at < 0 ? "" : Tk.Nodes[at].Id) is { } held) return held;
+        if (at < 0) return null;
         var node = Tk.Nodes[at];
+        if (M.Data.Buildings.TryGetValue(kind, out var mark) && mark.Marked) return null;   // nothing to research about a spot on the ground
         if (!_tOpen[at])
         {
             var dark = node.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray();
@@ -183,7 +236,7 @@ public sealed partial class Colony
             if (n.Research is not { } r) return LabWhy.NothingToResearch;
             if (_tRes[k]) return LabWhy.Done;
             if (!ResearchGains(n)) return LabWhy.NoGain;   // research only matters for Mars-made kinds: never spend samples on a label
-            if (!_tOpen[k]) { missing = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray(); return LabWhy.Locked; }
+            if (!_tOpen[k]) { missing = n.Kinds.Any(x => Tk.TierOf(x) != null) ? Array.Empty<string>() : n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray(); return LabWhy.Locked; }
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
             if (_labJob.Length > 0) return _labJob == job ? LabWhy.Running : LabWhy.Busy;
             if (_samples < r.Samples) return LabWhy.Samples;
@@ -327,6 +380,22 @@ public sealed partial class Colony
     /// <summary>A deposit a colonist's survey found: they bring its cores in.</summary>
     void SamplesFromSurvey() { if (Tk.On) _samples += Tk.SamplesPerSurveyFind; }
 
+    const string CoreMark = "core:";
+
+    /// <summary>Somebody sent to icy ground beside the base has stood on it as long as a survey takes: the first core from that patch comes in with them
+    /// (kept in _tMade, so the save needs nothing new).</summary>
+    void CoreIn(double x, double y, int who)
+    {
+        if (!Tk.On) return;
+        foreach (var g in _sites.Ground)
+        {
+            if (Math.Abs(x - g.X) > g.W / 2 || Math.Abs(y - g.Y) > g.D / 2 || Array.IndexOf(_tMade, CoreMark + g.Id) >= 0) continue;
+            _tMade = _tMade.Append(CoreMark + g.Id).ToArray();
+            SamplesFromSurvey();
+            NoteBy(LogKind.Found, M.Data.Ground.TryGetValue(g.Kind, out var gd) ? gd.Name : g.Kind, who);
+        }
+    }
+
     /// <summary>Deposit k, found by vehicle v's radar: its samples ride aboard until it is back on a pad. They are its hint's too.</summary>
     void SamplesFromRadar(int v, int k)
     {
@@ -379,7 +448,7 @@ public sealed partial class Colony
     {
         if (!Tk.On) return null;
         TechRefresh();
-        var key = (_tKey.Layout, _tKey.Done, _tKey.Made, _labJob, _samples, _xDone.Length);
+        var key = (_tKey.Layout, _tKey.Done, _tKey.Made, _labJob, _samples, _xDone.Length, Tk.KindNeeds.Values.Sum(n => n.Made.Count(WasMade)));
         List<TechNodeSnap> nodes;
         Dictionary<string, KindLockSnap> locks;
         if (_techSnap != null && key == _techSnapKey) { nodes = (List<TechNodeSnap>)_techSnap.Nodes; locks = (Dictionary<string, KindLockSnap>)_techSnap.Locks; }
@@ -396,7 +465,7 @@ public sealed partial class Colony
                 var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out _);
                 nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Row, n.Slot, n.Chain, n.Parents.ToArray(), n.Words, stage, _tLit[i], fogged, n.Future,
                     n.Research?.LabS ?? 0, n.Research?.Samples ?? 0, kinds, why)
-                { ResearchName = n.Research?.Name ?? "", ResearchDoes = n.Research?.Does ?? "", DarkParents = n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
+                { ResearchName = n.Research?.Name ?? "", ResearchDoes = n.Research?.Does ?? "", DarkParents = n.Kinds.Any(k => Tk.TierOf(k) != null) ? Array.Empty<string>() : n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
             }
             locks = new Dictionary<string, KindLockSnap>(StringComparer.Ordinal);
             foreach (var def in M.Data.Buildings.Values)
@@ -422,7 +491,7 @@ public sealed partial class Colony
         {
             Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
             Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, AllOpen = _techAll,
-            PointsToMs = Tk.PointsToMs,
+            PointsToMs = Tk.PointsToMs, Cored = _tMade.Where(m => m.StartsWith(CoreMark, StringComparison.Ordinal)).Select(m => m[CoreMark.Length..]).ToList(), OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
         };
         _techSnap = snap; _techSnapKey = key;
         return snap;

@@ -40,7 +40,7 @@ public static partial class Deck
     /// <summary>The card's care row, for a building that goes on without people, slower.</summary>
     static DeckRow? CareRow(BuildingSnap b) => b.Care is not { } care ? null
         : new DeckRow("Looked after", string.Format(Inv, "{0:0}%", care.Level * 100), care.Level < 0.4 ? Tone.Warning : care.Level < 0.7 ? Tone.Notice : Tone.Calm,
-            string.Format(Inv, "How much care it had these last few sols. It runs at {0:0}% for it. With nobody at all it slows to {1:0}% and goes on", care.Run * 100, care.Empty * 100)) { Bar = care.Level };
+            string.Format(Inv, "How much care it had these last few sols. It runs at {0:0}% for it. With nobody at all it slows to {1:0}% and goes on", care.Run * 100, care.Empty * 100)) { Bar = care.Level, Meter = Meter.Level };
 
     /// <summary>Every workplace, by name, in an order that never moves under the mouse.</summary>
     public static List<WorkRow> WorkRows(ColonySnapshot s)
@@ -54,7 +54,7 @@ public static partial class Deck
             if (b.OperateSeats <= 0 || b.Work != null) continue;
             int k = nth[b.Name] = nth.GetValueOrDefault(b.Name) + 1;
             string name = counts[b.Name] > 1 ? $"{b.Name} {k}" : b.Name;
-            string line = Why.PlantShort(b, null) ?? Why.Line(b, null);
+            string line = Why.Starved(b, s, null) ?? Why.PlantShort(b, null) ?? Why.Line(b, null);
             if (line.StartsWith(b.Name, StringComparison.Ordinal)) line = Sentence(line[b.Name.Length..].TrimStart(' ', ':'));
             var (state, tone) = (line, Tone.Calm);
             if (b.Off) (state, tone) = ("Switched off", Tone.Notice);

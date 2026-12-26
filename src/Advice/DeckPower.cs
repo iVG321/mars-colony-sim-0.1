@@ -88,7 +88,7 @@ public static partial class Deck
             else if (hit == null)
             {
                 if (i == 0 && f.BatteryEmptySols is { } be) rows.Add(new DeckRow("Battery empty", ClockAt(s, f, be), Tone.Critical, "Life support may empty the battery; then it is short"));
-                else rows.Add(new DeckRow(string.Format(Inv, "No cuts in {0:0} sols", f.HorizonSols), "", Tone.Good, "The forecast has enough power for all of these"));
+                else rows.Add(new DeckRow(InSols("No cuts in {0:0} sols", f.HorizonSols), "", Tone.Good, "The forecast has enough power for all of these"));
             }
             else
             {
@@ -136,17 +136,21 @@ public static partial class Deck
     /// <summary>The words of the confirm before taking down or switching off a power source, from the what-if forecast (the colony without
     /// it) against the forecast as it stands: what it gives now, when the battery empties, which band floors it brings and whom they cut,
     /// deaths. Null what-if: still running.</summary>
-    public static (string Title, string Body, Tone Tone) PowerLoss(ColonySnapshot s, BuildingSnap b, bool takeDown, ForecastSnapshot? now, ForecastSnapshot? without)
+    public static (string Title, string Body, Tone Tone) PowerLoss(ColonySnapshot s, BuildingSnap b, bool takeDown, ForecastSnapshot? now, ForecastSnapshot? without) => PowerLoss(s, new[] { b }, takeDown, now, without);
+
+    /// <summary>The same for many at once.</summary>
+    public static (string Title, string Body, Tone Tone) PowerLoss(ColonySnapshot s, IReadOnlyList<BuildingSnap> all, bool takeDown, ForecastSnapshot? now, ForecastSnapshot? without)
     {
+        var (it, holds, stops, starts) = all.Count > 1 ? ("them", "They hold", "They stop", "taking them") : ("it", "It holds", "It stops", "taking it");
         string verb = takeDown ? "Take down" : "Switch off";
-        string title = $"{verb} {b.Name}?";
-        double makes = b.Flows.Where(x => x.Resource == "power" && x.PerS > 0).Sum(x => x.PerS);
+        string title = $"{verb} {ManyNames(all)}?";
+        double makes = all.SelectMany(b => b.Flows).Where(x => x.Resource == "power" && x.PerS > 0).Sum(x => x.PerS);
         var lines = new List<string>();
-        if (makes > 1) lines.Add(string.Format(Inv, "It makes {0:0.00} kW now.", makes / 1000));
-        else if (b.Stores.FirstOrDefault(x => x.Resource == "power") is { } bat) lines.Add(string.Format(Inv, "It holds {0:0.0} of {1:0.0} kWh.", bat.Level / 3.6e6, bat.Capacity / 3.6e6));
-        if (takeDown) lines.Add("It stops the moment the crew start taking it apart.");
-        if (without == null) return (title, string.Join("\n", lines.Append("Running the forecast without it…")), Tone.Notice);
-        string horizon = string.Format(Inv, "the next {0:0} sols", without.HorizonSols);
+        if (makes > 1) lines.Add(string.Format(Inv, "{1} {0:0.00} kW now.", makes / 1000, all.Count > 1 ? "They make" : "It makes"));
+        else if (all.SelectMany(b => b.Stores).Where(x => x.Resource == "power").ToList() is { Count: > 0 } bats) lines.Add(string.Format(Inv, "{2} {0:0.0} of {1:0.0} kWh.", bats.Sum(x => x.Level) / 3.6e6, bats.Sum(x => x.Capacity) / 3.6e6, holds));
+        if (takeDown) lines.Add($"{stops} the moment the crew start {starts} apart.");
+        if (without == null) return (title, string.Join("\n", lines.Append($"Running the forecast without {it}…")), Tone.Notice);
+        string horizon = InSols("the next {0:0} sols", without.HorizonSols);
         var harm = new List<string>();
         if (without.BatteryEmptySols is { } be && (now?.BatteryEmptySols is not { } nb || be < nb - 1e-3))
             harm.Add(string.Format(Inv, "battery empty in {0:0.0} h ({1})", Math.Max(0, HoursFromNow(s, without, be)), ClockAt(s, without, be)));
@@ -166,9 +170,9 @@ public static partial class Deck
         // a couple of sols, so "the same count as before" can mean "they now die tonight"
         if (without.DeathsAhead > 0)
             harm.Add($"{Plural(without.DeathsAhead, "death")} within {horizon}" + (now?.DeathsAhead > 0 && without.DeathsAhead <= now.DeathsAhead
-                ? string.Format(Inv, " (the forecast had them within {0:0} sols)", now.HorizonSols) : ""));
-        if (harm.Count == 0) lines.Add($"Without it the forecast sees no new harm in {horizon}: no cut, no cold, no deaths.");
-        else lines.Add($"Without it, in {horizon}:\n• " + string.Join("\n• ", harm));
+                ? InSols(" (the forecast had them within {0:0} sols)", now.HorizonSols) : ""));
+        if (harm.Count == 0) lines.Add($"Without {it} the forecast sees no new harm in {horizon}: no cut, no cold, no deaths.");
+        else lines.Add($"Without {it}, in {horizon}:\n• " + string.Join("\n• ", harm));
         return (title, string.Join("\n", lines), without.DeathsAhead > 0 ? Tone.Critical : harm.Count > 0 ? Tone.Warning : Tone.Calm);
     }
 }

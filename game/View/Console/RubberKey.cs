@@ -41,8 +41,8 @@ public sealed partial class RubberKey : Button
     // the feel, in seconds: back up, the lamp swelling, the lamp cooling like a warm bulb, the flash at the lock
     const float UpS = 0.120f, SwellS = 0.085f, CoolS = 0.260f, HoverS = 0.09f, FlashInS = 0.016f, FlashOutS = 0.062f;
 
-    /// <summary>The way down, to the very moment the lock clicks in the sound (0.070 s at the pitch each kind is played at, data/sounds.json).</summary>
-    float DownS => Heavy ? 0.073f : 0.060f;
+    /// <summary>The way down. The small switch in the sound (data/sounds.json) locks 0.012 to 0.045 s after the press: the pad is down as its last click falls.</summary>
+    float DownS => Heavy ? 0.050f : 0.045f;
 
     /// <summary>The bigger, heavier kind: it sinks deeper and sounds lower.</summary>
     public bool Heavy { get; set; }
@@ -85,8 +85,9 @@ public sealed partial class RubberKey : Button
         }
     }
     bool _lit;
-    /// <summary>A card on the key: a picture at the left, the name on up to two lines beside it, its state under that.</summary>
-    public sealed record Face(Texture2D? Picture, string State, Color StateInk, bool Locked);
+    /// <summary>A card on the key: a picture at the left, the name on up to two lines beside it, its state under that.
+    /// Dim: it cannot be used yet. Tick: a small green tick on the picture, it stands already.</summary>
+    public sealed record Face(Texture2D? Picture, string State, Color StateInk, bool Locked, bool Dim = false, bool Tick = false);
     public Face? Card { get => _card; set { if (_card == value) return; _card = value; QueueRedraw(); } }
     Face? _card;
 
@@ -270,14 +271,15 @@ public sealed partial class RubberKey : Button
         float edge = Mathf.Round(Mathf.Clamp(pad.Size.Y * 0.09f, 4, 8)), pic = pad.Size.Y - 2 * edge;
         var well = new Rect2(new Vector2(pad.Position.X + edge, pad.Position.Y + edge).Round(), new Vector2(pic, pic).Round());
         DrawRect(well.Grow(1), new Color(0, 0, 0, 0.55f));
-        if (card.Picture is { } tex) DrawTextureRect(tex, well, false, card.Locked ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Colors.White);
+        if (card.Picture is { } tex) DrawTextureRect(tex, well, false, card.Locked || card.Dim ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Colors.White);
+        if (card.Tick) MetalPaint.Tick(this, new Vector2(well.End.X - 9, well.End.Y - 9));
         float x = well.End.X + 9, room = pad.End.X - x - 6;
         int name = MetalPaint.Wrap(MetalPaint.Bold, Word, FontPx, room, 9).Count > 2 ? FontPx - 1 : FontPx, small = FontPx - 1;
         var lines = MetalPaint.Wrap(MetalPaint.Bold, Word, name, room, 2);
         // a name of one line leaves room for two of the state
-        var says = MetalPaint.Wrap(MetalPaint.Bold, card.State, small, room - (card.Locked ? 13 : 0), Math.Max(1, 3 - lines.Count));
+        var says = MetalPaint.Wrap(MetalPaint.Bold, card.State, small, room - (card.Locked ? 13 : 0), Math.Max(pad.Size.Y >= 2 * (name + 3) + 2 * (small + 1) + 8 ? 2 : 1, 3 - lines.Count));
         float pitch = name + 3, high = lines.Count * pitch + says.Count * (small + 1), y = Mathf.Round(pad.Position.Y + (pad.Size.Y - high) / 2 + name - 1);
-        foreach (var line in lines) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, name, card.Locked ? ink with { A = 0.6f } : ink); y += pitch; }
+        foreach (var line in lines) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, name, card.Locked || card.Dim ? ink with { A = 0.6f } : ink); y += pitch; }
         if (card.Locked) { MetalPaint.Padlock(this, new Vector2(x + 4, y - 5), card.StateInk); x += 13; }
         foreach (var line in says) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, small, card.StateInk); y += small + 1; }
     }
@@ -334,6 +336,9 @@ public static class RubberPaint
     /// <summary>What the lamp throws on the metal round a well, for a layer that adds light. The well itself stays clear.</summary>
     public static void Spill(CanvasItem ci, Rect2 well, Color ink) => Draw(ci, _spill ??= Make(Reach + 9, Reach, 3, (d, _) =>
         d >= 0 ? new Color(1, 1, 1, 0) : new Color(1, 1, 1, Mathf.Pow(Mathf.Clamp(1 + d / Reach, 0, 1), 2) * (0.55f + 0.45f * Mathf.Exp(d / 3)))), well.Grow(Reach), ink);
+
+    /// <summary>A soft light all round something, for the meters: a box of its own, so a caller may keep its colour.</summary>
+    public static StyleBoxTexture Soft() => Make(9, 5, 2, (d, _) => new Color(1, 1, 1, d >= 0 ? 1 : Mathf.Pow(Mathf.Clamp(1 + d / 5, 0, 1), 1.8f)));
 
     /// <summary>The fine tooth of rubber.</summary>
     public static void Grain(CanvasItem ci, Rect2 r)

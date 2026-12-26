@@ -134,7 +134,9 @@ public sealed partial class TechMap : Control
         {
             string left = _held.Length > 0 ? _held : H(j.LeftS) + " left";
             _side.AddChild(Pair(j.Label, $"{Math.Min(1, j.DoneS / j.NeedS) * 100:0}%", MetalPaint.Amber));
-            _side.AddChild(new ProgressBar { MinValue = 0, MaxValue = 1, Value = Math.Min(1, j.DoneS / j.NeedS), ShowPercentage = false, CustomMinimumSize = new Vector2(0, 8) });
+            var led = new LedMeter { CustomMinimumSize = new Vector2(0, 11) };
+            led.Set(j.DoneS / j.NeedS);
+            _side.AddChild(led);
             _side.AddChild(Line(Deck.Sentence(left), double.IsNaN(j.LeftS) ? MetalPaint.Amber : MetalPaint.InkDim, 13));
             _side.AddChild(Act("Cancel", "", true, j.IsNode ? "Stop it: the samples stay spent" : "Stop it: the water drawn stays used"));
         }
@@ -182,10 +184,10 @@ public sealed partial class TechMap : Control
             }
         }
         if (n.Words.Length > 0) _side.AddChild(Line(Deck.Stop(n.Words), MetalPaint.InkDim, 14));
-        if (n.DarkParents.Length > 0)
+        if (n.DarkParents.Length > 0 || n.Stage == TechStage.Locked)
         {
             _side.AddChild(Head("TO OPEN IT"));
-            foreach (var l in Deck.OpensBy(n, t)) _side.AddChild(Line(l, MetalPaint.Amber, 14));
+            foreach (var l in Deck.OpensBy(n, t, data)) _side.AddChild(Line(l, MetalPaint.Amber, 14));
         }
 
         bool done = n.Stage is TechStage.Researched or TechStage.MadeOnMars;
