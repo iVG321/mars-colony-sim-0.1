@@ -107,7 +107,7 @@ public static partial class Deck
         // beds nobody sleeps in cost heat every night: they wait for their ship
         if (kitHome && !(e.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0).MinBy(x => x.LandSol) is { } ship && e.BunksFree < ship.Seats && BedsDue(s, f, data, at.Stock, ship)))
             return Is(GoalStep.Later, card["beds_wait"]);
-        if (def.IsHome && SinksBattery(s, f, data, kind) || h.UnlockLeads.Contains(kind) && !LeadDue(at, kind) || !PowerFor(at, def)) return Is(GoalStep.Later);
+        if (def.IsHome && SinksBattery(s, f, data, kind) || h.UnlockLeads.Contains(kind) && !LeadDue(at, kind) || !IsStep(g) && !PowerFor(at, def)) return Is(GoalStep.Later);
         if (at.ShortNights && !def.IsHome && !def.IsPowerSource && def.DrawsPower) return Is(GoalStep.Later);
         var put = at.Place("", "", Tone.Notice, kind, "goals");
         if (Unlock(at, put) is { } step) return Pressable(step) ? Do(step, StepWords(at, step, kind)) : Is(GoalStep.Later);
