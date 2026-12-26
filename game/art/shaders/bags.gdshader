@@ -4,6 +4,12 @@ shader_type spatial;
 
 uniform float site = 0.0;            // 1: the crew are at it: INSTANCE_CUSTOM.b is how far
 uniform float bank_first = 0.5;      // the bank of soil is up at this share of the work, the sacks come after
+#ifdef FADE
+// A roof on its way off or on (View/Roofs.cs): a share of its pixels is left out, in an even pattern.
+instance uniform vec2 gone = vec2(0.0);   // how much of it, and how much of its shadow
+bool faded(vec2 px, float share) { return fract(52.9829189 * fract(dot(floor(px), vec2(0.06711056, 0.00583715)))) < share; }
+#endif
+
 varying vec3 cloth;
 varying vec3 spot;
 varying flat float own;
@@ -34,6 +40,9 @@ float folds(vec2 q, float from_end) {
 }
 
 void fragment() {
+#ifdef FADE
+    if (faded(FRAGCOORD.xy, IN_SHADOW_PASS ? gone.y : gone.x)) discard;
+#endif
     vec2 q = vec2(UV.x * 0.75, UV.y);   // metres, about
     float px = max(length(fwidth(q)), 1e-4), from_end = (0.5 - abs(UV.x)) * 0.75;
     vec2 w = q / 0.011;

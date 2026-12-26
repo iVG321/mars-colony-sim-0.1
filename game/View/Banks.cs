@@ -87,6 +87,17 @@ public sealed partial class Banks : Node3D
     /// <summary>Roofs on or off: before the walls that are cut open it is cut down with them.</summary>
     public void Cut(bool cut) { foreach (var m in new[] { _stone, _terrain.BankMaterial }) m.SetShaderParameter("bank_cut", cut ? 1f : 0f); }
 
+    /// <summary>One building's own roof on (0) or off (1) by itself (Roofs): its bank alone goes down with the walls.</summary>
+    public void Open(string id, float off)
+    {
+        if (off > 0) _open[id] = off; else if (!_open.Remove(id)) return;
+        if (!_banks.TryGetValue(id, out var b)) return;
+        if (b.Far != null) Lower(b.Far, off);
+        foreach (var node in b.Close) Lower(node, off);
+    }
+    readonly Dictionary<string, float> _open = new(StringComparer.Ordinal);
+    void Lower(MeshInstance3D node, float off) { if (node.MaterialOverride == _stone || node.MaterialOverride == _terrain.BankMaterial) node.SetInstanceShaderParameter("bank_open", off); }
+
     // ---------------------------------------------------------------- who walks there
 
     /// <summary>A spot out of doors (map) as it is drawn: out of a bank, a boot's width off its foot; as it is where there is none.</summary>
@@ -368,6 +379,7 @@ public sealed partial class Banks : Node3D
         if (mesh == null) return null;
         var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = look, Position = b.World.Origin, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeBegin = from, VisibilityRangeEnd = to };
         AddChild(node);
+        if (_open.TryGetValue(b.Host, out float off)) Lower(node, off);
         return node;
     }
 

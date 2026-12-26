@@ -321,6 +321,7 @@ public partial class GameSession
         _eye.Aim(f.Pose, (float)shot.Blur);
         (cam.GlobalTransform, cam.Fov) = (_eye.Camera.GlobalTransform, f.Pose.FovDeg);   // the layers ask it who is near
         if (cut) { _buildings.SetCutaway(false); _banks.Cut(false); _locks.SetCutaway(false); }
+        _roofs.Hold(true);
         SceneFor(_eye.Camera, f.Pose.Focus, seenFrom, null);
         if (f.Posed is { } line) { _cast.Stand(line, s.Colonists); _crew.Visible = false; }
 
@@ -334,6 +335,7 @@ public partial class GameSession
         _cast.Visible = false; _crew.Visible = true;
         (cam.GlobalTransform, cam.Fov) = (stood, lens);
         if (cut) { _buildings.SetCutaway(true); _banks.Cut(true); _locks.SetCutaway(true); }
+        _roofs.Hold(false);
         SceneFor(cam, _rig.Focus, _rig.ViewDistance, PickedVehicle);
         foreach (var n in away) n.Visible = true;
         AlbumSays(string.Format(Inv, "{0}: taken at sol {1:0.000}, {2:00.0} h, score {3:0.00}, sun {4:0}, {5} in it, {6:0.0} ms and {9:0.0} drawing it; {7} looks, the slowest {8:0.0} ms", w.M.Id, s.Sol, s.LocalHour, f.Score, s.SunElevationDeg, print.People.Count,
@@ -344,8 +346,8 @@ public partial class GameSession
             _world.Haze(viewM);
             _world.ShadowReach(from, from.GlobalPosition.Y - focus.Y, viewM);
             SeenMesh.Look(from, _world.ShadowPerM);
-            _buildings.See(); _locks.See(); _upgradeMarks.See(0, _buildings.Cutaway);
-            _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, focus, viewM, _world.Night, _buildings.Cutaway, 0);
+            _buildings.See(); _locks.See(); _upgradeMarks.See(0, _buildings.Cutaway); _roofs.See();
+            _crew.Draw(s.Colonists, now, _buildings.IndoorFloorY, focus, viewM, _world.Night, _roofs, 0);
             _vehicles.Draw(s, now, 0, picked, picked != null ? _route : null, picked != null ? _routeCost : null);
             Settle(_vehicles); Settle(_ships);
         }
