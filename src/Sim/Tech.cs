@@ -122,8 +122,8 @@ public sealed partial class Colony
     bool Runs(IReadOnlyList<string> kinds)
     {
         var m = M;
-        for (int c = 0; c < m.ConvCount; c++) if (_r.ConvRun[c] > 0 && kinds.Contains(m.BKind[m.CBuilding[c]]) && m.BState[m.CBuilding[c]] == LayoutEntry.Standing) return true;
-        for (int g = 0; g < m.GBuilding.Length; g++) if (_genWBy[g] > 0 && kinds.Contains(m.BKind[m.GBuilding[g]]) && m.BState[m.GBuilding[g]] == LayoutEntry.Standing) return true;
+        for (int c = 0; c < Math.Min(m.ConvCount, _r.ConvRun.Length); c++) if (_r.ConvRun[c] > 0 && kinds.Contains(m.BKind[m.CBuilding[c]]) && m.BState[m.CBuilding[c]] == LayoutEntry.Standing) return true;
+        for (int g = 0; g < Math.Min(m.GBuilding.Length, _genWBy.Length); g++) if (_genWBy[g] > 0 && kinds.Contains(m.BKind[m.GBuilding[g]]) && m.BState[m.GBuilding[g]] == LayoutEntry.Standing) return true;
         return false;
     }
 
