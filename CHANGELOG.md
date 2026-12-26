@@ -18,6 +18,8 @@
 - A building that only waits for dirt can be placed now, and its key looks like it: "Place now, dirt comes later". HALE-9 offers the smelter early too, and reminds you to keep one person at the digger.
 - On the tech map, HALE-9's mark says NEXT while the lab is busy with something else.
 - A tutorial card for the long wait while the smelter goes up.
+- Stones sit in the ground now: a soft dark seam where each one meets it, a dark foot, the warm ground glowing back onto its sides, and shadows that stay long until the light goes.
+- Big boulders look like broken rock: a few long cracks, layers, chipped edges, dust on top.
 
 ## v0.2 (26 December 2026)
 

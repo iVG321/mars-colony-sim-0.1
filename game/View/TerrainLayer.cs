@@ -30,13 +30,16 @@ public sealed partial class TerrainLayer : Node3D
         public int Gen;
         public Rock[] Rocks = Array.Empty<Rock>();
         public MultiMeshInstance3D? RockNode, RubbleNode, BigNode;
+        public readonly List<MultiMeshInstance3D> Seams = new();   // the dark seams round the rocks' feet: only near, further off they are in the picture of them all (FarStones)
         public bool Pads;
     }
 
     /// <summary>Rock: the triangles with open bedrock in them, drawn with a shader of their own.</summary>
     sealed record MeshData(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, Vector2[] Uv, Vector2[] Uv2, int[] Indices, MeshData? Rock = null);
     /// <summary>A chunk's meshes from a worker: the near level when the camera is close, the others and the rocks when its ground changed.</summary>
-    sealed record Built(Chunk Chunk, MeshData? Fine, MeshData? Near, MeshData[]? Further, (Transform3D, Color, bool)[]? Rocks, int Gen);
+    sealed record Built(Chunk Chunk, MeshData? Fine, MeshData? Near, MeshData[]? Further, Lies[]? Rocks, int Gen);
+    /// <summary>A rock on the ground as it is now. Ground: its slope east and south, and how high the rock's middle stands above it (as the loose stones' own numbers).</summary>
+    readonly record struct Lies(Transform3D At, Color Colour, bool Big, Color Ground);
     /// <summary>A rock: its place in its chunk, how far it stands off the ground, when it goes as its ground is levelled (0 to 1),
     /// and whether it is one of the great boulders, which take a finer shape.</summary>
     readonly record struct Rock(Transform3D At, Color Colour, float Up, float Goes, bool Big);
@@ -48,7 +51,7 @@ public sealed partial class TerrainLayer : Node3D
     int _chunksX, _chunksY;
     ShaderMaterial _material = null!, _skirtMaterial = null!, _bankMaterial = null!, _bedMaterial = null!, _farMaterial = null!, _farOwnMaterial = null!, _ringMaterial = null!;
     StandardMaterial3D _rockMaterial = null!;
-    ShaderMaterial _rockLook = null!;
+    ShaderMaterial _rockLook = null!, _rockSeam = null!;
     /// <summary>What lies loose on the ground: it leaves the ways wheels and boots wear (WearLayer and BaseSheet set their maps on these).</summary>
     public StoneRules StoneBook { get; private set; } = null!;
     public ShaderMaterial[] Loose { get; private set; } = Array.Empty<ShaderMaterial>();
@@ -56,7 +59,7 @@ public sealed partial class TerrainLayer : Node3D
     Bedrock _bed = null!;
     GroundSheets _sheets = null!;
     FarStones _farStones = null!;
-    readonly Mesh[] _rubbleMeshes = new Mesh[4], _rockMeshes = new Mesh[4], _bigMeshes = new Mesh[4];   // each chunk takes one of the four: turned, tilted and stretched, no two stones on it look alike
+    readonly Mesh[] _rubbleMeshes = new Mesh[4], _rockMeshes = new Mesh[4], _bigMeshes = new Mesh[4], _rubbleSeams = new Mesh[4], _rockSeams = new Mesh[4], _bigSeams = new Mesh[4];   // each chunk takes one of the four: turned, tilted and stretched, no two stones on it look alike
     List<Rect2> _keepClear = new();   // map metres: building footprints, no pebbles on them
     readonly ConcurrentQueue<Built> _done = new();
     int _inFlight;
@@ -100,12 +103,16 @@ public sealed partial class TerrainLayer : Node3D
         _ringMaterial.SetShaderParameter("haze_colour", ViewStyle.DaySkyHorizon);
         _rockMaterial = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
         _rockLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/pebble.gdshader") };
-        foreach (var (name, value) in rules.Skin) _rockLook.SetShaderParameter(name, value);
+        foreach (var (name, value) in rules.Skin.Concat(rules.Seat)) _rockLook.SetShaderParameter(name, value);
+        _rockSeam = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>("res://art/shaders/seam.gdshader").Code.Replace("shader_type spatial;", "shader_type spatial;\n#define BLOCK") }, RenderPriority = -1 };
+        foreach (var (name, value) in rules.Seam) _rockSeam.SetShaderParameter(name, value);
+        Soil = (Vector3)rules.Seat.First(s => s.Name == "seat_soil").Value; SeatNow = rules.Sits.Now; _seamSeen = rules.Bake.Seen.Y;
         AddChild(_stones = new LooseStones(rules, map, UnderStones));
-        Loose = [_rockLook, _stones.Stone, _stones.Slabs, _stones.Shade];
-        for (int i = 0; i < _rubbleMeshes.Length; i++) _rubbleMeshes[i] = Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3);
-        for (int i = 0; i < _rockMeshes.Length; i++) _rockMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7);
-        for (int i = 0; i < _bigMeshes.Length; i++) _bigMeshes[i] = Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14);
+        Loose = [_rockLook, _rockSeam, _stones.Stone, _stones.Slabs, _stones.Shade, _stones.Seam];
+        void Shapes(Mesh[] of, Mesh[] seams, Func<int, ArrayMesh> make, int corners) { for (int i = 0; i < of.Length; i++) { var m = make(i); of[i] = m; seams[i] = Stones.Seam(m, rules.Sits.Wide, corners, _rockSeam); } }
+        Shapes(_rubbleMeshes, _rubbleSeams, i => Stones.Make(ViewStyle.PebbleSeed + (ulong)i, 0.5f, 0, 3), 7);
+        Shapes(_rockMeshes, _rockSeams, i => Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 1), 0.5f, 1, 7), 10);
+        Shapes(_bigMeshes, _bigSeams, i => Stones.Make(ViewStyle.PebbleSeed ^ (ulong)(i + 11), 0.5f, 3, 14), 16);
 
         _bed = map.Stones.Bed;
         _ripplesEnd = rules.Ripples.BaseM;
@@ -114,7 +121,7 @@ public sealed partial class TerrainLayer : Node3D
         _chunks = new Chunk[_chunksX * _chunksY];
         _sheets = new GroundSheets(rules, map, _bed, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
         foreach (var m in Soils.Append(_skirtMaterial)) { _sheets.On(m); m.SetShaderParameter("storm_aloft", ViewStyle.StormAloft); }
-        _farStones = new FarStones(rules, _stones, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
+        _farStones = new FarStones(rules, _stones, RocksFar, new Vector2(Position.X, Position.Z), _chunksX, _chunksY);
         foreach (var m in Soils) _farStones.On(m);
         var coarse = new MeshData[_chunks.Length][];
         Parallel.For(0, _chunks.Length, k => coarse[k] = Coarser(land, k % _chunksX, k / _chunksX));
@@ -231,9 +238,11 @@ public sealed partial class TerrainLayer : Node3D
         var eye = ToLocal(camera.GlobalPosition);
         // a wide lens shows everything smaller, so each level hands over to the next that much nearer (the ranges are for the game's own lens)
         float lens = Math.Min(1, Mathf.Tan(Mathf.DegToRad(CameraRig.PresetFovDeg) / 2) / Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2));
-        if (!Mathf.IsEqualApprox(lens, _lens))
+        // from here on a pixel is too wide for a seam round a rock
+        float seams = _seamSeen * GetViewport().GetVisibleRect().Size.Y / (2 * Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2));
+        if (!Mathf.IsEqualApprox(lens, _lens) || !Mathf.IsEqualApprox(seams, _seamsEnd))
         {
-            _lens = lens;
+            _lens = lens; _seamsEnd = seams;
             foreach (var c in _chunks) Ranges(c);
         }
         float near = ViewStyle.TerrainLodRangeM[0];
@@ -273,6 +282,7 @@ public sealed partial class TerrainLayer : Node3D
         if (c.RockNode != null) c.RockNode.VisibilityRangeEnd = ViewStyle.BoulderRangeM;
         if (c.BigNode != null) c.BigNode.VisibilityRangeEnd = ViewStyle.BoulderRangeM;
         if (c.RubbleNode != null) c.RubbleNode.VisibilityRangeEnd = ViewStyle.BoulderRangeM * _lens;
+        foreach (var s in c.Seams) s.VisibilityRangeEnd = _seamsEnd + 0.71f * ViewStyle.TerrainChunkM;   // measured to the chunk's middle
     }
 
     /// <summary>The ground was shaped again: the chunks the changed pads touch are built anew on it.</summary>
@@ -537,8 +547,24 @@ public sealed partial class TerrainLayer : Node3D
     Vector2 _ripplesEnd;
     Func<int, int, bool> PadsOn(Land land) => (i, j) => HasPads(land, i, j);
 
-    /// <summary>The light from the sky (WorldLayer.Fill), linear: what is left in a stone's shadow.</summary>
-    public void Fill(Vector3 fill) => _stones.Fill(fill);
+    /// <summary>The light from the sky (WorldLayer.Fill), linear: what is left in a stone's shadow. low: how low the sun stands (WorldLayer.LowSun).</summary>
+    public void Fill(Vector3 fill, float low) => _stones.Fill(fill, low);
+    /// <summary>The soil's own colour, linear: what the ground does to the light it throws back.</summary>
+    public Vector3 Soil { get; private set; }
+    /// <summary>How much the dark about the stones' feet shows by a high sun, by a low one, at night and in a storm.</summary>
+    public Vector4 SeatNow { get; private set; }
+    float _seamSeen, _seamsEnd;
+
+    /// <summary>A chunk's rocks for the picture of the plain from high up, on FarStones' own thread: place, half its width, how narrow, how high its top stands, its way round.</summary>
+    IEnumerable<(float X, float Z, float R, float Narrow, float High, float Yaw)> RocksFar(int k)
+    {
+        var c = _chunks[k];
+        foreach (var r in c.Rocks)
+        {
+            var b = r.At.Basis; float wide = b.X.Length();
+            yield return (c.I * ViewStyle.TerrainChunkM + r.At.Origin.X, c.J * ViewStyle.TerrainChunkM + r.At.Origin.Z, 0.45f * wide, Mathf.Clamp(b.Z.Length() / wide, 0.4f, 1), Math.Min(1, r.Up + 0.4f * b.Y.Length()), Mathf.Atan2(-b.X.Z, b.X.X));
+        }
+    }
 
     int AddBoulders()
     {
@@ -570,37 +596,46 @@ public sealed partial class TerrainLayer : Node3D
     }
 
     /// <summary>A chunk's rocks on the ground as it is now: they sink and rise with it, and go one by one as their spot is levelled.</summary>
-    (Transform3D, Color, bool)[] RocksOn(Land land, Chunk c)
+    Lies[] RocksOn(Land land, Chunk c)
     {
         float x0 = c.I * ViewStyle.TerrainChunkM, z0 = c.J * ViewStyle.TerrainChunkM;
-        var list = new List<(Transform3D, Color, bool)>(c.Rocks.Length);
+        var list = new List<Lies>(c.Rocks.Length);
+        float High(double x, double y) => land.HeightAtMap(Math.Clamp(x, 0, _map.WidthM - 1), Math.Clamp(y, 0, _map.DepthM - 1));
         foreach (var r in c.Rocks)
         {
             double mx = x0 + r.At.Origin.X, my = z0 + r.At.Origin.Z;
             if (land.LevelledShare(_map.SimX(mx), _map.SimY(my)) > r.Goes) continue;
-            list.Add((r.At with { Origin = r.At.Origin with { Y = land.HeightAtMap(mx, my) + r.Up } }, r.Colour, r.Big));
+            float e = Math.Max(1, 0.6f * r.At.Basis.X.Length());
+            list.Add(new(r.At with { Origin = r.At.Origin with { Y = land.HeightAtMap(mx, my) + r.Up } }, r.Colour, r.Big, new Color((High(mx + e, my) - High(mx - e, my)) / (2 * e), (High(mx, my + e) - High(mx, my - e)) / (2 * e), r.Up)));
         }
         return list.ToArray();
     }
 
-    void SetRocks(Chunk c, (Transform3D At, Color Colour, bool Big)[] rocks)
+    void SetRocks(Chunk c, Lies[] rocks)
     {
+        foreach (var s in c.Seams) s.QueueFree();
+        c.Seams.Clear();
+        int shape = (c.I + 3 * c.J) % _rockMeshes.Length;
         c.RockNode?.QueueFree();
         c.RubbleNode?.QueueFree();
         c.BigNode?.QueueFree();
-        c.RockNode = Set(rocks.Where(r => !r.Big && !Small(r)), _rockMeshes[(c.I + 3 * c.J) % _rockMeshes.Length]);
-        c.RubbleNode = Set(rocks.Where(r => !r.Big && Small(r)), _rubbleMeshes[(c.I + 3 * c.J) % _rubbleMeshes.Length]);
-        c.BigNode = Set(rocks.Where(r => r.Big), _bigMeshes[(c.I + 3 * c.J) % _bigMeshes.Length]);
+        c.RockNode = Set(rocks.Where(r => !r.Big && !Small(r)), _rockMeshes[shape], _rockSeams[shape]);
+        c.RubbleNode = Set(rocks.Where(r => !r.Big && Small(r)), _rubbleMeshes[shape], _rubbleSeams[shape]);
+        c.BigNode = Set(rocks.Where(r => r.Big), _bigMeshes[shape], _bigSeams[shape]);
 
         // most of the map's hundred thousand rocks are knee high: a pebble's shape does for them, and each is drawn for the shadows too
-        static bool Small((Transform3D At, Color, bool) r) => r.At.Basis.X.Length() < ViewStyle.RubbleM;
-        MultiMeshInstance3D? Set(IEnumerable<(Transform3D At, Color Colour, bool)> some, Mesh mesh)
+        static bool Small(Lies r) => r.At.Basis.X.Length() < ViewStyle.RubbleM;
+        MultiMeshInstance3D? Set(IEnumerable<Lies> some, Mesh mesh, Mesh seam)
         {
-            var items = some.Select(r => (r.At, r.Colour)).ToArray();
+            var items = some.ToArray();
             if (items.Length == 0) return null;
-            var node = MultiMeshOf(mesh, items, new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM), ViewStyle.BoulderRangeM);
+            var at = new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM);
+            var node = MultiMeshOf(mesh, items, at, ViewStyle.BoulderRangeM);
             node.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             AddChild(node);
+            var round = MultiMeshOf(seam, items, at, _seamsEnd + 0.71f * ViewStyle.TerrainChunkM);
+            round.MaterialOverride = _rockSeam;
+            c.Seams.Add(round); AddChild(round);
             return node;
         }
     }
@@ -699,13 +734,14 @@ public sealed partial class TerrainLayer : Node3D
         return new MeshInstance3D { Mesh = mesh, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
-    MultiMeshInstance3D MultiMeshOf(Mesh mesh, (Transform3D, Color)[] items, Vector3 position, float rangeM)
+    MultiMeshInstance3D MultiMeshOf(Mesh mesh, Lies[] items, Vector3 position, float rangeM)
     {
-        var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = items.Length };
+        var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = items.Length };
         for (int i = 0; i < items.Length; i++)
         {
-            multi.SetInstanceTransform(i, items[i].Item1);
-            multi.SetInstanceColor(i, items[i].Item2);
+            multi.SetInstanceTransform(i, items[i].At);
+            multi.SetInstanceColor(i, items[i].Colour);
+            multi.SetInstanceCustomData(i, items[i].Ground);
         }
         return new MultiMeshInstance3D
         {

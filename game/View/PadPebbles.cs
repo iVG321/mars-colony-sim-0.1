@@ -38,7 +38,7 @@ public sealed partial class LockLayer
         {
             _chip = new ShaderMaterial { Shader = new Shader { Code = GD.Load<Shader>("res://art/shaders/stone.gdshader").Code.Replace("shader_type spatial;", "shader_type spatial;\n#define LAMPLIT") } };
             Light(_chip);
-            foreach (var (name, value) in book.Skin) _chip.SetShaderParameter(name, value);
+            foreach (var (name, value) in book.Skin.Concat(book.Seat)) _chip.SetShaderParameter(name, value);
             _chip.SetShaderParameter("pixels", new Vector2(book.GonePx, book.WholePx));
         }
         var rng = new SplitMix64(ViewStyle.PebbleSeed ^ (ulong)(long)Mathf.Round(at.Origin.X * 17) * 131 ^ (ulong)(long)Mathf.Round(at.Origin.Z * 17));

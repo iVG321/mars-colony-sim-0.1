@@ -6,14 +6,16 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The loose stones from high up: the very stones <see cref="LooseStones"/> lays, too small to draw one by one, pressed into one picture of the whole plain, about half a metre a pixel.
-/// It holds their shape and no light: red how much of the ground they cover, green how high they stand, so the ground's shader lights them by the sun of the moment and leaves them
+/// The map's own rocks are in it too, for the shade about their feet: they are drawn as they are from any height. It holds their shape and no light: red how much of the ground they cover, green how high they stand, so the ground's shader lights them by the sun of the moment and leaves them
 /// out where wheels, boots and buildings are now. Made from the map's seed each time a colony opens, a chunk at a time on one thread of the lowest priority, the ones the camera looks at
 /// first; a chunk that is not done yet looks as the ground does without it, and comes in softly. Nothing of it is in the save. docs/journal/ground-feel.md.
 /// </summary>
 public sealed class FarStones : IDisposable
 {
     readonly LooseStones _stones;
+    readonly Func<int, IEnumerable<(float X, float Z, float R, float Narrow, float High, float Yaw)>> _rocks;   // the map's own in a chunk, map metres
     readonly StoneRules.BakeRule _q;
+    readonly Vector3 _seam;
     readonly Vector2 _corner;
     readonly int _chunksX, _chunksY, _side, _levels;   // _side: pixels along a chunk; _levels: of half the size each, the last a chunk in four
     readonly RenderingDevice _card = RenderingServer.GetRenderingDevice();
@@ -36,8 +38,9 @@ public sealed class FarStones : IDisposable
     /// <summary>Chunks still to come (screenshots wait for them).</summary>
     public int Left => _left;
 
-    public FarStones(StoneRules rules, LooseStones stones, Vector2 corner, int chunksX, int chunksY)
+    public FarStones(StoneRules rules, LooseStones stones, Func<int, IEnumerable<(float X, float Z, float R, float Narrow, float High, float Yaw)>> rocks, Vector2 corner, int chunksX, int chunksY)
     {
+        (_rocks, _seam) = (rocks, rules.Sits.Far);
         (_stones, _q, _corner, _chunksX, _chunksY) = (stones, rules.Bake, corner, chunksX, chunksY);
         _side = rules.Bake.Pixels; _levels = Math.Max(1, (int)Math.Log2(Math.Max(4, _side)) - 1);
         _left = chunksX * chunksY;
@@ -65,7 +68,7 @@ public sealed class FarStones : IDisposable
         m.SetShaderParameter("far_stones", _shown); m.SetShaderParameter("far_stones_in", _readyShown);
         m.SetShaderParameter("far_stones_corner", _corner); m.SetShaderParameter("far_stones_m", new Vector2(_chunksX, _chunksY) * chunk); m.SetShaderParameter("far_stones_px", chunk / _side);
         m.SetShaderParameter("far_stones_seen", _q.Seen); m.SetShaderParameter("far_stones_tone", _q.Tone); m.SetShaderParameter("far_stones_stand", _q.Stands);
-        m.SetShaderParameter("far_stones_keep", _q.Keep); m.SetShaderParameter("far_stones_lag", _q.Lag); m.SetShaderParameter("far_stones_lag_from", _q.LagFrom); m.SetShaderParameter("far_stones_lag_seen", _q.LagSeen); m.SetShaderParameter("far_stones_bare", _q.Bare);
+        m.SetShaderParameter("far_stones_keep", _q.Keep); m.SetShaderParameter("far_stones_lag", _q.Lag); m.SetShaderParameter("far_stones_lag_from", _q.LagFrom); m.SetShaderParameter("far_stones_lag_seen", _q.LagSeen); m.SetShaderParameter("far_stones_bare", _q.Bare); m.SetShaderParameter("far_stones_seam", _seam);
     }
 
     /// <summary>Each frame: at most one finished chunk goes to the card, none in a frame that ran late. look: where the camera looks, map metres.</summary>
@@ -143,9 +146,11 @@ public sealed class FarStones : IDisposable
             int k = j * n + i;
             cover[k] += (1 - cover[k]) * c; high[k] = Math.Max(high[k], high[k] * (1 - c) + h * c);
         }
-        _stones.Lying(new Rect2(ox, oz, chunk, chunk), _q.LeastM, under, (mx, mz, r, narrow, tall, yaw) =>
+        _stones.Lying(new Rect2(ox, oz, chunk, chunk), _q.LeastM, under, (mx, mz, r, narrow, tall, yaw) => One(mx, mz, r, narrow, 0.8f * tall * r, yaw));
+        foreach (var (mx, mz, r, narrow, tops, yaw) in _rocks(cj * _chunksX + ci)) One(mx, mz, r, narrow, tops, yaw);
+        void One(float mx, float mz, float r, float narrow, float tops, float yaw)
         {
-            float x = (mx - ox) / px - 0.5f, z = (mz - oz) / px - 0.5f, a = r / px, h = 0.8f * tall * r / _q.HighM;
+            float x = (mx - ox) / px - 0.5f, z = (mz - oz) / px - 0.5f, a = r / px, h = tops / _q.HighM;
             if (a < 0.7f)
             {
                 // smaller than a pixel: its share of the four about it
@@ -161,7 +166,7 @@ public sealed class FarStones : IDisposable
                     float c = Math.Clamp(0.5f + a * narrow - Mathf.Sqrt(along * along + across * across) * narrow, 0, 1);
                     if (c > 0) Lay(i, j, c, h);
                 }
-        });
+        }
         // its own pixels, then each level the mean of four of the last
         var data = new byte[Enumerable.Range(0, _levels).Sum(k => (n >> k) * (n >> k))];
         int at = 0;

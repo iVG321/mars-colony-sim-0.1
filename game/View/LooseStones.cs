@@ -29,11 +29,15 @@ public sealed class StoneRules
     public static int RipplePick;
     public readonly LieRule Lie;
     public readonly (float Share, Color Rgb)[] Colours;
-    public readonly float Lighter, GonePx, WholePx, SweptFrom, SweptTo, YardFrom, YardTo, Shade, ShadeReach, LiftM, Longest;
+    public readonly float Lighter, GonePx, WholePx, SweptFrom, SweptTo, YardFrom, YardTo, Shade, LiftM, Longest;
     public readonly int Uploads, Workers;
     public readonly (string Name, Vector3 Rgb)[] Regolith;
     /// <summary>The rock's skin, each as rock_skin.gdshaderinc and stone.gdshader name it.</summary>
     public readonly (string Name, Variant Value)[] Skin;
+    /// <summary>How a stone sits in the ground: its dark foot and the ground's light on it (seat.gdshaderinc), the seam round it (seam.gdshader), and how much of a low sky its shadow takes.</summary>
+    public readonly (string Name, Variant Value)[] Seat, Seam;
+    public readonly SeatRule Sits;
+    public sealed record SeatRule(float Wide, int LeastCorners, float FromM, float LowSky, Vector3 Far, Vector4 Now);
     /// <summary>The ground's own grit and its small ups and downs, each as ground.gdshader names it.</summary>
     public readonly (string Name, Variant Value)[] Ground;
 
@@ -57,6 +61,12 @@ public sealed class StoneRules
         var far = Need(all, "from_far"); Bake = new(Need(level, "far_pixels").GetInt32(), F(far, "least_m"), F(far, "high_m"), V2(far, "seen_m_a_pixel"), V3(far, "tone"), V2(far, "stands"), V2(far, "keep"), V3(far, "lag"), V2(far, "lag_from"), V3(far, "lag_seen"), V3(far, "bare"), F(far, "late_ms") / 1000, F(far, "comes_in_s"));
         var skin = Need(all, "skin"); Vector3 Dust = new(Need(skin, "dust")[0].GetSingle(), Need(skin, "dust")[1].GetSingle(), Need(skin, "dust")[2].GetSingle());
         Skin = [("rock_dust", new Color(Dust.X, Dust.Y, Dust.Z)), ("rock_dusty", F(skin, "dusty")), ("rock_beds", F(skin, "beds")), ("rock_faces", new Vector2(Two(skin, "faces").A, Two(skin, "faces").B)), ("rock_cracks", F(skin, "cracks")), ("rock_grit", F(skin, "grain")), ("rock_most_m", F(skin, "most_m")), ("sand", new Vector2(Two(skin, "sand").A, Two(skin, "sand").B))];
+        var big = Need(all, "boulders"); var seat = Need(all, "seat"); var crack = Need(big, "cracks"); var beds = Need(big, "layers"); var now = Need(seat, "by_light");
+        Skin = [.. Skin, ("rock_big_m", F(big, "from_radius_m")), ("boulder_crack", new Vector4(crack[0].GetSingle(), crack[1].GetSingle(), crack[2].GetSingle(), crack[3].GetSingle())), ("boulder_beds", V3(big, "layers")), ("boulder_faces", V2(big, "faces")), ("boulder_chips", V2(big, "chips")), ("boulder_dust", F(big, "dust"))];
+        var soil = Need(Need(all, "grain"), "dusty");
+        Seat = [("seat_foot", V3(seat, "foot")), ("seat_bounce", F(seat, "bounce")), ("seat_stain", V2(seat, "stain")), ("seat_splash", F(seat, "splash_m")), ("seat_soil", new Vector3(soil[0].GetSingle(), soil[1].GetSingle(), soil[2].GetSingle()))];
+        Seam = [("seam", F(seat, "seam")), ("seam_tone", V3(seat, "seam_tone")), ("seam_lee", F(seat, "seam_lee")), ("seam_px", V2(seat, "seam_px")), ("far_stones_seen", Bake.Seen), ("lift_m", F(k, "shade_lift_m"))];
+        Sits = new(F(seat, "seam_wide"), Need(seat, "seam_corners").GetInt32(), F(seat, "seam_from_m"), F(seat, "low_sky"), V3(seat, "far"), new(now[0].GetSingle(), now[1].GetSingle(), now[2].GetSingle(), now[3].GetSingle()));
         var bed = Need(all, "bedrock"); var tint = Need(bed, "colour");
         Bed = new(F(bed, "slab_m"), F(bed, "whole"), F(bed, "high_m"),
             new Vector3(tint[0].GetSingle(), tint[1].GetSingle(), tint[2].GetSingle()), F(bed, "sand"), new Vector2(Two(bed, "seen_m_a_pixel").A, Two(bed, "seen_m_a_pixel").B));
@@ -76,7 +86,7 @@ public sealed class StoneRules
             ("track_relief", C3(up, "track_relief")), ("ripple_m", V(rip, "long_m")), ("ripple_seen_1", V4(rip, "seen_1")), ("ripple_seen_2", V4(rip, "seen_2")), ("ripple_close", F(rip, "close")), ("ripple_old", V(rip, "sand_seen")),
             ("ripple_steep", F(ys, "steep")), ("ripple_lee", F(ys, "lee")), ("ripple_crest", F(ys, "crest")), ("ripple_stand", F(ys, "stands"))];
         Regolith = new[] { "dusty", "sparse", "gravel", "rocky" }.Select(n => { var v = Need(g, n); return ("soil_" + n, new Vector3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle())); }).ToArray();
-        Shade = F(k, "shade"); ShadeReach = F(k, "shade_reach"); LiftM = F(k, "shade_lift_m"); Longest = F(k, "longest");
+        Shade = F(k, "shade"); LiftM = F(k, "shade_lift_m"); Longest = F(k, "longest");
     }
 }
 
@@ -91,14 +101,14 @@ public sealed partial class LooseStones : Node3D
     /// <summary>What a patch needs to know of the ground: the land as it is now.</summary>
     public sealed record Under(Land Land, Func<int, int, bool> FineChunk, IReadOnlyList<Rect2> KeepClear);
 
-    sealed class Patch { public MultiMeshInstance3D? Stones, Shades; public float[] Own = []; public int Shown; public int Gen; public bool Asked; }
+    sealed class Patch { public MultiMeshInstance3D? Stones; public float[] Own = []; public int Shown; public int Gen; public bool Asked; }
     sealed record Heap(int Size, (int, int) At, int Gen, float[] Buffer, float[] Own);
 
     readonly StoneRules _q;
     readonly WorldMap _map;
     readonly ulong _seed;
     readonly Func<Under> _under;
-    readonly Mesh[][] _shapes;
+    readonly Mesh[][] _shapes, _bare;   // with their shadow and seam, and without
     readonly Dictionary<(int, int), Patch>[] _patches;
     readonly ConcurrentQueue<Heap> _done = new();
     /// <summary>The first of them go at this share of their size's reach, the last at the end of it (in the shader too).</summary>
@@ -110,6 +120,7 @@ public sealed partial class LooseStones : Node3D
     /// <summary>The broken slabs of bedrock: the ground's own skin on them.</summary>
     public ShaderMaterial Slabs { get; } = new() { Shader = GD.Load<Shader>("res://art/shaders/slab.gdshader") };
     public ShaderMaterial Shade { get; } = new() { Shader = GD.Load<Shader>("res://art/shaders/stone_shade.gdshader"), RenderPriority = -2 };
+    public ShaderMaterial Seam { get; } = new() { Shader = GD.Load<Shader>("res://art/shaders/seam.gdshader"), RenderPriority = -1 };
     /// <summary>True when all that is in reach is laid (screenshots wait for it).</summary>
     public bool Settled { get; private set; }
 
@@ -118,12 +129,18 @@ public sealed partial class LooseStones : Node3D
         Name = "LooseStones";
         _q = rules; _map = map; _under = under;
         _seed = ViewStyle.PebbleSeed ^ (ulong)map.Seed;
-        _shapes = rules.Sizes.Select((s, k) => Enumerable.Range(0, s.Shapes).Select(i => (Mesh)(s.Rock != null ? Stones.Slab(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners) : s.Block ? Stones.Make(ViewStyle.PebbleSeed + (ulong)(100 * k + i), 1.1f, 1, s.Corners) : Stones.Flake(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners))).ToArray()).ToArray();
+        ArrayMesh Shape(StoneRules.Size s, int k, int i) => s.Rock != null ? Stones.Slab(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners) : s.Block ? Stones.Make(ViewStyle.PebbleSeed + (ulong)(100 * k + i), 1.1f, 1, s.Corners) : Stones.Flake(ViewStyle.PebbleSeed + (ulong)(100 * k + i), s.Corners);
+        Mesh[][] All(Func<StoneRules.Size, ArrayMesh, Mesh> with) => rules.Sizes.Select((s, k) => Enumerable.Range(0, s.Shapes).Select(i => with(s, Shape(s, k, i))).ToArray()).ToArray();
+        _bare = All((s, m) => { m.SurfaceSetMaterial(0, s.Rock != null ? Slabs : Stone); return m; });
+        // the slabs are big enough for the sun's own shadows, and lie on rock
+        _shapes = All((s, m) => { if (s.Rock == null) return Stones.Seated(m, rules.Sits.Wide, Math.Max(rules.Sits.LeastCorners, s.Corners), Stone, Shade, s.MaxM > rules.Sits.FromM ? Seam : null); m.SurfaceSetMaterial(0, Slabs); return m; });
         _patches = rules.Sizes.Select(_ => new Dictionary<(int, int), Patch>()).ToArray();
         foreach (var (name, value) in rules.Skin) Stone.SetShaderParameter(name, value);
         foreach (var (name, value) in rules.Skin) Slabs.SetShaderParameter(name, value);
+        foreach (var (name, value) in rules.Seat) Stone.SetShaderParameter(name, value);
+        foreach (var (name, value) in rules.Seam) Seam.SetShaderParameter(name, value);
         if (rules.Sizes.FirstOrDefault(s => s.Rock != null)?.Rock is { } bed) Slabs.SetShaderParameter("rock_dust", bed.Dust);
-        foreach (var m in new[] { Stone, Slabs, Shade })
+        foreach (var m in Looks)
         {
             m.SetShaderParameter("pixels", new Vector2(rules.GonePx, rules.WholePx));
             m.SetShaderParameter("near_share", Near);
@@ -133,8 +150,10 @@ public sealed partial class LooseStones : Node3D
         Shade.SetShaderParameter("shade", rules.Shade); Shade.SetShaderParameter("lift_m", rules.LiftM); Shade.SetShaderParameter("longest", rules.Longest);
     }
 
-    /// <summary>The light from the sky (WorldLayer.Fill), linear.</summary>
-    public void Fill(Vector3 fill) => Shade.SetShaderParameter("sky_fill", fill);
+    ShaderMaterial[] Looks => [Stone, Slabs, Shade, Seam];
+
+    /// <summary>The light from the sky (WorldLayer.Fill), linear; low: 1 by a sun on the horizon in clear air.</summary>
+    public void Fill(Vector3 fill, float low) { Shade.SetShaderParameter("sky_fill", fill); Shade.SetShaderParameter("low_sky", _q.Sits.LowSky * low); }
 
     /// <summary>The ground in this box (map metres) was shaped again: its patches are laid anew, the old ones stay until then.</summary>
     public void Changed(Rect2 box)
@@ -151,7 +170,7 @@ public sealed partial class LooseStones : Node3D
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (int n = 0, most = spare ? _q.Uploads : 1; n < most && (n == 0 || clock.ElapsedMilliseconds < 1) && _done.TryDequeue(out var r); n++) Lay(r);
-        if (lens != _lens) { _lens = lens; Stone.SetShaderParameter("lens", lens); Slabs.SetShaderParameter("lens", lens); Shade.SetShaderParameter("lens", lens); }
+        if (lens != _lens) { _lens = lens; foreach (var m in Looks) m.SetShaderParameter("lens", lens); }
         var under = _under();
         bool all = true;
         for (int k = 0; k < _patches.Length; k++)
@@ -174,7 +193,7 @@ public sealed partial class LooseStones : Node3D
                 float least = (Off(k, at, eye) / reach - Near) / (1 - Near);
                 int first = Array.BinarySearch(p.Own, -least), show = least <= 0 ? p.Own.Length : first < 0 ? ~first : first;
                 if (show == p.Shown) continue;
-                p.Shown = show; p.Stones.Multimesh.VisibleInstanceCount = show; p.Stones.Visible = show > 0; if (p.Shades != null) p.Shades.Visible = show > 0;
+                p.Shown = show; p.Stones.Multimesh.VisibleInstanceCount = show; p.Stones.Visible = show > 0;
             }
             foreach (var (_, at) in due.OrderBy(d => d.Off))
             {
@@ -201,7 +220,7 @@ public sealed partial class LooseStones : Node3D
         return new Vector3(eye.X - x, eye.Y - _map.HeightAtMap(Math.Min(x, _map.WidthM - 1), Math.Min(z, _map.DepthM - 1)), eye.Z - z).Length();
     }
 
-    static void Free(Patch p) { p.Stones?.QueueFree(); p.Shades?.QueueFree(); p.Stones = p.Shades = null; }
+    static void Free(Patch p) { p.Stones?.QueueFree(); p.Stones = null; }
 
     void Lay(Heap r)
     {
@@ -213,15 +232,16 @@ public sealed partial class LooseStones : Node3D
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = _shapes[r.Size][(int)(Mix(_seed, r.At.Item1, r.At.Item2) % (ulong)s.Shapes)], InstanceCount = r.Own.Length };
         multi.Buffer = r.Buffer;
         var box = multi.GetAabb().Grow(s.MaxM * _q.Longest);
-        MultiMeshInstance3D Node(ShaderMaterial look) => new() { Multimesh = multi, MaterialOverride = look, CastShadow = look == Slabs ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = box, Position = new Vector3(r.At.Item1 * s.PatchM, 0, r.At.Item2 * s.PatchM) };
-        AddChild(p.Stones = Node(s.Rock != null ? Slabs : Stone));
-        if (s.Rock != null) return;   // they are big enough for the sun's own shadows
-        AddChild(p.Shades = Node(Shade));
-        p.Shades.VisibilityRangeEnd = _q.ShadeReach * s.ReachM + 0.71f * s.PatchM;   // measured to the patch's middle
+        AddChild(p.Stones = new() { Multimesh = multi, CastShadow = s.Rock != null ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = box, Position = new Vector3(r.At.Item1 * s.PatchM, 0, r.At.Item2 * s.PatchM) });
     }
 
-    /// <summary>For the frame timer: all of them off or on.</summary>
-    public void Show(bool stones, bool shades) { foreach (var of in _patches) foreach (var p in of.Values) if (p.Stones != null) { p.Stones.Visible = stones && p.Shown > 0; if (p.Shades != null) p.Shades.Visible = shades && p.Shown > 0; } }
+    /// <summary>For the frame timer: all of them off or on, or without their shadows and seams.</summary>
+    public void Show(bool stones, bool shades)
+    {
+        for (int k = 0; k < _patches.Length; k++)
+            foreach (var (at, p) in _patches[k])
+                if (p.Stones != null) { p.Stones.Visible = stones && p.Shown > 0; p.Stones.Multimesh.Mesh = (shades ? _shapes : _bare)[k][Array.FindIndex(_shapes[k], m => m == p.Stones.Multimesh.Mesh) is var i and >= 0 ? i : Array.FindIndex(_bare[k], m => m == p.Stones.Multimesh.Mesh)]; }
+    }
 
     // ---- how they lie (workers: nothing below touches the scene; where is the map's, World/StoneField.cs) -----------------------------------------------------
 

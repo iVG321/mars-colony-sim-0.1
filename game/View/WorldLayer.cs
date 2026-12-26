@@ -31,10 +31,10 @@ public sealed partial class WorldLayer : Node3D
 
     public void Build(MarsColony.World.WorldMap map, MarsColony.World.Land land, IEnumerable<Rect2> footprints)
     {
+        SkyWays();
         Terrain = new TerrainLayer();
         AddChild(Terrain);
         Terrain.Build(map, land, footprints);
-        SkyWays();
         _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/sky.gdshader") };
         foreach (var (name, colour) in new[] { ("day_horizon", ViewStyle.DaySkyHorizon), ("day_zenith", ViewStyle.DaySkyZenith), ("dusk_horizon", ViewStyle.DuskSkyHorizon),
             ("dusk_zenith", ViewStyle.DuskSkyZenith), ("storm_horizon", ViewStyle.StormSkyHorizon), ("storm_zenith", ViewStyle.StormSkyZenith), ("night_horizon", ViewStyle.NightSkyHorizon),
@@ -106,6 +106,9 @@ public sealed partial class WorldLayer : Node3D
         _env.Environment.SsaoIntensity = ViewStyle.SsaoIntensity * corner;
     }
 
+    /// <summary>1 by a sun on the horizon in clear air: 0 by night, at midday and in a storm.</summary>
+    public float LowSun { get; private set; }
+
     static Vector3 Direction(float elevationDeg, float azimuthRad)
     {
         float el = Mathf.DegToRad(elevationDeg);
@@ -127,6 +130,9 @@ public sealed partial class WorldLayer : Node3D
         foreach (var st in s.Storms) ins = Mathf.Min(ins, (float)st.Insolation);
         _dust = 1f - ins;
         _high = (1f - low) * (1f - Mathf.SmoothStep(0f, 0.5f, _dust));   // gone long before a storm is at its peak
+        LowSun = low * day * (1f - _dust);
+        var now = Terrain.SeatNow;   // by a high sun, a low one, at night, in a storm
+        RenderingServer.GlobalShaderParameterSet("seat_now", Mathf.Lerp(Mathf.Lerp(now.Z, Mathf.Lerp(now.X, now.Y, low), day), now.W, _dust));
         Lamps = Mathf.Max(1f - Mathf.SmoothStep(-4f, 13f, el), 0.55f * Mathf.SmoothStep(0.25f, 0.7f, _dust));
         RenderingServer.GlobalShaderParameterSet("night", Lamps);   // the lamps: on before the sun is down, and in the dark of a dust storm
         Terrain.SetStorm(_dust);
@@ -189,6 +195,10 @@ public sealed partial class WorldLayer : Node3D
         var toLight = _byDay ? Direction(VisualSun(el), az) : Direction(ViewStyle.NightLightElevationDeg, Mathf.DegToRad(200f));
         _sun.LookAtFromPosition(toLight * 100f, Vector3.Zero, Vector3.Up);
         RenderingServer.GlobalShaderParameterSet("sky_sun", Direction(el, az));
+        RenderingServer.GlobalShaderParameterSet("light_way", toLight);
+        // what the ground throws back up: its own colour in the light that falls on it (the soil's, data/stones.json)
+        var lamp = _sun.LightColor.SrgbToLinear() * (_sun.LightEnergy * toLight.Y);
+        RenderingServer.GlobalShaderParameterSet("ground_throw", (Fill + new Vector3(lamp.R, lamp.G, lamp.B)) * Terrain.Soil);
         // the stars turn about the pole once a sidereal day; Phobos and Deimos on their real orbits
         float lat = Mathf.DegToRad(LatitudeDeg);
         var pole = new Vector3(0, Mathf.Sin(lat), -Mathf.Cos(lat));
@@ -209,6 +219,9 @@ public sealed partial class WorldLayer : Node3D
         if (_skyWays) return;
         _skyWays = true;
         RenderingServer.GlobalShaderParameterAdd("sky_sun", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Up);
+        RenderingServer.GlobalShaderParameterAdd("light_way", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Up);     // to the scene's light, which stands higher than the real sun
+        RenderingServer.GlobalShaderParameterAdd("ground_throw", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);   // seat.gdshaderinc
+        RenderingServer.GlobalShaderParameterAdd("seat_now", RenderingServer.GlobalShaderParameterType.Float, 1f);
         RenderingServer.GlobalShaderParameterAdd("sky_stars", RenderingServer.GlobalShaderParameterType.Mat3, Basis.Identity);
         RenderingServer.GlobalShaderParameterAdd("sky_phobos", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, -1, 0, 0.002f));
         RenderingServer.GlobalShaderParameterAdd("sky_deimos", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, -1, 0, 0.0005f));
