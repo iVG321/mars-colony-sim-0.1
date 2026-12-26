@@ -127,6 +127,7 @@ public static partial class Why
     /// With more than one recipe, each that is not running says why.</summary>
     public static string Plant(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
+        if (RestsAll(cuts) && !Makes(b)) return $"{b.Name} {Rest(cuts!.First(Rests))}";
         var states = b.Parts.Where(p => p.Operated).Select(p => (Part: p, State: PartState(b, p, cuts))).ToList();
         var running = states.Where(x => x.State == null).ToList();
         if (states.Count == 1)
@@ -449,6 +450,9 @@ public static partial class Why
 
     /// <summary>An ordinary rest at the battery's step: a band that may wait (not the homes, not life support) leaves what is stored to those that may not.</summary>
     public static bool Rests(CutSnap c) => !double.IsNaN(c.StepAt) && c.Band is not ("life_support" or "homes");
+
+    /// <summary>Every cut on it is such a rest, or what that rest does to its other inputs.</summary>
+    public static bool RestsAll(IReadOnlyList<CutSnap>? cuts) => cuts is { Count: > 0 } && cuts.All(c => c.Spare || Rests(c)) && cuts.Any(Rests);
 
     /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; with some sun, "on sunlight alone, battery under 75%".</summary>
     public static string Rest(CutSnap c) => (c.GotPerS > 1e-9 ? "on sunlight alone, " : "resting, ")

@@ -34,7 +34,8 @@
       { "value": 16, "label": 10, "unit": 11, "pad": 5, "speed": 32, "gap": 0, "part_units": true },
       { "value": 15, "label": 9, "unit": 10, "pad": 5, "speed": 28, "gap": 0, "part_units": false },
       { "value": 14, "label": 9, "unit": 9, "pad": 3, "speed": 26, "gap": 0, "part_units": false },
-      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 20, "gap": 0, "part_units": false, "sky_stacked": true }
+      { "value": 13, "label": 8, "unit": 9, "pad": 2, "speed": 20, "gap": 0, "part_units": false, "sky_stacked": true },
+      { "value": 13, "label": 8, "unit": 8, "pad": 1, "speed": 18, "gap": 0, "part_units": false, "sky_stacked": true }
     ],
     "_looks": "From roomy to tight: the first that fits the window. part_units: kPa stands after each of the three gases, else after the last. sky_stacked: how long a storm or flare has left stands over its word instead of after it.",
     "leave_out": ["temp", "industry", "spares", "crew", "food", "water"],

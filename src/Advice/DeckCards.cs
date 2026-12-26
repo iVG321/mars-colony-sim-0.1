@@ -85,6 +85,7 @@ public static partial class Deck
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
             : Why.Crop(b, cuts) is { } crop ? (crop.Status, crop.Tone)
+            : Why.RestsAll(cuts) ? (Why.Makes(b) ? "On sunlight alone" : "Resting", Tone.Calm)
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && !Why.Makes(b) ? "Stopped" : "Running short", Tone.Warning)
             : b.Parts.Count > 0 && !Why.Makes(b) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
 
@@ -168,7 +169,7 @@ public static partial class Deck
         // what it is short of, once per thing
         if (b.PipeKm > 0 && cuts.FirstOrDefault(c => c.Resource == "water_clean") is { } wet) { rows.Add(new DeckRow("Water", Why.PipeWords(wet), Tone.Calm, "It carries whatever its well makes, and rests in between")); cuts = cuts.Where(c => c.Resource != "water_clean").ToList(); }
         foreach (var g in cuts.Where(c => c.Reason != CutWhy.InputShort && c.AskedPerS > 0).GroupBy(c => c.Resource))
-            rows.Add(new DeckRow($"Short of {Why.Res(b.Labels, g.Key)}", string.Format(Inv, "gets {0:0}%", g.Sum(c => c.GotPerS) / g.Sum(c => c.AskedPerS) * 100), Tone.Warning,
+            rows.Add(new DeckRow(g.All(Why.Rests) ? "Resting" : $"Short of {Why.Res(b.Labels, g.Key)}", string.Format(Inv, g.All(Why.Rests) ? "power at {0:0}%" : "gets {0:0}%", g.Sum(c => c.GotPerS) / g.Sum(c => c.AskedPerS) * 100), g.All(Why.Rests) ? Tone.Calm : Tone.Warning,
                 string.Join("\n", g.Select(c => $"{c.Part}: {Flow(c.Resource, c.GotPerS)} of {Flow(c.Resource, c.AskedPerS)}"))));
         if (!b.Off && b.Parts.Count > 0)
         {
