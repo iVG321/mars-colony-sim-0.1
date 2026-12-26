@@ -24,8 +24,42 @@ public static class GameSettings
     public const int SlowAboveIndex = 2, SlowToIndex = 1;   // ladder indices: above 2x, down to 1x (the old game's rule)
     /// <summary>F3: the frame line on screen.</summary>
     public static bool FrameLine { get; private set; }
-    /// <summary>Frames wait for the monitor (no tearing, a cooler card). Off: as many as the card can make.</summary>
-    public static bool Vsync { get; private set; } = true;
+    /// <summary>Frames wait for the monitor: nothing can tear, but the hand's movement shows later. Off: see Pace.</summary>
+    public static bool Vsync { get; private set; }
+    /// <summary>Never more frames a second than this, whatever vsync does (data/display.json).</summary>
+    public static int FrameCapHz { get; private set; }
+    static double _restAfterS;
+    static int _mostHz, _aRefresh;
+    /// <summary>Holds the cap from here on. A lower one from the command line (Godot's --max-fps) stays.</summary>
+    public static void HoldFrameCap(string dataDir)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dataDir, "display.json")));
+        FrameCapHz = doc.RootElement.GetProperty("frame_cap_hz").GetProperty("value").GetInt32();
+        _restAfterS = doc.RootElement.GetProperty("vsync_off_at_rest_s").GetProperty("value").GetDouble();
+        _aRefresh = doc.RootElement.GetProperty("vsync_off_frames_a_refresh").GetProperty("value").GetInt32();
+        _mostHz = Engine.MaxFps > 0 ? Math.Min(Engine.MaxFps, FrameCapHz) : FrameCapHz;
+        Pace(double.MaxValue);
+    }
+    /// <summary>For measuring only (--frame-times): no cap from here on.</summary>
+    public static void LiftFrameCap() { _mostHz = 0; Engine.MaxFps = 0; }
+
+    /// <summary>Each frame: how many a second there may be, by how long ago the player last moved the view (s). With vsync off a moving view gets a few for each of the
+    /// monitor's: the hand shows sooner, and the card stays awake (at the monitor's own rate it runs at a third of its clock, and a frame takes it three times as long). At rest that rate does, and the card is
+    /// cool and quiet. It wakes at once only with the frame queue of project.godot (3 frames, 4 images): with the engine's own 2 it ran dry between frames and dozed on for seconds.</summary>
+    public static void Pace(double stillS)
+    {
+        if (_mostHz == 0) return;
+        int want = _mostHz;
+        if (!Vsync)
+        {
+            float hz = DisplayServer.ScreenGetRefreshRate(DisplayServer.WindowGetCurrentScreen());
+            // a whole number of frames for each refresh, or they land unevenly: a 144 Hz screen gets 144 under a cap of 240, not 240
+            int refresh = hz > 1 ? Mathf.CeilToInt(hz) : UsualHz, each = Math.Max(1, Math.Min(stillS > _restAfterS ? 1 : _aRefresh, want / refresh));
+            want = Math.Min(want, refresh * each);
+        }
+        if (Engine.MaxFps != want) Engine.MaxFps = want;
+    }
+    const int UsualHz = 60;   // the monitor does not say
     /// <summary>0 to 1: everything, then the world (wind, machines, boots), HALE-9's signals and the console's clicks.</summary>
     public static float Volume { get; private set; } = 1f;
     public static float WorldVolume { get; private set; } = 1f;
@@ -57,7 +91,7 @@ public static class GameSettings
             UiScale = (float)(double)cfg.GetValue("display", "ui_scale", (double)UiScale);
             AutoSlow = (bool)cfg.GetValue("game", "auto_slow", AutoSlow);
             FrameLine = (bool)cfg.GetValue("display", "frame_line", FrameLine);
-            Vsync = (bool)cfg.GetValue("display", "vsync", Vsync);
+            Vsync = (bool)cfg.GetValue("display", "vsync_picked", Vsync);   // "vsync" is from before 2026-12-26: written as on with any other setting, whether the player had picked it or not
             Volume = (float)(double)cfg.GetValue("audio", "volume", (double)Volume);
             WorldVolume = (float)(double)cfg.GetValue("audio", "world", (double)WorldVolume);
             SignalVolume = (float)(double)cfg.GetValue("audio", "signals", (double)SignalVolume);
@@ -161,7 +195,7 @@ public static class GameSettings
         cfg.SetValue("display", "ui_scale", (double)UiScale);
         cfg.SetValue("game", "auto_slow", AutoSlow);
         cfg.SetValue("display", "frame_line", FrameLine);
-        cfg.SetValue("display", "vsync", Vsync);
+        cfg.SetValue("display", "vsync_picked", Vsync);
         cfg.SetValue("game", "lessons", Lessons);
         cfg.SetValue("game", "lessons_learnt", string.Join(',', LessonsLearnt));
         cfg.SetValue("crew", "order", string.Join(',', CrewOrder));

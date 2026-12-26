@@ -6,6 +6,7 @@
   "pan_give_m": { "value": 120, "unit": "m", "status": "lever", "note": "The soft stop: how far a held key or drag carries past the limit before it holds" },
   "pan_return_per_s": { "value": 8, "unit": "1/s", "status": "lever", "note": "How quickly it springs back" },
   "pan_speed_per_s": { "value": 0.9, "unit": "1/s", "status": "lever", "note": "Held keys: camera distances a second at full speed" },
-  "pan_ramp_s": { "value": 0.2, "unit": "s", "status": "lever", "note": "Ivo, 2026-12-25: \"a bit of weight ... like in dota\". A held key takes this long to full speed. 0: at once. Dragging with the mouse stays 1:1" },
-  "pan_glide_s": { "value": 0.25, "unit": "s", "status": "lever", "note": "Let go, it glides this long to a stop" }
+  "pan_ramp_s": { "value": 0.155, "unit": "s", "status": "lever", "note": "Ivo, 2026-12-25: \"a bit of weight ... like in dota\". A held key takes this long to full speed. 0: at once. Was 0.2 (Ivo, 2026-12-26: \"a tiny bit too heavy\")" },
+  "pan_glide_s": { "value": 0.195, "unit": "s", "status": "lever", "note": "Let go, it glides this long to a stop. Was 0.25" },
+  "pan_even_s": { "value": 0.067, "unit": "s", "status": "lever", "note": "Dragging with the mouse: each frame's movement of the hand is spread over this long (4 frames at 60 a second), so the ground moves evenly though the frames begin unevenly. The camera is 25 ms behind the hand for it. 0: at once, as before 2026-12-26" }
 }

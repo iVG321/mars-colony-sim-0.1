@@ -111,6 +111,20 @@ uniform vec4 cluster_seen_1 = vec4(0.10, 0.24, 0.5, 1.1);
 uniform vec4 cluster_seen_2 = vec4(0.38, 0.85, 1.5, 3.0);
 uniform vec4 cluster_seen_3 = vec4(1.1, 2.4, 6.0, 12.0);
 uniform vec3 track_relief = vec3(0.10, 0.30, 1.8);
+// the loose stones pressed into one picture of the plain (View/FarStones.cs, data/stones.json from_far): r how much they cover, g how high they stand; and how far each chunk of it has come in
+uniform sampler2D far_stones : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D far_stones_in : filter_nearest, repeat_disable, hint_default_black;
+uniform vec2 far_stones_corner;
+uniform vec2 far_stones_m = vec2(4000.0);
+uniform float far_stones_px = 0.488;
+uniform vec2 far_stones_seen = vec2(0.10, 0.26);
+uniform vec3 far_stones_tone = vec3(0.66, 0.68, 0.74);
+uniform vec2 far_stones_stand = vec2(1.0, 0.9);
+uniform vec2 far_stones_keep = vec2(0.55, 2.2);
+uniform vec3 far_stones_lag = vec3(0.7);
+uniform vec2 far_stones_lag_from = vec2(0.012, 0.075);
+uniform vec3 far_stones_lag_seen = vec3(0.25, 1.3, 0.45);
+uniform vec3 far_stones_bare = vec3(1.08);
 uniform sampler2D sheet_camp : filter_linear, repeat_disable;   // the base: 1 among its buildings, 0 out on the plain
 // the wind's ripples (data/stones.json ripples)
 uniform vec2 ripple_m = vec2(1.9, 6.4);
@@ -769,6 +783,27 @@ void fragment() {
         // the trough: shade and a little darker fill, never a black line
         c = mix(c, c * mix(vec3(0.74, 0.7, 0.68), crack_colour / max(ground_ref, vec3(0.05)), 0.3), trough * poly_w * 0.85);
     }
+
+#ifndef BANK
+    // the loose stones once they are too small to draw: the same ones, in the same places, from the picture of them all. It holds their shape only: the light is the sun's of the moment
+    {
+        float there = smoothstep(far_stones_seen.x, far_stones_seen.y, mpx);
+        vec2 at = (p - far_stones_corner) / far_stones_m;
+        if (there > 0.0 && at.x > 0.0 && at.y > 0.0 && at.x < 1.0 && at.y < 1.0) {
+            there *= textureLod(far_stones_in, at, 0.0).r * flat_wear * (1.0 - smoothstep(0.15, 1.0, base.b * 1.15)) * (1.0 - 0.7 * bed_open);
+            float lod = max(0.0, log2(mpx * 1.15 / far_stones_px));
+            float al = length(sky_sun.xz), step_m = 0.55 * far_stones_px * exp2(lod);
+            vec2 sun = al > 1e-3 ? sky_sun.xz / al : vec2(0.0), off = sun * step_m / far_stones_m;
+            vec2 to_sun = textureLod(far_stones, at + off, lod).rg, from_sun = textureLod(far_stones, at - off, lod).rg, about = textureLod(far_stones, at, clamp(4.6, lod + 1.5, lod + 3.0)).rg;
+            // as the picture shrinks its stones melt together: what is left of them against the ground about them is raised again
+            float raise = min(1.0 + far_stones_keep.x * lod, far_stones_keep.y);
+            float cover = clamp(about.r + (0.5 * (to_sun.r + from_sun.r) - about.r) * raise, 0.0, 1.0), rises = (to_sun.g - from_sun.g) * raise / (2.0 * step_m);
+            c *= mix(vec3(1.0), mix(far_stones_bare, far_stones_lag, smoothstep(far_stones_lag_from.x, far_stones_lag_from.y, about.r * (1.0 + 0.35 * smoothstep(1.0, 2.3, lod)) * (0.55 + 0.9 * fine(p * 0.23 + 7.0, mpx * 0.23)))), there * mix(far_stones_lag_seen.z, 1.0, smoothstep(far_stones_lag_seen.x, far_stones_lag_seen.y, mpx)));
+            c *= mix(vec3(1.0), far_stones_tone, there * cover);
+            c *= clamp(1.0 - rises * (rises > 0.0 ? far_stones_stand.y : far_stones_stand.x) * there * (1.0 - night), 0.35, 1.5);
+        }
+    }
+#endif
 
     // wind ripples in the coarse sand: low crests a few metres apart, bending and forking, their tops pale with dust (Curiosity's Rocknest and
     // the bright ripples on every orbital picture of a plain). Only where the sand lies thick, and never on trodden ground

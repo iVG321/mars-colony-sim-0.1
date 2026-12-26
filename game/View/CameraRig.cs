@@ -39,13 +39,20 @@ public sealed partial class CameraRig : Node3D
     float _margin, _give, _return, _insetFrom, _inset, _panSpeed = 0.9f, _ramp, _glide;
     /// <summary>How fast the held keys carry the camera, screen right and down, 1 at full speed: it takes a moment to get there and to let go.</summary>
     Vector2 _pan;
+    /// <summary>The hand's movement still to be made (screen pixels): what came in one frame is spread evenly over the next few (pan_even_s).
+    /// Frames are shown evenly but do not begin evenly: with the graphics card half asleep they start 8 and 25 ms apart in turns, so one gets
+    /// three times the hand's movement of the next, and moving the camera by just that makes the ground jerk under a steady hand.</summary>
+    readonly List<(Vector2 Part, int Left)> _owed = new();
+    Vector2 _hand;
+    float _even, _beat = 1f / 60;
+    const float BeatEase = 0.1f;   // how quickly the usual length of a frame follows the last one
     public void Keep(Rect2 map, string dataDir)
     {
         using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dataDir, "camera.json")));
         float F(string key) => doc.RootElement.GetProperty(key).GetProperty("value").GetSingle();
         (_margin, _give, _return) = (F("pan_margin_m"), F("pan_give_m"), F("pan_return_per_s"));
         (_insetFrom, _inset) = (F("pan_inset_from_m"), F("pan_inset_per_m"));
-        (_panSpeed, _ramp, _glide) = (F("pan_speed_per_s"), F("pan_ramp_s"), F("pan_glide_s"));
+        (_panSpeed, _ramp, _glide, _even) = (F("pan_speed_per_s"), F("pan_ramp_s"), F("pan_glide_s"), F("pan_even_s"));
         _map = map;
     }
 
@@ -134,10 +141,15 @@ public sealed partial class CameraRig : Node3D
         Distance *= k; _wantDistance *= k; MinDistance *= k; MaxDistance *= k;
     }
 
+    /// <summary>How long ago (s) the player last moved the view, by drag, key or wheel. Following somebody is not that.</summary>
+    public double StillS { get; private set; } = double.MaxValue;
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
-        if (Frozen) { _pan = Vector2.Zero; Place(); return; }
+        var (yaw, wide) = (Yaw, Distance);
+        StillS += delta;
+        if (Frozen) { _pan = _hand = Vector2.Zero; _owed.Clear(); Place(); return; }
         var move = Vector2.Zero;
         bool typing = GetViewport().GuiGetFocusOwner() is LineEdit;   // the build menu's search: its letters are no steering
         if (!typing)
@@ -152,6 +164,7 @@ public sealed partial class CameraRig : Node3D
         float over = move != Vector2.Zero ? _ramp : _glide;
         _pan = over > 0 ? _pan.MoveToward(move.Normalized(), dt / over) : move.Normalized();
         if (_pan != Vector2.Zero) Pan(_pan * Distance * _panSpeed * dt);
+        Drag(dt);
         if (Preset != 0 && !OnGhost && !typing)   // the isometric view turns a quarter at a tap (_UnhandledInput); any other view turns smoothly while held
         {
             if (Input.IsKeyPressed(Key.Q)) { Yaw += 1.4f * dt; Preset = -1; }
@@ -164,10 +177,35 @@ public sealed partial class CameraRig : Node3D
             Distance = Mathf.Abs(_wantDistance - Distance) < 0.01f ? _wantDistance : Mathf.Lerp(Distance, _wantDistance, 1 - Mathf.Exp(-14f * dt));
             if (_zoomToward && Follow == null) Focus += (_zoomAt - Focus) * (1 - Distance / before);
         }
+        if (_pan != Vector2.Zero || _owed.Count > 0 || Yaw != yaw || Distance != wide) StillS = 0;
         if (Follow?.Invoke() is { } f) Focus = Focus.Lerp(new Vector3(f.X, 0, f.Z), 1 - Mathf.Exp(-6f * dt));
         HoldOnMap(dt);
         Place(dt);
     }
+
+    /// <summary>What the hand moved since the last frame joins what is still owed, and each part of that pays one frame's share. Nothing is lost: let go, the last of it is made in pan_even_s.</summary>
+    void Drag(float dt)
+    {
+        _beat += (Mathf.Min(dt, 0.1f) - _beat) * BeatEase;
+        if (_hand != Vector2.Zero)
+        {
+            int frames = Math.Max(1, Mathf.RoundToInt(_even / _beat));
+            _owed.Add((_hand / frames, frames));
+            _hand = Vector2.Zero;
+        }
+        if (_owed.Count == 0) return;
+        var move = Vector2.Zero;
+        for (int i = _owed.Count - 1; i >= 0; i--)
+        {
+            var (part, left) = _owed[i];
+            move += part;
+            if (left > 1) _owed[i] = (part, left - 1); else _owed.RemoveAt(i);
+        }
+        Pan(-move * Distance * DragPerPixel);
+    }
+
+    /// <summary>A pixel of the hand moves the camera by this share of its distance.</summary>
+    const float DragPerPixel = 0.0018f;
 
     void Pan(Vector2 d)
     {
@@ -208,7 +246,7 @@ public sealed partial class CameraRig : Node3D
         if (e is InputEventMouseMotion mm)
         {
             // the right button is the order button only (the old game's rule): it never turns or tilts the camera
-            if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; _pan = Vector2.Zero; Pan(new Vector2(-mm.Relative.X, -mm.Relative.Y) * Distance * 0.0018f); }
+            if ((mm.ButtonMask & MouseButtonMask.Middle) != 0) { Follow = null; _pan = Vector2.Zero; _hand += mm.Relative; }
         }
     }
 

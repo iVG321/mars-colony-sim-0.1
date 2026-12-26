@@ -1,0 +1,6 @@
+{
+  "_about": "How often the picture is drawn (docs/journal/camera-feel.md). View only. Vsync is the player's, in the settings menu; as the game comes it is off, as waiting for the monitor adds delay to the hand.",
+  "frame_cap_hz": { "value": 240, "unit": "1/s", "status": "lever", "note": "Ivo, 2026-12-26: \"a global cap of 240hz\". Never more frames a second than this, in play, in the menus, vsync on or off; only --frame-times lifts it, to measure." },
+  "vsync_off_frames_a_refresh": { "value": 2, "unit": "1", "status": "lever", "note": "Vsync off, while the player moves the view: this many frames for each of the monitor's (120 a second at 60 Hz), up to the cap. A whole number, so each refresh is as far from the last as the next. 1: more delay and the graphics card dozes; 3 and more: hotter (120, 180, 240 a second: 96, 152, 178 W on an RX 6800 at 1,000 people), hardly less delay" },
+  "vsync_off_at_rest_s": { "value": 1.5, "unit": "s", "status": "lever", "note": "Vsync off: this long after the player last moved the view, the game goes down to the monitor's own rate and the card rests (about 55 W on an RX 6800). A very large number: never" }
+}

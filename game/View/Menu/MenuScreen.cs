@@ -297,7 +297,7 @@ public sealed partial class MenuScreen : CanvasLayer
         slow = Button("", () => { GameSettings.SetAutoSlow(!GameSettings.AutoSlow); Refresh(); },
             "On: a new warning or critical row in Needs you drops 5x and 10x to 1x, and 2x at night");
         vsync = Button("", () => { GameSettings.SetVsync(!GameSettings.Vsync); Refresh(); },
-            "On: a frame waits for the monitor, so nothing tears and the graphics card rests. Off: as many frames as it can make");
+            "Off: the view follows your hand sooner, with more frames a second while you move it. On: every frame waits for the monitor, so nothing can tear and the graphics card stays cooler");
         lessons = Button("", () => { GameSettings.SetLessons(!GameSettings.Lessons); Refresh(); },
             "On: HALE-9 explains the first things in a new game, one at a time, from the first one again");
         volume = Button("", ShowSound, "How loud: the world, HALE-9's signals, the console");

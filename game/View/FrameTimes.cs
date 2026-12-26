@@ -63,7 +63,7 @@ public sealed partial class FrameTimes : Node
         _on = true;
         GD.Print($"frame times: vsync {DisplayServer.WindowGetVsyncMode()}, screen {DisplayServer.ScreenGetRefreshRate():0} Hz, window {GetViewport().GetVisibleRect().Size}, card {RenderingServer.GetVideoAdapterName()}, {System.Environment.ProcessorCount} threads");
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
-        Engine.MaxFps = 0;
+        GameSettings.LiftFrameCap();
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         _t = -WarmS;
     }

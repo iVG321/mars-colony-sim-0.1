@@ -225,6 +225,9 @@ public partial class GameSession : Node3D
     const int PrintsWaitMs = 2000;   // leaving the game waits this long for a file being written
     public int SpeedIndex => _speedIndex;
 
+    /// <summary>How long ago (s) the player last moved the view.</summary>
+    public double ViewStillS => _rig?.StillS ?? double.MaxValue;
+
     /// <summary>Under a menu: hears no keys or clicks, the camera holds still.</summary>
     public bool Frozen
     {
