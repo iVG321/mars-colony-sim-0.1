@@ -394,6 +394,8 @@ public sealed record CrewMemberSnap(
     public bool ToSpot { get; init; }
     /// <summary>Their EVA survey of the spot they stand on outside: -1 none, 0 to 1 under way, 1 mapped for ice.</summary>
     public double SurveyShare { get; init; } = -1;
+    /// <summary>What they were sent to check, on the player's order and not checked yet ("the water", data/steps.json stops); null: no check-up.</summary>
+    public string? Checks { get; init; }
     /// <summary>They kneel over the lab's sample (Sim Fetch.cs).</summary>
     public bool Scoops { get; init; }
     /// <summary>A build, haul or repair order still stands (they may be at a meal or in bed: they go back to it after), and its building.</summary>

@@ -354,14 +354,14 @@ public static partial class Why
     static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
     {
         var w = b.Work!;
-        string pct = string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100));
-        string done = w.Levelling ? string.Format(Inv, "ground {0:0}% level", Math.Floor(100 * w.Level)) : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
+        string pct = string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100));
+        string done = w.Levelling ? $"levelling, {pct} done" : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
         var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
         if (w.Crew > 0)
         {
             if (tools != null) return $"waiting: power ({done})";
-            if (w.Levelling) return string.Format(Inv, "its ground is being levelled, {0:0}%", Math.Floor(100 * w.Level));
+            if (w.Levelling) return $"levelling its ground, {pct} done";
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
         if (w.Ride && s != null) return FarSite(b, s, done);

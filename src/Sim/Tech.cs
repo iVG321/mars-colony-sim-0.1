@@ -405,7 +405,17 @@ public sealed partial class Colony
         var steps = M.Data.Steps;
         if (!Tk.On || _time / M.SolS > steps.UntilSol) return;
         for (string? k = M.BKind[b]; k != null; k = M.Data.Buildings.TryGetValue(k, out var d) ? d.Upgrades : null)
-            if (steps.CheckKinds.Contains(k) && Array.IndexOf(_tMade, CheckMark + k) < 0) _tMade = _tMade.Append(CheckMark + k).ToArray();
+            if (steps.CheckKinds.ContainsKey(k) && Array.IndexOf(_tMade, CheckMark + k) < 0) _tMade = _tMade.Append(CheckMark + k).ToArray();
+    }
+
+    /// <summary>What somebody sent to building b looks over there ("the water"); null: it is no stop of a check-up, or was done.</summary>
+    string? CheckAt(int b)
+    {
+        var steps = M.Data.Steps;
+        if (!Tk.On || _time / M.SolS > steps.UntilSol) return null;
+        for (string? k = M.BKind[b]; k != null; k = M.Data.Buildings.TryGetValue(k, out var d) ? d.Upgrades : null)
+            if (steps.CheckKinds.TryGetValue(k, out string? what) && Array.IndexOf(_tMade, CheckMark + k) < 0) return what;
+        return null;
     }
 
     /// <summary>Somebody sent to icy ground beside the base has stood on it as long as a survey takes: the first core from that patch comes in with them

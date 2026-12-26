@@ -7,7 +7,9 @@
 - Tutorial cards for the first buildings, as each one stands.
 - Two robotics kits from Earth. Each runs one digger, ice drill or smelter on its own, as long as somebody drops by. You choose where, and you can move them. After that you build your own.
 - The workshop leaves the first 60 kg of steel for building, and nobody stands there all day waiting for a spoonful.
-- People you send to look at a building come back from it.
+- People you send to look at a building come back from it, and the crew list says what they are out for: checking the water, cleaning panels, pulling a core.
+- A building site counts up once, from levelling the ground to done.
+- A tutorial card for the long wait while the smelter goes up.
 
 ## v0.2 (26 December 2026)
 
