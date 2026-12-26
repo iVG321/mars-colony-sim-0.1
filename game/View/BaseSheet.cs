@@ -15,7 +15,7 @@ public sealed class BaseSheet
 
     readonly TerrainLayer _terrain;
     readonly Func<string, float> _darkOf;
-    int _layout = -1;
+    int _layout = -1, _ground = -1;
     float[] _light = Array.Empty<float>();
     ImageTexture? _texture;
     Task<(Image Image, Rect2 Area)>? _job;
@@ -47,11 +47,11 @@ public sealed class BaseSheet
         }
         if (_job != null) return;
         double now = Time.GetTicksMsec() / 1000.0;
-        if (s.LayoutVersion == _layout && now - _at < 0.7) return;   // rooms light up and go dark as people come and go: once in a while is enough
+        if (s.LayoutVersion == _layout && s.Ground.Count == _ground && now - _at < 0.7) return;   // rooms light up and go dark as people come and go: once in a while is enough
         _at = now;
         var light = buildings.GroundLight(s);
-        if (s.LayoutVersion == _layout && light.AsSpan().SequenceEqual(_light)) return;
-        _layout = s.LayoutVersion; _light = light;
+        if (s.LayoutVersion == _layout && s.Ground.Count == _ground && light.AsSpan().SequenceEqual(_light)) return;
+        _layout = s.LayoutVersion; _ground = s.Ground.Count; _light = light;
         var blocks = new Block[s.Buildings.Count];
         var lamps = new Block[blocks.Length];
         for (int i = 0; i < blocks.Length; i++)

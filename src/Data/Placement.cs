@@ -9,13 +9,13 @@ public readonly record struct Footprint(string Id, string Kind, double X, double
     public string? Field { get; init; }
 }
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, NotOver, Yard, InYard }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, NotOver, Yard, InYard, NoGround }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
 /// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
 /// NotOver: an upgrade away from the building it improves (BlockerKind, on its spot; BlockerId when one is being upgraded there already).
 /// Yard: a vehicle pad's mouth opens onto BlockerId, nearer than the room it needs to drive out (NeedM). InYard: it would stand there itself.
-/// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on. Terrain: the map says no (the World layer's words in
+/// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on; NoGround: and none of it is on the map yet. Terrain: the map says no (the World layer's words in
 /// BlockerKind: "on a crater rim", "too steep"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
 {
@@ -177,6 +177,7 @@ public static class Placement
                 worst = new PlaceCheck(PlaceProblem.Clearance, o.Id, o.Kind, need, gap);
             }
         }
+        if (!onGround && ground?.Any(g => g.Kind == d.SitsOn) != true) return new PlaceCheck(PlaceProblem.NoGround, null, d.SitsOn, 0, 0);
         if (!onGround) return new PlaceCheck(PlaceProblem.OffGround, null, d.SitsOn, 0, 0);
         // a room that is not docked is wrong first of all: say so before any ring (a ring away from a port is no help to the player)
         if (d.Pressurised && anyRoom && !dockedToRoom) return new PlaceCheck(PlaceProblem.MustDock, null, null, 0, 0);

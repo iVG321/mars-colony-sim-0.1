@@ -167,7 +167,7 @@ public sealed partial class Colony
         {
             if (c < 0 || c >= n) continue;
             int b = Array.IndexOf(m.BId, id);
-            if (b >= 0 && m.BOperate[b] >= 0) seat[c] = b;
+            if (b >= 0 && m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b])) seat[c] = b;
         }
         _cSeat = seat;
         if (old != null) for (int i = 0; i < n; i++) if (seat[i] >= 0 && seat[i] != old[i]) Repick(i);
@@ -325,6 +325,7 @@ public sealed partial class Colony
     {
         _cOrderFor[i] = -1;
         _cEndWhy[i] = (byte)why; _cEndJob[i] = job; _cEndFor[i] = b; _cEndName[i] = b >= 0 ? M.BName[b] : ""; _cEndT[i] = _time;
+        if (why == OrderEndWhy.Done && b >= 0) Checked(b);
     }
 
     /// <summary>A standing order, picked up again (after a load was put down, a meal, a night): the next step of the job at its building,

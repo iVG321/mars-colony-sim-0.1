@@ -76,7 +76,7 @@ public sealed partial class Colony
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
                 HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
-                Crop = m.CCrop[c], In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && !LookedAfter(cop),
+                Crop = m.CCrop[c], In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && (!LookedAfter(cop) || RunsAlone(cop)),
             });
         }
         var groundOf = new GroundSnap?[m.BuildingCount];
@@ -180,8 +180,9 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
-                Staff = m.BOperate[b] >= 0 ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
-                Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
+                Staff = m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b]) ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
+                Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) && !RunsAlone(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
+                Rounds = m.BOperate[b] is var al and >= 0 && RunsAlone(al) ? new RoundsSnap(m.OAlone[al], SeatShare(al), SinceVisitS(al) / 3600, m.OVisitEveryS[al] / 3600, m.OVisitSlowS[al] / 3600, m.OVisitStopS[al] / 3600, PlantHasWork(al)) : null,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 UseKind = m.BUse[b] >= 0 ? (PlaceUse)(m.UServes[m.BUse[b]] + 1) : PlaceUse.None, UseSpots = m.BUse[b] >= 0 ? m.USeats[m.BUse[b]] : 0, Using = m.BUse[b] >= 0 ? _uAt[m.BUse[b]] : 0, UseHeld = m.BUse[b] >= 0 ? UseHeld(m.BSite[b], m.UServes[m.BUse[b]]) : PlaceHold.None,
@@ -222,7 +223,7 @@ public sealed partial class Colony
                 ByYou = _cByYou[i] >= 0, Job = (CrewJob)_cJob[i], OrderWaiting = _cOrderKind[i] != OrderNone,
                 NextMealH = LocalOf(i, NextMealH(i, _time)), BedH = LocalOf(i, _sleepFrom),
                 Priorities = _cPrio.Length >= (i + 1) * W ? new ArraySegment<byte>(_cPrio, i * W, W) : Array.Empty<byte>(),
-                OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo, SurveyShare = SurveyShare(i, _time),
+                OrderAt = OrderPoint(i), ToSpot = _cSpot[i] && _cJob[i] == JobGo, SurveyShare = _cSpot[i] && _cJob[i] == JobGo ? SurveyShare(i, _time) : -1, Checks = _cJob[i] == JobGo && !_cSpot[i] && _cFor[i] >= 0 ? CheckAt(_cFor[i]) : null,
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
                 SeatId = SeatOf(i) is var st and >= 0 ? m.BId[st] : null, PostId = SeatOf(i) < 0 && PostOf(i) is var po and >= 0 ? m.BId[po] : null,
                 Death = _cDiedOf[i] == 0 ? null : new DeathSnap((DeathCause)_cDiedOf[i], _cDiedT[i] / m.SolS, _cDiedAt[i], _cDiedVal[i], _cDiedLine[i]),
@@ -306,7 +307,7 @@ public sealed partial class Colony
             Upgrades = m.UpgradesAll, Covers = m.Covers, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
             Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands,
-            Buildings = buildings, Ground = _sites.Ground, OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Feet = Feet(), Worn = WornPicture(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
+            Buildings = buildings, Ground = KnownGround(), OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = ScoutPicture(), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Feet = Feet(), Worn = WornPicture(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm, Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN, BadDays = _badDays, BirthHold = BirthHeldBy(out string birthWhy), BirthWhy = birthWhy, Children = Enumerable.Range(0, _alive.Length).Count(i => _alive[i] && Child(i)),
                 BabyBunksShort = Math.Max(0, _siteAlive[0] + DueWithin(0, m.Data.People.Num("birth_bunk_hold_sols") * m.SolS) - BunksOn(0)) },
             Ledger = ledger,

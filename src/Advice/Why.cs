@@ -219,6 +219,11 @@ public static partial class Why
             {
                 case HeldWhy.Off: return "off: switched off by you";
                 case HeldWhy.Use: return p.Want <= 1e-9 ? "free: nobody is using it now" : string.Format(Inv, "at {0:0}%: some of its spots are free", p.Run * 100);
+                case HeldWhy.Crew when b.Rounds is { } alone:   // a robotics kit: at its own pace there is nothing to say
+                    if (alone.SinceH <= alone.SlowH && p.Run >= alone.Best * 0.999) return null;
+                    if (alone.SinceH <= alone.SlowH) break;
+                    return p.Want <= 1e-9 ? string.Format(Inv, "stopped: nobody has come by for {0:0} hours", Math.Floor(alone.SinceH)) : string.Format(Inv, "at {0:0}%: nobody has come by for {1:0} hours", p.Run * 100, Math.Floor(alone.SinceH));
+                case HeldWhy.Kept: return p.Want <= 1e-9 ? $"waiting: {Res(L, res)} (what is here is kept for building)" : $"working off the {Res(L, res)} as it comes in";
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
                     return p.Want <= 1e-9 ? $"waiting: crew (nobody is working here)"
@@ -349,14 +354,14 @@ public static partial class Why
     static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
     {
         var w = b.Work!;
-        string pct = string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100));
-        string done = w.Levelling ? string.Format(Inv, "ground {0:0}% level", Math.Floor(100 * w.Level)) : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
+        string pct = string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100));
+        string done = w.Levelling ? $"levelling, {pct} done" : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
         var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
         if (w.Crew > 0)
         {
             if (tools != null) return $"waiting: power ({done})";
-            if (w.Levelling) return string.Format(Inv, "its ground is being levelled, {0:0}%", Math.Floor(100 * w.Level));
+            if (w.Levelling) return $"levelling its ground, {pct} done";
             return w.Down ? $"being taken down, {pct}" : $"being built, {pct}";
         }
         if (w.Ride && s != null) return FarSite(b, s, done);
@@ -402,6 +407,7 @@ public static partial class Why
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
             PlaceProblem.NotOver => c.BlockerId != null ? "it is being upgraded already" : $"goes on top of a {(c.BlockerKind is { } uk && data.Buildings.TryGetValue(uk, out var ud) ? ud.Name : "building")}: point at one that stands",
             PlaceProblem.MustDock => "must join the base: move it next to a free hatch and it snaps on",
+            PlaceProblem.NoGround => "no ice found yet: a rover surveys for it, then somebody pulls a core. After that this can stand on it",
             PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? Deck.Low(g.Name) : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",
         };
@@ -450,6 +456,11 @@ public static partial class Why
     internal static string Band(string band) => band.Replace('_', ' ');
 
     /// <summary>A resource mid-sentence (data/resources.json "name", first letter lowered): "clean water", "cabin O2", "buffer gas".</summary>
+    /// <summary>So much of it: "60 kg steel", or by the piece for what comes in pieces: "2 robotics kits".</summary>
+    public static string Amount(IReadOnlyDictionary<string, ResourceLabel> labels, string resource, double kg)
+        => labels.TryGetValue(resource, out var l) && l.PieceKg > 0 ? Pieces(l, kg) : string.Format(Inv, "{0:0} kg {1}", kg, Res(labels, resource));
+    static string Pieces(ResourceLabel l, double kg) => Math.Floor(kg / l.PieceKg + 1e-6) is var n && n == 1 ? "1 " + l.Word : string.Format(Inv, "{0:0} {1}", n, l.Pieces);
+
     public static string Res(IReadOnlyDictionary<string, ResourceLabel> labels, string resource)
         => labels.TryGetValue(resource, out var l) ? l.Word : resource.Replace('_', ' ');
 }

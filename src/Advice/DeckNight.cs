@@ -143,8 +143,8 @@ public static partial class Deck
 
         foreach (var kind in h.PowerKinds)
         {
-            if (s.Buildings.Where(b => b.Kind == kind && b.Work is { Down: false }).MaxBy(b => b.Work!.Built) is { } site)
-                rows.Add(Row(Said(w["site"], ("kind", KindWord(data, kind))), Said(w["site_do"], ("pct", (site.Work!.Built * 100).ToString("0", Inv))), "Show it", "pick:" + site.Id));
+            if (s.Buildings.Where(b => b.Kind == kind && b.Work is { Down: false }).MaxBy(b => b.Work!.Done) is { } site)
+                rows.Add(Row(Said(w["site"], ("kind", KindWord(data, kind))), Said(w["site_do"], ("pct", Math.Floor(site.Work!.Done * 100).ToString("0", Inv))), "Show it", "pick:" + site.Id));
             else if (CanRaise(s, data, st, kind))
                 rows.Add(Row(Said(w["here"], ("kind", KindWord(data, kind))), w["here_do"], "Place " + KindWord(data, kind), "place:" + kind));
         }

@@ -284,6 +284,12 @@
       "status": "lever",
       "source": "0.1: each hint's signal strength draw"
     },
+    "near_ice": {
+      "value": 21,
+      "unit": "1",
+      "status": "lever",
+      "source": "0.1: where a new colony's first ice is, and its false hints"
+    },
     "start": {
       "value": 20,
       "unit": "1",
@@ -1265,7 +1271,85 @@
     }
   },
   "deposits": {
-    "_about": "Water ice on the map (old ice map 2026-12-10, ported as it was into src/World/Deposits.cs and IceField.cs): a shallow icy soil field everywhere (field_*), a few icy soil patches (shown as 'icy regolith'), a few buried ice lenses and one rich ice sheet (both shown as 'buried glacier'). Drawn once from the seed and the terrain, hidden until the crew survey the ground; orbit gives only fuzzy hints with honest odds. Distances from the base hub. 0.1: the scenario's own near-base ice patch (data/ground.json) stays known from sol 0, so life support never waits on scouting; the old scouted patch is off (scouted_count 0).",
+    "_about": "Water ice on the map (old ice map 2026-12-10, ported as it was into src/World/Deposits.cs and IceField.cs): a shallow icy soil field everywhere (field_*), a few icy soil patches (shown as 'icy regolith'), a few buried ice lenses and one rich ice sheet (both shown as 'buried glacier'). Drawn once from the seed and the terrain, hidden until the crew survey the ground; orbit gives only fuzzy hints with honest odds. Distances from the base hub. 0.1: a scenario with ice_hunt has its first ice hidden near the base (near_*): changing those numbers moves the ice under every colony that looks for it. One without has its own patch beside the base, known from sol 0; the old scouted patch is off (scouted_count 0).",
+    "near_count": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever",
+      "note": "How many \"maybe\" circles orbit marks near a new colony (scenario ice_hunt). Claude's suggestion, shown to Ivo 2026-12-26"
+    },
+    "near_real_min": {
+      "value": 1,
+      "unit": "1",
+      "status": "lever",
+      "note": "At least this many of them have ice"
+    },
+    "near_real_max": {
+      "value": 2,
+      "unit": "1",
+      "status": "lever",
+      "note": "And at most this many"
+    },
+    "near_distance_min": {
+      "value": 110,
+      "unit": "m",
+      "status": "lever",
+      "note": "Nearest, from the middle of the base"
+    },
+    "near_distance_max": {
+      "value": 240,
+      "unit": "m",
+      "status": "lever",
+      "note": "Farthest"
+    },
+    "near_reach": {
+      "value": 140,
+      "unit": "m",
+      "status": "lever",
+      "note": "One with ice lies within this of a starting building: a drill there is on the base's cables (world.base_reach 150)"
+    },
+    "near_clear": {
+      "value": 35,
+      "unit": "m",
+      "status": "lever",
+      "note": "None nearer to a starting building than this"
+    },
+    "near_apart": {
+      "value": 70,
+      "unit": "deg",
+      "status": "lever",
+      "note": "They lie at least this far round the base from each other, where the land lets them"
+    },
+    "near_radius": {
+      "value": 20,
+      "unit": "m",
+      "status": "lever",
+      "note": "Radius of the ice itself"
+    },
+    "near_hint_radius": {
+      "value": 45,
+      "unit": "m",
+      "status": "lever",
+      "note": "Radius of the circle orbit marks"
+    },
+    "near_hint_error": {
+      "value": 14,
+      "unit": "m",
+      "status": "lever",
+      "note": "How far its middle can be off the ice"
+    },
+    "near_patch_w": {
+      "value": 24,
+      "unit": "m",
+      "status": "lever",
+      "note": "The patch a drill can stand on once a core has proved it, east to west. 24 x 20 m holds about 25 t of ice (data/ground.json), as the old patch by the base did"
+    },
+    "near_patch_d": {
+      "value": 20,
+      "unit": "m",
+      "status": "lever",
+      "note": "North to south"
+    },
     "soil_count_min": {
       "value": 3,
       "unit": "1",

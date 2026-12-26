@@ -218,7 +218,8 @@ public static partial class Deck
                 : c.PostId == b.Id ? "Picked for your worker number: they come back to it after meals and sleep" : Cards.Colonist(s, c).Why, "crew:" + c.Index));
         }
         var rows = new List<DeckRow>();
-        if (b.OperateSeats > 0)
+        if (RoundsRow(b) is { } alone) rows.Add(alone);
+        else if (b.OperateSeats > 0)
         {
             rows.Add(new DeckRow("", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
             if (CareRow(b) is { } care) rows.Add(care);
@@ -302,7 +303,7 @@ public static partial class Deck
         {
             if (!c.Alive) continue;
             if (c.Doing == CrewDoing.Sleeping) asleep++;
-            else if (c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go or CrewJob.Use)) working++;
+            else if (c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Use)) working++;
             if (c.Outside) outside++;
         }
         var crew = new List<DeckRow>
@@ -346,7 +347,7 @@ public static partial class Deck
             stores.Add(Store(x));
         }
         var plants = new List<DeckRow>();
-        foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0))
+        foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0 && l.PieceKg <= 0))
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
 
         var cols = new List<DeckColumn> { new("CREW", crew), Standards(s), new("POWER", power), new("STORES", stores) };
@@ -355,6 +356,9 @@ public static partial class Deck
         if (QuietRow(s, data) is { } quiet) earth.Add(quiet);
         earth.AddRange(LinkLine(s));
         earth.Add(new DeckRow("Forecast", f == null ? "running…" : $"{f.HorizonSols:0} sols ahead", Tone.Calm, "The game played ahead on a copy, as things stand"));
+        foreach (var l in s.Labels.Values.Where(l => l.PieceKg > 0))   // what comes in whole pieces from Earth, while there are any
+            if (st.TryGetValue(l.Id, out var x) && Math.Floor(x.Level / l.PieceKg + 1e-6) is var n && n >= 1)
+                earth.Add(new DeckRow(Cap(l.Pieces), n.ToString("0", Inv), Tone.Calm, $"{Cap(Why.Amount(s.Labels, l.Id, x.Level))}. {l.Tip}"));
         cols.Add(new DeckColumn("EARTH AND AHEAD", earth));
         if (plants.Count > 0) cols.Add(new DeckColumn("MARS-MADE", plants));
         var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);

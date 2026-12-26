@@ -547,8 +547,8 @@ public static partial class Deck
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
                         mt.SourceKg <= 0 ? Tone.Warning : Tone.Calm, mt.IsKit ? $"{mt.Name}: how much is still on the cargo pad" : $"{mt.Name} at this site the crew can carry over"));
             }
-        kit.Add(new DeckRow(w.Down ? "Taken down" : "Built", string.Format(Inv, "{0:0}%", Math.Floor((w.Down ? w.Done : w.Built) * 100)), Tone.Calm,
-            string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", Math.Max(0, w.DoneS - w.LevelS) / 3600, (w.NeedS - w.LevelS) / 3600)));
+        kit.Add(new DeckRow(w.Down ? "Taken down" : "Done", string.Format(Inv, "{0:0}%", Math.Floor(w.Done * 100)), Tone.Calm,
+            string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours", w.DoneS / 3600, w.NeedS / 3600) + (w.LevelS > 0 ? ", the levelling and the building together" : "")));
         if (w.LevelS > 0)
             kit.Add(new DeckRow("Levelling", string.Format(Inv, "{0:0}%", Math.Floor(100 * w.Level)), Tone.Calm,
                 string.Format(Inv, "{0:0.0} of {1:0.0} crew-hours: the ground is cut and filled to one level and its rocks are cleared before anything stands on it. It needs no materials, so it can go on while the kit is still coming", Math.Min(w.DoneS, w.LevelS) / 3600, w.LevelS / 3600)));
@@ -600,7 +600,7 @@ public static partial class Deck
     public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
 
     public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
-        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Strip ? "being stripped" : w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor((w.Down ? w.Done : w.Levelling ? w.Level : w.Built) * 100))
+        ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Strip ? "being stripped" : w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor(w.Done * 100))
         : b.Off ? $"{b.Name} · switched off" : b.Name;
 
     /// <summary>The colonist's order from the player: what it is and that it is live (Stop order puts it down).</summary>
@@ -709,7 +709,8 @@ public static partial class Deck
         : c.Doing == CrewDoing.Hauling && nowS >= c.T1 ? (c.CarryKg <= 0 ? "waiting for a load" : c.AtId == c.JobFor ? "unloading kit" : "loading the cart")
         : c.Doing switch
     {
-        CrewDoing.Sleeping => "asleep", CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
+        CrewDoing.Sleeping => "asleep", CrewDoing.Chore or CrewDoing.Indoors when c.Job == CrewJob.Go && c.Checks != null => $"checking {c.Checks}",
+        CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
         CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant",
         CrewDoing.Eating => "eating", CrewDoing.Resting => "resting", CrewDoing.Sheltering => "sheltering", CrewDoing.Patching => "patching the hull", CrewDoing.Washing => "washing", CrewDoing.Meeting => "with the others", CrewDoing.Exercising => "working out", CrewDoing.Driving => "aboard", _ => c.Job == CrewJob.Go ? "sent there" : !double.IsNaN(c.BadDayEndS) ? "having a bad day" : "off duty",
@@ -724,7 +725,7 @@ public static partial class Deck
         var rows = crew.Take(per * 3).Select(c => new DeckRow(c.Name, Status(c, s.TimeS) + OrderMark(c), c.HasOrder ? Tone.Notice : Tone.Calm, Cards.Colonist(s, c).Why)).ToList();
         for (int k = 0; k < rows.Count && cols.Count < 3; k += per) cols.Add(new DeckColumn(k == 0 ? "CREW" : "", rows.Skip(k).Take(per).ToList()));
         if (crew.Count > per * 3) cols[^1] = cols[^1] with { Rows = cols[^1].Rows.Append(new DeckRow($"+{crew.Count - per * 3} more", "")).ToList() };
-        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Go or CrewJob.Use));
+        int working = crew.Count(c => c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest or CrewJob.Use));
         string why = $"{crew.Count} colonists: {working} on colony work, {crew.Count(c => c.Doing == CrewDoing.Sleeping)} asleep, {crew.Count(c => c.HasOrder)} on your orders. Right click a building, site or the pad: they all go";
         return new DeckCard($"{crew.Count} colonists", "Selected", "group", Tone.Calm, why, "crew", cols);
     }

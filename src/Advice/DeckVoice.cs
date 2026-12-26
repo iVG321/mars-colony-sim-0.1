@@ -70,7 +70,7 @@ public static partial class Deck
         // the goal first in what needs you, or another thing to do
         if (needs.FirstOrDefault(n => n.Goal != null && (n.Press != null || sky == null) || Pressable(n)) is { } row)
         {
-            if (row.Goal is { } g && board.Now is { } now && now.Goal.Id == g.Id) return Rest(GoalCard(s, data, now, row, after));
+            if (row.Goal is { } g && board.Now is { } now && now.Goal.Id == g.Id) return Rest(GoalCard(s, data, now, row, after, StepAside(s, data, board, now)));
             return Rest(new OneCard(CardKind.Todo, row.Tone, w["notice"], row.Title)
             {
                 Why = Brief(row.Detail), Verb = row.Verb, Press = row.Press, BuildingId = row.BuildingId, Who = row.Who, From = row,
@@ -81,13 +81,13 @@ public static partial class Deck
             return Rest(new OneCard(CardKind.Todo, sky.Tone, w["sky"], sky.Title) { Why = Brief(sky.Detail), BuildingId = sky.BuildingId, Who = sky.Who, From = sky,
                 After = board.Now is { } back ? Said(w["goal_is"], ("goal", back.Goal.Label)) : "", GoalId = board.Now?.Goal.Id });
         // a quiet stretch: the goal that time or the machines bring, and how far it is
-        if (board.Now is { Step: GoalStep.Going or GoalStep.Wait } slow) return Rest(GoalCard(s, data, slow, null, after));
+        if (board.Now is { Step: GoalStep.Going or GoalStep.Wait } slow) return Rest(GoalCard(s, data, slow, null, after, ""));
 
         var calm = data.Hale.Calm;
         return Rest(new OneCard(CardKind.Calm, Tone.Calm, w["calm"], calm[(int)Math.Max(0, Math.Floor(s.Sol)) % calm.Count]) { Folded = true, GoalId = board.Now?.Goal.Id });
     }
 
-    static OneCard GoalCard(ColonySnapshot s, GameData data, GoalNow now, Need? row, string after)
+    static OneCard GoalCard(ColonySnapshot s, GameData data, GoalNow now, Need? row, string after, string aside)
     {
         var g = now.Goal; var w = data.Hale.Card;
         string voice = Of(g, data);
@@ -98,7 +98,7 @@ public static partial class Deck
         return new OneCard(CardKind.Goal, Tone.Good, w[now.Step switch { GoalStep.Going => "going", GoalStep.Wait => "wait", _ => "goal" }], g.Label)
         {
             Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = StepAt(g, data) is { } step ? step : "+" + s.Earth!.Money(g.Pays), Bar = site?.Done ?? GoalShare(g, data),
-            Why = now.Why.Length > 0 ? Brief(now.Why) : voice, Aside = now.Why.Length > 0 ? voice : "",
+            Why = now.Why.Length > 0 ? Brief(now.Why) : voice, Aside = aside.Length > 0 ? aside : now.Why.Length > 0 && !IsStep(g) ? voice : "",
             Verb = row?.Verb, Press = row?.Press, BuildingId = row?.Press == null ? now.BuildingId : null, After = after, From = row, GoalId = g.Id,
         };
     }

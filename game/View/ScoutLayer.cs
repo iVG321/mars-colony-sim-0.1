@@ -166,7 +166,7 @@ public sealed partial class ScoutLayer : Node3D
     void UpdateIce(ScoutSnap fog)
     {
         bool changed = false;
-        var found = fog.Found.Select(f => f.Index).ToArray();
+        var found = fog.Found.Where(f => !(f.Near && f.ByRadar)).Select(f => f.Index).ToArray();   // near the base the ground shows its ice only once a core proved it
         bool newFind = found.Length != _foundShown;
         for (int w = 0; w < fog.Surveyed.Length; w++)
         {
@@ -232,7 +232,7 @@ public sealed partial class ScoutLayer : Node3D
         foreach (var h in _sc.Hints)
         {
             double mapped = _sc.HintSurveyed(fog.Surveyed, h);
-            bool settled = h.DepositIndex >= 0 && found.Contains(h.DepositIndex) || mapped >= DryShare || _radar.Length > 0 && _sc.HintSurveyed(_radar, h) >= ScannedShare;
+            bool settled = _sc.Settled(h, fog.Surveyed, _radar, found, DryShare, ScannedShare);
             maybe.TryGetValue(h.Id, out var m);
             if (settled)
             {

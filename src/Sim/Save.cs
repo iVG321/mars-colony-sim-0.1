@@ -218,7 +218,8 @@ public sealed partial class Colony
             var (sites, startEntries) = SitePlan.From(scenario, info.CrewTarget);
             if (!saved.TryGetValue("_worldSeed", out var seedField) || seedField.Value is not (int, byte[] seedBytes) || seedBytes.Length != 8)
                 throw new SaveException($"Made by a different build of the game: it has no map seed (same save format {SaveFormat}).");
-            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries);
+            bool hunt = saved.TryGetValue(nameof(_iceHunt), out var hf) && hf.Value is (int, byte[] { Length: 1 } hb) && hb[0] != 0;
+            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries, hunt);
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
             byte[] state = Numbers<byte>(saved, "_lState"); bool[] shut = Numbers<bool>(saved, "_lShut");
@@ -237,10 +238,10 @@ public sealed partial class Colony
             Colony Shaped(int joined) => new(new Model(data, sites, entries, Strings(saved, "_ventLabels"), oldPads, upAll, joined), sites, entries);
             var c = Shaped(int.MaxValue);
             // made before some buildings got the parts data marks "joined": read it as it was then, and give it the parts below
-            bool later = false;
+            bool later = false; int knew = int.MaxValue;
             if (c.Shape != info.Shape)
-                foreach (int round in data.Buildings.Values.SelectMany(d => d.Parts).Select(p => p.Joined).Where(j => j > 0).Distinct().OrderDescending())
-                    if (Shaped(round - 1) is var was && was.Shape == info.Shape) { c = was; later = true; break; }
+                foreach (int round in data.Buildings.Values.SelectMany(d => d.Parts).Select(p => p.Joined).Concat(data.Resources.Values.Select(x => x.Joined)).Where(j => j > 0).Distinct().OrderDescending())
+                    if (Shaped(round - 1) is var was && was.Shape == info.Shape) { c = was; later = true; knew = round - 1; break; }
             if (c.Shape != info.Shape)
                 throw new SaveException($"This colony was saved before new buildings or materials joined the game, and it cannot be carried over. Start a new one, or load it with the version it was made with (the save: {info.Shape}; the game now: {c.Shape}).");
             c.Plan = plan;
@@ -252,11 +253,21 @@ public sealed partial class Colony
             c.FreeGoneJob();
             if (!saved.ContainsKey(nameof(_cutSince))) c.PowerPictureUnknown();
             // the packs come charged as the site's battery is now, so nothing jumps under or over its floor
-            if (later) c.Relayout(entries, newPacks: c.BatteryFrac());
+            if (later) { c.Relayout(entries, newPacks: c.BatteryFrac()); c.LandJoined(startEntries, knew); }
             return c; // the saved question and answer are the picture: no preview, so the load equals the save field for field
         }
         catch (EndOfStreamException) { throw new SaveException("The file is cut short or damaged."); }
         catch (DataException e) { throw new SaveException($"The saved layout does not fit data/ now: {e.Message}"); }
+    }
+
+    /// <summary>What a start brings now of a resource that came into the game after this colony was saved (resources.json "joined" over knew): set down on its pad, in through the door like any cargo.</summary>
+    void LandJoined(IReadOnlyList<LayoutEntry> start, int knew)
+    {
+        var m = M;
+        foreach (var e in start)
+            foreach (var res in m.Data.Resources.Values)
+                if (res.Joined > knew && res.Kind == ResourceKind.Mass && e.Start != null && e.Start.TryGetValue(res.Id + "_kg", out double kg) && m.SiteNet[e.Site, Array.IndexOf(m.ResId, res.Id)] is var n and >= 0)
+                { _landedKg += kg; PutInNet(n, kg); }
     }
 
     static string[] Strings(Dictionary<string, (byte Kind, object Value)> saved, string name)

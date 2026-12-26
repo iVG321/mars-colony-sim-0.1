@@ -32,11 +32,13 @@ public static partial class Deck
         var (s, data) = (at.S, at.Data);
         var open = new List<GoalNow>();
         if (s.Earth is not { } e) return new GoalBoard(open, null, null, false);
-        bool sitesBusy = Busy(s, data);
+        bool sitesBusy = Busy(s, data) || StepsOn(s, data) && HandsFull(s, data);
         int toDo = 0; bool going = false;
         open.AddRange(StepsNow(at, purse, rows));
         int steps = open.Count;
         toDo = open.Count(g => g.Step == GoalStep.Do); going = open.Any(g => g.Step == GoalStep.Going);
+        // a step waits for its material (dirt for the smelter) or is going up: Earth's buildings wait for it, or their builders would come off the digger and the site
+        bool piling = open.Any(g => g.Step is GoalStep.Wait or GoalStep.Going && data.Steps.Steps.Any(d => d.Place != null && StepMark + d.Id == g.Goal.Id));
         foreach (var g in e.Goals)
         {
             // the goal that counts and the one after it are settled: the rest is only for the Goals tab, and judging it all costs
@@ -44,7 +46,7 @@ public static partial class Deck
             if (!every && (sitesBusy ? going && toDo >= 1 : toDo >= 2)) break;
             if (g.State != GoalState.Open || data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id) is not { } def) continue;
             var judged = Judge(at, purse, g, def, rows);
-            if (judged.Step == GoalStep.Do && open.Count - steps >= data.Hale.GoalsAhead) judged = judged with { Step = GoalStep.Later, Row = null };
+            if (judged.Step == GoalStep.Do && (open.Count - steps >= data.Hale.GoalsAhead || piling && judged.Row?.Press?.StartsWith("place:", StringComparison.Ordinal) == true)) judged = judged with { Step = GoalStep.Later, Row = null };
             open.Add(judged);
             if (judged.Step == GoalStep.Do) toDo++;
             going |= judged.Step == GoalStep.Going;
@@ -52,7 +54,7 @@ public static partial class Deck
         GoalNow? First(GoalStep step) => open.FirstOrDefault(g => g.Step == step);
         bool busy = sitesBusy && First(GoalStep.Going) != null;
         var now = (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault();
-        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later) ?? open.FirstOrDefault(g => g != now);
+        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later && !(g.BuildingId != null && g.BuildingId == now?.BuildingId)) ?? open.FirstOrDefault(g => g != now);
         return new GoalBoard(open, now, then, busy);
     }
 
@@ -62,6 +64,18 @@ public static partial class Deck
         double workS = 0;
         foreach (var b in s.Buildings) if (b.Work is { Down: false } w && Supplied(w)) workS += Math.Max(0, w.NeedS - w.DoneS);
         return workS > data.Hale.BusySols * data.Hale.WorkHPerSol * 3600 * Math.Max(1, s.Crew.Alive - s.Crew.Children);
+    }
+
+    /// <summary>In a new colony every pair of hands counts. Those at a machine, out in a rover, wiping a panel or gone where the player sent them, and those the sites ask for, are all there are:
+    /// a new job would only take them off the last one.</summary>
+    static bool HandsFull(ColonySnapshot s, GameData data)
+    {
+        int free = 0;
+        foreach (var c in s.Colonists)
+            if (c.Alive && !c.Child && !(c.Job is CrewJob.Operate or CrewJob.Drive or CrewJob.Repair or CrewJob.Spares || c.HasOrder && c.SeatId == null && c.OrderForId == null)) free++;
+        foreach (var b in s.Buildings)
+            if (b.Work is { Down: false } w && Supplied(w) && data.Buildings.TryGetValue(b.Kind, out var d)) free -= d.Cost.Crew;
+        return free <= 0;
     }
 
     static bool Supplied(WorkSnap w) => w.Materials.All(x => x.IsKit || x.Piped || x.HaveKg + x.CarriedKg + x.SourceKg >= x.NeedKg - 1e-6);

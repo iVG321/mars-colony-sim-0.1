@@ -130,8 +130,8 @@
   },
 
   "founding": [
-    { "seats": 4, "cargo": { "water_tank": 3, "spares_crate": 3, "buffer_gas": 2, "kit:crew_quarters": 1, "kit:solar_tile": 8, "kit:battery_bank": 1 },
-      "note": "Founding wave 2, sol 52 (old crew_2 at sol 52): four more crew, their water, a second crew quarters for the wave after, and the power the new rooms draw" },
+    { "seats": 4, "cargo": { "water_tank": 3, "spares_crate": 3, "buffer_gas": 2, "robotics": 1, "kit:crew_quarters": 1, "kit:solar_tile": 8, "kit:battery_bank": 1 },
+      "note": "Founding wave 2, sol 52 (old crew_2 at sol 52): four more crew, the last robotics kit Earth sends (after it they are made here), their water, a second crew quarters for the wave after, and the power the new rooms draw" },
     { "seats": 4, "cargo": { "water_tank": 4, "spares_crate": 3, "kit:grow_module": 1, "kit:solar_tile": 4 },
       "note": "Founding wave 3, sol 120 (old wave_2)" },
     { "seats": 4, "cargo": { "water_tank": 6, "spares_crate": 3, "kit:crew_quarters": 1, "kit:battery_bank": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:ice_drill": 1, "kit:ice_melter": 1 },
@@ -147,6 +147,7 @@
     "water_tank":   { "label": "Water tank", "resource": "water_clean", "kg": 500, "price": 4, "note": "Clean water in a landed tank (old cargo water_drum). The base has no water of its own yet: its O2 generator splits about 0.95 kg of water a crew-day and the CO2 vents take the oxygen away, so Earth's water is the clock until the colony mines ice" },
     "buffer_gas":   { "label": "Buffer gas cylinders", "resource": "n2_bottled", "kg": 30, "price": 4, "note": "Old buffer_gas_cylinder" },
     "gas_tank":     { "label": "Buffer gas tank", "resource": "n2_bottled", "kg": 150, "price": 14, "note": "Liquid nitrogen in one big tank, for the air of a big room (new rooms fill from the tanks, 12-23). Cheaper a kilo than cylinders, which are mostly bottle. Placeholder price" },
+    "robotics":     { "label": "Robotics kit", "resource": "robotics", "kg": 100, "price": 0, "not_sold": true, "note": "Flies with the founding ships only. Ivo, 2026-12-26: 'for the long run we still have to manufacture them ourselves on mars'" },
     "patch_kits":   { "label": "Patch kits", "resource": "patch_kit", "kg": 2, "price": 2, "note": "Four hull patch kits of 0.5 kg (trouble, 12-22). Placeholder price" },
     "kit:crew_quarters":   { "price": 20 },
     "kit:habitat_inflatable": { "price": 24, "note": "Habitats (12-21): six bunks for 24 MS, 4 MS a bunk against the crew quarters' 5 (placeholder: a soft shell packs small)" },
