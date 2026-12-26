@@ -53,7 +53,9 @@ public static class GameSettings
         if (!Vsync)
         {
             float hz = DisplayServer.ScreenGetRefreshRate(DisplayServer.WindowGetCurrentScreen());
-            want = Math.Min(want, (hz > 1 ? Mathf.CeilToInt(hz) : UsualHz) * (stillS > _restAfterS ? 1 : _aRefresh));
+            // a whole number of frames for each refresh, or they land unevenly: a 144 Hz screen gets 144 under a cap of 240, not 240
+            int refresh = hz > 1 ? Mathf.CeilToInt(hz) : UsualHz, each = Math.Max(1, Math.Min(stillS > _restAfterS ? 1 : _aRefresh, want / refresh));
+            want = Math.Min(want, refresh * each);
         }
         if (Engine.MaxFps != want) Engine.MaxFps = want;
     }

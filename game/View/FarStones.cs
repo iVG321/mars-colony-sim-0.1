@@ -31,6 +31,7 @@ public sealed class FarStones : IDisposable
     int _left, _waited;
 
     double _workMs;
+    volatile bool _failed;
 
     /// <summary>Chunks still to come (screenshots wait for them).</summary>
     public int Left => _left;
@@ -72,6 +73,7 @@ public sealed class FarStones : IDisposable
     {
         if (_left == 0 && _waited < 0) return;
         _look = look; Volatile.Write(ref _under, under);
+        if (_failed && _done.IsEmpty) _left = 0;
         bool late = delta > _q.LateS && _waited < 30;
         if (!late && _done.TryDequeue(out var r))
         {
@@ -125,6 +127,8 @@ public sealed class FarStones : IDisposable
             }
         }
         catch (OperationCanceledException) { }
+        // anything else on a thread of our own would take the game down with it: say so, and the ground goes without the rest
+        catch (Exception e) { GD.PushError($"far stones: {e}"); _failed = true; }
     }
 
     /// <summary>One chunk's part of the picture, all its levels, ready for the card.</summary>
