@@ -33,6 +33,11 @@ public sealed class ResourceDef
     public string RunsOutThen { get; init; } = "";
     /// <summary>data "runs_out_cell": the strip cell its run-out row points at ("o2"); else its own cell.</summary>
     public string RunsOutCell { get; init; } = "";
+    /// <summary>data "piece_kg": it comes in whole pieces of this mass and is told by the piece ("2 robotics kits"), Name being one of them and Pieces more; 0 for all that is weighed.</summary>
+    public double PieceKg { get; init; }
+    public string Pieces { get; init; } = "";
+    /// <summary>data "joined": it came into the game after saves were out there; read as a part's (FORMAT.md, "joined").</summary>
+    public int Joined { get; init; }
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;
@@ -255,6 +260,11 @@ public sealed class StoreTarget
     /// <summary>Makers of this resource wait while the site holds under WaitsForKg of that one (parts wait for spares: the steel goes to the lathe first). Null if they never wait.</summary>
     public string? WaitsFor;
     public double WaitsForKg;
+    /// <summary>drain_to_kg does not hold while the site has under UnlessKg of that one (steel kept for building goes to the lathe when spares run low). Null: it always holds.</summary>
+    public string? DrainUnless;
+    public double DrainUnlessKg;
+    /// <summary>How many hours' work of it must lie there (over drain_to_kg, where it has one) before crew are sent to a plant for it.</summary>
+    public double BatchH;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>

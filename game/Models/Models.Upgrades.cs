@@ -61,6 +61,7 @@ public static partial class Models
         "motor" => FitMotor,
         "gears" => FitGears,
         "arm" => FitArm,
+        "robot" => FitRobot,
         "hood" => FitHood,
         "still" => FitStill,
         "bunks" => FitBunks,
@@ -209,6 +210,33 @@ public static partial class Models
         arm.Box(0.13f, 0.55f, 0.13f, 1.72f, -0.24f, 0, k.Steel);
         foreach (float s in Sides) arm.Box(0.20f, 0.30f, 0.05f, 1.72f, -0.60f, s * 0.15f, ViewStyle.HullFrame, new Vector3(s * 14, 0, 0));
         arm.Box(0.46f, 0.17f, 0.20f, 1.72f, -0.70f, 0, ViewStyle.Shop.MarsSteel.Lightened(0.1f));
+    }
+
+    /// <summary>Robotics kit: a pale cabinet, a mast with two camera eyes that look about, and one slim arm that reaches over to the machine (its x) and back.</summary>
+    private static void FitRobot(FitBuild f)
+    {
+        var p = f.P; var k = ViewStyle.Kit;
+        FitBed(p, 1.3f, 1.1f);
+        p.Box(0.52f, 0.80f, 0.62f, -0.30f, 0.57f, 0, k.Pale);
+        p.Box(0.54f, 0.08f, 0.64f, -0.30f, 0.83f, 0, UpRed);
+        p.Box(0.02f, 0.44f, 0.42f, -0.57f, 0.50f, 0, WorksBlack);
+        p.Cyl(0.05f, 0.95f, -0.38f, 1.42f, -0.16f, k.Steel, seg: 10);
+        p.Cyl(0.20f, 0.34f, 0.32f, 0.34f, 0, k.Dark, seg: 16);
+        p.Pipe(0.035f, WorksBlack, new Vector3(-0.05f, 0.45f, 0.18f), new Vector3(0.10f, 0.24f, 0.22f), new Vector3(0.28f, 0.30f, 0.14f));
+        // the head: it looks at the machine, then round the yard
+        var head = f.Loose(new Vector3(-0.38f, 1.98f, -0.16f), Vector3.Up, t => 0.9f * ThereAndBack(t + 0.3f));
+        head.Box(0.24f, 0.17f, 0.42f, 0, 0, 0, k.Pale);
+        foreach (float s in Sides) { head.Cyl(0.065f, 0.06f, 0.14f, 0, s * 0.11f, WorksBlack, new Vector3(0, 0, 90), seg: 14); head.Cyl(0.035f, 0.02f, 0.175f, 0, s * 0.11f, MetalPaint.Teal, new Vector3(0, 0, 90), seg: 10); }
+        // the arm
+        var turret = f.Loose(new Vector3(0.32f, 0.52f, 0), Vector3.Up, t => 1.0f * ThereAndBack(t));
+        turret.Cyl(0.17f, 0.16f, 0, 0.08f, 0, k.Pale, seg: 16);
+        turret.Beam(new Vector3(0, 0.12f, 0), new Vector3(0.16f, 0.92f, 0), 0.14f, k.Pale);
+        turret.Cyl(0.11f, 0.22f, 0.16f, 0.92f, 0, UpRed, new Vector3(90, 0, 0), seg: 14);
+        var arm = f.Loose(new Vector3(0.16f, 0.92f, 0), Vector3.Back, t => -Mathf.DegToRad(4 + 26 * Mathf.Pow(Mathf.Abs(ThereAndBack(t)), 6)), on: 1);
+        arm.Box(0.92f, 0.10f, 0.10f, 0.46f, 0, 0, k.Pale);
+        arm.Cyl(0.08f, 0.16f, 0.92f, 0, 0, WorksBlack, new Vector3(90, 0, 0), seg: 12);
+        arm.Box(0.08f, 0.26f, 0.08f, 0.92f, -0.15f, 0, k.Steel);
+        foreach (float s in Sides) arm.Box(0.07f, 0.16f, 0.03f, 0.92f, -0.34f, s * 0.07f, k.Dark, new Vector3(s * 12, 0, 0));
     }
 
     /// <summary>Furnace hood: brick courses round the hot end, a cap of bright foil strapped over them. r: round one; w and d: a square one.</summary>

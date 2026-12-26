@@ -801,10 +801,27 @@ public partial class GameSession : Node3D
                 else if ((id.StartsWith("fit:", StringComparison.Ordinal) || id.StartsWith("unfit:", StringComparison.Ordinal)) && id.Split(':') is { Length: 3 } fit)
                 {
                     // an upgrade's button: on the card, or HALE-9's
+                    if (_hud.Dismantle.Open) CloseAsk();   // it was the card with the robots
                     if (s.Buildings.FirstOrDefault(x => x.Id == fit[1]) is { } onto && Deck.UpgradeRows(s, _data, onto).FirstOrDefault(r => r.Def.Id == fit[2]) is { } row)
                     {
                         if (row.No == null) _live.Order(new FitOrder(fit[1], fit[2], fit[0] == "fit"));
                         Said?.Invoke(row.No ?? (fit[0] == "fit" ? $"{row.Def.Label} for the {onto.Name}: the crew carry over {row.Takes}" : $"{row.Def.Label} comes out of the {onto.Name}; its parts go back to the stores"));
+                    }
+                    _hudDirty = true;
+                }
+                else if (id == "robots:")
+                {
+                    // HALE-9's step: which machine gets the kit from Earth
+                    CloseAsk();
+                    if (Deck.RobotOffer(s, _data) is { } robots) _hud.Dismantle.Show(robots); else Said?.Invoke("No kit to give, or no machine that could take it now");
+                }
+                else if (id.StartsWith("refit:", StringComparison.Ordinal) && id.Split(':') is { Length: 4 } move)
+                {
+                    // a kit from one machine to another: out there, on here (the new site waits till it is carried over)
+                    if (s.Buildings.FirstOrDefault(x => x.Id == move[1]) is { } to && s.Buildings.FirstOrDefault(x => x.Id == move[3]) is { } off && Deck.UpgradeRows(s, _data, to).FirstOrDefault(r => r.Press == id) is { } row)
+                    {
+                        if (row.No == null) { _live.Order(new FitOrder(move[3], move[2], false)); _live.Order(new FitOrder(move[1], move[2], true)); }
+                        Said?.Invoke(row.No ?? Deck.RefitToast(row.Def, to, off));
                     }
                     _hudDirty = true;
                 }

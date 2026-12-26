@@ -11,6 +11,10 @@ namespace MarsColony.Sim;
 /// Two sorts of seat. A plant (empty_run 0) runs only while crew stand at it. A looked-after building (empty_run over 0: farms, works that
 /// keep people alive, the fission plant) runs day and night by how well it has been looked after lately (its care, 1 to 0), and never under
 /// its empty_run: a missed lunch costs nothing, a week without anyone costs it up to that share.
+///
+/// A plant with a robotics kit on it (upgrades.json "rounds") is the third: it runs alone, below its full rate, and somebody drops by every few hours.
+/// Its care is then the time since the last visit, 1 just now to 0 at the hour it stops. Whoever is free makes the rounds, so one person keeps several going;
+/// worker numbers, night shifts and named seats are for plants without one.
 /// </summary>
 public sealed partial class Colony
 {
@@ -24,12 +28,20 @@ public sealed partial class Colony
     [NotSaved] double _postHour = double.NaN;
 
     /// <summary>A building that runs on without crew, slower.</summary>
-    bool LookedAfter(int o) => M.OEmptyRun[o] > 0;
+    bool LookedAfter(int o) => M.OEmptyRun[o] > 0 || M.OAlone[o] > 0;
+
+    /// <summary>A plant with a robotics kit on it: how long since somebody was there (s, counting only while it had work).</summary>
+    bool RunsAlone(int o) => M.OAlone[o] > 0;
+    double SinceVisitS(int o) => (1 - _oCare[o]) * M.OVisitStopS[o];
+
+    /// <summary>Somebody should look in on it: the visit is due, or they are there and not done.</summary>
+    bool VisitCalls(int o, bool there) => there ? _oCare[o] < 1 : SinceVisitS(o) >= M.OVisitEveryS[o];
 
     /// <summary>How far operate seat o lets its building run now, 0 to 1.</summary>
     double SeatShare(int o)
     {
         var m = M;
+        if (RunsAlone(o)) return m.OAlone[o] * Math.Clamp((m.OVisitStopS[o] - SinceVisitS(o)) / (m.OVisitStopS[o] - m.OVisitSlowS[o]), 0, 1);
         if (m.OEmptyRun[o] > 0) return m.OEmptyRun[o] + (1 - m.OEmptyRun[o]) * _oCare[o];
         double full = Math.Min(1, _oSpeed[o] / m.OSeats[o]);
         return full is <= 0 or >= 1 || m.OCurve[o] == 1 ? full : Math.Pow(full, m.OCurve[o]);
@@ -54,7 +66,7 @@ public sealed partial class Colony
         var care = new double[m.OBuilding.Length];
         Array.Fill(care, 1.0);
         for (int o = 0; o < old.OBuilding.Length; o++)
-            if (bMap[old.OBuilding[o]] is var b and >= 0 && m.BOperate[b] is var n and >= 0) care[n] = _oCare[o];
+            if (bMap[old.OBuilding[o]] is var b and >= 0 && m.BOperate[b] is var n and >= 0 && old.OAlone[o] > 0 == m.OAlone[n] > 0) care[n] = _oCare[o];   // a kit fitted or taken out: they were there just now
         return (post, care);
     }
 
@@ -64,6 +76,12 @@ public sealed partial class Colony
         var m = M;
         for (int o = 0; o < m.OBuilding.Length; o++)
         {
+            if (RunsAlone(o))
+            {
+                if (_oAt[o] > 0) _oCare[o] = Math.Min(1, _oCare[o] + dt / m.OVisitS[o]);
+                else if (PlantHasWork(o)) _oCare[o] = Math.Max(0, _oCare[o] - dt / m.OVisitStopS[o]);   // storms and flares too: nobody comes by, and it stands still at last
+                continue;
+            }
             if (m.OEmptyRun[o] <= 0) continue;
             int b = m.OBuilding[o];
             if (!m.BIndoor[b] && (HeldOutside(b, PlantBand(o)) || FlareHold)) continue; // a storm or a flare keeps everyone in: they button it up first, and it keeps
@@ -99,6 +117,7 @@ public sealed partial class Colony
             for (int o = 0; o < _oStaff.Length; o++)
             {
                 string id = m.BId[m.OBuilding[o]];
+                if (RunsAlone(o)) { _oStaff[o] = -1; _oNight[o] = 0; continue; }
                 _oStaff[o] = Plan.StaffOf(id) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
                 _oNight[o] = Plan.NightAt(id) && !LookedAfter(o) ? _oStaff[o] >= 0 ? _oStaff[o] : m.OSeats[o] : 0;
             }

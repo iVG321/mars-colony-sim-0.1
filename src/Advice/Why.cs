@@ -219,6 +219,11 @@ public static partial class Why
             {
                 case HeldWhy.Off: return "off: switched off by you";
                 case HeldWhy.Use: return p.Want <= 1e-9 ? "free: nobody is using it now" : string.Format(Inv, "at {0:0}%: some of its spots are free", p.Run * 100);
+                case HeldWhy.Crew when b.Rounds is { } alone:   // a robotics kit: at its own pace there is nothing to say
+                    if (alone.SinceH <= alone.SlowH && p.Run >= alone.Best * 0.999) return null;
+                    if (alone.SinceH <= alone.SlowH) break;
+                    return p.Want <= 1e-9 ? string.Format(Inv, "stopped: nobody has come by for {0:0} hours", Math.Floor(alone.SinceH)) : string.Format(Inv, "at {0:0}%: nobody has come by for {1:0} hours", p.Run * 100, Math.Floor(alone.SinceH));
+                case HeldWhy.Kept: return p.Want <= 1e-9 ? $"waiting: {Res(L, res)} (what is here is kept for building)" : $"working off the {Res(L, res)} as it comes in";
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
                     return p.Want <= 1e-9 ? $"waiting: crew (nobody is working here)"
@@ -451,6 +456,11 @@ public static partial class Why
     internal static string Band(string band) => band.Replace('_', ' ');
 
     /// <summary>A resource mid-sentence (data/resources.json "name", first letter lowered): "clean water", "cabin O2", "buffer gas".</summary>
+    /// <summary>So much of it: "60 kg steel", or by the piece for what comes in pieces: "2 robotics kits".</summary>
+    public static string Amount(IReadOnlyDictionary<string, ResourceLabel> labels, string resource, double kg)
+        => labels.TryGetValue(resource, out var l) && l.PieceKg > 0 ? Pieces(l, kg) : string.Format(Inv, "{0:0} kg {1}", kg, Res(labels, resource));
+    static string Pieces(ResourceLabel l, double kg) => Math.Floor(kg / l.PieceKg + 1e-6) is var n && n == 1 ? "1 " + l.Word : string.Format(Inv, "{0:0} {1}", n, l.Pieces);
+
     public static string Res(IReadOnlyDictionary<string, ResourceLabel> labels, string resource)
         => labels.TryGetValue(resource, out var l) ? l.Word : resource.Replace('_', ' ');
 }

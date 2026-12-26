@@ -46,7 +46,7 @@ static class PlayerBot
         if (opening)
             foreach (var (res, kg) in next.SelectMany(k => data.Buildings[k].Cost.Local.Select(c => (c.Key, c.Value - AtSite(s, k, c.Key)))))
                 if (kg > (s.Stores.FirstOrDefault(x => x.Resource == res)?.Level ?? 0)
-                    && s.Buildings.FirstOrDefault(b => b.Work == null && b.OperateSeats > 0 && data.Buildings[b.Kind].Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(q => q.Resource == res))) is { } maker) { at = maker.Id; break; }
+                    && s.Buildings.FirstOrDefault(b => b.Work == null && b.Rounds == null && b.OperateSeats > 0 && data.Buildings[b.Kind].Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(q => q.Resource == res))) is { } maker) { at = maker.Id; break; }
         if (_seat.Who >= 0 && (at != _seat.At || !s.Colonists.Any(c => c.Index == _seat.Who && c.Alive && c.SeatId == _seat.At)))
         {
             host.Order(new SeatOrder(_seat.Who, ""));

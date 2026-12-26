@@ -104,6 +104,8 @@ internal sealed class Model
     // operate seats: plants whose converters run only as far as crew sit at them (a work seat that serves "operate")
     /// <summary>Per seat: the share its building runs at with nobody at it for long (0: a plant, which stops), and the power its crew share is raised to (under 1: the first ones do the most).</summary>
     public readonly double[] OEmptyRun, OCurve;
+    /// <summary>Per seat, with a robotics kit on the machine (upgrades.json "rounds"): the share it runs at alone (0: no kit), how long after a visit the next is due, when it slows and when it stops, and how long a visit takes (s).</summary>
+    public readonly double[] OAlone, OVisitEveryS, OVisitSlowS, OVisitStopS, OVisitS;
     /// <summary>How well a building is looked after (spine work): the gain on the crew at it, the time constant (s), and the care auto crew come at and leave at.</summary>
     public readonly double CareGain, CareFadeS, CareCall, CareStay;
     public readonly int[] OBuilding, OSeats, OWork;   // OWork: the seat's kind of work for the crew's priorities (WorkKind.Operate or WorkKind.Dig)
@@ -129,6 +131,10 @@ internal sealed class Model
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
     public readonly bool[] NetDrainVentsOnly; // the drain target holds back only converters with a vent output (spine drain_vents_only)
+    public readonly int[]? NetLooseNet;            // [net] its drain target lets go while this other net holds under NetLooseKg (spine drain_unless), -1 none; null if none
+    public readonly double[]? NetLooseKg;
+    /// <summary>[resource] Nobody is sent to a plant for this feed until so much of it lies there to work on (s at the machine's full rate; spine batch_h): it only trickles in.</summary>
+    public readonly double[] ResBatchS;
     public readonly int[]? NetWaitNet;             // [net] a net whose makers wait while this other one is low (spine waits_for), -1 none; null if none
     public readonly double[]? NetWaitKg;           // [net] how low (kg)
     public readonly double[]? NetFillBand;          // [net * Bands + band]: a band's own fill target (kg, spine fill_to_frac_by_band), NaN where it keeps NetFillKg; null if none has one
@@ -302,8 +308,10 @@ internal sealed class Model
         Data = data; Spine = data.Spine; Bands = Spine.Bands.Length; Sites = plan;
         Dt = data.Law("tick"); SolS = data.Law("sol_length"); DayS = data.Law("earth_day"); YearS = data.Law("earth_year");
 
-        ResId = data.Resources.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        // what came into the game later stands at the end, so a save made before it counts the others as they are (Save.cs)
+        ResId = data.Resources.Values.Where(r => r.Joined <= joined).OrderBy(r => r.Joined).ThenBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Id).ToArray();
         ResKind = ResId.Select(r => data.Resources[r].Kind).ToArray();
+        ResBatchS = ResId.Select(r => Spine.StoreTargets.TryGetValue(r, out var t) ? t.BatchH * 3600 : 0).ToArray();
         ResMolar = ResId.Select(r => data.Resources[r].MolarMass).ToArray();
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
@@ -313,7 +321,7 @@ internal sealed class Model
         int order = 0;
         foreach (var rd in data.Resources.Values)
             labels[rd.Id] = new ResourceLabel(rd.Id, rd.Name, rd.Name.Length > 1 && char.IsLower(rd.Name[1]) ? char.ToLowerInvariant(rd.Name[0]) + rd.Name[1..] : rd.Name,
-                rd.Store, rd.Tip, rd.Cell, order++);
+                rd.Store, rd.Tip, rd.Cell, order++) { PieceKg = rd.PieceKg, Pieces = rd.Pieces };
         Labels = labels;
         Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 
@@ -398,7 +406,7 @@ internal sealed class Model
         var mAir = new List<int>(); var mW = new List<int>(); var mR = new List<int>(); var mN = new List<int>(); var mCap = new List<double>(); var mCrate = new List<double>(); var mKit = new List<bool>(); var mKey = new List<string>();
         var tB = new List<int>(); var tSeats = new List<int>();
         var uB = new List<int>(); var uS = new List<byte>(); var uSeats = new List<int>(); var uStay = new List<double>(); var uBody = new List<double>(); var uC = new List<int>(); var cUse = new List<int>(); var bUse = new List<int>();
-        var oB = new List<int>(); var oSeats = new List<int>(); var oWork = new List<int>(); var oEmpty = new List<double>(); var oCurve = new List<double>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
+        var oB = new List<int>(); var oSeats = new List<int>(); var oWork = new List<int>(); var oEmpty = new List<double>(); var oAlone = new List<PartDef>(); var oCurve = new List<double>(); var bOp = new List<int>(); var cOp = new List<int>(); var oC0 = new List<int>(); var oC1 = new List<int>();
         var sKey = new List<string>(); var gKey = new List<string>(); var cInVent = new List<int>();
         var gRad = new List<double>(); var gHub = new List<double>(); var gCp = new List<double>(); var gCi = new List<double>(); var gRt = new List<double>(); var gCo = new List<double>();
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
@@ -718,6 +726,7 @@ internal sealed class Model
                                 bOp[b] = oB.Count; opOf = part.Of != null ? part.OfAll : null;
                                 double empty = part.Get("empty_run", 0);
                                 if (empty is < 0 or >= 1) throw new DataException($"{def.Id}: empty_run is the share it runs at with nobody there: 0 up to 1");
+                                oAlone.Add(part);
                                 oEmpty.Add(empty); oCurve.Add(part.Get("curve", data.Spine.Work.Curve));
                                 oB.Add(b); oSeats.Add(Math.Max(1, (int)part.Need("seats")));
                                 int wk = Array.IndexOf(WorkKind.Names, part.Work ?? "operate");
@@ -839,7 +848,10 @@ internal sealed class Model
         TBuilding = tB.ToArray(); TSeats = tSeats.ToArray();
         UBuilding = uB.ToArray(); UServes = uS.ToArray(); USeats = uSeats.ToArray(); UStayS = uStay.ToArray(); UBodyW = uBody.ToArray(); UConv = uC.ToArray(); CUse = cUse.ToArray(); BUse = bUse.ToArray();
         UVolume = UBuilding.Select(b => bVol[b]).ToArray();
-        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); OEmptyRun = oEmpty.ToArray(); OCurve = oCurve.ToArray();
+        OBuilding = oB.ToArray(); OSeats = oSeats.ToArray(); OEmptyRun = oEmpty.ToArray();
+        OAlone = oAlone.Select(p => p.Get("alone_run", 0)).ToArray(); OVisitEveryS = oAlone.Select(p => p.Get("visit_every_h", 0) * 3600).ToArray(); OVisitSlowS = oAlone.Select(p => p.Get("visit_slow_h", 0) * 3600).ToArray();
+        OVisitStopS = oAlone.Select(p => p.Get("visit_stop_h", 0) * 3600).ToArray(); OVisitS = oAlone.Select(p => p.Get("visit_min", 0) * 60).ToArray();
+        OCurve = oCurve.ToArray();
         (CareGain, CareFadeS, CareCall, CareStay) = (24 / data.Spine.Work.CareShiftH, data.Spine.Work.CareFadeSols * SolS, data.Spine.Work.CareCall, data.Spine.Work.CareStay);
         OWork = oWork.ToArray(); BOperate = bOp.ToArray(); COperate = cOp.ToArray(); OConvStart = oC0.ToArray(); OConvEnd = oC1.ToArray();
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
@@ -921,6 +933,11 @@ internal sealed class Model
             {
                 NetWaitNet ??= Enumerable.Repeat(-1, N).ToArray(); NetWaitKg ??= new double[N];
                 NetWaitNet[n] = wn; NetWaitKg[n] = Math.Min(t.WaitsForKg, NetCap[wn]);
+            }
+            if (t.DrainUnless is { } low && NetOwner[n] < 0 && SiteNet[NetSite[n], R(low)] is var ln and >= 0 && NetStoreStart[ln + 1] > NetStoreStart[ln])
+            {
+                NetLooseNet ??= Enumerable.Repeat(-1, N).ToArray(); NetLooseKg ??= new double[N];
+                NetLooseNet[n] = ln; NetLooseKg[n] = Math.Min(t.DrainUnlessKg, NetCap[ln]);
             }
             if (ResKind[r] == ResourceKind.Gas)
             {

@@ -621,6 +621,13 @@ public sealed partial class Colony
         foreach (var (site, kg) in lostSpares) PutInNet(m.SiteNet[site, m.ResSpares], kg);
         foreach (var (site, res, kg) in lostLoads) PutInNet(m.SiteNet[site, res], kg); // resource indices are the same in both models (data, not layout)
         foreach (var (site, res, kg) in over) PutInNet(m.SiteNet[site, res], kg);
+        if (m.ResId.Length != old.ResId.Length)   // an older save meets a new resource: it stands after those the save knows
+        {
+            Array.Resize(ref _made, m.ResId.Length);
+            var aboard = new double[VehicleCount * m.ResId.Length];
+            for (int v = 0; v < VehicleCount; v++) Array.Copy(_vCargo, v * old.ResId.Length, aboard, v * m.ResId.Length, old.ResId.Length);
+            _vCargo = aboard;
+        }
         Scratch(m);
         if (newRooms != null) foreach (var id in newRooms) FillNew(Array.IndexOf(m.BId, id));
         AssignBeds(); // a new home's bunks go to anyone who had none

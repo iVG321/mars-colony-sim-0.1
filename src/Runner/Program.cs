@@ -222,6 +222,7 @@ public static class Program
                 host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
             }
             else if (press.StartsWith("fit:", StringComparison.Ordinal) && press.Split(':') is { Length: 3 } fit) host.Order(new FitOrder(fit[1], fit[2], true));
+            else if (press == "robots:") { if (Deck.RobotOffer(s, host.Data) is not { } robots) continue; var first = robots.Choices[0]; var p3 = first.Press.Split(':'); host.Order(new FitOrder(p3[1], p3[2], true)); Console.WriteLine($"  bot sol {s.Sol:0.00}: the kit goes to the {first.Head}"); }
             else if (press.StartsWith("dismantle:", StringComparison.Ordinal)) { PrintDismantle(s, host.Data, s.Buildings.First(b => b.Id == press[10..])); host.Order(new DismantleOrder(press[10..], Strip: true)); }
             else continue;
             host.ApplyOrders();

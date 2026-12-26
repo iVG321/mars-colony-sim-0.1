@@ -22,7 +22,7 @@
     { "id": "big_job", "title": "The big one", "first": true, "when": "rises:smelter",
       "text": "The smelter is the longest job so far: thirty hours of work, and only two people fit round it. It will take a sol or two. I have checked. Watching it does not help." },
     { "id": "steel", "title": "Red dirt, grey steel", "first": true, "when": "stands:smelter",
-      "text": "It wants two people, and it stops when they leave. Click it to say who works there. The workshop turns steel into spare parts as fast as you make it, so keep people out of there if you want a stock." },
+      "text": "It wants two people, and it stops when they leave. Click it to say who works there. The first 60 kg stays on the rack for building; what comes after that, the workshop turns into spare parts." },
     { "id": "compost", "title": "Where it all goes", "when": "compost",
       "text": "Every visit to the toilet now ends in the composter, and one day in a potato. I promised the crew I would not keep a chart. It is a very good chart." },
     { "id": "soil", "title": "Technically, dirt", "when": "soil",

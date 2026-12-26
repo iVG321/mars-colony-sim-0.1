@@ -79,6 +79,10 @@ public sealed record BuildingSnap(
     /// <summary>A building that runs on without crew, slower: how well it has been looked after lately (1 to 0), the share it runs at for that,
     /// and the share it never falls under. Null for a plant, which runs only while crew stand at it.</summary>
     public (double Level, double Run, double Empty)? Care { get; init; }
+    /// <summary>A plant with a robotics kit on it: it runs alone and somebody drops by. Null for a plant that is manned.</summary>
+    public RoundsSnap? Rounds { get; init; }
+    /// <summary>The hands it wants kept at it: none with a robotics kit, its seats without.</summary>
+    public int SeatsToMan => Rounds != null ? 0 : OperateSeats;
     /// <summary>Its wear parts, one per worn machine part (a building with no wear part: empty).</summary>
     public IReadOnlyList<WearSnap> Wear { get; init; } = Array.Empty<WearSnap>();
     /// <summary>May it be taken apart, and for a home how many of its people would find no bunk elsewhere.</summary>
@@ -130,6 +134,10 @@ public sealed record BuildingSnap(
 /// share it still gives; Worn under the spine's worn_below (a repair is posted); SolsToBreak at the run of the
 /// last tick (null while it stands idle); SparesKg a repair takes. Repair: its job while it is worn.
 /// </summary>
+/// <summary>A plant that runs alone (a robotics kit): the share of its full rate at best and now, the hours since somebody was there, when the next visit is due, when it slows and
+/// when it stops without one, and whether it has anything to do (the clock stands still without).</summary>
+public sealed record RoundsSnap(double Best, double Run, double SinceH, double EveryH, double SlowH, double StopH, bool Busy);
+
 public sealed record WearSnap(string Part, double Condition, double Output, bool Worn, bool Broken, double? SolsToBreak, double SparesKg, JobSnap? Repair);
 
 /// <summary>A maintenance job (a repair or a cleaning): spares at it and needed (kg), on the site's pad now, work done and needed
@@ -480,7 +488,7 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil }
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil, Kept }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>
@@ -532,7 +540,12 @@ public sealed record StoreSnap(string Resource, string Name, double Level, doubl
 
 /// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),
 /// what its store is called ("clean water tank"), and its hover in the Mars chain ("" when it is not in it).</summary>
-public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Tip, string Cell = "", int Order = 0);
+public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Tip, string Cell = "", int Order = 0)
+{
+    /// <summary>It comes in whole pieces of this mass (kg; 0: it is weighed), and what more than one are called.</summary>
+    public double PieceKg { get; init; }
+    public string Pieces { get; init; } = "";
+}
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
 

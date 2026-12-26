@@ -51,6 +51,10 @@ public sealed class UpgradeDef
     public required BuildCost Cost { get; init; }
     /// <summary>Laid over a room's walls and roof, so that a big room takes more of it than a small one; null for all others.</summary>
     public UpgradeCover? Covers { get; init; }
+    /// <summary>It runs the machine by itself, with somebody dropping by now and then; null for all others.</summary>
+    public UpgradeRounds? Rounds { get; init; }
+    /// <summary>Its parts were made on Earth and there are only so many (data "from_earth"): it is no goal's Mars-made upgrade.</summary>
+    public bool FromEarth { get; init; }
     /// <summary>Per kind, for one that Covers: worked out by the loader from the room's own size.</summary>
     internal readonly Dictionary<string, BuildCost> CostBy = new(StringComparer.Ordinal);
     public BuildCost CostOn(string hostKind) => CostBy.TryGetValue(hostKind, out var c) ? c : Cost;
@@ -86,6 +90,10 @@ public sealed record UpgradeLook(string Model, double PerMin, IReadOnlyDictionar
 /// <summary>Regolith laid over a room (upgrades.json "covers"): how thick (m), what share of it is dug by the digger and carried over (the rest is shovelled up beside the wall), and the
 /// crew time to fill and stack a tonne of it (h).</summary>
 public sealed record UpgradeCover(string Resource, double ThickM, double HeapShare, double CrewHoursPerT);
+
+/// <summary>A robotics kit (upgrades.json "rounds"): the machine runs alone at Speed of its full rate, day and night, as long as somebody comes by. EveryH: a visit is due this long after
+/// the last one (VisitMin of work, and the clock stands at nothing again); from SlowH without one it slows, and at StopH it stands still. The clock runs only while the machine has work.</summary>
+public sealed record UpgradeRounds(double Speed, double EveryH, double SlowH, double StopH, double VisitMin);
 
 /// <summary>Why an upgrade cannot be fitted (the building's side of it; materials and the tech map are asked elsewhere).</summary>
 public enum FitWhy { Ok, NotForThis, Fitted, NoSlot, Clash }
@@ -127,6 +135,16 @@ public static class Upgrading
                 var sh = parts[at];
                 parts[at] = new PartDef { Type = sh.Type, Name = sh.Name, Law = sh.Law, Band = sh.Band, Resource = sh.Resource, Serves = sh.Serves, Work = sh.Work, Of = sh.Of, OfAll = sh.OfAll,
                     Num = new Dictionary<string, double>(sh.Num, StringComparer.Ordinal) { ["bags_m"] = over.ThickM }, In = sh.In, Out = sh.Out };
+            }
+            if (u.Rounds is { } rd)   // its seat is no longer sat at: one visitor at a time, and how it does without
+            {
+                parts ??= def.Parts.ToList();
+                int at = parts.FindIndex(p => p.Type == PartType.WorkSeat && p.Serves == "operate");
+                if (at < 0) throw new DataException($"upgrade {u.Id}: {def.Id} has no operate seat to take the crew from");
+                var seat = parts[at];
+                if (seat.Get("empty_run", 0) > 0) throw new DataException($"upgrade {u.Id}: {def.Id} goes on without crew already (empty_run)");
+                parts[at] = new PartDef { Type = seat.Type, Name = seat.Name, Law = seat.Law, Band = seat.Band, Resource = seat.Resource, Serves = seat.Serves, Work = seat.Work, Of = seat.Of, OfAll = seat.OfAll,
+                    Num = new Dictionary<string, double>(seat.Num, StringComparer.Ordinal) { ["seats"] = 1, ["alone_run"] = rd.Speed, ["visit_every_h"] = rd.EveryH, ["visit_slow_h"] = rd.SlowH, ["visit_stop_h"] = rd.StopH, ["visit_min"] = rd.VisitMin }, In = seat.In, Out = seat.Out };
             }
             foreach (var c in u.Gives.Concat(u.Costs).Concat(u.With))
             {
@@ -215,7 +233,7 @@ public static partial class Loader
                         if (ch.Part is "air_volume" or "drive" or "sensor") throw new DataException($"{path}: {id}: an upgrade leaves the {ch.Part} alone");
                         if (put?.Type is PartType.Store or PartType.AirVolume) throw new DataException($"{path}: {id}: an upgrade puts in no store (what it held would have nowhere to go when it comes out)");
                         if (ch.Times.Values.Any(f => f <= 0)) throw new DataException($"{path}: {id}: times is a factor over 0");
-                        if (ch.Part.Length == 0 && put == null && ch.Shows == null && !ch.Says.Contains('{')) throw new DataException($"{path}: {id}: '{ch.Says}' changes nothing: a part, a put or a shows");
+                        if (ch.Part.Length == 0 && put == null && ch.Shows == null && !ch.Says.Contains('{') && !e.TryGetProperty("rounds", out _)) throw new DataException($"{path}: {id}: '{ch.Says}' changes nothing: a part, a put or a shows");
                         list.Add(ch);
                     }
                 return list;
@@ -226,6 +244,8 @@ public static partial class Loader
                 Fits = Names(e, "fits"), Blurb = Text("blurb"), Group = e.TryGetProperty("group", out var gr) ? gr.GetString() : null, Unlock = Str(e, "unlock"),
                 TakesSlot = Num(e, "slot", 1) > 0,
                 Covers = e.TryGetProperty("covers", out var cv) ? new UpgradeCover(Str(cv, "with"), Num(cv, "thick_m", 0), Num(cv, "heap_share", 1), Num(cv, "crew_hours_t", 0)) : null,
+                Rounds = e.TryGetProperty("rounds", out var rv) ? new UpgradeRounds(Num(rv, "speed", 0), Num(rv, "every_h", 0), Num(rv, "slow_h", 0), Num(rv, "stop_h", 0), Num(rv, "visit_min", 0)) : null,
+                FromEarth = e.TryGetProperty("from_earth", out var fe) && fe.ValueKind == JsonValueKind.True,
                 Cost = ParseCost("upgrade " + id, e), Gives = Changes("gives"), Costs = Changes("costs"), With = Changes("with"),
                 WorkAs = e.TryGetProperty("work_as", out var wa) ? wa.GetString() : null, Helps = Names(e, "helps"), NotIn = Names(e, "not_in"), Hale = Text("hale"), HaleHome = Text("hale_home"), Order = ups.Count,
                 Look = !e.TryGetProperty("look", out var lo) ? throw new DataException($"{path}: {id} has no look")
@@ -236,6 +256,7 @@ public static partial class Loader
             if (u.Global == u.Costs.Count > 0) throw new DataException($"{path}: {id}: " + (u.Global ? "one for a kind is only better: no costs" : "one for a building is a trade: it needs costs"));
             if (u.Helps.Concat(u.NotIn).FirstOrDefault(h => !HintsDef.Troubles.Contains(h)) is { } odd) throw new DataException($"{path}: {id}: '{odd}' is no trouble HALE-9 knows ({string.Join(", ", HintsDef.Troubles)})");
             if (u.Covers is { } lay && (lay.ThickM <= 0 || lay.HeapShare is <= 0 or > 1 || lay.CrewHoursPerT <= 0)) throw new DataException($"{path}: {id}: covers needs thick_m, crew_hours_t and heap_share (over 0, up to 1)");
+            if (u.Rounds is { } ro && (ro.Speed is <= 0 or > 1 || ro.VisitMin <= 0 || !(0 < ro.EveryH && ro.EveryH < ro.SlowH && ro.SlowH < ro.StopH))) throw new DataException($"{path}: {id}: rounds needs speed (over 0, up to 1), visit_min, and every_h < slow_h < stop_h");
             if (u.Cost.KitKg > 0 || u.Cost.Local.Count == 0 && u.Covers == null) throw new DataException($"{path}: {id}: an upgrade is made on Mars: its build_cost is Mars materials");
             foreach (var k in u.Fits)
             {
