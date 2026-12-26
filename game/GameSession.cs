@@ -809,6 +809,15 @@ public partial class GameSession : Node3D
                     }
                     _hudDirty = true;
                 }
+                else if (id.StartsWith("core:", StringComparison.Ordinal))
+                {
+                    // the core step: two people walk to the ice, the ordinary "go here"
+                    var trip = Deck.CoreTrip(s, _data, id);
+                    foreach (var one in trip) _live.Order(new GoOrder(one.Colonist, one.X, one.Y));
+                    Said?.Invoke(Deck.CoreToast(trip));
+                    if (trip.Count > 0) Select("crew:" + trip[0].Colonist.ToString(Inv));
+                    _hudDirty = true;
+                }
                 else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
                 else if (id.StartsWith("lab:", StringComparison.Ordinal)) { _live.Order(new LabOrder(id[4..])); _hudDirty = true; }
                 else if (id.StartsWith("survey:", StringComparison.Ordinal))
@@ -1258,7 +1267,7 @@ public partial class GameSession : Node3D
         if (!Picked || TabOver) l.Saw("tab_" + Tab);
         if (_hud.Tech.Open) l.Saw("tech");
         if (_hud.Hale.ListOpen) l.Saw("tab_needs");
-        l.Refresh(s, _data);
+        if (_hud.Voice is { } voice) l.Refresh(s, _data, voice);
     }
 
     // ---- a ship coming down: the game slows for it, says so, and Z moves the camera so that both it and the base are in the picture

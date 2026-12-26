@@ -34,17 +34,15 @@ public sealed class LessonCard
     void Learn(string id) { GameSettings.Learnt(id); _id = null; _doneAt = -1; _seen.Clear(); Now = null; }
 
     /// <summary>A few times a second: which lesson is up.</summary>
-    public void Refresh(ColonySnapshot s, GameData data)
+    public void Refresh(ColonySnapshot s, GameData data, Voice voice)
     {
         double now = Time.GetTicksMsec() / 1000.0;
         _before ??= Kinds(s);
         if (_doneAt >= 0 && now - _doneAt > DoneShowS && _id != null) Learn(_id);
-        if (!GameSettings.Lessons || Deck.Lesson(s, data, GameSettings.LessonsLearnt, Now != null ? _id : null) is not { } up) { Now = null; return; }
-        var (l, n) = up;
+        if (!GameSettings.Lessons || Deck.Lesson(s, data, GameSettings.LessonsLearnt, _id, voice) is not { } l) { Now = null; return; }
         if (l.Id != _id) { _id = l.Id; _doneAt = -1; _seen.Clear(); _before = Kinds(s); }
         if (_doneAt < 0 && Deck.LessonDone(l, s, _seen, _before)) _doneAt = now;
-        int row = data.Lessons.Count(d => d.When == null);
-        Now = new HaleTalk("lesson:" + l.Id, n > 0 ? $"{n} of {row}" : "", l.Title, l.Text, l.Verb, l.Press, _doneAt >= 0 ? "Done" : n == 0 || n == row ? "Good" : "Next", n > 0 ? "Skip all" : null);
+        Now = new HaleTalk("lesson:" + l.Id, "", l.Title, l.Text, l.Verb, l.Press, _doneAt >= 0 ? "Done" : "Good", l.First ? "Skip all" : null);
     }
 
     static Dictionary<string, int> Kinds(ColonySnapshot s) => s.Buildings.GroupBy(b => b.Kind).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);

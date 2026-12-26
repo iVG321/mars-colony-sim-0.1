@@ -54,7 +54,7 @@ public static partial class Deck
             if (b.OperateSeats <= 0 || b.Work != null) continue;
             int k = nth[b.Name] = nth.GetValueOrDefault(b.Name) + 1;
             string name = counts[b.Name] > 1 ? $"{b.Name} {k}" : b.Name;
-            string line = Why.PlantShort(b, null) ?? Why.Line(b, null);
+            string line = Why.Starved(b, s, null) ?? Why.PlantShort(b, null) ?? Why.Line(b, null);
             if (line.StartsWith(b.Name, StringComparison.Ordinal)) line = Sentence(line[b.Name.Length..].TrimStart(' ', ':'));
             var (state, tone) = (line, Tone.Calm);
             if (b.Off) (state, tone) = ("Switched off", Tone.Notice);

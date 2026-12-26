@@ -136,8 +136,12 @@ public static partial class Deck
     static Need GoalRow(GoalNow n, GameData data)
     {
         string voice = Of(n.Goal, data);
+        // a step says its button in its own plain words, while the button is its own building
+        var step = IsStep(n.Goal) ? data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == n.Goal.Id) : null;
+        string? verb = step?.Verb is { } v && n.Row?.Press == "place:" + step.Place ? v : n.Row?.Verb;
         return (n.Row ?? new Need("", "", Tone.Notice, "goals", n.BuildingId)) with
         {
+            Verb = verb,
             Title = n.Goal.Label, Detail = n.Why.Length > 0 ? n.Why : voice, Tone = Tone.Notice, Goal = n.Goal, Of = null, Joins = false, Lift = false, Doom = false,
             Steps = Array.Empty<Need>(), Under = Array.Empty<Need>(), Follows = "", BuildingId = n.Row?.BuildingId ?? n.BuildingId,
         };

@@ -28,7 +28,7 @@ public static partial class Deck
         string Noted(string line) => note.Length == 0 ? line : (line.EndsWith('.') || line.Length == 0 ? line : line + ".") + " " + note;
         if (b.Work != null) { var site = Site(s, b); return site with { Why = Noted(site.Why) }; }
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
-        string why = Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
+        string why = Why.Starved(b, s, data) ?? Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below

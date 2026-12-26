@@ -602,8 +602,10 @@ public sealed record ExpeditionDef(string Id, string Label, string Words, double
 /// <summary>One of HALE-9's first lessons: what it says, and what ends it (any of the atoms; none: Next only).</summary>
 public sealed record LessonDef(string Id, string Title, string Text, IReadOnlyList<string> Done)
 {
-    /// <summary>The moment it waits for ("suitport"), told once whenever that comes; null: one of the row of first lessons.</summary>
-    public string? When { get; init; }
+    /// <summary>The moment it waits for ("suitport"), told once.</summary>
+    public string When { get; init; } = "";
+    /// <summary>One of the first lessons: only in the first sols (lessons.json until_sol), and Skip all ends them.</summary>
+    public bool First { get; init; }
     /// <summary>A button on its card: the word on it and the console key it presses ("tech"). Null: none.</summary>
     public string? Verb { get; init; }
     public string? Press { get; init; }
@@ -664,7 +666,7 @@ public sealed class HaleDef
 
 /// <summary>One thing HALE-9 suggests in a new colony (data/steps.json): a building to place (Count of them; CountGoal: as many as that goal of Earth's asks for),
 /// or something to do: "survey", "core" or "test" (the experiment Exp).</summary>
-public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp);
+public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb);
 
 /// <summary>What to build next, in order (data/steps.json). Never a lock.</summary>
 public sealed class StepsDef

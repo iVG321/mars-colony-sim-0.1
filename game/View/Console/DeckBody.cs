@@ -224,8 +224,12 @@ public sealed partial class DeckBody : Control
         if (TabKey == "crew") { _crew.Page(tab); HoldPages(); }
         _tabs.Hold(TabKey, true);
         if (same) return;
+        if (tab == "build") _build.Opened();
         Arrange();
     }
+
+    /// <summary>The build menu shows the key HALE-9 asks for, lit.</summary>
+    public bool BuildGlows => _build.Glows;
 
     public void ShowNothing(IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
         IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, PlacingNow? placing, IReadOnlyList<JobRow> jobs, IReadOnlyList<WorkRow> work, (string, Tone) hands, string? overHint = null, PowerCard? power = null)

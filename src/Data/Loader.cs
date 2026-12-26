@@ -658,7 +658,7 @@ public static partial class Loader
         var steps = new List<StepDef>();
         foreach (var e in r.GetProperty("steps").EnumerateArray())
         {
-            var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"));
+            var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"));
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
             if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("survey" or "core" or "test")) throw new DataException($"steps.json {s.Id}: place names a building, or do is survey, core or test");
             if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");
@@ -815,13 +815,16 @@ public static partial class Loader
             foreach (var a in done)
                 if (!a.StartsWith("view:", StringComparison.Ordinal) && !(a.StartsWith("placed:", StringComparison.Ordinal) && buildings.ContainsKey(a[7..])))
                     throw new DataException($"lessons.json {Str(e, "id")}: '{a}' is not view:<fact> or placed:<building kind>");
-            string? when = e.TryGetProperty("when", out var w) ? w.GetString() : null;
-            if (when is not (null or "suitport" or "compost" or "soil" or "black_soil" or "lab")) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows (suitport, compost, soil, black_soil, lab)");
+            string when = Str(e, "when");
+            if (!LessonMoments.Contains(when)) throw new DataException($"lessons.json {Str(e, "id")}: when '{when}' is not a moment the game knows ({string.Join(", ", LessonMoments)})");
             list.Add(new LessonDef(Str(e, "id"), Str(e, "title"), Str(e, "text"), done)
-                { When = when, Verb = e.TryGetProperty("verb", out var vb) ? vb.GetString() : null, Press = e.TryGetProperty("press", out var pr) ? pr.GetString() : null });
+                { When = when, First = e.TryGetProperty("first", out var fi) && fi.GetBoolean(), Verb = e.TryGetProperty("verb", out var vb) ? vb.GetString() : null, Press = e.TryGetProperty("press", out var pr) ? pr.GetString() : null });
         }
         return (list, doc.RootElement.GetProperty("until_sol").GetProperty("value").GetDouble());
     }
+
+    /// <summary>What a lesson can wait for (src/Advice/DeckLessons.cs).</summary>
+    static readonly string[] LessonMoments = { "start", "work", "wait", "list", "air", "night", "paid", "money", "storm", "suitport", "lab", "compost", "soil", "black_soil" };
 
     /// <summary>The facts a line of the evening report can wait for, beside "log:KIND" (src/Advice/DeckEvening.cs).</summary>
     static readonly string[] EveningFacts = { "bad_day", "up_two", "up_one", "battery", "content", "all_in", "all_runs", "ship", "sky", "goal" };

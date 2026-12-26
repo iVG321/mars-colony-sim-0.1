@@ -85,8 +85,9 @@ public sealed partial class RubberKey : Button
         }
     }
     bool _lit;
-    /// <summary>A card on the key: a picture at the left, the name on up to two lines beside it, its state under that.</summary>
-    public sealed record Face(Texture2D? Picture, string State, Color StateInk, bool Locked);
+    /// <summary>A card on the key: a picture at the left, the name on up to two lines beside it, its state under that.
+    /// Dim: it cannot be used yet. Tick: a small green tick on the picture, it stands already.</summary>
+    public sealed record Face(Texture2D? Picture, string State, Color StateInk, bool Locked, bool Dim = false, bool Tick = false);
     public Face? Card { get => _card; set { if (_card == value) return; _card = value; QueueRedraw(); } }
     Face? _card;
 
@@ -270,14 +271,15 @@ public sealed partial class RubberKey : Button
         float edge = Mathf.Round(Mathf.Clamp(pad.Size.Y * 0.09f, 4, 8)), pic = pad.Size.Y - 2 * edge;
         var well = new Rect2(new Vector2(pad.Position.X + edge, pad.Position.Y + edge).Round(), new Vector2(pic, pic).Round());
         DrawRect(well.Grow(1), new Color(0, 0, 0, 0.55f));
-        if (card.Picture is { } tex) DrawTextureRect(tex, well, false, card.Locked ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Colors.White);
+        if (card.Picture is { } tex) DrawTextureRect(tex, well, false, card.Locked || card.Dim ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Colors.White);
+        if (card.Tick) MetalPaint.Tick(this, new Vector2(well.End.X - 9, well.End.Y - 9));
         float x = well.End.X + 9, room = pad.End.X - x - 6;
         int name = MetalPaint.Wrap(MetalPaint.Bold, Word, FontPx, room, 9).Count > 2 ? FontPx - 1 : FontPx, small = FontPx - 1;
         var lines = MetalPaint.Wrap(MetalPaint.Bold, Word, name, room, 2);
         // a name of one line leaves room for two of the state
         var says = MetalPaint.Wrap(MetalPaint.Bold, card.State, small, room - (card.Locked ? 13 : 0), Math.Max(1, 3 - lines.Count));
         float pitch = name + 3, high = lines.Count * pitch + says.Count * (small + 1), y = Mathf.Round(pad.Position.Y + (pad.Size.Y - high) / 2 + name - 1);
-        foreach (var line in lines) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, name, card.Locked ? ink with { A = 0.6f } : ink); y += pitch; }
+        foreach (var line in lines) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, name, card.Locked || card.Dim ? ink with { A = 0.6f } : ink); y += pitch; }
         if (card.Locked) { MetalPaint.Padlock(this, new Vector2(x + 4, y - 5), card.StateInk); x += 13; }
         foreach (var line in says) { MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), line, small, card.StateInk); y += small + 1; }
     }

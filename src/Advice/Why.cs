@@ -145,6 +145,32 @@ public static partial class Why
         return $"{b.Name}: {string.Join("; ", running.Select(x => $"{x.Part.Name} running, {Makes(b.Labels, x.Part)}").Concat(states.Where(x => x.State != null).Select(x => $"{x.Part.Name} {x.State}")))}";
     }
 
+    /// <summary>A plant nobody works at because there is nothing to work with: "Waiting for steel, the smelter makes it." The crew are not sent to an empty bin, so
+    /// "waiting for crew" would send the player after the wrong thing. Null while any recipe of it has what it takes.</summary>
+    public static string? Starved(BuildingSnap b, ColonySnapshot s, GameData? data)
+    {
+        if (b.OperateSeats <= 0 || b.Operating > 0 || b.OperateComing > 0 || b.Care != null || b.Off || b.WornOut || b.Work != null || b.FlareStopped) return null;
+        string? first = null;
+        foreach (var p in b.Parts)
+        {
+            if (!p.Operated || p.Held != HeldWhy.Crew) continue;
+            string? empty = null;
+            foreach (var (res, perS) in p.In)
+                if (res != "power" && s.Stores.Where(x => x.Resource == res).ToList() is { Count: > 0 } st && st.Sum(x => x.Level) < perS * StarvedS) { empty = res; break; }
+            if (empty == null) return null;
+            first ??= empty;
+        }
+        if (first == null) return null;
+        string what = Res(b.Labels, first);
+        bool Gives(BuildingSnap x) => x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == first));
+        var maker = s.Buildings.FirstOrDefault(x => x.Work == null && Gives(x));
+        string? by = maker != null ? "the " + Deck.Low(maker.Name)
+            : data?.Buildings.Values.Where(d => d.Menu != null && d.Id != b.Kind && d.Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(o => o.Resource == first))).Select(d => d.Name).FirstOrDefault() is { } word ? "a " + Deck.Low(word) : null;
+        return $"Waiting for {what}{(by != null ? $", {by} makes it" : "")}.";
+    }
+
+    const double StarvedS = 60;   // less than a minute of its feed in store: nothing to work with (display only)
+
     /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Parts bench." Null for any other line.</summary>
     public static string? PlantShort(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {

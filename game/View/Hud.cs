@@ -166,11 +166,15 @@ public sealed partial class Hud : CanvasLayer
     /// <summary>A list or the search over the Crew tab closes; false: none was open.</summary>
     public bool CrewBack() => _deck.Body.CrewBack();
 
+    /// <summary>What HALE-9 said last.</summary>
+    public Voice? Voice { get; private set; }
+
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, bool roofsOff, Vector2[] cameraGround, double timeNowS,
         string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false, bool iceView = false)
     {
         var voice = Deck.Speak(s, f, _data, Tab == "goals");
+        Voice = voice;
         var needs = Needs = voice.Needs;
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
         foreach (var n in Deck.Flat(needs))   // what is folded under a cause still lights its own cell
@@ -212,12 +216,14 @@ public sealed partial class Hud : CanvasLayer
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
-        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, voice.Card.Press) : new List<BuildChip>();
+        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, voice.Card) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f, _data), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
             Tab == "workers" ? Deck.WorkRows(s) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);
+
+        Hale.Quiet(placing != null || _deck.Body.BuildGlows);
 
         if (CrewPage.Is(Tab) && (sel.None || tabOver)) _deck.Body.Crew.Show(s, _data, _faces, sel.Colonist?.Index ?? -1, _pace);
         else _deck.Body.Crew.Prepare(s, _faces);
@@ -270,9 +276,16 @@ public sealed partial class Hud : CanvasLayer
     }
 
     /// <summary>The build menu's cards: every kind with a menu in its header, in the data's order (the ladder of each group), with what it takes
-    /// against what is here and, where it cannot go up now, the reason and the way out. Hint: the press id of HALE-9's button now.</summary>
-    List<BuildChip> BuildChips(ColonySnapshot s, string? hint)
+    /// against what is here and, where it cannot go up now, the reason and the way out. asks: HALE-9's card, whose button may name one of them.</summary>
+    List<BuildChip> BuildChips(ColonySnapshot s, OneCard asks)
     {
+        string? hint = asks.Press;
+        var up = new Dictionary<string, (int On, int Off, int Sites)>(StringComparer.Ordinal);   // what stands or is going up already
+        foreach (var b in s.Buildings)
+        {
+            var n = up.GetValueOrDefault(b.Kind);
+            up[b.Kind] = b.Work is { Down: true } ? n : b.Work != null ? n with { Sites = n.Sites + 1 } : b.Off ? n with { Off = n.Off + 1 } : n with { On = n.On + 1 };
+        }
         var held = new Dictionary<string, double>(StringComparer.Ordinal); // every resource in the colony's stores
         foreach (var st in s.Stores) held[st.Resource] = held.GetValueOrDefault(st.Resource) + st.Level;
         var chips = new List<BuildChip>();
@@ -315,8 +328,9 @@ public sealed partial class Hud : CanvasLayer
                 // the tech map holds it back: a click opens the map there
                 state = BuildState.Locked;
                 var first = (lk.NeedsResearch ? new[] { lk.Node } : lk.DarkParents).Select(id => tm.Node(id)?.Label ?? id).ToList();
-                badge = lk.NeedsResearch ? $"Research {first[0]}" : $"Needs {first.FirstOrDefault()}" + (first.Count > 1 ? $" +{first.Count - 1}" : "");
-                says = (lk.NeedsResearch ? $"Research {first[0]} in the science lab first." : $"Needs {string.Join(" and ", first)} on the tech map first.") + " Click to see it there.";
+                if (lk.ByTier) (badge, says) = (Deck.Sentence(Deck.LockShort(tm, lk, _data)), Deck.TierWords(lk, _data));
+                else (badge, says) = (lk.NeedsResearch ? $"Research {first[0]}" : $"Needs {first.FirstOrDefault()}" + (first.Count > 1 ? $" +{first.Count - 1}" : ""),
+                    (lk.NeedsResearch ? $"Research {first[0]} in the science lab first." : $"Needs {string.Join(" and ", first)} on the tech map first.") + " Click to see it there.");
             }
             else if (needsKit && kits == 0)
             {
@@ -342,7 +356,19 @@ public sealed partial class Hud : CanvasLayer
                 badge = needsKit && cost.EarthPart == null ? kits == 1 ? "1 kit" : $"{kits} kits" : "Ready";
                 says = needsKit ? $"Ready. The crew carry the {def.KitWord} over from the cargo pad." : "Ready. Everything it needs is in store.";
             }
-            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, hint == "place:" + def.Id, kits, def.Bend != null));
+            // what stands or is on its way up says so: no other kit here is no news then
+            var here = up.GetValueOrDefault(def.Id);
+            if (state == BuildState.NoKit && here.On + here.Off + here.Sites > 0)
+            {
+                badge = here.On > 0 ? $"{here.On} running" : here.Sites > 0 ? "Being built" : $"{here.Off} switched off";
+                says = (here.On + here.Off > 0 ? $"{here.On + here.Off} stand{(here.On + here.Off == 1 ? "s" : "")} here" : "One is being built") + $". For another: {says[..1].ToLowerInvariant()}{says[1..]}";
+            }
+            bool asked = hint == "place:" + def.Id;
+            var held2 = s.Tech?.Locks.GetValueOrDefault(def.Id);
+            chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, asked, kits, def.Bend != null)
+            {
+                Stands = here.On + here.Off > 0, Tier = _data.Tech.TierOf(def.Id)?.Tier ?? 0, Shut = held2 is { ByTier: true, Tier: > 0 }, HintWhy = asked ? asks.Why : "",
+            });
         }
         return chips;
     }
