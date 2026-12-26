@@ -99,6 +99,7 @@ public sealed partial class TechMap : Control
         (_s, _t, _data) = (s, t, data);
         _tree = Deck.Tree(t, data);
         _picks = Deck.TechPicks(s, f, data);
+        if (t.Job != null) _picks = _picks.Take(1).ToList();   // one thing is next, not two
         // opened on nothing in particular: what the lab is at, else what HALE-9 would do, else the first it can take
         if (_picked == null || _tree.All(b => b.Job != _picked)) _picked = t.Job?.Job ?? _picks.FirstOrDefault()?.Job ?? (_tree.FirstOrDefault(b => b.Look == TreeLook.Ready) ?? _tree[0]).Job;
         _win.Note = (t.Samples == 0 ? "No rock samples" : t.Samples == 1 ? "1 rock sample" : $"{t.Samples} rock samples") + (t.SamplesAboard > 0 ? $" (+{t.SamplesAboard} on the rover)" : "");

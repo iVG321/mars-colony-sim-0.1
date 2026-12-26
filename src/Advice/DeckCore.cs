@@ -29,16 +29,16 @@ public static partial class Deck
         if (labs.Count == 0)
         {
             var kind = data.Buildings.Values.First(IsBench);
-            return new CoreNow("the core needs a lab", w["core_no_lab"], false, $"Place {KindWord(data, kind.Id)}", "place:" + kind.Id);
+            return new CoreNow("needs a lab", w["core_no_lab"], false, $"Place {KindWord(data, kind.Id)}", "place:" + kind.Id);
         }
-        if (f.Core == IceCoreStage.Carried) return new CoreNow($"{NameOf(s, f.CoreWho)} brings the core in", w["core_in"], true);
-        if (labs.All(b => b.Work != null)) return new CoreNow("the core waits for the lab", w["core_lab_built"], true);
-        if (s.Tech?.Job is not { } j) return new CoreNow("the core is at the bench", w["core_test"], true);
-        if (!IsCoreJob(data, j.Job)) return new CoreNow("the core waits for the bench", Said(w["core_busy"], ("job", StepLabel(data, j.Job) is var on && on != j.Job ? on : j.Label)), true);
+        if (f.Core == IceCoreStage.Carried) return new CoreNow($"{NameOf(s, f.CoreWho)} brings it in", w["core_in"], true);
+        if (labs.All(b => b.Work != null)) return new CoreNow("waits for the lab", w["core_lab_built"], true);
+        if (s.Tech?.Job is not { } j) return new CoreNow("at the bench", w["core_test"], true);
+        if (!IsCoreJob(data, j.Job)) return new CoreNow("waits for the bench", Said(w["core_busy"], ("job", StepLabel(data, j.Job) is var on && on != j.Job ? on : j.Label)), true);
         double share = j.NeedS > 0 ? Math.Min(1, j.DoneS / j.NeedS) : 0;
         if (!double.IsNaN(j.LeftS)) return new CoreNow(string.Format(Inv, "under test: {0:0}%", share * 100), w["core_test"], true) { Share = share };
         // a lab that is not in use yet: how long it still takes to warm up
         if (labs.FirstOrDefault(b => b.Work == null && Why.WarmingUp(b)) is { Heat: { } heat }) return new CoreNow("the lab is still cold", $"The lab is {Why.C(heat.TempK)}, {WarmsIn(heat)}. Then the core is first", true) { Share = share };
-        return new CoreNow("test paused: " + LabHeldShort(s, data, j), LabHeldWords(s, data, j), true) { Share = share };
+        return new CoreNow("test paused", LabHeldWords(s, data, j), true) { Share = share };
     }
 }
