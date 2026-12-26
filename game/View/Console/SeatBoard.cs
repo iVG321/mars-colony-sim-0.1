@@ -140,7 +140,7 @@ public sealed partial class SeatBoard : Control
             {
                 px = MetalPaint.FitSize(font, text, px, 9, wide);
                 text = MetalPaint.Fit(font, text, px, wide);
-                MetalPaint.Text(this, font, new Vector2(Mathf.Round(mid - MetalPaint.Width(font, text, px) / 2), line), text, px, ink);
+                MetalPaint.Text(this, font, new Vector2(Mathf.Max(0, Mathf.Round(mid - MetalPaint.Width(font, text, px) / 2)), line), text, px, ink);
             }
             bool free = seat.State is SeatIs.Free && !seat.Moon;
             Say(seat.Name, MetalPaint.Bold, 13, y, free ? MetalPaint.Amber : seat.Who >= 0 ? MetalPaint.Ink : MetalPaint.InkDim);

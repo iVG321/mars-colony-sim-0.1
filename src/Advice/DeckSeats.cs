@@ -89,11 +89,11 @@ public static partial class Deck
         return new DeckColumn(b.Work is { Down: false } ? "BUILDERS" : "WORKERS", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, count, day, night, nightCount, key) };
     }
 
-    /// <summary>How long a site still takes so many people, in sols of their work.</summary>
+    /// <summary>How long a site still takes so many people, in sols of their work. What no store has yet comes on top: nobody knows how long that takes.</summary>
     static string SitePace(WorkSnap w, int people)
     {
         double h = w.HoursWith(people), sols = h / w.SolWorkH;
-        return double.IsInfinity(h) ? "nobody builds" : sols < 0.95 ? string.Format(Inv, "about {0:0} h", Math.Max(1, h)) : string.Format(Inv, sols < 10 ? "about {0:0.0} sols" : "about {0:0} sols", sols);
+        return double.IsInfinity(h) ? "nobody builds" : (sols < 0.95 ? string.Format(Inv, "about {0:0} h", Math.Max(1, h)) : string.Format(Inv, sols < 10 ? "about {0:0.0} sols" : "about {0:0} sols", sols)) + (Short(w).Any() ? " + the wait" : "");
     }
 
     /// <summary>What a site needs that is neither there nor in any store yet (kg).</summary>
@@ -107,7 +107,7 @@ public static partial class Deck
         int n = WorkersNow(b);
         bool lacks = Short(w).Any();
         return new DeckRow(n == 0 ? "With nobody" : $"With {n}", n == 0 ? "it waits" : SitePace(w, n), n == 0 ? Tone.Warning : Tone.Calm,
-            string.Join("\n", Enumerable.Range(1, w.Places).Select(k => $"{k}: {SitePace(w, k)}")) + (w.Places > w.Seats ? $"\nPast {w.Seats} they get in each other's way" : "") + (lacks ? "\nNot counted: the wait for what the stores do not have yet" : ""));
+            string.Join("\n", Enumerable.Range(1, w.Places).Select(k => $"{k}: {SitePace(w, k)}")) + (w.Places > w.Seats ? $"\nPast {w.Seats} they get in each other's way" : "") + (lacks ? $"\nThe wait: {string.Join(" and ", Short(w).Select(x => x.Word))} still has to be made or dug. With everybody on the site nobody does that, and more people here can take longer" : ""));
     }
 
     static Seat Taken(ColonySnapshot s, BuildingSnap b, CrewMemberSnap c, bool lent, bool night)
