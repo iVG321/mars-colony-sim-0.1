@@ -44,3 +44,7 @@ The steel at sol 300 swings a lot from run to run; do not compare it.
 ## Known, and left
 - The workshop's scrap crucible still starts and stops on every pinch of swarf late in a run (up to 106 times on one sol, battery full). It is not power, and older than this.
 - "Rest" is by band, so a new industry building placed at 60% battery works only by day until the battery passes 80%.
+
+## Checks (tools/gate.ps1's steps by hand)
+Hint bot to sol 300 on the normal, beginner and tight starts: nobody dead on any. `--check-build` and `--check-saves 20 --sols 60` pass. 1000 colonists, 3 pairs back to back with a game open: 1.34 ms a tick on main,
+1.36 here. No frame times taken.
