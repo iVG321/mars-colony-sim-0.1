@@ -52,6 +52,7 @@ public static class Program
                 case "--bench": benchTicks = int.Parse(args[++i], Inv); break;
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;
                 case "--horizon": horizon = double.Parse(args[++i], Inv); break;
+                case "--presses": Presses = int.Parse(args[++i], Inv); break;   // how often a sol the hint follower looks and presses (4; somebody at the keys: 24)
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
@@ -165,6 +166,8 @@ public static class Program
         return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
     }
 
+    static int Presses = 4;
+
     /// <summary>The hint-following player: the most pressing hint with a button, pressed the way the view would (a "place:" hint's
     /// building where Spots.Find puts it, a "depot:" hint's drop bought). A forecast 10 sols ahead, enough to see a warned storm through.</summary>
     static void FollowHint(ColonyHost host, HashSet<string> failed)
@@ -205,6 +208,8 @@ public static class Program
             }
             else if (press.StartsWith("crewto:", StringComparison.Ordinal)) { var up = s.Buildings.First(b => b.Id == press[7..]); foreach (var c in Deck.Hands(s, up)) host.Order(new CrewOrder(c.Index, up.Id)); }
             else if (press.StartsWith("core:", StringComparison.Ordinal)) { var trip = Deck.CoreTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var c in trip) host.Order(new GoOrder(c.Colonist, c.X, c.Y)); }
+            else if (press.StartsWith("check:", StringComparison.Ordinal)) { var trip = Deck.CheckTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var (who, at) in trip) host.Order(new CrewOrder(who.Index, at.Id)); }
+            else if (press == "clean:") { var trips = Deck.CleanTrips(s).Trips; if (trips.Count == 0) continue; foreach (var (who, panel) in trips) host.Order(new CrewOrder(who.Index, panel.Id)); }
             else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(LabOrder.Read(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))
@@ -414,7 +419,7 @@ public static class Program
                 if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(tickSnap); }
             }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
-            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * 4);
+            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * Presses);
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
             {
                 needsAt.RemoveAt(0);

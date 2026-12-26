@@ -240,8 +240,11 @@ public sealed partial class WorldLayer : Node3D
 
     public void Ground(IReadOnlyList<MarsColony.Data.GroundPatch> patches)
     {
+        // a find near the base turns into ground a drill can stand on while the game runs
+        if (_rims.GetParent() == null) AddChild(_rims);
+        if (ReferenceEquals(patches, _patches) || patches.Count == _patches.Count) return;
         _patches = patches;
-        AddChild(_rims);
+        if (_rims.Visible) _rims.Mesh = Rims();
     }
 
     /// <summary>A thin strip just inside each field's edge, a piece a metre or so, each corner on the ground under it.</summary>

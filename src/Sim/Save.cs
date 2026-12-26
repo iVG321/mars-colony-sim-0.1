@@ -218,7 +218,8 @@ public sealed partial class Colony
             var (sites, startEntries) = SitePlan.From(scenario, info.CrewTarget);
             if (!saved.TryGetValue("_worldSeed", out var seedField) || seedField.Value is not (int, byte[] seedBytes) || seedBytes.Length != 8)
                 throw new SaveException($"Made by a different build of the game: it has no map seed (same save format {SaveFormat}).");
-            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries);
+            bool hunt = saved.TryGetValue(nameof(_iceHunt), out var hf) && hf.Value is (int, byte[] { Length: 1 } hb) && hb[0] != 0;
+            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries, hunt);
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
             byte[] state = Numbers<byte>(saved, "_lState"); bool[] shut = Numbers<bool>(saved, "_lShut");

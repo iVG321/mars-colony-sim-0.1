@@ -17,6 +17,15 @@ public static class Spots
         const double littleS = 2 * 3600;   // levelling that is no bother
         if (!data.Buildings.TryGetValue(kind, out var def)) return null;
         if (def.Upgrades != null) return ColonyHost.SnapToUpgrade(data, s, kind, 0, 0, 1e9);
+        // what stands on ice goes on the ice somebody has found, as near its middle as it fits
+        if (def.SitsOn != null)
+        {
+            foreach (var g in s.Ground.Where(g => g.Kind == def.SitsOn))
+                foreach (var (x, y) in Enumerable.Range(0, (int)(g.W / 2.5) + 1).SelectMany(i => Enumerable.Range(0, (int)(g.D / 2.5) + 1).Select(k => (X: Math.Round((g.X - g.W / 2 + i * 2.5) * 2) / 2, Y: Math.Round((g.Y - g.D / 2 + k * 2.5) * 2) / 2)))
+                    .OrderBy(p => (p.X - g.X) * (p.X - g.X) + (p.Y - g.Y) * (p.Y - g.Y)))
+                    if (ColonyHost.CheckPlace(data, s, kind, x, y, 0, world).Ok) return (x, y, 0);
+            return null;
+        }
         if (def.Docks.Count > 0)
             foreach (double rot in ColonyHost.HatchTurns(data, s, kind))
                 foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))

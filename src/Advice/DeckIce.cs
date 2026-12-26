@@ -12,12 +12,12 @@ public static partial class Deck
     public static IceWords IceFound(FoundDepositSnap f, string? rich, GameData data)
     {
         string water = string.Format(Inv, "{0:#,0} t", Math.Max(1, f.WaterKg / 1000));
-        var lines = new List<string> { f.ByRadar ? string.Format(Inv, "Radar is {0:0}% sure", f.Confidence * 100) : "Surveyed on foot" };
+        var lines = new List<string> { f.ByRadar ? string.Format(Inv, "Radar is {0:0}% sure", f.Confidence * 100) : f.Near ? "A core proved it" : "Surveyed on foot" };
         lines.Add(rich != null ? "More water than the colony can use" : $"About {water} of water");
         if (!f.ByRadar) lines.Add(string.Format(Inv, "{0:0}% ice, {1:0.#} m down", f.WaterFraction * 100, f.DepthM));
-        string? taker = data.Buildings.Values.FirstOrDefault(d => d.DigsFamily == f.Family)?.Name;
+        string? taker = data.Buildings.Values.FirstOrDefault(d => f.Near ? d.SitsOn != null : d.DigsFamily == f.Family)?.Name;
         return new IceWords(rich ?? (f.ByRadar ? water + " ?" : water), rich ?? Cap(f.Family), lines,
-            f.ByRadar ? "Survey on foot to be sure" : taker != null ? $"Place the {Low(taker)} here" : "", f.ByRadar ? Tone.Warning : Tone.Notice);
+            f.ByRadar ? f.Near ? "Send somebody for a core to be sure" : "Survey on foot to be sure" : taker != null ? $"Place the {Low(taker)} here" : "", f.ByRadar ? Tone.Warning : Tone.Notice);
     }
 
     /// <summary>A spot seen from orbit that nobody has looked at yet.</summary>

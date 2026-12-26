@@ -38,6 +38,8 @@ public sealed partial class Colony
     // ---- state (copied by Clone)
     long _tick;
     double _time;
+    /// <summary>This colony had to look for its first ice (scenario ice_hunt). One saved before that was a rule has its patch beside the base, and keeps it.</summary>
+    [SaveMayLack] bool _iceHunt;
     ulong _worldSeed;      // the map's seed (World layer), and WorldMap.NaturalStart: the map itself is drawn again from it on load, never saved
     double[] _level;       // per store, J or kg
     // the layout: what stands where (Layout.cs). Changes when a building is placed, finished or torn down; the model is compiled from it
@@ -110,12 +112,15 @@ public sealed partial class Colony
         var (sites, entries) = SitePlan.From(scenario, crewTarget);
         ulong worldSeed = scenario.Seed ?? seed ?? MarsColony.World.WorldMap.DefaultSeed(new MarsColony.World.DataSet("world.json", data.WorldJson));
         worldSeed |= MarsColony.World.WorldMap.NaturalStart;   // the save keeps the bit: a colony from before it loads with the land it was built on
-        sites.Bake(data, worldSeed, entries);
+        bool copied = sites.Id.Length != scenario.Sites.Count;   // a start copied for scale: a patch at every copy, and panels somebody has kept clean
+        bool hunt = scenario.IceHunt && !copied;
+        sites.Bake(data, worldSeed, entries, hunt);
         sites.Settle(data, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
-        var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed };
+        var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed, _iceHunt = hunt };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
+        if (scenario.PanelDust < 1 && !copied) for (int g = 0; g < c._dust.Length; g++) if (c.M.GDustPerSol[g] > 0) c._dust[g] = scenario.PanelDust;   // the base stood here before the crew came
         c.InitVehicles(scenario);
         for (int k = 0; k < c._depFound.Length; k++) if (scenario.Found.Contains(c.Scout.Deposits[k].Family)) { c._depFound[k] = true; c._depFoundSol[k] = 0; }
         c.DrawTraits(0);   // from the map's seed, set just above
@@ -261,7 +266,7 @@ public sealed partial class Colony
         M = o.M;
         _sites = o._sites;
         Plan = o.Plan.Clone();
-        _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed;
+        _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed; _iceHunt = o._iceHunt;
         _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _lField = o._lField; _lFit = o._lFit; _upAll = o._upAll; _oldPads = o._oldPads; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;

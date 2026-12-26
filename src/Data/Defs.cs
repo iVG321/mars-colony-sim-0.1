@@ -277,6 +277,8 @@ public sealed class WearRules
     public required double WornOutputAtZero { get; init; }
     /// <summary>A panel whose dust leaves less than this share of its output posts a cleaning job.</summary>
     public required double CleanBelow { get; init; }
+    /// <summary>How long the crew leave the dust they landed to until the player sends somebody.</summary>
+    public double CleanFirstOrderSols { get; init; }
 }
 
 /// <summary>Work seats (data/spine.json work). Curve: the crew share's power at a plant unless its seat says its own. Care*: buildings that run on
@@ -497,6 +499,11 @@ public sealed class ScenarioDef
     public double RunningS { get; init; }
     /// <summary>"found" in the scenario: deposit families mapped before sol 0 (the dev looks).</summary>
     public IReadOnlyList<string> Found { get; init; } = Array.Empty<string>();
+    /// <summary>"ice_hunt": true: a new colony's first ice lies hidden near the base (data/world.json deposits.near_*) and the sites' own ground patches are not there. Colonies
+    /// from before it keep their patch.</summary>
+    public bool IceHunt { get; init; }
+    /// <summary>"panel_dust": the share of its output each starting panel gives when the crew land (1: clean).</summary>
+    public double PanelDust { get; init; } = 1;
     /// <summary>"goal_counts" in the scenario: how many of its building a goal of data/earth.json asks for here, by goal id, in place of its own count.</summary>
     public IReadOnlyDictionary<string, double> GoalCounts { get; init; } = new Dictionary<string, double>();
     /// <summary>"tech": "open" in the scenario: every tech map node open and researched from the start (the dev colonies).</summary>
@@ -671,8 +678,14 @@ public sealed class HaleDef
 }
 
 /// <summary>One thing HALE-9 suggests in a new colony (data/steps.json): a building to place (Count of them; CountGoal: as many as that goal of Earth's asks for),
-/// or something to do: "survey", "core" or "test" (the experiment Exp).</summary>
-public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb);
+/// or something to do: "check" (its Stops), "clean", "survey" or "test" (the experiment Exp).</summary>
+public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb)
+{
+    /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
+    public string? After { get; init; }
+    /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
+    public IReadOnlyList<(string Kind, string Said)> Stops { get; init; } = Array.Empty<(string, string)>();
+}
 
 /// <summary>What to build next, in order (data/steps.json). Never a lock.</summary>
 public sealed class StepsDef
@@ -680,6 +693,10 @@ public sealed class StepsDef
     public IReadOnlyList<StepDef> Steps { get; init; } = Array.Empty<StepDef>();
     /// <summary>Past this sol the list is over.</summary>
     public double UntilSol { get; init; }
+    /// <summary>With this many later steps done, a step was passed over: it goes to the end.</summary>
+    public int PassedAfter { get; init; } = 2;
+    /// <summary>The kinds of building the check-ups stop at.</summary>
+    public IReadOnlySet<string> CheckKinds { get; init; } = new HashSet<string>();
     /// <summary>The core sample: how many people go, and between which hours they set out.</summary>
     public int CorePeople { get; init; } = 2;
     public (double From, double To) CoreHours { get; init; } = (7, 14);

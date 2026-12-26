@@ -11,7 +11,7 @@
       "build_cost": { "kit_kg": 300, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
       "build_note": "Kit 300 kg: the auger head, mast, heated screen and the ice bin (old devices.json ice_drill.mass 300 kg, placeholder). 8 crew-hours (as the regolith digger), placeholder",
       "menu": "water",
-      "blurb": "Augers shallow icy ground, warms it and screens out the ice into its bin: 7 kg of ice an hour on 2.4 kW, with someone at the controls. Must stand on the pale icy patch.",
+      "blurb": "Augers shallow icy ground, warms it and screens out the ice into its bin: 7 kg of ice an hour on 2.4 kW, with someone at the controls. Stands only on ice somebody has found and pulled a core from.",
       "waits": { "say": "Its ice is no water yet: that takes an ice melter too.", "until": ["ice_melter"] },
       "unlock": "ice",
       "model": "ice_drill",
