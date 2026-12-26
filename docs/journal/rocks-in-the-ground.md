@@ -22,8 +22,8 @@ A look only: no stone moved, nothing in the sim, nothing in the save.
 - **The foot:** the lowest of the stone gets little of the sky, and has some of the soil's colour on it.
 - **The ground's light:** what looks sideways or down sees the ground, not the sky. It gets the light the ground really throws back at that hour, in the soil's own colour
   (`seat.gdshaderinc`). Nothing about it is set by the clock: it follows from the light.
-- **By the light of the hour** (`by_light`): the dark is what is missing of the *sky's* light, so it shows most by a low sun. In full at dusk, 0.45 at noon and at night, 0.7 in a storm.
-  At full strength at noon every little stone had an inked outline. Stones under 6 pixels of radius have less of it for the same reason (`seam_px`).
+- **By the light of the hour** (`by_light`): the dark is what is missing of the *sky's* light, so it shows most by a low sun. In full at dusk, 0.45 at noon and at night, 0.35 in a storm.
+  At full strength at noon, or at 0.7 in a storm, every little stone had an inked outline. Grit under 5 cm has no seam at all (`seam_from_m`). Stones under 6 pixels of radius have less of it for the same reason (`seam_px`).
 - **Far off:** the picture of all stones (FarStones) is looked up once more, moved away from the light by as far as that stands low: seam and shadow in one. The map's own rocks are in
   that picture now too, for the shade about their feet. Near seam and far seam trade places over the same pixel sizes as before (0.10 to 0.26 m a pixel). From about 600 m up there is
   less and less of it, or the plain turns spotty.
@@ -37,8 +37,14 @@ have their seams as pieces of their own, and only as near as a seam can be seen.
 
 ## Pictures
 
-`docs/shots/rocks`: the same views before and after at dawn, noon, dusk and night; the boulders; `zoom.mp4`, boots to the whole map.
+`docs/shots/rocks`, before on the left: `day.jpg` (dawn, noon, dusk, night), `pile-dusk.jpg`, `boulders.jpg`, `far-dusk.jpg` (330 m and 1,000 m), `zoom.mp4` (dusk, boots to the whole
+map). `storm.jpg` is after only.
 Frame to frame the zoom never jumps by more than 1.03 times its neighbours (1.04 before).
+
+## Weak
+
+- At dawn, with the real sun some 5 degrees up, the stones' shadows are shorter than they were: they are as long as the buildings' now (a light at 14 degrees), and no longer.
+- The seam is one soft ring, not the outline of the stone's own foot: on a large flat slab it is a little too round.
 
 ## Thought through, not built
 
