@@ -218,6 +218,7 @@ public sealed partial class Colony
     bool DrainHolds(int c, int net)
     {
         var m = M;
+        if (m.NetLooseNet != null && m.NetLooseNet[net] is var low and >= 0 && _netLevel[low] < m.NetLooseKg![net]) return false;   // that one runs low: this one is not kept back from it
         if (!m.NetDrainVentsOnly[net]) return true;
         for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] < 0) return false;
         return m.COutCount[c] > 0;
@@ -560,7 +561,7 @@ public sealed partial class Colony
                 }
                 if (double.IsNaN(m.NetDrainKg[n]) || !DrainHolds(c, n)) continue;
                 double w = Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt);
-                if (w < want) { want = w; held = HeldTarget; heldNet = n; }
+                if (w < want) { want = w; held = m.NetLooseNet != null && m.NetLooseNet[n] >= 0 ? HeldKept : HeldTarget; heldNet = n; }
             }
             if (m.CGround[c] is var gp and >= 0 && want > 0)
             {

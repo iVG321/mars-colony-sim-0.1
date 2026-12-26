@@ -76,7 +76,7 @@ public sealed partial class Colony
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
                 HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
-                Crop = m.CCrop[c], In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && !LookedAfter(cop),
+                Crop = m.CCrop[c], In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && (!LookedAfter(cop) || RunsAlone(cop)),
             });
         }
         var groundOf = new GroundSnap?[m.BuildingCount];
@@ -180,8 +180,9 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
-                Staff = m.BOperate[b] >= 0 ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
-                Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
+                Staff = m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b]) ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
+                Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) && !RunsAlone(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
+                Rounds = m.BOperate[b] is var al and >= 0 && RunsAlone(al) ? new RoundsSnap(m.OAlone[al], SeatShare(al), SinceVisitS(al) / 3600, m.OVisitEveryS[al] / 3600, m.OVisitSlowS[al] / 3600, m.OVisitStopS[al] / 3600, PlantHasWork(al)) : null,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 UseKind = m.BUse[b] >= 0 ? (PlaceUse)(m.UServes[m.BUse[b]] + 1) : PlaceUse.None, UseSpots = m.BUse[b] >= 0 ? m.USeats[m.BUse[b]] : 0, Using = m.BUse[b] >= 0 ? _uAt[m.BUse[b]] : 0, UseHeld = m.BUse[b] >= 0 ? UseHeld(m.BSite[b], m.UServes[m.BUse[b]]) : PlaceHold.None,

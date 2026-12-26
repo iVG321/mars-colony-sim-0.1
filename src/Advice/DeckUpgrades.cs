@@ -14,7 +14,7 @@ public static partial class Deck
     static BuildingSnap? FitJob(ColonySnapshot s, GameData data, BuildingSnap b)
         => s.Buildings.FirstOrDefault(o => o.Work != null && o.Id != b.Id && Math.Abs(o.X - b.X) < 0.01 && Math.Abs(o.Y - b.Y) < 0.01 && data.Buildings[o.Kind].Fit != null);
 
-    static string Mats(ColonySnapshot s, BuildCost c) => string.Join(", ", c.Local.Select(l => string.Format(Inv, "{0:0} kg {1}", l.Value, Why.Res(s.Labels, l.Key))));
+    static string Mats(ColonySnapshot s, BuildCost c) => string.Join(", ", c.Local.Select(l => Why.Amount(s.Labels, l.Key, l.Value)));
 
     /// <summary>The slots of a building in words ("1 of 2 used"), or "" for one that takes no upgrades of its own.</summary>
     public static string SlotWords(GameData data, BuildingSnap b) => data.Buildings[b.Kind].Slots is var n and > 0 ? $"{Upgrading.SlotsUsed(data, b.Fits)} of {n} used" : "";
@@ -44,10 +44,21 @@ public static partial class Deck
             if (!u.Fits.Contains(b.Kind)) continue;
             bool on = (u.Global ? s.Upgrades : b.Fits).Contains(u.Id), here = job != null && data.Buildings[job.Kind].Fit == u;
             var cost = u.CostOn(b.Kind);
-            string takes = string.Join(", ", cost.Local.Select(l => string.Format(Inv, "{0:0} kg {1}", l.Value, Why.Res(s.Labels, l.Key))
-                + (!on && !here && s.Stores.Where(x => x.Resource == l.Key).Sum(x => x.Level) is var have && have < l.Value - 1e-6 && u.Covers == null ? string.Format(Inv, " ({0:0} here)", have) : ""))) + string.Format(Inv, "; {0:0} crew-hours", cost.CrewHours);
+            // a kit from Earth: with none in store it can only come off another machine
+            var from = u.FromEarth && !on && !here && SetsFree(s, u) == 0 ? s.Buildings.Where(o => o.Work == null && o.Id != b.Id && o.Fits.Contains(u.Id) && !WorkOn(s, o)).ToList() : null;
+            if (from is { Count: 0 }) continue;
+            string takes = string.Join(", ", cost.Local.Select(l => Why.Amount(s.Labels, l.Key, l.Value)
+                + (!on && !here && s.Stores.Where(x => x.Resource == l.Key).Sum(x => x.Level) is var have && have < l.Value - 1e-6 && u.Covers == null && !u.FromEarth ? string.Format(Inv, " ({0:0} here)", have) : ""))) + string.Format(Inv, "; {0:0} crew-hours", cost.CrewHours);
             string? no = here ? (job!.Work!.Down ? "The crew are taking it out" : "The crew are fitting it") : busy ? "The crew are at this building already" : null;
             string? press = null, verb = null;
+            IReadOnlyList<string> Lines(IReadOnlyList<UpgradeChange> of) => of.Select(g => RoundsIn(u, CoverWords(s, u, b.Kind, g.Words))).ToList();
+            if (from != null)
+            {
+                no ??= FitNo(s, data, b, u);
+                foreach (var o in from)
+                    rows.Add(new UpgradeRow(u, false, Lines(u.Gives), Lines(u.Costs), string.Format(Inv, "the kit from the {0}; {1:0} crew-hours", Low(o.Name), cost.CrewHours * (1 + data.Spine.TeardownShare)), $"refit:{b.Id}:{u.Id}:{o.Id}", $"Move it here from the {Low(o.Name)}", no, false));
+                continue;
+            }
             if (here) { if (!job!.Work!.Down) (press, verb) = ("cancel:" + job.Id, "Call it off"); }
             else if (on) { if (!u.Global) (press, verb) = ($"unfit:{b.Id}:{u.Id}", "Take it out"); }
             else
@@ -55,7 +66,7 @@ public static partial class Deck
                 (press, verb) = ($"fit:{b.Id}:{u.Id}", u.Global ? "Fit it for all" : "Fit it");
                 no ??= FitNo(s, data, b, u);
             }
-            rows.Add(new UpgradeRow(u, on, u.Gives.Select(g => CoverWords(s, u, b.Kind, g.Words)).ToList(), u.Costs.Select(g => CoverWords(s, u, b.Kind, g.Words)).ToList(), takes, press, verb, no, here));
+            rows.Add(new UpgradeRow(u, on, Lines(u.Gives), Lines(u.Costs), takes, press, verb, no, here));
         }
         return rows.OrderByDescending(r => r.Fitted || r.Job).ThenBy(r => r.Def.Global).ThenBy(r => r.Def.Order).ToList();
     }
@@ -66,6 +77,10 @@ public static partial class Deck
             .Replace("{flare_now}", Pct(c.FlareNow)).Replace("{flare_then}", Pct(c.FlareThen)).Replace("{flare_times}", string.Format(Inv, "{0:0.#}", c.FlareNow / c.FlareThen))
             .Replace("{dose_now}", string.Format(Inv, "{0:0}", c.DoseNow)).Replace("{dose_then}", string.Format(Inv, "{0:0}", c.DoseThen))
             .Replace("{heat_kept}", string.Format(Inv, "{0:0}%", c.HeatKept * 100)).Replace("{thick_cm}", string.Format(Inv, "{0:0}", c.ThickM * 100));
+
+    /// <summary>And of a robotics kit, with its hours and its speed.</summary>
+    static string RoundsIn(UpgradeDef u, string words) => u.Rounds is not { } r ? words : words.Replace("{speed}", string.Format(Inv, "{0:0}%", r.Speed * 100))
+        .Replace("{every_h}", r.EveryH.ToString("0", Inv)).Replace("{slow_h}", r.SlowH.ToString("0", Inv)).Replace("{stop_h}", r.StopH.ToString("0", Inv));
 
     static string Pct(double share) => string.Format(Inv, share < 0.1 ? "{0:0.#}%" : "{0:0}%", share * 100);
 
@@ -99,7 +114,7 @@ public static partial class Deck
         If(BunksWanted(s, data, at.Stock) != null, "bunks");
         If(f?.SparesOutAtRateSols is { } so && so < h.SparesShortSols, "spares");
         If(s.Buildings.Any(b => b.Work == null && WornOften(b, h)), "wear");
-        If(s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.OperateSeats) > h.HandsShare * s.Crew.Alive, "hands");
+        If(s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.SeatsToMan) > h.HandsShare * s.Crew.Alive, "hands");
         If(s.Buildings.Count(b => b.Cleaning != null) > s.Crew.Alive / 2, "dust");
         If(s.Buildings.Any(b => Queues(b, h)), "queue");
         return now;
@@ -181,7 +196,7 @@ public static partial class Deck
         });
         foreach (var u in data.Upgrades.Values)
         {
-            if (u.Covers != null) continue;   // he has a row of its own for those (BagsHint)
+            if (u.Covers != null || u.FromEarth) continue;   // he has a row of its own for those (BagsHint)
             bool helps = u.Helps.Any(troubles.Contains) && !u.NotIn.Any(x => x != "slow" && troubles.Contains(x));   // "slow" goes by the plant, below
             helps &= !fitted.Contains(u.Id);   // he names an upgrade once: with one at work the player knows it, and where else it goes is theirs to pick
             if (!helps && !goal) continue;

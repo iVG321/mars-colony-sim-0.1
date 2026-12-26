@@ -35,7 +35,7 @@ public static partial class Deck
     /// <summary>The card's night shift row, for a plant that stands still without people.</summary>
     static DeckRow? NightRow(BuildingSnap b)
     {
-        if (b.OperateSeats <= 0 || b.Care != null) return null;
+        if (b.SeatsToMan <= 0 || b.Care != null) return null;
         bool on = b.NightStaff > 0;
         return new DeckRow(on ? string.Format(Inv, "Night shift: {0} of {1}", b.NightStaffed, b.NightStaff) : "Night shift", "", on && b.NightStaffed < b.NightStaff ? Tone.Notice : Tone.Calm,
             "As many again work here at night, up at 18:00 and to bed at 10:00, so it never stands still. The colony picks who; they are free hands no more")

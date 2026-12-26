@@ -11,7 +11,7 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     /// <summary>Why a converter wanted less than full this tick (the term that held it lowest).</summary>
-    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6, HeldDugOut = 7, HeldDark = 8, HeldSunlit = 9, HeldUse = 12, HeldFrozen = 13;
+    internal const byte HeldNone = 0, HeldOff = 1, HeldNoStore = 2, HeldFull = 3, HeldTarget = 4, HeldWorn = 5, HeldCrew = 6, HeldDugOut = 7, HeldDark = 8, HeldSunlit = 9, HeldUse = 12, HeldFrozen = 13, HeldKept = 16;
 
     // ---- the last tick's picture (saved with the question and answer)
     byte[] _cHeld = Array.Empty<byte>();   // per converter: HeldNone..HeldSunlit
@@ -59,11 +59,17 @@ public sealed partial class Colony
     }
 
     /// <summary>A plant has work for its crew: one of its converters wants to run (before the crew) and has something in every input.</summary>
-    bool PlantReady(int o)
+    bool PlantReady(int o, bool there = false)
     {
         var m = M;
         if (_bOff[m.OBuilding[o]] || Holed(m.OBuilding[o])) return false;
-        if (LookedAfter(o)) return true;
+        return LookedAfter(o) && !RunsAlone(o) || PlantHasWork(o, there);
+    }
+
+    /// <summary>One of its converters wants to run (before the crew) and has something in every input. What only trickles in (kept steel over its mark, scrap: Model.ResBatchS) waits till it is worth the walk: nobody is sent for that, and whoever works it off goes when next to nothing is left.</summary>
+    bool PlantHasWork(int o, bool there = true)
+    {
+        var m = M;
         int band = PlantBand(o);
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {
@@ -75,11 +81,15 @@ public sealed partial class Colony
                 if (n < 0 || m.NetRes[n] == m.ResPower) continue;
                 double floor = m.NetFloor != null ? m.NetFloor[n * m.Bands + band] * m.NetCap[n] : 0; // under its band's floor it is not theirs to take
                 if (_netLevel[n] <= floor + KitEps) fed = false;
+                if (m.ResBatchS[m.NetRes[n]] > 0 && _netLevel[n] - (!double.IsNaN(m.NetDrainKg[n]) && DrainHolds(c, n) ? m.NetDrainKg[n] : 0) < m.CInRate[i] * m.ResBatchS[m.NetRes[n]] * (there ? LastOfBatch : 1)) fed = false;
             }
             if (fed) return true;
         }
         return false;
     }
+
+    const int VisitBand = 1;
+    const double LastOfBatch = 0.05;
 
     /// <summary>The operate seat a waking colonist takes: the lowest band first (a bumped plant goes first), then the plant with the
     /// fewest crew for its seats, the one they sit at already on a tie. -1 if none has work and a free seat.</summary>
@@ -91,11 +101,16 @@ public sealed partial class Colony
         {
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
-            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o)) continue;
+            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o, o == ownO)) continue;
             if (_oStaff[o] >= 0) continue; // the player set its number: its people are posted to it (Staff.cs)
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band) || HeldCold(m.OBuilding[o], band)) continue;
-            if (LookedAfter(o) && !CareCalls(o, o == ownO)) band = m.Bands; // well looked after: only for hands with nothing else to do
+            if (RunsAlone(o))
+            {
+                if (!VisitCalls(o, o == ownO)) continue;
+                band = Math.Min(band, VisitBand); // twenty minutes that keep a machine going for hours: before a long job, never before life support
+            }
+            else if (LookedAfter(o) && !CareCalls(o, o == ownO)) band = m.Bands; // well looked after: only for hands with nothing else to do
             double fill = (double)crew / m.OSeats[o];
             if (band > bestBand) continue;
             if (band == bestBand && (fill > bestFill || (fill == bestFill && o != ownO))) continue;

@@ -74,6 +74,7 @@ public static partial class Deck
         }
         if (b.OperateSeats > 0)
         {
+            if (b.Rounds != null && !b.Off) return new OrderIntent(OrderVerb.Go, $"Look in on {b.Name}" + who, true);   // a robotics kit runs it: nobody keeps a seat there
             if (b.Off) return Refuse($"Can't work at {b.Name}: it is switched off");
             // a seat given to a colonist is theirs (the sim's seat rule): the others at the plant make room, so only the given seats count
             if (alive.All(c => c.SeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a seat at {b.Name} already" : $"They have seats at {b.Name} already");

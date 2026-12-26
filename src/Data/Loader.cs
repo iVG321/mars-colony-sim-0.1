@@ -635,6 +635,7 @@ public static partial class Loader
                 From = p.Value.TryGetProperty("from", out var whose) ? whose.GetString() ?? "" : "",
                 NoLimit = p.Value.TryGetProperty("no_limit", out var nl) && nl.ValueKind == JsonValueKind.True,
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
+                PieceKg = Num(p.Value, "piece_kg", 0), Pieces = p.Value.TryGetProperty("pieces", out var pcs) ? pcs.GetString() ?? name : name, Joined = (int)Num(p.Value, "joined", 0),
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",
                 Cell = p.Value.TryGetProperty("cell", out var ce) && ce.ValueKind == JsonValueKind.String ? ce.GetString()! : "",
@@ -688,7 +689,7 @@ public static partial class Loader
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "said"))).ToList() : Array.Empty<(string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
-            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey or test");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test or robot");
             if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");
             if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");
             if (s.CountGoal != null && !earth.Goals.Any(g => g.Id == s.CountGoal)) throw new DataException($"steps.json {s.Id}: earth.json has no goal '{s.CountGoal}'");
@@ -701,7 +702,7 @@ public static partial class Loader
             Steps = steps, UntilSol = Val("until_sol").GetDouble(), PassedAfter = Val("passed_after").GetInt32(), CheckKinds = steps.SelectMany(x => x.Stops).Select(x => x.Kind).ToHashSet(StringComparer.Ordinal), CorePeople = Val("core_people").GetInt32(), CoreHours = (h[0].GetDouble(), h[1].GetDouble()),
             Words = Val("words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
         };
-        foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "waits", "turns" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
+        foreach (var k in new[] { "count", "send_one", "send_many", "send_rover", "radar_out", "rover_wait", "missed", "missed_last", "found", "found_wait", "core_out", "waits", "turns", "robot_title", "robot_lead", "robot_after", "robot_power" }) if (!d.Words.ContainsKey(k)) throw new DataException($"steps.json: words needs '{k}'");
         return d;
     }
 
@@ -1010,7 +1011,7 @@ public static partial class Loader
                 if (!resources.TryGetValue(res, out var rd) || rd.Kind != ResourceKind.Mass) throw new DataException($"earth.json catalogue {c.Name}: '{res}' is not a mass resource");
                 cat[c.Name] = new CatalogueItem(Str(c.Value, "label"), price, false, res, Num(c.Value, "kg", 0));
             }
-            order.Add(c.Name);
+            if (!(c.Value.TryGetProperty("not_sold", out var ns) && ns.ValueKind == JsonValueKind.True)) order.Add(c.Name);   // it flies on Earth's word only (founding)
         }
         var brings = new List<(string, int)>();
         if (r.TryGetProperty("seat_brings", out var sbr))
@@ -1094,8 +1095,10 @@ public static partial class Loader
         {
             if (t.Value.ValueKind != JsonValueKind.Object) continue;
             var wf = t.Value.TryGetProperty("waits_for", out var wfe) && wfe.ValueKind == JsonValueKind.Object ? wfe : (JsonElement?)null;
+            var du = t.Value.TryGetProperty("drain_unless", out var due) && due.ValueKind == JsonValueKind.Object ? due : (JsonElement?)null;
             targets[t.Name] = new StoreTarget
             {
+                DrainUnless = du is { } d0 ? Str(d0, "resource") : null, DrainUnlessKg = du is { } d1 ? Num(d1, "kg", 0) : 0, BatchH = Num(t.Value, "batch_h", 0),
                 WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),

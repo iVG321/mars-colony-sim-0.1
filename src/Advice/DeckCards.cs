@@ -218,7 +218,8 @@ public static partial class Deck
                 : c.PostId == b.Id ? "Picked for your worker number: they come back to it after meals and sleep" : Cards.Colonist(s, c).Why, "crew:" + c.Index));
         }
         var rows = new List<DeckRow>();
-        if (b.OperateSeats > 0)
+        if (RoundsRow(b) is { } alone) rows.Add(alone);
+        else if (b.OperateSeats > 0)
         {
             rows.Add(new DeckRow("", "", Tone.Calm, "How many work here. The colony picks who, and they stay. To name somebody yourself, pick them and right click this building") { Keys = StaffKeys(b) });
             if (CareRow(b) is { } care) rows.Add(care);

@@ -50,8 +50,48 @@
         }
       }
     },
+    "robotics_kit": {
+      "label": "Robotics kit", "scope": "building", "slot": 0, "group": "hands", "unlock": "land", "from_earth": true, "work_as": "industry",
+      "fits": ["regolith_digger", "ice_drill", "smelter"],
+      "blurb": "Two arms, four cameras and no lunch break. Earth sent only a few, but one can move to another machine.",
+      "build_cost": { "robotics_kg": 100, "crew_hours": 4, "crew": 2, "power_kw": 0.5 },
+      "rounds": { "speed": 0.7, "every_h": 6, "slow_h": 12, "stop_h": 24, "visit_min": 20 },
+      "gives": [ { "says": "Nobody has to stand here, day or night" } ],
+      "costs": [ { "says": "It works at {speed} of full speed" }, { "says": "Somebody drops by every {every_h} hours. After {slow_h} without a visit it slows down, after {stop_h} it stops" } ],
+      "helps": [], "not_in": [],
+      "hale": "",
+      "status": "lever", "note": "Ivo, 2026-12-26: Earth sent a few robotics kits, we choose where to use them, and the rest is made here; the machine runs by itself, not at full speed, and people still check on it every few hours. Every number is Claude's suggestion. To move one: 2 h out (spine teardown_share) and 4 h in, with the walks about half a day for one person",
+      "look": {
+        "model": "robot", "per_min": 5,
+        "on": {
+          "smelter": { "x": 0.9, "z": 1.9, "turn": 140 },
+          "regolith_digger": { "x": 1.1, "z": 0.6, "turn": 90 },
+          "ice_drill": { "x": -1.6, "z": 0.8, "turn": -90 }
+        }
+      }
+    },
+    "robotics_mars": {
+      "label": "Mars-made robotics", "scope": "building", "slot": 0, "group": "hands", "unlock": "tune", "work_as": "industry",
+      "fits": ["regolith_digger", "ice_drill", "smelter"],
+      "blurb": "The same trick in our own steel. Heavier, uglier, and we can make as many as we like.",
+      "build_cost": { "steel_kg": 60, "parts_kg": 60, "crew_hours": 8, "crew": 2, "power_kw": 0.5 },
+      "rounds": { "speed": 0.7, "every_h": 6, "slow_h": 12, "stop_h": 24, "visit_min": 20 },
+      "gives": [ { "says": "Nobody has to stand here, day or night" } ],
+      "costs": [ { "says": "It works at {speed} of full speed" }, { "says": "Somebody drops by every {every_h} hours. After {slow_h} without a visit it slows down, after {stop_h} it stops" } ],
+      "helps": ["hands"], "not_in": ["power"],
+      "hale": "The {building} wants somebody standing next to it all day. We can build it a robot instead. The robot will not ask for a window.",
+      "status": "lever", "note": "Ivo, 2026-12-26: 'the earth kits only run you until you unlock local supply chain which includes steel and production'. The numbers are Claude's suggestion: twice the mass of Earth's kit",
+      "look": {
+        "model": "robot", "per_min": 5,
+        "on": {
+          "smelter": { "x": 0.9, "z": 1.9, "turn": 140 },
+          "regolith_digger": { "x": 1.1, "z": 0.6, "turn": 90 },
+          "ice_drill": { "x": -1.6, "z": 0.8, "turn": -90 }
+        }
+      }
+    },
     "loading_arm": {
-      "label": "Loading arm", "scope": "building", "unlock": "tune",
+      "label": "Loading arm", "scope": "building", "group": "hands", "unlock": "tune",
       "fits": ["smelter", "workshop", "metal_shop", "brick_press", "polymer_plant", "polymer_works", "water_works"],
       "blurb": "A steel arm feeds the machine: one worker fewer. It is patient, which is to say slow.",
       "build_cost": { "parts_kg": 70, "crew_hours": 12, "crew": 2, "power_kw": 0.5 },

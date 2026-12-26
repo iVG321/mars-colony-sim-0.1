@@ -169,7 +169,7 @@ public static partial class Deck
         {
             if (gas != "o2") { foreach (var x in p.In) if (x.Item1 == gas) kgS += x.Item2; continue; }
             if (p.In.Any(x => x.Item1 == "o2_bottled")) continue;   // a feed only hands on what is made elsewhere
-            bool roundTheClock = !p.Operated && !p.Out.Any(x => x.Item1 == "food");
+            bool roundTheClock = (!p.Operated || b.Rounds != null) && !p.Out.Any(x => x.Item1 == "food");
             foreach (var x in p.Out) if (x.Item1 == "o2" || (roundTheClock && x.Item1 == "o2_bottled")) kgS += x.Item2;
         }
         return kgS;

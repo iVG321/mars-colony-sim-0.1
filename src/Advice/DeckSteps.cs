@@ -58,6 +58,7 @@ public static partial class Deck
             "check" => StopsLeft(s, data, d).Count == 0,
             "clean" => !s.Buildings.Any(b => b.Cleaning != null),
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
+            "robot" => EarthKit(data) is not { } kit || SetsFree(s, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
             _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending,
         };
     }
@@ -100,6 +101,7 @@ public static partial class Deck
                 var (step, why, verb, press) = IceWay(s, data);
                 yield return press != null ? Do(verb!, press, why) : Is(step, null, why);
             }
+            else if (d.Do == "robot") yield return Do(d.Verb ?? d.Label, "robots:", RobotWhy(s, data, d));
             else if (d.Do == "test" && s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is { } x)
             {
                 if (x.Why == LabWhy.Running) yield return Is(GoalStep.Going, s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id);
@@ -123,7 +125,7 @@ public static partial class Deck
             var l = def.Cost.Local.Where(x => Has(x.Key) < x.Value).OrderBy(x => Has(x.Key) / x.Value).FirstOrDefault();
             if (l.Key != null) return Said(w["waits"], ("kind", KindWord(data, kind)), ("have", Has(l.Key).ToString("#,0", Inv)), ("need", l.Value.ToString("#,0", Inv)), ("what", Why.Res(s.Labels, l.Key)));
         }
-        int people = s.Crew.Alive - s.Crew.Children, seats = s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.OperateSeats);
+        int people = s.Crew.Alive - s.Crew.Children, seats = s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.SeatsToMan);
         return seats > people ? Said(w["turns"], ("people", people.ToString(Inv)), ("seats", seats.ToString(Inv))) : "";
     }
 

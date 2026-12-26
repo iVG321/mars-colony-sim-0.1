@@ -167,7 +167,7 @@ public sealed partial class Colony
         {
             if (c < 0 || c >= n) continue;
             int b = Array.IndexOf(m.BId, id);
-            if (b >= 0 && m.BOperate[b] >= 0) seat[c] = b;
+            if (b >= 0 && m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b])) seat[c] = b;
         }
         _cSeat = seat;
         if (old != null) for (int i = 0; i < n; i++) if (seat[i] >= 0 && seat[i] != old[i]) Repick(i);
