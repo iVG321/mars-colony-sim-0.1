@@ -247,6 +247,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        GameSettings.Pace(_inGame && _session != null ? _session.ViewStillS : double.MaxValue);
         if (_frames > 30) _worstFrameMs = Math.Max(_worstFrameMs, delta * 1000);
         if (_press.Count > 0 && _frames >= _pressAt) Press(_press.Dequeue());
         if (_shot != null && ++_frames == _shotFrames)

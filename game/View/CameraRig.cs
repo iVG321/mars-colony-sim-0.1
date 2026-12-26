@@ -141,9 +141,14 @@ public sealed partial class CameraRig : Node3D
         Distance *= k; _wantDistance *= k; MinDistance *= k; MaxDistance *= k;
     }
 
+    /// <summary>How long ago (s) the player last moved the view, by drag, key or wheel. Following somebody is not that.</summary>
+    public double StillS { get; private set; } = double.MaxValue;
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        var (yaw, wide) = (Yaw, Distance);
+        StillS += delta;
         if (Frozen) { _pan = _hand = Vector2.Zero; _owed.Clear(); Place(); return; }
         var move = Vector2.Zero;
         bool typing = GetViewport().GuiGetFocusOwner() is LineEdit;   // the build menu's search: its letters are no steering
@@ -172,6 +177,7 @@ public sealed partial class CameraRig : Node3D
             Distance = Mathf.Abs(_wantDistance - Distance) < 0.01f ? _wantDistance : Mathf.Lerp(Distance, _wantDistance, 1 - Mathf.Exp(-14f * dt));
             if (_zoomToward && Follow == null) Focus += (_zoomAt - Focus) * (1 - Distance / before);
         }
+        if (_pan != Vector2.Zero || _owed.Count > 0 || Yaw != yaw || Distance != wide) StillS = 0;
         if (Follow?.Invoke() is { } f) Focus = Focus.Lerp(new Vector3(f.X, 0, f.Z), 1 - Mathf.Exp(-6f * dt));
         HoldOnMap(dt);
         Place(dt);
