@@ -521,11 +521,12 @@ public static partial class Deck
     const double LongestClockSols = 2000;   // three Mars years: the words' limit, not the sim's
 
     /// <summary>A site (or a building coming down): what it waits on, its kit, its work, who is on it.</summary>
-    public static DeckCard Site(ColonySnapshot s, BuildingSnap b)
+    public static DeckCard Site(ColonySnapshot s, BuildingSnap b, GameData? data = null, ForecastSnapshot? f = null)
     {
         var w = b.Work!;
         string why = Why.Site(b, s);
         bool waiting = why.StartsWith("waiting", StringComparison.Ordinal);
+        if (waiting && data != null && SiteMade(s, f, data, w) is { Length: > 0 } made) why = "waiting: " + made;
         var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
@@ -577,6 +578,16 @@ public static partial class Deck
         var siteCols = new List<DeckColumn> { new(w.Strip ? "STRIPPING" : w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new("CREW", crew) };
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
         return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
+    }
+
+    /// <summary>What a site waits for that has to be made here first, who makes it and about how long that takes: "Building parts, 0 of 300 kg here. The workshop makes it...". "": it waits for something else.</summary>
+    static string SiteMade(ColonySnapshot s, ForecastSnapshot? f, GameData data, WorkSnap w)
+    {
+        if (w.Down || w.Levelling) return "";
+        // the material the work has run into, with none of it left to carry over
+        if (w.Materials.Where(m => m.NeedKg > 0 && !m.Piped).MinBy(m => m.HaveKg / m.NeedKg) is not { IsKit: false } m || w.Built < m.HaveKg / m.NeedKg - 1e-6 || m.Haulers + m.Waiting > 0 || m.CarriedKg > 0 || m.SourceKg >= Math.Max(m.LoadKg, 1e-6)) return "";
+        string who = WhoMakes(s, f, data, m.Resource, Math.Max(0, m.NeedKg - m.HaveKg - m.SourceKg));
+        return who.Length == 0 ? "" : string.Format(Inv, "{0}, {1:0} of {2:0} kg here. {3}", m.Word, m.HaveKg, m.NeedKg, who);
     }
 
     /// <summary>The "Build first" key on these sites' pad: is it lit, can it be pressed, and its hover.</summary>

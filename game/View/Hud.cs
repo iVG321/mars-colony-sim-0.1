@@ -206,7 +206,7 @@ public sealed partial class Hud : CanvasLayer
             var body = _deck.Body;
             if (sel.Building is { } b)
             {
-                var card = Deck.Building(s, b, _data);
+                var card = Deck.Building(s, b, _data, f);
                 if (sel.Alike > 1) card = card with { Title = Deck.ManyNames(sel.Many!), Why = (sel.Many!.Any(x => x.Kind != b.Kind) ? Deck.ManyKinds(sel.Many!) + ". " : "") + $"The numbers are the first one's. {card.Why}" };
                 body.ShowSelection(card, _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null, cardKeys, sel.Alike > 1 ? b.Work is { Down: false } ? "Every key goes to all of them. Shift and a click: one more, or one less." : "Every key but Copy goes to all of them. Shift and a click: one more, or one less." : "");
             }
@@ -226,7 +226,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Ice is { } oi ? $"{Deck.Ice(s, _data, oi).Title} still selected. Click here for its card, Esc clears."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
-        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, voice.Card) : new List<BuildChip>();
+        var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, f, voice.Card) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f, _data), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
             Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
@@ -290,7 +290,7 @@ public sealed partial class Hud : CanvasLayer
 
     /// <summary>The build menu's cards: every kind with a menu in its header, in the data's order (the ladder of each group), with what it takes
     /// against what is here and, where it cannot go up now, the reason and the way out. asks: HALE-9's card, whose button may name one of them.</summary>
-    List<BuildChip> BuildChips(ColonySnapshot s, OneCard asks)
+    List<BuildChip> BuildChips(ColonySnapshot s, ForecastSnapshot? f, OneCard asks)
     {
         string? hint = asks.Press;
         var up = new Dictionary<string, (int On, int Off, int Sites, int Runs)>(StringComparer.Ordinal);   // what stands or is going up already
@@ -364,7 +364,8 @@ public sealed partial class Hud : CanvasLayer
                 state = BuildState.Short;
                 later = Deck.ComesLater(s, _data, def);
                 badge = later != null ? $"Place now, {later} comes later" : shortBadge!;
-                says = (cost.EarthPart != null ? $"The {def.KitWord} is here. " : "") + (later != null ? $"Place it now. {shortBadge} here: the crew carry the rest over as it is made." : $"Short of {string.Join(" and ", missing)}. You can place it: the site waits for the rest.");
+                says = (cost.EarthPart != null ? $"The {def.KitWord} is here. " : "") + (later != null ? $"Place it now. {shortBadge} here: the crew carry the rest over as it is made." : $"Short of {string.Join(" and ", missing)}. You can place it: the site waits for the rest.")
+                    + (Deck.MadeBy(s, f, _data, def) is { Length: > 0 } madeBy ? " " + madeBy : "");
             }
             else
             {

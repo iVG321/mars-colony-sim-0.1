@@ -59,6 +59,14 @@ public static partial class Deck
         return $"A {Low(kind.Name)} makes it, and none stands here. {way}";
     }
 
+    /// <summary>For the build menu: who makes what this building is still short of, and how long that takes; of several, the one that takes longest. "": it lacks nothing made here.</summary>
+    public static string MadeBy(ColonySnapshot s, ForecastSnapshot? f, GameData data, BuildingDef d)
+    {
+        var st = Stores(s);
+        var l = d.Cost.Local.Select(x => (Res: x.Key, Lack: x.Value - (st.GetValueOrDefault(x.Key)?.Level ?? 0))).Where(x => x.Lack > 0.5).OrderByDescending(x => x.Lack / Math.Max(PaceKg(f, x.Res), 1e-9)).FirstOrDefault();
+        return l.Res == null || WhoMakes(s, f, data, l.Res, l.Lack) is not { Length: > 0 } who ? "" : d.Cost.Local.Count > 1 ? $"{Cap(Why.Res(s.Labels, l.Res))}: {Low(who[..1])}{who[1..]}." : who + ".";
+    }
+
     const double LeastPaceKg = 0.05;   // under it nothing is made (display only)
     static double PaceKg(ForecastSnapshot? f, string res) => f?.SolFlows.GetValueOrDefault(res)?.MadeKg ?? 0;
 
