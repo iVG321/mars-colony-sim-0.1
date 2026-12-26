@@ -25,3 +25,27 @@ Wear over 80 sols on one base from bare ground (8 people): 56,071 passes on main
 
 ## How the pictures were made
 One save of main's at sol 60 with all its wear wiped, then 80 sols under each build's own sim: same base, same sol, same light, each picture's wear its own.
+
+## Round the big stones
+Ivo: "it would be great for colonists to avoid big rocks so the paths get natural wavy look as well. We already have the scatter in place."
+- Where every loose stone lies moved out of the view as it was, into `World/StoneField.cs`: one rule by the map's seed, read by the view and by the walks. All 7.1 million stones from 10 cm radius up, on two
+  maps, were compared one by one with main's: place, size, shape and turn are the same to the bit. Nothing new in a save.
+- A stone from **0.3 m radius** (walks.stone) is walked round with **0.35 m** (walks.beside) from its edge to the middle of the way; smaller ones are stepped over. The bent way is pushed aside over 3 m and more before and
+  behind it, to the side with the least to give, and the walk's own stray is less there. Stones with under 1.4 m between them are one lump with one side, or people slalom through it.
+- A wish, never a wall: a stone is not in what blocks a way, so nothing that could be reached before is cut off. Levelled ground has no stones. A way of over about 130 m is in pieces too long to go round
+  stones and ignores them.
+- `stones.json` can move a run now, so `tools/gate.ps1` no longer counts it as looks only.
+
+| the same walks | main | curves | curves and stones |
+|---|---|---|---|
+| Ivo's save: share of the way over a big stone | 2.5% | 2.2% | 0.3% |
+| Ivo's save: metres walked | 1 | +2.0% | +2.9% |
+| base at sol 60: share over a big stone | 0.7% | 0.7% | 0.01% |
+| base at sol 60: metres walked | 1 | +2.2% | +2.2% |
+
+ms a tick at `--crew 1000 --bench 1500`, mean of five rounds in turns (Ivo's game was open): **main 1.55, curves 1.62, curves and stones 1.67**.
+Mean walk on Ivo's save over 60 sols: 1,255 s on main, 1,286 s here (+2.5%).
+
+Checks: normal and tight start to sol 300 with nobody dead, `--check-build`, `--check-saves`; Ivo's two saves load and run.
+Weak: a stone right at a door or a work place can still be clipped, as the last 2.5 m are walked straight. The view leaves stones out where the ground is worn or scuffed, so close to the airlock somebody may step round one that is not drawn.
+Pictures 8 to 12: a copy of Ivo's save with its wear wiped, then 60 sols under each build.
