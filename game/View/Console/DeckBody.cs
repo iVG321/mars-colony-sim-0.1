@@ -333,6 +333,8 @@ public sealed partial class DeckColumns : Control
     /// <summary>A column of more rows than this may stand in two halves, each at least so wide.</summary>
     public int SplitOver { get; init; } = 6;
     public float SplitWide { get; init; } = 165;
+    /// <summary>A bar runs all the way to its number, however wide the column is.</summary>
+    public bool WideBars { get; init; }
     IReadOnlyList<DeckColumn> _cols = Array.Empty<DeckColumn>();
     readonly List<(Rect2 Rect, string Tip)> _tips = new();
     readonly List<(Rect2 Rect, string Id)> _picks = new();
@@ -343,7 +345,7 @@ public sealed partial class DeckColumns : Control
     readonly List<(Rect2 Rect, RowKey Key)> _keys = new();
     Vector2 _mouse = new(-1, -1);
 
-    const float Gap = 18, HeadH = 17;
+    const float Gap = 19, HeadH = 17;
     const int MostWrap = 3;
     int FontSize => Small ? 13 : 14;
     float Line => Small ? 18 : 20;
@@ -422,7 +424,7 @@ public sealed partial class DeckColumns : Control
         foreach (var r in col.Rows)
             if (Metered(r)) (left, right) = (Mathf.Max(left, MetalPaint.Width(MetalPaint.Face, r.Left, FontSize)), Mathf.Max(right, MetalPaint.Width(MetalPaint.Bold, r.Right, FontSize)));
         float room = w - left - right - 20;
-        return left == 0 || room < ConsoleLook.Lamp.BarLeast ? null : (Mathf.Round(left + 10), Mathf.Floor(Mathf.Min(room, ConsoleLook.Lamp.BarMost)));
+        return left == 0 || room < ConsoleLook.Lamp.BarLeast ? null : (Mathf.Round(left + 10), Mathf.Floor(Mathf.Min(room, WideBars ? room : ConsoleLook.Lamp.BarMost)));
     }
     const float StandWide = 38;
 
@@ -499,8 +501,9 @@ public sealed partial class DeckColumns : Control
         float room = width - Gap * (strips.Count - 1), even = room / Math.Max(1, strips.Count);
         if (strips.Any(st => st.Col.Seats != null))
         {
-            // the places take what they need, the rest share what is left
-            var own = strips.Select(st => st.Col.Seats is { } p ? Mathf.Min(SeatBoard.Want(p, PanelHigh), strips.Count == 1 ? room : room - 90 * (strips.Count - 1)) : 0).ToArray();
+            // the places take what they need, the rest share what is left; alone they have the whole panel
+            if (strips.Count == 1) return new[] { room };
+            var own = strips.Select(st => st.Col.Seats is { } p ? Mathf.Min(SeatBoard.Want(p, PanelHigh), room - 90 * (strips.Count - 1)) : 0).ToArray();
             float left = room - own.Sum(), share = left / Math.Max(1, own.Count(o => o == 0));
             return own.Select(o => o > 0 ? o : share).ToArray();
         }
@@ -585,7 +588,7 @@ public sealed partial class DeckColumns : Control
             if (i > 0) x += ws[i - 1] + Gap;
             float w = ws[i];
             var (col, from, to, next) = strips[i];
-            if (i > 0 && !next) DrawLine(new Vector2(x - Gap / 2, 2), new Vector2(x - Gap / 2, high - 2), new Color(1, 1, 1, 0.09f), 1f);
+            if (i > 0 && !next) DrawRect(new Rect2(Mathf.Floor(x - (Gap + 1) / 2), 2, 1, high - 4), new Color(1, 1, 1, 0.09f));
             if (col.Seats is { } places)
             {
                 (_board.Position, _board.Size) = (new Vector2(x, _shelfTop), new Vector2(w, Mathf.Min(high, PanelHigh > 0 ? PanelHigh : high)));

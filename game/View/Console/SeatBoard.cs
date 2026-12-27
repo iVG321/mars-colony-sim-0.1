@@ -19,7 +19,7 @@ public sealed partial class SeatBoard : Control
     readonly RubberKey _auto = new() { Latches = false };
     SeatPlan? _plan;
     string _head = "", _laid = "";
-    float _nightX;
+    float _nightX, _split;     // where the night's keys begin, and the line between them and the day's
 
     public SeatBoard()
     {
@@ -31,17 +31,18 @@ public sealed partial class SeatBoard : Control
     }
 
     static readonly SeatLook L = ConsoleLook.Seats;
-    const float Head = 18;
+    static readonly CardLook G = ConsoleLook.Card;
+    static float Head => G.First;
 
     /// <summary>How big one key is and how many stand side by side, by day and by night, in a panel this high and at most so wide.</summary>
     static (Vector2 Key, int Rows, int Day, int Night) Plan(SeatPlan p, float high, float most)
     {
         int rows = p.Small ? 2 : 1, day = (p.Day.Count + rows - 1) / rows, night = (p.Night.Count + rows - 1) / rows;
         float words = p.Small ? 0 : high < L.WordsFrom ? 16 : 31;
-        float h = Mathf.Floor(Mathf.Min(L.MostHigh, (high - Head - words - 4 - (rows - 1) * L.Gap) / rows)), w = Mathf.Floor(h * (p.Small ? L.SmallShape : L.BigShape));
+        float h = Mathf.Floor(Mathf.Min(L.MostHigh, (high - Head - words - 2 - (rows - 1) * L.Gap) / rows)), w = Mathf.Floor(h * (p.Small ? L.SmallShape : L.BigShape));
         if (!p.Small) w = Mathf.Max(w, L.NameWide);
         int across = day + night;
-        float fits = Mathf.Floor((most - (night > 0 ? L.Between : 0)) / Math.Max(1, across) - L.Gap);
+        float fits = Mathf.Floor((most + (day > 0 && night > 0 ? 2 * L.Gap - L.Between : L.Gap)) / Math.Max(1, across) - L.Gap);
         return (new Vector2(Mathf.Clamp(fits, L.LeastWide, w), h), rows, day, night);
     }
 
@@ -51,7 +52,7 @@ public sealed partial class SeatBoard : Control
     public static float Want(SeatPlan p, float high)
     {
         var (key, _, day, night) = Plan(p, high, 9999);
-        return Mathf.Max(p.Auto != null ? L.HeadWide : 90, WideOf(day, key.X) + (night > 0 ? L.Between + WideOf(night, key.X) : 0)) + 2;
+        return Mathf.Max(p.Auto != null ? L.HeadWide : L.LoneWide, WideOf(day, key.X) + (day > 0 && night > 0 ? L.Between : 0) + WideOf(night, key.X));
     }
 
     public void Show(string head, SeatPlan plan)
@@ -91,7 +92,15 @@ public sealed partial class SeatBoard : Control
             AddChild(cell.Key);
         }
         var (key, rows, day, night) = Plan(p, Size.Y, Size.X);
-        _nightX = WideOf(day, key.X) + L.Between;
+        // the first key stands under the title's first letter and the last one ends where the panel does: the day's from the left, the night's to the right, the line in the middle
+        // between them. With one of the two only, its keys share the whole width
+        bool both = day > 0 && night > 0;
+        int alone = both ? 0 : day + night;
+        if (!both) key.X = Mathf.Min(Mathf.Floor((Size.X + L.Gap) / alone - L.Gap), Mathf.Max(key.X, Mathf.Min(L.LoneWide, key.Y)));
+        float dayEnd = WideOf(day, key.X);
+        _nightX = both ? Size.X - WideOf(night, key.X) : 0;
+        _split = both ? Mathf.Floor((dayEnd + _nightX) / 2) : -1;
+        float X(int at) => !both ? alone == 1 ? Mathf.Floor((Size.X - key.X) / 2) : Mathf.Round(at * (Size.X - key.X) / (alone - 1)) : at * (key.X + L.Gap);
         for (int i = 0; i < _cells.Count; i++)
         {
             var k = _cells[i].Key;
@@ -99,32 +108,36 @@ public sealed partial class SeatBoard : Control
             if (i >= n) { _cells[i].Seat = null; continue; }
             bool late = i >= p.Day.Count;
             int at = late ? i - p.Day.Count : i, across = Math.Max(1, late ? night : day);
-            var cell = new Rect2((late ? _nightX : 0) + at % across * (key.X + L.Gap), Head + 2 + at / across * (key.Y + L.Gap), key.X, key.Y);
+            var cell = new Rect2((late ? _nightX : 0) + X(at % across), Head + at / across * (key.Y + L.Gap), key.X, key.Y);
             var well = cell.Grow(-L.Frame);
             (k.Position, k.Size) = (well.Position, well.Size);
         }
         _auto.Visible = p.Auto != null;
         _auto.FontPx = 10;
-        float auto = Size.X < L.HeadWide ? 34 : 38;   // a narrow console: at the edge of the panel, not over it
-        (_auto.Position, _auto.Size) = (new Vector2(Mathf.Min(L.HeadWide - 2, Size.X - 2) - auto, 0), new Vector2(auto, 16));
+        // it ends where the last key under it does: the panel's, or the day's where the night has a title of its own
+        float auto = Size.X < L.HeadWide ? 32 : 38, end = NightTitled(p, dayEnd) ? dayEnd : Size.X;
+        (_auto.Position, _auto.Size) = (new Vector2(end - 1 - auto, 1), new Vector2(auto, 14));
+        _titled = NightTitled(p, dayEnd);
         QueueRedraw();
     }
+
+    bool _titled;
+    static bool NightTitled(SeatPlan p, float dayEnd) => p.Small && p.Night.Count > 0 && dayEnd >= L.HeadWide;
 
     public override void _Draw()
     {
         if (_plan is not { } p) return;
-        float x = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(0, 12), _head, 11, MetalPaint.InkFaint);
-        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 7, 12.5f), p.Count, 13, MetalPaint.Ink);
+        float x = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(0, G.Title), _head, 11, MetalPaint.InkFaint);
+        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 7, G.Title), p.Count, 13, MetalPaint.Ink);
         if (p.Night.Count > 0)
         {
-            float nx = _nightX - L.Between / 2;
-            DrawLine(new Vector2(nx, Head + 4), new Vector2(nx, Size.Y - 6), new Color(1, 1, 1, 0.10f), 1);
-            if (p.Small && _nightX >= L.HeadWide)
+            if (_split >= 0) DrawRect(new Rect2(_split, Head, 1, Size.Y - Head), new Color(1, 1, 1, 0.10f));
+            if (_titled)
             {
                 float room = Size.X - _nightX;
                 string says = p.NightCount.Length > 0 ? p.NightCount : "off", word = MetalPaint.Width(MetalPaint.Caps, "NIGHT SHIFT", 11) + 8 + MetalPaint.Width(MetalPaint.Bold, says, 13) <= room ? "NIGHT SHIFT" : "NIGHT";
-                float end = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(_nightX, 12), word, 11, MetalPaint.InkFaint);
-                MetalPaint.Text(this, MetalPaint.Bold, new Vector2(end + 7, 12.5f), says, 13, MetalPaint.Ink);
+                float end = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(_nightX, G.Title), word, 11, MetalPaint.InkFaint);
+                MetalPaint.Text(this, MetalPaint.Bold, new Vector2(end + 7, G.Title), says, 13, MetalPaint.Ink);
             }
         }
         foreach (var c in _cells)

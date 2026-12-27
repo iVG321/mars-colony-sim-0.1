@@ -130,16 +130,21 @@
     "_bulb": "An old bulb: real seconds to warm up and to cool down, and how far a cool one's colour goes over to the ember's."
   },
 
+  "card": {
+    "_about": "The grid every panel of a picked thing's card stands on (PickCard.cs, ItemBoard.cs, SeatBoard.cs), in the interface's own pixels. side: from the glass to what is in it, left and right the same; top, foot: the same above and below; title: the line every panel's title stands on; first: where the first row of keys and pictures begins; head: between the picture, the words and the panels; last_wide, last_wide_small: the least a column of the last panel is read at.",
+    "side": 8, "top": 3, "foot": 3, "title": 12, "first": 18, "head": 10, "last_wide": 138, "last_wide_small": 108
+  },
+
   "seats": {
-    "_about": "The Workers panel (SeatBoard.cs): a key for every place. most_high: a big key's height at most; big_shape, small_shape: width by height; gap, between: from key to key, and from the day's to the night's; frame: the metal round one; words_from: a panel this high has a second line under the name; name_wide: a big key is never narrower than a name needs; least_wide: as narrow as one may get; head_wide: what the head and its AUTO key need.",
-    "most_high": 112, "big_shape": 0.80, "small_shape": 0.76, "gap": 6, "between": 18, "frame": 3, "words_from": 118, "name_wide": 58, "least_wide": 24, "head_wide": 142,
+    "_about": "The Workers panel (SeatBoard.cs): a key for every place. most_high: a big key's height at most; big_shape, small_shape: width by height; gap, between: from key to key, and from the day's to the night's; frame: the metal round one; words_from: a panel this high has a second line under the name; name_wide: a big key is never narrower than a name needs; lone_wide: a panel with a single place in it; least_wide: as narrow as one may get; head_wide: what the head and its AUTO key need.",
+    "most_high": 112, "big_shape": 0.80, "small_shape": 0.76, "gap": 6, "between": 19, "frame": 3, "words_from": 118, "name_wide": 58, "lone_wide": 72, "least_wide": 24, "head_wide": 143,
     "inks": { "working": "54E06A", "coming": "FFA526", "break": "8FA2AE", "asleep": "5F78C8", "asleep_tint": "4A5890", "moon": "A3B4EE" },
     "_inks": "The lamp under a face: at work, on the way, at a meal or a wash, asleep; asleep_tint: what a sleeper's picture is dimmed with; moon: the night shift's sign."
   },
 
   "items": {
-    "_about": "The tiles of what a plant makes (ItemBoard.cs), in the interface's own pixels. picture: the item's picture (Ivo, 27 Dec 2026: 'Around 40 pixels should be fine'); wide, most_wide, least_wide: a tile as it wants to be, at most, and as narrow as it may get; gap: from tile to tile; pad: round what is in one; frame: the metal round a key; name_high, stock_high, lamp_high: the lines of its name, its stock and its lamps (a low console has no line for the stock: its amount stands beside the lamps); key_least, key_most: how high the strip of keys is; takes: the small pictures of what goes in; _px: letters; screen: behind a picture, light enough for black slag.",
-    "picture": 40, "wide": 146, "most_wide": 176, "least_wide": 101, "gap": 13, "pad": 0, "frame": 3, "name_high": 17, "stock_high": 14, "lamp_high": 10, "key_least": 22, "key_most": 44, "takes": 20,
+    "_about": "The tiles of what a plant makes (ItemBoard.cs), in the interface's own pixels. picture: the item's picture (Ivo, 27 Dec 2026: 'Around 40 pixels should be fine'); most_wide, least_wide: a tile at most, and as narrow as it may get (they share the card evenly in between); gap: from tile to tile; frame: the metal round a key; stock_high, lamp_high: the lines of its stock and its lamps (a low console has no line for the stock: its amount stands beside the lamps); key_least, key_most: how high the strip of keys is; takes: the small pictures of what goes in; _px: letters; screen: behind a picture, light enough for black slag.",
+    "picture": 40, "most_wide": 300, "least_wide": 101, "gap": 13, "frame": 3, "stock_high": 14, "lamp_high": 10, "key_least": 22, "key_most": 44, "takes": 20,
     "name_px": 13, "state_px": 11, "stock_px": 13, "keep_px": 13, "screen": "343A40"
   },
 

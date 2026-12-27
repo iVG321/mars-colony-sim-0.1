@@ -75,6 +75,8 @@ public sealed partial class RubberKey : Button
     string _letter = "";
     /// <summary>Both lines of a two-line word in one size (a key of the pad: "SWITCH / OFF").</summary>
     public bool Even { get; set; }
+    /// <summary>The word stands in the middle whatever is in the corner: keys side by side keep one line.</summary>
+    public bool LetterBeside { get; init; }
     /// <summary>The lamp burns with the key up: the one thing to press now, or something that is on.</summary>
     public bool Lit
     {
@@ -250,7 +252,7 @@ public sealed partial class RubberKey : Button
         {
             int px = Math.Max(9, FontPx - 2);
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(pad.End.X - 5 - MetalPaint.Width(MetalPaint.Bold, _letter, px), pad.Position.Y + px + 1), _letter, px, MetalPaint.Amber with { A = Disabled ? 0.35f : 0.9f });
-            mid += Mathf.Round(Mathf.Min(px * 0.55f, well.Size.Y * 0.14f));
+            if (!LetterBeside) mid += Mathf.Round(Mathf.Min(px * 0.55f, well.Size.Y * 0.14f));
         }
         float x = Mathf.Round((well.Size.X - Inner) / 2);
         if (HasSign)

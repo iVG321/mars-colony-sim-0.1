@@ -11,10 +11,11 @@ public sealed partial class PickCard : Control
     public event Action<string>? KeyPressed;
     public event Action<string>? Picked;
 
+    static readonly CardLook G = ConsoleLook.Card;
     const int Most = 3;
     const float TableWide = 186;
     readonly MetalStrip _keyStrip = new() { Frame = 3 }, _panelStrip = new() { Frame = 3 };
-    readonly RubberKey[] _keys = { new() { Latches = false, Even = true }, new() { Latches = false, Even = true } };
+    readonly RubberKey[] _keys = { new() { Latches = false, Even = true, LetterBeside = true }, new() { Latches = false, Even = true, LetterBeside = true } };
     readonly DeckKey?[] _now = new DeckKey?[2];
     readonly Panel[] _panels = new Panel[Most];
     DeckCard? _card;
@@ -64,7 +65,10 @@ public sealed partial class PickCard : Control
             var k = _keys[i];
             if (_now[i] is not { } key) continue;
             k.Disabled = !key.Enabled;
-            (string word, string? under, k.FontPx) = RubberKey.Cut(key.Label.ToUpperInvariant(), Small ? 11 : 13, k.Size.X - 12);
+            // two lines only where the key is high enough for them
+            string label = key.Label.ToUpperInvariant();
+            int px = Small ? 11 : 13;
+            (string word, string? under, k.FontPx) = k.Size.Y >= 2 * px + 2 ? RubberKey.Cut(label, px, k.Size.X - 12) : (label, null, MetalPaint.FitSize(MetalPaint.Bold, label, px, 8, k.Size.X - 8));
             k.Letter = key.Letter;
             k.Show(word, null, null, MetalPaint.Amber, null, MetalPaint.Tip(key.Tip), under);
             k.Lit = key.Lit;
@@ -78,9 +82,12 @@ public sealed partial class PickCard : Control
     }
 
     /// <summary>A window with no room for both leaves the picture out: what it says comes first.</summary>
-    float Pic => Size.X < 640 ? 0 : Size.Y - 3;
+    float Pic => Size.X < 640 ? 0 : Size.Y;
     float HeadW => Mathf.Round(Mathf.Clamp(Size.X * 0.262f, Pic > 0 ? Pic + 150 : 176, 400));
-    float KeyHigh => Mathf.Round(Mathf.Clamp(Size.Y * 0.40f, 34, 52));
+    /// <summary>The words and the keys under them begin and end here.</summary>
+    (float X, float Wide) Words { get { float x = Pic + G.Head, w = HeadW - G.Head - x; return (x, w - (w + 1) % 2); } }
+    /// <summary>The two keys stand in the same row as the keys in the panels: the same height, the same foot.</summary>
+    Rect2 KeyRow { get { float high = ItemBoard.KeyRow(Panel.Inner(Size.Y - 6)).High; var (x, w) = Words; return new Rect2(x, Size.Y - 3 - G.Foot - high, w, high); } }
 
     /// <summary>By the size of the console and by how many panels and keys there are, never by what they say.</summary>
     void Lay()
@@ -89,10 +96,11 @@ public sealed partial class PickCard : Control
         string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}";
         if (key == _laid) return;
         _laid = key;
-        float x = Pic + 10, w = HeadW - x - 8, h = KeyHigh, cap = _keyStrip.Cap, cell = Mathf.Floor((w - 2 * cap - 1) / 2);
+        var row = KeyRow;
+        float h = row.Size.Y, cap = _keyStrip.Cap, cell = (row.Size.X - 1) / 2;     // the width of the words is odd: two keys and a pixel between them
         int n = _now.Count(k => k != null);
         _keyStrip.Visible = n > 0;
-        (_keyStrip.Position, _keyStrip.Size) = (new Vector2(x, Size.Y - h), new Vector2(w, h));
+        (_keyStrip.Position, _keyStrip.Size) = (row.Position - new Vector2(cap, 0), row.Size + new Vector2(2 * cap, 0));
         var wells = new List<Rect2>();
         for (int i = 0; i < _keys.Length; i++)
         {
@@ -117,12 +125,14 @@ public sealed partial class PickCard : Control
         if (count > 0 && card.Panels[0].Columns[0].Tiles is { } tiles)
         {
             // no room for all three: the last one, how the building is, is on the full card (M) too, and a sliver of it says nothing
-            float must = ItemBoard.Least(tiles.Count) + 16 + own.Skip(1).Sum();
+            float must = ItemBoard.Least(tiles.Count) + 2 * G.Side + own.Skip(1).Sum();
             if (count == 3 && own[1] > 0 && room - must < 104) (count, room) = (2, room + 7);
             float rest = count > 2 ? Small ? 124 : 170 : 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * (count > 2 ? 0.36f : 0.45f)) : Small ? 124 : 170 : 0;
-            float glass = 16;
-            own[0] = count == 1 ? 0 : Mathf.Min(ItemBoard.Want(tiles.Count) + glass, Mathf.Max(ItemBoard.Least(tiles.Count) + glass, room - seats - rest));
-            if (count > 1 && own[1] > 0) own[1] = Mathf.Min(own[1], Mathf.Max(90, room - own[0] - rest));
+            // what the places leave is shared evenly: the last panel as wide as a tile, or what its columns are read at
+            float glass = 2 * G.Side, left = room - seats;
+            if (count > 2) rest = Mathf.Max(card.Panels[2].Columns.Count * (Small ? G.LastWideSmall : G.LastWide) + glass, left / (tiles.Count + 1));
+            own[0] = count == 1 ? 0 : ItemBoard.Wide(tiles.Count, left - rest - glass) + glass;
+            if (count > 1 && own[1] > 0) own[1] = Mathf.Min(own[1], Mathf.Max(90, room - own[0] - (count > 2 ? Small ? 124 : 170 : 0)));
         }
         float free = room - own.Sum(), sharing = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
         for (int i = 0; i < count; i++) if (own[i] == 0 && Table(i) && free * (float)card.Panels[i].Wide / sharing < TableWide) own[i] = Mathf.Min(TableWide, free / Math.Max(1, own.Count(o => o == 0)) * 1.2f);
@@ -145,14 +155,15 @@ public sealed partial class PickCard : Control
 
     /// <summary>What a panel with places in it needs: their keys, and a readable width for whatever stands beside them. 0: it has none.</summary>
     float Seated(DeckPanel p) => p.Columns.FirstOrDefault(c => c.Seats != null)?.Seats is not { } s ? 0
-        : SeatBoard.Want(s, Panel.Inner(Size.Y - 6)) + 16 + p.Columns.Where(c => c.Seats == null).Sum(c => c.Rows.Any(r => r.Keys != null) ? Small ? RowKeys.Width + 16 : 230 : Small ? 150 : 200);
+        : SeatBoard.Want(s, Panel.Inner(Size.Y - 6)) + 2 * G.Side + p.Columns.Where(c => c.Seats == null).Sum(c => c.Rows.Any(r => r.Keys != null) ? Small ? RowKeys.Width + 16 : 230 : Small ? 150 : 200);
 
     public override void _Draw()
     {
         if (_card is not { } card) return;
         float pic = Pic;
         if (pic > 0) Picture(card, pic);
-        float x = pic + 10, room = HeadW - x - 10, y = Small ? 16 : 19, floor = Size.Y - (_keyStrip.Visible ? KeyHigh : 0) - 4;
+        var (x, room) = Words;
+        float y = 3 + G.Top + G.Title, floor = (_keyStrip.Visible ? KeyRow.Position.Y : Size.Y) - 4;
         int fs = Small ? 12 : 14;
         int size = MetalPaint.FitSize(MetalPaint.Bold, card.Title, Small ? 16 : 19, 13, room);
         string title = MetalPaint.Fit(MetalPaint.Bold, card.Title, size, room);
@@ -181,7 +192,7 @@ public sealed partial class PickCard : Control
 
     void Picture(DeckCard card, float pic)
     {
-        var well = new Rect2(0, 1, pic, pic);
+        var well = new Rect2(0, 0, pic, pic);
         DrawRect(well, new Color(0.02f, 0.02f, 0.02f));
         WornMetal.Plate(this, MetalPaint.Chamfer(well, 2), new Color(0.62f, 0.605f, 0.585f), new Vector2(420, 60), 0.8f);
         var inner = well.Grow(-4);
@@ -213,7 +224,7 @@ public sealed partial class PickCard : Control
     /// <summary>One sunk panel: its glass, and its columns in a window that scrolls.</summary>
     sealed partial class Panel : Control
     {
-        public readonly DeckColumns Columns = new() { SplitOver = 4, SplitWide = 125 };
+        public readonly DeckColumns Columns = new() { SplitOver = 4, SplitWide = 125, WideBars = true };
         readonly ScrollBox _box;
         IReadOnlyList<DeckColumn> _cols = Array.Empty<DeckColumn>();
 
@@ -233,15 +244,16 @@ public sealed partial class PickCard : Control
             if (fresh) _box.ToTop();
         }
 
-        public static float Inner(float high) => Mathf.Max(0, high - 5);
+        public static float Inner(float high) => G.Inner(high);
 
         void Fit()
         {
-            const float rim = 8;
-            (_box.Position, _box.Size) = (new Vector2(rim, 3), new Vector2(Mathf.Max(0, Size.X - 2 * rim + 2), Mathf.Max(0, Size.Y - 5)));
+            // a list may use the last pixels of the glass, keys and pictures keep to the foot
+            bool list = _cols.All(c => c.Seats == null && c.Tiles == null);
+            (_box.Position, _box.Size) = (new Vector2(G.Side, G.Top), new Vector2(Mathf.Max(0, Size.X - 2 * G.Side), list ? Mathf.Max(0, Size.Y - G.Top - 2) : Inner(Size.Y)));
             Columns.PanelHigh = Inner(Size.Y);
             // a list that is longer than the glass ends on a whole line
-            if (_cols.All(c => c.Seats == null && c.Tiles == null) && Columns.WantFor(_cols, _box.Size.X) > _box.Size.Y + 0.5f) _box.Size = new Vector2(_box.Size.X, Columns.WholeLines(_box.Size.Y));
+            if (list && Columns.WantFor(_cols, _box.Size.X) > _box.Size.Y + 0.5f) _box.Size = new Vector2(_box.Size.X, Columns.WholeLines(_box.Size.Y));
             _box.Fit(w => Columns.WantFor(_cols, w));
             QueueRedraw();
         }
