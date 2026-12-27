@@ -407,6 +407,7 @@ public sealed partial class Colony
             if (o is DepotOrder dpo) DepotBuy(dpo);
             if (o is VerdictOrder vo) VerdictTaken(vo);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
+            if (o is StopCleaningOrder) CleaningStopped();
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
             if (o is VehicleMorningOrder wait) TripWaits(wait.VehicleId);
             if (o is SurveyDueOrder due) SurveyDue(due.VehicleId);

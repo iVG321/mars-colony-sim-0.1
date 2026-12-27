@@ -41,8 +41,10 @@ public sealed record CrewOrder(int Colonist, string BuildingId, double AtS = dou
 public sealed record RestOrder(int Colonist, double AtS = double.NaN) : Order;
 /// <summary>"Go here": Colonist walks (suited, through the airlock) to the ground spot (X, Y) metres, stays a while, then back to their day.</summary>
 public sealed record GoOrder(int Colonist, double X, double Y, double AtS = double.NaN) : Order;
-/// <summary>Stop the order Colonist is on (or the one waiting for them): they put it down and go back to their own day.</summary>
+/// <summary>Stop what Colonist is doing, an order or work they picked themselves: they put it down, go back to their own day and leave that job till they have slept.</summary>
 public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
+/// <summary>Call the panel cleaning off: whoever is at it stops, and nobody takes it up by themselves till they have slept.</summary>
+public sealed record StopCleaningOrder : Order;
 // AtS on the four crew orders above: the sim time on the colonist's walk the player saw them at when they gave it (the view's clock for them).
 // The order is taken at that moment, their walk cut where they were drawn. NaN: taken at their next think.
 /// <summary>The player gives a colonist a plant's seat to keep (they work it every day, breaking for meals and bed); "" takes it away.

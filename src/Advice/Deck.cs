@@ -650,14 +650,14 @@ public static partial class Deck
         {
             string name = s.Buildings.FirstOrDefault(b => b.Id == c.SiteSeatId)?.Name ?? c.SiteSeatId;
             rows.Add(new DeckRow($"Builds {name}", c.JobFor == c.SiteSeatId ? "at it" : c.Doing == CrewDoing.Sleeping ? "asleep" : c.Job == CrewJob.Eat ? "at a meal" : "next", Tone.Notice,
-                "A place you gave them: they carry for it and build on it by turns until it stands. They break for meals, bed and danger. X or Stop order takes it away", c.SiteSeatId));
+                "A place you gave them: they carry for it and build on it by turns until it stands. They break for meals, bed, danger and a broken life support part, never for dust. X or Stop order takes it away", c.SiteSeatId));
         }
         if (c.SeatId != null)
         {
             var seat = s.Buildings.FirstOrDefault(b => b.Id == c.SeatId);
             string name = seat?.Name ?? c.SeatId;
             rows.Add(new DeckRow($"Seat at {name}", SeatState(c, seat), Tone.Notice,
-                $"Given by you: they work {name}'s seat every day, whatever else there is to do; they break for meals, bed and air. X or Stop order takes it away"));
+                $"Given by you: they work {name}'s seat every day, whatever else there is to do; they break for meals, bed, air and a broken life support part. X or Stop order takes it away"));
         }
         else if (c.PostId != null)
         {
@@ -741,7 +741,8 @@ public static partial class Deck
         : c.Doing == CrewDoing.Hauling && nowS >= c.T1 ? (c.CarryKg <= 0 ? "waiting for a load" : c.AtId == c.JobFor ? "unloading kit" : "loading the cart")
         : c.Doing switch
     {
-        CrewDoing.Sleeping => "asleep", CrewDoing.Chore or CrewDoing.Indoors when c.Job == CrewJob.Go && c.Checks != null => $"checking {c.Checks}",
+        CrewDoing.Sleeping => "asleep", CrewDoing.Chore or CrewDoing.Indoors when c.WaitsForLoad => "waiting for the next load",
+        CrewDoing.Chore or CrewDoing.Indoors when c.Job == CrewJob.Go && c.Checks != null => $"checking {c.Checks}",
         CrewDoing.Chore => c.Job == CrewJob.Go ? "sent out" : c.Job == CrewJob.Patch ? "fetching a patch kit" : "on a chore", CrewDoing.Walking => c.Job == CrewJob.Eat ? "to a meal" : "walking",
         CrewDoing.WaitingLock => "in the airlock", CrewDoing.Hauling => "hauling kit", CrewDoing.Building => "building", CrewDoing.Tending => "tending",
         CrewDoing.FetchingSpares => "fetching spares", CrewDoing.Repairing => "repairing", CrewDoing.Cleaning => "cleaning panels", CrewDoing.Operating => "running a plant",

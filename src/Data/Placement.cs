@@ -27,6 +27,18 @@ public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId
     public static readonly PlaceCheck Fine = new(PlaceProblem.None, null, null, 0, 0);
 }
 
+/// <summary>Ground kept free round a building: its box, and how far off it along the box's own sides (m). Round: that far off its edge every way
+/// (Dx alone); else a wider box, Dx and Dy.</summary>
+public readonly record struct KeptShape(TurnedBox Box, double Dx, double Dy, bool Round)
+{
+    public bool Holds(double px, double py)
+    {
+        var (lx, ly) = Box.Local(px, py);
+        double gx = Math.Max(0, Math.Abs(lx) - Box.Hx), gy = Math.Max(0, Math.Abs(ly) - Box.Hy);
+        return Round ? gx * gx + gy * gy < Dx * Dx : gx < Dx && gy < Dy;
+    }
+}
+
 /// <summary>Ground levelled for a building: its footprint (sim metres) and the height it stands at (m).</summary>
 public readonly record struct LevelPad(double X0, double Y0, double X1, double Y1, double Z)
 {
@@ -240,22 +252,14 @@ public static class Placement
         return row.SideM - side <= row.EndM - end ? (row.SideM, Math.Max(0, side)) : (row.EndM, Math.Max(0, end));
     }
 
-    /// <summary>Is the point on ground a building of kind d, turned rot, must leave free beside o? What the view tints while placing: the ghost
-    /// fits where its footprint covers none of it.</summary>
-    public static bool KeptClear(GameData data, BuildingDef d, double rot, Footprint o, double px, double py)
+    /// <summary>The ground a building of kind d, turned rot, must leave free beside o. What the view tints while placing: the ghost fits where its
+    /// footprint covers none of it. (rot matters to a kind that stands in rows, and to no other.)</summary>
+    public static KeptShape? KeptClear(GameData data, BuildingDef d, double rot, in Footprint o)
     {
-        if (!data.Buildings.TryGetValue(o.Kind, out var od)) return false;
+        if (!data.Buildings.TryGetValue(o.Kind, out var od)) return null;
         var it = TurnedBox.Of(od, o.X, o.Y, o.Rot);
-        var (lx, ly) = it.Local(px, py);
-        double gx = Math.Max(0, Math.Abs(lx) - it.Hx), gy = Math.Max(0, Math.Abs(ly) - it.Hy);
-        if (Row(d, rot, od, o.Rot) is { } row)
-        {
-            var (side, end) = Turned(o.Rot) ? (gy, gx) : (gx, gy);
-            return side < row.SideM - Eps && end < row.EndM - Eps;
-        }
-        bool same = o.Kind == d.Id;
-        double need = Clearance.Between(d, od, same);
-        return gx * gx + gy * gy < (need - Eps) * (need - Eps);
+        if (Row(d, rot, od, o.Rot) is not { } row) return new KeptShape(it, Clearance.Between(d, od, o.Kind == d.Id) - Eps, 0, Round: true);
+        return Turned(o.Rot) ? new KeptShape(it, row.EndM - Eps, row.SideM - Eps, Round: false) : new KeptShape(it, row.SideM - Eps, row.EndM - Eps, Round: false);
     }
 
     /// <summary>Does this one building stand in the way of the kind at (x, y), turned rot? What the view lights up while placing.</summary>
@@ -285,14 +289,27 @@ public static class Placement
     /// <summary>The nearest free spot of a row within reach (m), or null.</summary>
     public static (double X, double Y)? SnapToRow(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others, double reach)
     {
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Clearance.Row == null) return null;
         (double X, double Y)? best = null;
         double bestD = reach;
+        List<Footprint>? near = null;   // the buildings that can have a say on any spot within reach: a big colony has a thousand that cannot
         foreach (var (cx, cy) in RowSpots(data, kind, rot, others))
         {
             double dist = Math.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y));
-            if (dist < bestD && Check(data, kind, cx, cy, rot, others).Ok) { bestD = dist; best = (cx, cy); }
+            if (dist < bestD && Check(data, kind, cx, cy, rot, near ??= Within(data, d, x, y, others, reach)).Ok) { bestD = dist; best = (cx, cy); }
         }
         return best;
+    }
+
+    /// <summary>The buildings a check of kind d can find in its way anywhere within reach (m) of (x, y).</summary>
+    static List<Footprint> Within(GameData data, BuildingDef d, double x, double y, IReadOnlyList<Footprint> others, double reach)
+    {
+        var near = new List<Footprint>();
+        double own = reach + d.FootprintW + d.FootprintD + d.NearM;
+        foreach (var o in others)
+            if (data.Buildings.TryGetValue(o.Kind, out var od) && own + od.FootprintW + od.FootprintD + Math.Max(Math.Max(Ring(d), Ring(od)), Math.Max(YardM(d), YardM(od))) is var far
+                && Math.Abs(o.X - x) <= far && Math.Abs(o.Y - y) <= far) near.Add(o);
+        return near;
     }
 
     /// <summary>In line with the nearest neighbour within reach (m, edge to edge): its walls' direction, the quarter turn kept nearest to rot's,

@@ -587,7 +587,7 @@ public partial class GameSession : Node3D
             case "alike": if (b != null) PickAlike(s, b, toggle: true); break;
             case "undo": if (_route != null) UndoRoute(); else _undoAsked = true; break;
             case "cancelsites": Cancelling(!_cancelling); break;
-            case "clean": CleanPanels(s); break;
+            case "clean": CleanKey(s); break;
             case "trouble": NextTrouble(); break;
             case "idle": IdleCrew(s); break;
             case "gohere": _goHere = !_goHere && SelectedCrew(s).Count > 0; break;
@@ -647,10 +647,10 @@ public partial class GameSession : Node3D
                 break;
             case "stop":
             {
-                var live = SelectedCrew(s).Where(i => s.Colonists[i].HasOrder).ToList();
+                var live = SelectedCrew(s).Where(i => s.Colonists[i].CanStop).ToList();
                 double at = _live.TimeNowS;
                 foreach (int ci in live) _live.Order(new StopOrder(ci, CrewLayer.WalkTime(s.Colonists[ci], at)));
-                if (live.Count > 0) Said?.Invoke(live.Count == 1 ? $"{s.Colonists[live[0]].Name}: order stopped, back to their own day" : $"{live.Count} colonists: orders stopped, back to their own day");
+                if (live.Count > 0) Said?.Invoke(Deck.Stopped(live.Select(i => s.Colonists[i]).ToList()));
                 break;
             }
             case "rest":
@@ -1028,7 +1028,7 @@ public partial class GameSession : Node3D
         _noKit = none;
         if (none) words = $"no {kits!.Value.Word} left: drag to plan {(def.Pressurised ? "one" : "a row")} without";
         if (!carried && Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
-        if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
+        _placeWords = words;   // over the ghost at once, on the console with its next refresh: they change with every step of the mouse
         var blocker = !carried && _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
         _ghost.Show(def, _data, x, y, rot, _placeCheck, carried || none, words, blocker, _buildings.HeightOfKind(def.Id));
         _ghost.InTheWay(_data, def, x, y, rot, carried ? PlaceCheck.Fine : _placeCheck, s);
@@ -1049,7 +1049,7 @@ public partial class GameSession : Node3D
         int n = plan.Pieces.Count;
         string words = n == 0 ? plan.Stop : string.Format(Inv, "{0} {1}, {2:0} m", n, n == 1 ? "tube" : "tubes", plan.Metres)
             + RowKits(s, def, n) + (plan.Stop.Length > 0 ? ", " + plan.Stop : "");
-        if (words != _placeWords) { _placeWords = words; _hudDirty = true; }
+        _placeWords = words;   // over the ghost at once, on the console with its next refresh: they change with every step of the mouse
         var end = n > 0 ? (plan.Pieces[^1].X, plan.Pieces[^1].Y) : (x, y);
         _ghost.ShowStreet(def, _data, plan.Pieces, n > 0, words, end.Item1, end.Item2, _buildings.HeightOfKind(def.Id));
     }
@@ -1913,28 +1913,32 @@ public partial class GameSession : Node3D
         if (_hoverCrew < 0) _hoverBuilding = BuildingAt(_mouse, s)?.Id;
         // crew picked: what a right click here would do (over another colonist a click picks them: no order)
         var crew = SelectedCrew(s);
-        if (crew.Count > 0 && _hoverCrew < 0 && GroundAt(_mouse) != null)
-            _intent = CrewIntent(s, crew.Select(i => s.Colonists[i]).ToList(), _hoverBuilding != null ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null, _mouse);
+        if (crew.Count == 0 || _hoverCrew >= 0) return;
+        var under = _hoverBuilding != null ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null;
+        var tag = TagAt(s, under);
+        if (tag != null || GroundAt(_mouse) != null) _intent = CrewIntent(s, crew.Select(i => s.Colonists[i]).ToList(), under, tag);
     }
 
-    /// <summary>What a right click there does with these people, and on the open ground of an ice spot what comes of standing there.</summary>
-    OrderIntent CrewIntent(ColonySnapshot s, IReadOnlyList<CrewMemberSnap> who, BuildingSnap? hit, Vector2 screen)
+    /// <summary>The ice spot still to be proved whose tag (or dot) the pointer is on, over whatever stands behind the tag; null: none. The ground round a spot is plain ground.</summary>
+    IceSpot? TagAt(ColonySnapshot s, BuildingSnap? hit)
+        => s.Scout is { } fog && _scout.HoveredId is { } id && (_scout.Tags.OnPlate || hit == null) && _scout.Spot(id, fog) is { Dry: false, Find: null or { ByRadar: true } } spot ? spot : null;
+
+    /// <summary>What a right click there does with these people, and on an ice tag what they do at its spot.</summary>
+    OrderIntent CrewIntent(ColonySnapshot s, IReadOnlyList<CrewMemberSnap> who, BuildingSnap? hit, IceSpot? tag)
     {
-        var go = Deck.Intent(s, who, hit);
-        return hit == null && s.Scout is { } fog && GroundAt(screen) is { } g && _scout.IdAt(g.X, g.Y) is { } id && _scout.Spot(id, fog) is { } at ? Deck.IceIntent(at, go) ?? go : go;
+        var go = Deck.Intent(s, who, tag != null ? null : hit);
+        return tag != null ? Deck.IceIntent(tag, go) ?? go : go;
     }
 
-    /// <summary>The ice tags' room on the screen, and the ground of the spots a survey could go to: all of them with the route tool open, with crew
-    /// picked the one under the pointer.</summary>
+    /// <summary>The ice tags' room on the screen, and the ground of the spots a survey could go to while the route tool is open.</summary>
     void IceLook(ColonySnapshot s)
     {
         var view = GetViewport().GetVisibleRect().Size;
         bool onMap = _hud.Visible && !_boxing && _mouse.X >= 0 && _mouse.Y > _hud.StripBottomY && _mouse.Y < _hud.DeckTopY && GetViewport().GuiGetHoveredControl() is not { MouseFilter: Control.MouseFilterEnum.Stop };
         var free = _hud.Visible ? new Rect2(0, _hud.StripBottomY, view.X, _hud.DeckTopY - _hud.StripBottomY) : new Rect2(Vector2.Zero, view);
         _labels.IceRoom = (free, _hud.Visible && _hud.Hale.Visible ? _hud.Hale.GetGlobalRect() : default, onMap ? _mouse : null);
-        bool crew = SelectedCrew(s).Count > 0;
         _scout.Pick(IcePicked ? _selected : null);
-        _scout.Sending(_route != null, onMap && _route == null && crew ? GroundAt(_mouse) : null);
+        _scout.Sending(_route != null);
     }
 
     /// <summary>The intent words by the pointer, green when the order can go, red with the reason when it cannot; the cursor to match.</summary>
@@ -2164,10 +2168,12 @@ public partial class GameSession : Node3D
         }
         if (crew.Count == 0) return;
         if (CrewAt(screen) >= 0) return;   // over a colonist: no order (a left click picks them)
-        if (GroundAt(screen) is not { } ground) return;
         var hit = BuildingAt(screen, s);
+        var tag = TagAt(s, hit);
+        if (tag != null) hit = null;
+        if ((tag != null ? (tag.X, tag.Y) : GroundAt(screen)) is not { } ground) return;
         var who = crew.Select(i => s.Colonists[i]).ToList();
-        var intent = CrewIntent(s, who, hit, screen);
+        var intent = CrewIntent(s, who, hit, tag);
         float r = hit != null ? (float)Math.Max(hit.HalfX, hit.HalfY) + 0.6f : 1.1f;
         double px = hit?.X ?? ground.X, py = hit?.Y ?? ground.Y;
         if (!intent.Ok) { Said?.Invoke(intent.Words); _marks.Ping(px, py, r, ok: false); return; }
@@ -2187,7 +2193,7 @@ public partial class GameSession : Node3D
                 case OrderVerb.Rest: _live.Order(new RestOrder(i, at)); break;
                 case OrderVerb.Work:
                 case OrderVerb.Site:
-                    GiveSeat(s.Colonists[i], hit!, at, say: false);
+                    GiveSeat(s.Colonists[i], hit!, at, now: true);
                     break;
                 default: _live.Order(new CrewOrder(i, hit!.Id, at)); break;
             }
@@ -2200,12 +2206,12 @@ public partial class GameSession : Node3D
     /// <summary>What a worker number is set for: the building, or while it is one its site.</summary>
     static string StaffAt(BuildingSnap b) => b.Work != null ? ColonyPlan.SiteMark + b.Id : b.Id;
 
-    /// <summary>A place of their own at a plant or on a building site, the same from a click on the panel and a right click on the building: a running order of theirs is put down first.</summary>
-    void GiveSeat(CrewMemberSnap c, BuildingSnap place, double at = double.NaN, bool say = true)
+    /// <summary>A place of their own at a plant or on a building site, from a click on the panel or a right click on the building. now, or with an order of theirs running: they drop what they are at and go there this moment.</summary>
+    void GiveSeat(CrewMemberSnap c, BuildingSnap place, double at = double.NaN, bool now = false)
     {
-        if (c.ByYou || c.OrderWaiting || c.OrderForId != null) _live.Order(new StopOrder(c.Index, double.IsNaN(at) ? CrewLayer.WalkTime(c, _live.TimeNowS) : at));
         _live.Order(place.Work != null ? new SiteSeatOrder(c.Index, place.Id) : new SeatOrder(c.Index, place.Id));
-        if (say) Said?.Invoke(place.Work is { Down: false } ? $"{c.Name} builds {place.Name} until it stands" + (place.Staff < 0 ? ", and nobody else. Open another place for more hands" : "") : $"{c.Name} works at {place.Name} from now on");
+        if (now || c.ByYou || c.OrderWaiting || c.OrderForId != null) _live.Order(new CrewOrder(c.Index, place.Id, double.IsNaN(at) ? CrewLayer.WalkTime(c, _live.TimeNowS) : at));
+        if (!now) Said?.Invoke(place.Work is { Down: false } ? $"{c.Name} builds {place.Name} until it stands" + (place.Staff < 0 ? ", and nobody else. Open another place for more hands" : "") : $"{c.Name} works at {place.Name} from now on");
     }
 
     string? PickedVehicle => _selected != null && _selected.StartsWith("veh:", StringComparison.Ordinal) ? _selected[4..] : null;

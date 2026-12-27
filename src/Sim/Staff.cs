@@ -110,9 +110,9 @@ public sealed partial class Colony
     /// <summary>The site the colony posted colonist i to, -1 if none.</summary>
     int SitePostOf(int i) => PostOf(i) is var b and >= 0 && M.BWork[b] >= 0 ? b : -1;
 
-    bool CanSite(int i, int b) => _alive[i] && !Child(i) && M.BSite[b] == _home[i] && (Does(i, WorkKind.Build) || Does(i, WorkKind.Haul)) && SeatOf(i) < 0 && _cSite[i] < 0;
+    bool CanSite(int i, int b) => _alive[i] && !Child(i) && M.BSite[b] == _home[i] && (Does(i, WorkKind.Build) || Does(i, WorkKind.Haul)) && SeatOf(i) < 0 && _cSite[i] < 0 && !StoppedOff(i, JobBuild, b);
 
-    bool CanStaff(int i, int o) => _alive[i] && !Child(i) && M.BSite[M.OBuilding[o]] == _home[i] && Does(i, M.OWork[o]) && SeatOf(i) < 0 && SiteOf(i) < 0;
+    bool CanStaff(int i, int o) => _alive[i] && !Child(i) && M.BSite[M.OBuilding[o]] == _home[i] && Does(i, M.OWork[o]) && SeatOf(i) < 0 && SiteOf(i) < 0 && !StoppedOff(i, JobOperate, M.OBuilding[o]);
 
     /// <summary>The inputs phase: the plan's worker numbers as posts, looked at again when the plan, the layout or the crew changed and once
     /// an hour. Whoever has a post keeps it; a gap takes the free hand who lives nearest; short of people, the highest band is filled first.</summary>

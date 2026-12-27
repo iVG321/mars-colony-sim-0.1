@@ -64,7 +64,7 @@ public sealed class ColonyHost
     /// <summary>The same check against a snapshot (the view's ghost: it holds a snapshot, not the colony), then the map's word on the ground.</summary>
     public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null)
     {
-        var stand = s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg) { Z = b.Z, Field = b.FieldOf }).ToList();
+        var stand = Stand(s);
         var c = Placement.Check(data, kind, x, y, rot, stand, s.Ground);
         if (!c.Ok || world == null) return c;
         var found = s.Scout?.Found;
@@ -87,7 +87,7 @@ public sealed class ColonyHost
 
     /// <summary>A ghost near a port snaps onto it (an airlock onto the base): the centre and turn that dock it, or null if none is near.</summary>
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, ColonySnapshot s, string kind, double rot)
-        => Placement.FreeDocks(data, kind, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList());
+        => Placement.FreeDocks(data, kind, rot, Stand(s));
 
     /// <summary>The home whose view from its windows a building here would shut in: its name, the share open now and then. Null when it leaves every home open enough.</summary>
     public static (string Home, double Now, double Then)? ViewTaken(GameData data, ColonySnapshot s, string kind, double x, double y, double rot)
@@ -109,14 +109,14 @@ public sealed class ColonyHost
 
     /// <summary>An upgrade snaps onto the nearest building it improves: where that stands and its turn, or null if none is near.</summary>
     public static (double X, double Y, double Rot)? SnapToUpgrade(GameData data, ColonySnapshot s, string kind, double x, double y, double withinM)
-        => Placement.UpgradeSpot(data, kind, x, y, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM) is { } f ? (f.X, f.Y, f.Rot) : null;
+        => Placement.UpgradeSpot(data, kind, x, y, Stand(s), withinM) is { } f ? (f.X, f.Y, f.Rot) : null;
 
     public static (double X, double Y)? SnapToDock(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
-        => Placement.SnapToDock(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
+        => Placement.SnapToDock(data, kind, x, y, rot, Stand(s), withinM);
 
     /// <summary>A panel near a row falls into line with it: the next spot of the row, or null if none is near.</summary>
     public static (double X, double Y)? SnapToRow(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, double withinM)
-        => Placement.SnapToRow(data, kind, x, y, rot, s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList(), withinM);
+        => Placement.SnapToRow(data, kind, x, y, rot, Stand(s), withinM);
 
     /// <summary>How an outdoor building stands here by itself: in line with a near neighbour (Placement.LineUp), else facing the base's middle
     /// (its first room); null when neither has a say.</summary>
@@ -133,7 +133,16 @@ public sealed class ColonyHost
     /// <summary>The turns worth trying for a room: each hatch of the base sets its own.</summary>
     public static IEnumerable<double> HatchTurns(GameData data, ColonySnapshot s, string kind) => Placement.HatchTurns(data, kind, Stand(s));
 
-    static List<Footprint> Stand(ColonySnapshot s) => s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)).ToList();
+    /// <summary>What stands, for the placement rule: made once a snapshot, however often a ghost asks.</summary>
+    static IReadOnlyList<Footprint> Stand(ColonySnapshot s)
+    {
+        if (_stand is { } had && ReferenceEquals(had.Of, s)) return had.All;
+        var all = s.Buildings.Select(b => new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg) { Z = b.Z, Field = b.FieldOf }).ToArray();
+        _stand = new Standing(s, all);
+        return all;
+    }
+    sealed record Standing(ColonySnapshot Of, Footprint[] All);
+    static Standing? _stand;   // swapped whole, never written into: any thread may ask
 
     public void Step(int ticks = 1)
     {

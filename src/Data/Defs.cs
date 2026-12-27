@@ -330,6 +330,8 @@ public sealed class WearRules
     public required double WornOutputAtZero { get; init; }
     /// <summary>A panel whose dust leaves less than this share of its output posts a cleaning job.</summary>
     public required double CleanBelow { get; init; }
+    /// <summary>The band wiping a panel ranks in, whatever band its power serves.</summary>
+    public required string CleanBand { get; init; }
     /// <summary>How long the crew leave the dust they landed to until the player sends somebody.</summary>
     public double CleanFirstOrderSols { get; init; }
 }
