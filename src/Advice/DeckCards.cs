@@ -19,7 +19,7 @@ public static partial class Deck
         return v.ToString(v >= 100 || res != "power" && v >= 10 ? "0" : v >= 1 ? "0.0" : "0.00", Inv) + (res == "power" ? " kW" : " kg");
     }
 
-    static string Mass(double kg) => kg >= 10000 ? string.Format(Inv, "{0:0.0} t", kg / 1000) : string.Format(Inv, "{0:0} kg", kg);
+    static string Mass(double kg) => kg >= 10000 ? string.Format(Inv, "{0:0.0} t", kg / 1000) : string.Format(Inv, "{0:#,0} kg", kg);
 
     public static DeckCard Building(ColonySnapshot s, BuildingSnap b, GameData? data = null, ForecastSnapshot? f = null)
     {
