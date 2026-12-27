@@ -24,6 +24,7 @@ void vertex() {
     wide = 1.0 + (halo - 1.0) * murk;
     r *= wide;
     at.xy += VERTEX.xy * r;
+    at.xyz *= 1.0 - min(0.5, (r - r / wide) / max(0.1, -at.z));   // a halo hangs in the air before the ground too: as near as it is wide, on the same line of sight
     at.z += 0.12;                                  // before its own glass, not in it
     POSITION = PROJECTION_MATRIX * at;
 }

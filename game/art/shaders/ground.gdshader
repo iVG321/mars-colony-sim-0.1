@@ -878,7 +878,7 @@ void fragment() {
         float plume = noise(sp * vec2(0.012, 0.07) + 3.0);            // ~80 m long, ~15 m wide
         float wisp = noise(sp * vec2(0.05, 0.35) + 9.0);               // ~20 m by 3 m inside them
         float streak = smoothstep(0.4, 0.8, plume) * (0.55 + 0.45 * wisp);
-        gust = streak;
+        gust = smoothstep(0.2, 0.8, plume) * smoothstep(0.3, 0.75, wisp);   // what a lamp picks out of it at night: the wisps (yard_light.gdshader has the same)
         float lum = dot(c, vec3(0.3, 0.55, 0.15));
         c = mix(c, mix(vec3(lum), c, 0.6) * 0.9 + storm_dust * 0.08, 0.25 * storm);    // the dust in the air flattens the ground
         c = mix(c, storm_dust * 1.05, streak * storm * 0.45);

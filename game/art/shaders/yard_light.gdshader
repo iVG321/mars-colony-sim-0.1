@@ -33,7 +33,7 @@ float noise(vec2 p) {
 float dust_at(vec2 p) {
     vec2 wd = normalize(dust_wind);
     vec2 sp = mat2(vec2(wd.x, -wd.y), vec2(wd.y, wd.x)) * (p - dust_blown);
-    return smoothstep(0.4, 0.8, noise(sp * vec2(0.012, 0.07) + 3.0)) * (0.55 + 0.45 * noise(sp * vec2(0.05, 0.35) + 9.0));
+    return smoothstep(0.2, 0.8, noise(sp * vec2(0.012, 0.07) + 3.0)) * smoothstep(0.3, 0.75, noise(sp * vec2(0.05, 0.35) + 9.0));
 }
 
 varying flat vec3 middle;
@@ -78,6 +78,6 @@ void fragment() {
     float hood = flood > 0.5 ? 1.0 : 1.0 - 0.7 * smoothstep(-0.1, 1.0, p.y - lamp.y);
     float deep = smoothstep(-1.5, -0.5, p.y - middle.y);
     deep *= mix(1.0, on_things, smoothstep(0.35, 0.9, p.y - middle.y));
-    if (murk > 0.01) deep *= 1.0 + murk * dust_shine * (dust_at(p.xz) - 0.3);
+    if (murk > 0.01) deep *= 1.0 + murk * dust_shine * (dust_at(p.xz) - 0.2) * (1.0 - smoothstep(0.3, 1.2, p.y - middle.y));   // it blows low: walls and windows keep still
     ALBEDO = vec3(1.0) + colour * power * edge * edge * fade * faces * hood * deep;
 }

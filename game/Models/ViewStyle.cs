@@ -218,7 +218,7 @@ public static class ViewStyle
     public const float NightStormGlow = 0.9f, NightStormGlowFrom = 0.7f;   // how strong the halos are, and how bright a thing has to be to have one
     public static readonly float[] NightStormGlowLevels = [0f, 0.4f, 0.8f, 1f, 1f, 0.7f, 0f];   // narrow to wide
     // a yard lamp's own halo, this many times as wide as the lamp's glow in clear air, and its strength; how much more of a lamp's or a window's light the blowing dust gives back than still ground
-    public const float NightStormHalo = 8f, NightStormHaloBright = 0.55f, NightStormDustShine = 1.8f;
+    public const float NightStormHalo = 7f, NightStormHaloBright = 0.32f, NightStormDustShine = 2.4f;
     // dusk and dawn (the sun's height, degrees): the sun's beam goes from the first to the second while the night light comes up from the third to the second;
     // then the night light's shadows come in over the last so many degrees
     public const float SunFadesDeg = 2f, SunGoneDeg = -7f, NightLightFromDeg = 0f, NightShadowsInDeg = 4f;
