@@ -24,6 +24,7 @@ public sealed partial class ItemBoard : Control
     readonly List<(Rect2 At, string Tip)> _tips = new();
     IReadOnlyList<ItemTile> _tiles = Array.Empty<ItemTile>();
     string _laid = "";
+    bool _line;     // the stock has its own line over the lamps
 
     static readonly ItemLook L = ConsoleLook.Items;
 
@@ -115,10 +116,13 @@ public sealed partial class ItemBoard : Control
             c.At = new Rect2(i * (wide + L.Gap), 0, wide, Size.Y);
             var well = new Rect2(c.At.Position + new Vector2(L.Pad + L.Frame, L.Pad + L.NameHigh + L.Frame), new Vector2(L.Picture, L.Picture));
             (c.Pic.Position, c.Pic.Size) = (well.Position, well.Size);
-            float high = Mathf.Clamp(Size.Y - L.NameHigh - L.Picture - 2 * L.Frame - L.StockHigh - L.LampHigh - 2 * L.Pad - 6, L.KeyLeast, L.KeyMost);
+            // what is left under the picture: the keys first; the stock has a line of its own only where they stay big enough
+            float left = Size.Y - 2 * L.Pad - L.NameHigh - L.Picture - 2 * L.Frame - L.LampHigh - 6;
+            _line = left - L.StockHigh >= L.KeyLeast + 4;
+            float high = Mathf.Clamp(left - (_line ? L.StockHigh : 2), L.KeyLeast, L.KeyMost);
             c.Strip = new Rect2(c.At.Position.X + L.Pad, Size.Y - L.Pad - high, wide - 2 * L.Pad, high);
             var inner = c.Strip.Grow(-L.Frame);
-            float key = Mathf.Round(Mathf.Min(inner.Size.X * 0.29f, inner.Size.Y * 1.45f));
+            float key = Mathf.Round(Mathf.Min(inner.Size.X * 0.29f, inner.Size.Y * 1.5f));
             (c.Less.Position, c.Less.Size) = (inner.Position, new Vector2(key, inner.Size.Y));
             (c.More.Position, c.More.Size) = (new Vector2(inner.End.X - key, inner.Position.Y), new Vector2(key, inner.Size.Y));
             (c.Keep.Position, c.Keep.Size) = (new Vector2(inner.Position.X + key + L.Frame, inner.Position.Y), new Vector2(inner.Size.X - 2 * (key + L.Frame), inner.Size.Y));
@@ -170,11 +174,12 @@ public sealed partial class ItemBoard : Control
             }
 
             // how much there is, and the lamps: full at the level
-            float words = c.Strip.Position.Y - L.LampHigh - 8;
-            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, words), "IN STOCK", 10, Faded(MetalPaint.InkFaint));
-            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + room - MetalPaint.Width(MetalPaint.Bold, t.Here, L.StockPx), words + 0.5f), t.Here, L.StockPx, Faded(MetalPaint.Ink));
-            var lamps = new Rect2(x, c.Strip.Position.Y - L.LampHigh - 4, room, L.LampHigh);
             bool level = t.Less != null;
+            float here = MetalPaint.Width(MetalPaint.Bold, t.Here, L.StockPx), words = _line ? c.Strip.Position.Y - L.LampHigh - 8 : c.Strip.Position.Y - 5;
+            if (_line) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, words), "IN STOCK", 10, Faded(MetalPaint.InkFaint));
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + room - here, words + 0.5f), t.Here, L.StockPx, Faded(MetalPaint.Ink));
+            if (!level && !_line && !t.Foot.StartsWith("Room", StringComparison.Ordinal)) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, words), "IN STOCK", 10, Faded(MetalPaint.InkFaint));
+            var lamps = new Rect2(x, c.Strip.Position.Y - L.LampHigh - 4, _line ? room : Mathf.Max(30, room - Mathf.Max(here, 42) - 5), L.LampHigh);
             // amber while it fills, green once there is enough; with no level to reach the lamps only say how full its store is
             if (level || t.Foot.StartsWith("Room", StringComparison.Ordinal)) _leds.Put(t.Key, lamps, LedKind.Along, t.Share, level && t.Enough ? Meter.Level : Meter.Progress, level && !t.Enough ? Tone.Warning : Tone.Calm);
             if (level) Metal(this, c.Strip, i * 60 + 30);
@@ -199,7 +204,7 @@ public sealed partial class ItemBoard : Control
         MetalPaint.Text(on, MetalPaint.Bold, flag.Position + new Vector2(3.5f, 10.5f), "1", 11, new Color(0.08f, 0.06f, 0.03f));
     }
 
-    /// <summary>The level to keep, on a small display between the keys; AUTO glows under it while the colony picks it.</summary>
+    /// <summary>The level to keep, on a small display between the keys; over it AUTO glows while the colony picks it, KEEP stands there once the player has.</summary>
     static void Level(RubberKey on, Rect2 well, float s, float hover, RowKey keep)
     {
         SunkDisplay.Glass(on, well, new Color(0.030f, 0.040f, 0.046f).Lerp(Colors.White, 0.06f * hover));
@@ -208,8 +213,8 @@ public sealed partial class ItemBoard : Control
             px = MetalPaint.FitSize(font, text, px, 8, well.Size.X - 4);
             MetalPaint.Text(on, font, new Vector2(Mathf.Round(well.GetCenter().X - MetalPaint.Width(font, text, px) / 2), y + s), text, px, ink);
         }
-        bool two = well.Size.Y >= 24;
-        if (two) Mid(keep.Lit ? "KEEP" : "KEEP · AUTO", MetalPaint.Caps, 8, well.Position.Y + 9, keep.Lit ? MetalPaint.InkFaint : MetalPaint.Amber with { A = 0.8f });
+        bool two = well.Size.Y >= 25;
+        if (two) Mid(keep.Lit ? "KEEP" : "AUTO", MetalPaint.Caps, 9, well.Position.Y + 11, keep.Lit ? MetalPaint.Ink : MetalPaint.Amber);
         Mid(keep.Label, MetalPaint.Bold, L.KeepPx, two ? well.End.Y - 4 : well.GetCenter().Y + 5, MetalPaint.Ink);
     }
 }

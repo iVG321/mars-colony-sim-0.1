@@ -77,7 +77,10 @@ public static partial class Deck
         string now = b.Operating > 0 ? "somebody is there" : b.OperateComing > 0 ? "on the way" : !r.Busy && !b.Parts.Any(p => p.Run > 0) ? "nothing to do" 
             : r.SinceH < r.SlowH ? "fine alone until " + Until(r.SlowH) : r.SinceH < r.StopH - 0.1 ? "slowing, stops at " + Until(r.StopH) : "stopped, wants a visit";
         string Until(double h) => Cards.Clock(((s.LocalHour + h - r.SinceH) % 24 + 24) % 24);   // never a day off: stop_h is under one
-        return new DeckRow("Robot", now, r.SinceH >= r.StopH - 0.1 ? Tone.Warning : r.SinceH > r.SlowH ? Tone.Notice : Tone.Calm, tip) { Bar = Math.Clamp(1 - r.SinceH / r.StopH, 0, 1), Meter = Meter.Level };
+        // while it is fine the lamps stand between two short words
+        if (r.SinceH < r.SlowH && now.StartsWith("fine", StringComparison.Ordinal))
+            return new DeckRow("Fine till", Until(r.SlowH), Tone.Calm, tip) { Bar = Math.Clamp(1 - r.SinceH / r.StopH, 0, 1), Meter = Meter.Level };
+        return new DeckRow("Robot", now, r.SinceH >= r.StopH - 0.1 ? Tone.Warning : r.SinceH > r.SlowH ? Tone.Notice : Tone.Calm, tip);
     }
 
     /// <summary>The night shift of a machine that runs alone: somebody up at night, who does the visits.</summary>

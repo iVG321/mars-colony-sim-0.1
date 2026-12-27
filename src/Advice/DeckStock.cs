@@ -98,7 +98,7 @@ public static partial class Deck
             var from = past ? $"{name} from {source}" : name;
             return new ItemTile(key, from, res.Picture, state, tone, cannot, tip, Mass(here), open ? 0 : Math.Clamp(here / room, 0, 1), false, takes)
             {
-                Foot = past ? "Always worked up" : open ? "No limit" : "Room for " + Mass(room),
+                Foot = past ? $"Uses up all the {source}" : open ? "No limit" : "Room for " + Mass(room),
             };
         }
         string keep = StockAmount(x, x.Keep), what = x.PieceKg > 0 && data.Resources[item].Pieces is { Length: > 0 } p2 ? Low(p2) : word;
@@ -112,6 +112,16 @@ public static partial class Deck
             Keep = new RowKey("keep:auto:" + item, keep, rule + (x.Set ? "\nYou set this. Click: back to auto, the colony picks the level, more as more people come" : "\nOn auto: the colony picks the level, more as more people come. Click: hold it as it is now"), true, x.Set),
             More = new RowKey("keep:+:" + item, "+", up ? $"Keep {StockAmount(x, x.Up)}" : "The stores hold no more. Another store makes room", up),
         };
+    }
+
+    /// <summary>A plant of several recipes in one short line: the rest stands on its tiles. Null: it has fewer.</summary>
+    static string? PlantBrief(DeckColumn? made)
+    {
+        if (made?.Tiles is not { Count: > 1 } tiles || tiles.Select(t => t.Key.Split(':')[1]).Distinct().Count() < 2) return null;
+        var on = tiles.Where(t => t.Tone == Tone.Good).Select(t => Low(t.Name)).ToList();
+        if (on.Count > 0) return $"Making {string.Join(" and ", on)}.";
+        return tiles.FirstOrDefault(t => t.First?.Lit == true && !t.Enough) is { } first ? $"{first.Name} first: {Low(first.State)}."
+            : tiles.FirstOrDefault(t => t.Tone == Tone.Notice) is { } next ? $"{next.Name}: {Low(next.State)}." : "It has made enough for now.";
     }
 
     static string Amount(double kg) => string.Format(Inv, kg >= 100 ? "{0:#,0} kg" : kg >= 1 ? "{0:0.#} kg" : "{0:0.##} kg", kg);

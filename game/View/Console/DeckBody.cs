@@ -510,6 +510,9 @@ public sealed partial class DeckColumns : Control
         return keyed.Select(k => k ? RowKeys.Width : rest).ToArray();
     }
 
+    /// <summary>As much of a height as whole lines under the head fill.</summary>
+    public float WholeLines(float high) => HeadH + Mathf.Floor((high - HeadH - 1) / Line) * Line + 1;
+
     /// <summary>The height that shows every row of these columns at a width.</summary>
     public float WantFor(IReadOnlyList<DeckColumn> cols, float width) => Shelves(cols, width).Sum(shelf => High(shelf, width));
 

@@ -28,8 +28,10 @@ public static partial class Deck
         string Noted(string line) => note.Length == 0 ? line : (line.EndsWith('.') || line.Length == 0 ? line : line + ".") + " " + note;
         if (b.Work != null) { var site = Site(s, b, data, f); return site with { Why = Noted(site.Why) }; }
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
+        var tiles = TileColumn(s, data, b, cuts);
         string why = Why.Starved(b, s, data) ?? Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
+        if (PlantBrief(tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, cuts) != null) (why, lone) = (brief, false);
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
         if (b.Lock != null && cuts.Count == 0 && why == "Running") why = "Running. The crew climb into the suits from indoors, so the dust stays out and the air stays in.";
@@ -40,6 +42,8 @@ public static partial class Deck
         if (s.Tech is { Job: null } && tone == Tone.Good && b.OperateSeats > 0 && b.Parts.Any(p => p.Operated && p.Out.Count == 0) && b.Parts.All(p => !p.Operated || p.Out.Count == 0))
             (status, tone, why) = ("Idle", Tone.Notice, "No job set. Pick research or an experiment on the tech map (K).");
 
+        // one bench of several without feed is that tile's business, the shop itself runs
+        if (status == "Running short" && PlantBrief(tiles) != null && tiles!.Tiles!.Any(t => t.Tone == Tone.Good) && !cuts.Any(c => c.Resource == "power" && c.Reason != CutWhy.InputShort)) (status, tone) = ("Running", Tone.Good);
         if (DishCard(s, b, data) is { } dc && b is { Off: false } && !b.Wear.Any(w => w.Broken)) (status, tone, why) = dc;
         // a turbine in a dust storm, or with one on its way: the player learns here what it is good for
         if (tone == Tone.Good && data != null && StormNow(s) is { MoreWind: true } && kind != null && kind.Parts.Any(p => p.Type == PartType.Generator && p.Law == "wind"))
@@ -48,7 +52,6 @@ public static partial class Deck
         bool marked = data != null && data.Buildings.TryGetValue(b.Kind, out var spot) && spot.Marked;
         if (marked) (status, tone, why) = ("Marked", Tone.Good, "");
 
-        var tiles = TileColumn(s, data, b, cuts);
         var told = tiles?.Tiles!.Select(t => t.Key[(t.Key.LastIndexOf(':') + 1)..]).ToHashSet() ?? new HashSet<string>();
         var cols = new List<DeckColumn>();
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
@@ -75,9 +78,11 @@ public static partial class Deck
         {
             // a plant: its tiles, who works there, and the rest under each other
             panels.Add(new DeckPanel(new[] { tiles }, 3));
+            if (b.Rounds != null && cols.FindIndex(c => c.Head == "VISITS") is var v and >= 0) { var (visits, night) = VisitsApart(s, b, cols[v]); cols[v] = visits; cols.Add(night); }
             if (cols.FirstOrDefault(c => c.Seats != null) is { } who2) { panels.Add(new DeckPanel(new[] { who2 }, 1.2)); cols.Remove(who2); }
             double draws = -b.Flows.Where(x => x.Resource == "power" && x.PerS < 0).Sum(x => x.PerS);
             if (draws > 0) state.Insert(0, new DeckRow("Power", Flow("power", draws), Tone.Calm, "What it draws now"));
+            state.RemoveAll(r => r.Left == "Machines on");   // the tiles say which
             if (state.Count > 0) { cols.Insert(0, new DeckColumn("CONDITION", state)); condition = null; }
             if (cols.Count > 0) panels.Add(new DeckPanel(cols.ToList(), 1.2));
             cols.Clear();

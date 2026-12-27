@@ -116,7 +116,10 @@ public sealed partial class PickCard : Control
         // a plant's tiles: as wide as they want, the people beside them too, and the last panel what it can be read at
         if (count > 0 && card.Panels[0].Columns[0].Tiles is { } tiles)
         {
-            float rest = count > 2 ? Small ? 124 : 170 : 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * 0.36f) : Small ? 124 : 170 : 0;
+            // no room for all three: the last one, how the building is, is on the full card (M) too, and a sliver of it says nothing
+            float must = ItemBoard.Least(tiles.Count) + 16 + own.Skip(1).Sum();
+            if (count == 3 && own[1] > 0 && room - must < 104) (count, room) = (2, room + 7);
+            float rest = count > 2 ? Small ? 124 : 170 : 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * (count > 2 ? 0.36f : 0.45f)) : Small ? 124 : 170 : 0;
             float glass = 16;
             own[0] = count == 1 ? 0 : Mathf.Min(ItemBoard.Want(tiles.Count) + glass, Mathf.Max(ItemBoard.Least(tiles.Count) + glass, room - seats - rest));
             if (count > 1 && own[1] > 0) own[1] = Mathf.Min(own[1], Mathf.Max(90, room - own[0] - rest));
@@ -237,6 +240,8 @@ public sealed partial class PickCard : Control
             const float rim = 8;
             (_box.Position, _box.Size) = (new Vector2(rim, 3), new Vector2(Mathf.Max(0, Size.X - 2 * rim + 2), Mathf.Max(0, Size.Y - 5)));
             Columns.PanelHigh = Inner(Size.Y);
+            // a list that is longer than the glass ends on a whole line
+            if (_cols.All(c => c.Seats == null && c.Tiles == null) && Columns.WantFor(_cols, _box.Size.X) > _box.Size.Y + 0.5f) _box.Size = new Vector2(_box.Size.X, Columns.WholeLines(_box.Size.Y));
             _box.Fit(w => Columns.WantFor(_cols, w));
             QueueRedraw();
         }

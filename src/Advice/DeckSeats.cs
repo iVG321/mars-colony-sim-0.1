@@ -90,6 +90,16 @@ public static partial class Deck
         return new DeckColumn(b.Work is { Down: false } ? "BUILDERS" : "WORKERS", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, count, day, night, nightCount, key) };
     }
 
+    /// <summary>The night shift of a machine that runs alone, as a place of its own: its card has the room (DeckCards). The visits keep the rest of its rows.</summary>
+    static (DeckColumn Visits, DeckColumn Night) VisitsApart(ColonySnapshot s, BuildingSnap b, DeckColumn visits)
+    {
+        var row = RoundsNight(b);
+        var night = s.Colonists.Where(c => c.Alive && c.PostId == b.Id && b.NightStaff > 0).Take(1).Select(c => Taken(s, b, c, false, true)).ToList();
+        if (night.Count == 0) night.Add(new Seat(SeatIs.Free, b.NightStaff > 0 ? "Night" : "Night shift", b.NightStaff > 0 ? "nobody free" : "off", row.Keys![0].Tip, "night:" + b.Id, "", Moon: true));
+        return (visits with { Rows = visits.Rows.Where(r => r.Left != row.Left).ToList() },
+            new DeckColumn("NIGHT", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, "", night, Array.Empty<Seat>(), "", null) });
+    }
+
     /// <summary>How long a site still takes so many people, in sols of their work. What no store has yet comes on top: nobody knows how long that takes.</summary>
     static string SitePace(WorkSnap w, int people)
     {
