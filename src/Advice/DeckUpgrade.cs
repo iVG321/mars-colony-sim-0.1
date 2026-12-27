@@ -74,7 +74,21 @@ public static partial class Deck
 
     /// <summary>In how many sols what this building still lacks of Mars materials is made, at the pace of the sol ahead: 0 with all of it here or no forecast yet, endless when nothing is made.</summary>
     static double MadeInSols(ColonySnapshot s, ForecastSnapshot? f, GameData data, Dictionary<string, StoreSnap> st, BuildingDef d)
-        => f == null ? 0 : d.Cost.Local.Max(l => l.Value - (st.GetValueOrDefault(l.Key)?.Level ?? 0) is > 0 and var lack ? PaceKg(f, l.Key) is > LeastPaceKg and var sol ? lack / sol : double.PositiveInfinity : 0);
+        => f == null ? 0 : d.Cost.Local.Max(l => l.Value - (st.GetValueOrDefault(l.Key)?.Level ?? 0) is > 0 and var lack ? Math.Max(PaceKg(f, l.Key), RestingKg(s, data, st, l.Key)) is > LeastPaceKg and var sol ? lack / sol : double.PositiveInfinity : 0);
+
+    /// <summary>What a shop that rests would make of an item in a sol if it were wanted: its stock level is reached (within one step) and no site waits for it, so the pace of the sol ahead
+    /// says nothing. hale.json resting_pace_share of the plants' own pace. 0: it does not rest.</summary>
+    static double RestingKg(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string res)
+        => s.Stocks.FirstOrDefault(x => x.Resource == res) is { Keep: > 0, ForSites: <= 1e-3 } k && k.Level >= k.Keep - Math.Max(0, k.Up - k.Keep)
+            ? data.Hale.RestingPaceShare * ComesKgS(s, st, res, 3).KgS * s.SolS : 0;
+
+    /// <summary>How much of what a building takes of a Mars material counts as here (kg): what lies in the stores; all of it when the shop only rests at its stock level and has the rest
+    /// ready within hale.json goal_reach_sols. The stores never fill past the level by themselves, so nothing bigger would ever come up.</summary>
+    static double CountsKg(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string res, double kg)
+    {
+        double have = st.TryGetValue(res, out var x) ? x.Level : 0;
+        return have >= kg || RestingKg(s, data, st, res) * data.Hale.GoalReachSols >= kg - have ? kg : have;
+    }
 
     /// <summary>The kind to place for one more of these: itself, the straight piece of a bent one, the lowest tier of one that was built up. Null: it is not in the build menu.</summary>
     public static BuildingDef? CopyOf(GameData data, BuildingSnap b)

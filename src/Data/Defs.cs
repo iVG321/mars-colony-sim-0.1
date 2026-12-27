@@ -715,6 +715,7 @@ public sealed class HaleDef
     public int GoalsAhead { get; init; } = 14;
     /// <summary>A goal's building is spoken of once what is made here for it can be ready within so many sols.</summary>
     public double GoalReachSols { get; init; }
+    public double RestingPaceShare { get; init; }
     /// <summary>How long a goal just paid has the card.</summary>
     public double NewsSols { get; init; } = 0.06;
     public IReadOnlyDictionary<string, string> Card { get; init; } = None;

@@ -15,3 +15,6 @@ each building with a proper glyph art ... big rubber buttons ... old school led 
   (the smelter: steel, oxygen, slag). Homes, gyms and labs keep their old card. It took the place of "In a day"; power moved to the condition column.
 - **Pictures**: Ivo's three sheets are in `tools/items`, `cut.py` cuts them into `game/art/items`. `resources.json picture` names an item's. So far they show on the plant card only,
   not in the top bar, on sites or in the Earth shop. Twelve of the 33 are for things the game does not have yet.
+- **HALE-9 and a shop at rest**: the stores never fill past the level now, so everything bigger than the level (tall turbine, 300 kg of parts) dropped off his list and the colony stood
+  still from about sol 180, with a flat battery in the second storm. He now counts what a resting shop could make within `goal_reach_sols` (`DeckUpgrade.cs CountsKg`,
+  `hale.json resting_pace_share`). A site placed that way takes the rest as it is made.
