@@ -1153,7 +1153,7 @@ public static partial class Loader
             FamilyBand = Strings(r.GetProperty("family_band")),
             BandOf = Strings(r.GetProperty("band_of")),
             StoreTargets = targets,
-            MakeFirst = makeFirst, CallBelow = r.TryGetProperty("make_first", out var mfc) ? Math.Clamp(Num(mfc, "call_below", 1), 0, 1) : 1,
+            MakeFirst = makeFirst, CallBelow = r.TryGetProperty("make_first", out var mfc) ? Math.Clamp(Num(mfc, "call_below", 1), 0, 1) : 1, WaitsNear = r.TryGetProperty("make_first", out var mfn) ? Math.Clamp(Num(mfn, "waits_near", 1), 0, 1) : 1,
             MakeCrewEach = r.TryGetProperty("make_first", out var mfe) ? Math.Max(1, Num(mfe, "crew_each", 1)) : 1,
         };
     }

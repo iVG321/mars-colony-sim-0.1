@@ -358,6 +358,8 @@ public sealed class Spine
     public IReadOnlyList<string> MakeFirst { get; init; } = Array.Empty<string>();
     /// <summary>Under this share of its level a stock counts as low.</summary>
     public double CallBelow { get; init; } = 1;
+    /// <summary>A mark on an item's stock (waits_for and the like) never stands above this share of the level the player keeps of it.</summary>
+    public double WaitsNear { get; init; } = 1;
     /// <summary>At most one such maker for every so many people at a site, at least one.</summary>
     public double MakeCrewEach { get; init; } = 1;
 

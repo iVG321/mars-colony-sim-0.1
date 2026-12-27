@@ -170,8 +170,7 @@ public sealed partial class Colony
     }
 
     /// <summary>A mark on another item's stock (spares before parts): under a level set lower than the mark it is reached a little under that level, or it would hold for ever.</summary>
-    double Mark(int n, double kg) => M.Stocks.OfNet[n] is var q and >= 0 ? Math.Min(kg, StockNear * KeepKg(q, M.NetSite[n])) : kg;
-    const double StockNear = 0.9;
+    double Mark(int n, double kg) => M.Stocks.OfNet[n] is var q and >= 0 ? Math.Min(kg, M.Spine.WaitsNear * KeepKg(q, M.NetSite[n])) : kg;
 
     /// <summary>The levels as the cards show them, the first site's: the one the player builds.</summary>
     IReadOnlyList<StockSnap> StockSnapshot()
