@@ -358,6 +358,54 @@ public static partial class Models
         p.Cyl(0.195f, 0.10f, hx - 0.1f, deck + 0.30f, -d / 2 + 0.45f, ViewStyle.AirLook.OxygenBand, new Vector3(0, 0, 90), seg: 16);
     }
 
+    /// <summary>The glass furnace (4 x 3 m): a brick tank under its arched crown with the fire showing in its ports, slag down a hopper at the back, and the glass
+    /// drawn out over a cooling table on the east to a rack of finished panes.</summary>
+    private static void GlassFurnace(KitParts p, float w, float d, float h)
+    {
+        var k = ViewStyle.Kit;
+        var f = ViewStyle.HullFrame;
+        float deck = p.Bed(w, d), tx = -w / 2 + 1.05f, tz = -0.05f, tw = 1.55f, td = d * 0.62f, bh = 1.05f, south = tz + td / 2, east = tx + tw / 2;
+        // the tank: courses of firebrick in steel bands, the crown over it
+        p.Box(tw + 0.16f, 0.16f, td + 0.16f, tx, deck + 0.08f, tz, f);
+        for (int i = 0; i < 4; i++) p.Box(tw - (i % 2) * 0.03f, bh / 4 - 0.015f, td - (i % 2) * 0.03f, tx, deck + 0.16f + (i + 0.5f) * bh / 4, tz, IndRefractory.Darkened(0.05f * (i % 2)));
+        float crown = deck + 0.16f + bh;
+        for (int i = 0; i < 5; i++) { float t = i / 5f, r = Mathf.Cos(t * 1.35f); p.Box(tw * (0.98f - 0.02f * i), 0.11f, td * r, tx, crown + 0.05f + i * 0.095f, tz, IndRefractory.Darkened(0.04f * i)); }
+        foreach (float a in new[] { -0.42f, 0f, 0.42f }) foreach (float s in Sides) p.Box(0.08f, bh + 0.24f, 0.08f, tx + a * tw, deck + 0.16f + bh / 2, tz + s * (td / 2 + 0.03f), f);
+        p.Box(tw + 0.05f, 0.09f, 0.03f, tx, deck + 0.16f + bh * 0.86f, south + 0.055f, p.Accent);
+        // the ports: the fire shows from the south and the west
+        p.Moving("ports", new Vector3(tx, deck + 0.72f, tz), () =>
+        {
+            foreach (float a in new[] { -0.21f, 0.21f }) p.Box(0.34f, 0.20f, 0.03f, a * tw, 0, td / 2 + 0.012f, IndHot);
+            foreach (float a in new[] { -0.25f, 0.25f }) p.Box(0.03f, 0.20f, 0.30f, -tw / 2 - 0.012f, 0, a * td, IndHot);
+        }, hot: true);
+        // slag in at the back, the stack beside it
+        p.Funnel(0.40f, 0.62f, 0.10f, tx - 0.32f, crown + 0.36f, tz - 0.42f, k.Steel, WorksSoil);
+        p.Cyl(0.15f, 1.25f, tx + 0.46f, crown + 0.85f, tz - 0.42f, k.Dark, seg: 14);
+        foreach (float y in new[] { 0.42f, 1.42f }) p.Cyl(0.20f, 0.09f, tx + 0.46f, crown + y, tz - 0.42f, f, seg: 14);
+        p.Vent(tx + 0.46f, crown + 1.6f, tz - 0.42f, 0.14f);
+        // the lip and the cooling table, a sheet on its way over the rollers
+        float cx = east + 0.62f, cz = tz + 0.30f, top = deck + 0.62f;
+        p.Box(0.16f, 0.30f, 0.92f, east + 0.05f, top + 0.10f, cz, f);
+        p.Moving("lip", new Vector3(east + 0.14f, top + 0.07f, cz), () => p.Box(0.05f, 0.10f, 0.72f, 0, 0, 0, IndHot), hot: true);
+        foreach (float s in Sides)
+        {
+            p.Box(1.20f, 0.09f, 0.06f, cx + 0.06f, top - 0.03f, cz + s * 0.45f, f);
+            foreach (float a in Sides) p.Box(0.07f, top - deck - 0.06f, 0.07f, cx + 0.06f + a * 0.52f, (top + deck) / 2 - 0.03f, cz + s * 0.45f, f);
+        }
+        for (int i = 0; i < 8; i++) p.Cyl(0.035f, 0.86f, cx - 0.46f + i * 0.148f, top, cz, k.Steel, new Vector3(90, 0, 0), seg: 8);
+        p.Moving("sheet", new Vector3(cx - 0.38f, top + 0.05f, cz), () => p.Box(0.42f, 0.025f, 0.70f, 0, 0, 0, GlassPane));
+        // the finished panes, on edge in their rack
+        float qx = w / 2 - 0.42f, qz = tz - 0.62f;
+        p.Box(0.62f, 0.08f, 0.95f, qx, deck + 0.10f, qz, f);
+        foreach (float s in Sides) p.Box(0.05f, 0.80f, 0.05f, qx + 0.27f, deck + 0.50f, qz + s * 0.42f, f);
+        for (int i = 0; i < 5; i++) p.Box(0.028f, 0.72f, 0.80f, qx - 0.20f + i * 0.095f, deck + 0.50f, qz, GlassPane.Lightened(0.05f * (i % 2)), new Vector3(0, 0, -6));
+        // the control box
+        p.Case(0.50f, 0.95f, 0.34f, cx + 0.62f, deck, d / 2 - 0.32f, ViewStyle.HullWhite);
+        p.LampBox(0.22f, 0.12f, 0.02f, cx + 0.62f, deck + 0.70f, d / 2 - 0.14f, WaterGauge);
+    }
+
+    private static readonly Color GlassPane = new(0.60f, 0.80f, 0.78f);
+
     /// <summary>The brick press: a hopper of soil over the mixer, a four-post press with its ram, the roller table out and bricks on a pallet.</summary>
     private static void Press(KitParts p, float w, float d, float h)
     {

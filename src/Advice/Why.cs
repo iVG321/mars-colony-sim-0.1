@@ -190,7 +190,7 @@ public static partial class Why
 
     const double StarvedS = 60;   // less than a minute of its feed in store: nothing to work with (display only)
 
-    /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Parts bench." Null for any other line.</summary>
+    /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Beam bench." Null for any other line.</summary>
     public static string? PlantShort(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
         if (b.OperateSeats <= 0 || b.Care != null || b.Off || b.WornOut || b.FlareStopped && b.Operating == 0) return null;   // a flare that stopped the room is the one reason: Line says it

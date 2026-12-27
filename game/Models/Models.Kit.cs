@@ -52,6 +52,7 @@ public static partial class Models
                 "laser_link" => LaserLink,
                 "digger" => Digger,                // the industry chain (Models.Industry.cs)
                 "smelter" => Smelter,
+                "glass_furnace" => GlassFurnace,   // Models.Works.cs
                 "workshop" => WorkshopRoom,
                 "science_lab" => LabRoom,
                 "metal_shop" => MetalShop,

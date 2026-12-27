@@ -109,10 +109,10 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   filled in (blue), and says what that costs in crew-hours; too steep is refused with the reason. The crew stake the ground out, clear its
   rocks and level it, before the kit is there if need be. Rooms that dock share one floor, so a row of them running into a hill gets dear fast.
 - **Industry**: dirt in, spares out. The pad carries the Earth cores of the chain. Regolith digger (dirt to its heap) → regolith smelter
-  (steel, slag to its heap, O2 to its own tank, vented; its lining is 1.5 t of the digger's regolith) → workshop (docks to the base: spares
-  and building parts from steel, worn parts back to steel at 60%). The brick press works the slag heap down into bricks; a slag heap is all
+  (steel, slag to its heap, O2 to its own tank, vented; its lining is 1.5 t of the digger's regolith) → workshop (docks to the base: spares,
+  beams and panels from steel, worn parts back to steel at 60%). The glass furnace melts slag into glass for windows; 120 kg of glass lands with the crew. The brick press works the slag heap down into bricks; a slag heap is all
   bricks. The polymer plant makes polymer from the cabin's CO2 and clean water (never under the CO2 target, never under a quarter of the
-  water). The metal shop takes its Earth core plus workshop parts and bricks. Each plant needs a colonist at its seat; its why line says what it
+  water). The metal shop takes its Earth core plus beams and bricks. Each plant needs a colonist at its seat; its why line says what it
   waits on ("off: slag heap full", "waiting: crew", "waiting: steel (steel rack empty)"). The strip's INDUSTRY cell shows the steel being
   made; the spares cell says when spares run out at this rate, or "never out" while the chain keeps up.
   The steelworks is the next step: four smelters' steel with six at work, on 20 kW, so it waits for the 40 kW reactor. It takes no Earth kit:
