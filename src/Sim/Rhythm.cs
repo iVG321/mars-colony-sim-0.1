@@ -21,11 +21,12 @@ public sealed partial class Colony
     // ---- numbers (from crew.json)
     [NotSaved] double _nightShiftH;
     [NotSaved] double[] _mealH = Array.Empty<double>();
-    [NotSaved] double _mealS, _mealSpreadH, _mealWindowH, _lunchHomeM;
+    [NotSaved] double _mealS, _mealSpreadH, _mealWindowH, _lunchHomeM, _wakeSpreadH, _handoverS;
 
     void InitRhythm(CrewDef crew)
     {
-        _mealH = new[] { crew.Need("breakfast_h"), crew.Need("lunch_h"), crew.Need("dinner_h") };
+        _mealH = new[] { crew.Need("sleep_to_h"), crew.Need("lunch_h"), crew.Need("dinner_h") };   // breakfast is part of getting up
+        _wakeSpreadH = crew.Need("wake_spread_min") / 60; _handoverS = crew.Need("handover_min") * 60;
         _mealS = crew.Need("meal_min") * 60;
         _mealSpreadH = crew.Need("meal_spread_min") / 60;
         _mealWindowH = crew.Need("meal_window_h");
@@ -40,7 +41,7 @@ public sealed partial class Colony
     void CopyRhythm(Colony o)
     {
         _cMeal = (int[])o._cMeal.Clone(); _cNight = (bool[])o._cNight.Clone(); _nightShiftH = o._nightShiftH;
-        _mealH = o._mealH; _mealS = o._mealS; _mealSpreadH = o._mealSpreadH; _mealWindowH = o._mealWindowH; _lunchHomeM = o._lunchHomeM;
+        _mealH = o._mealH; _mealS = o._mealS; _mealSpreadH = o._mealSpreadH; _mealWindowH = o._mealWindowH; _lunchHomeM = o._lunchHomeM; _wakeSpreadH = o._wakeSpreadH; _handoverS = o._handoverS;
     }
 
     /// <summary>Colonist i's own shift on every meal time (h): spread over meal_spread_min, by their index.</summary>
@@ -53,8 +54,14 @@ public sealed partial class Colony
         return (day, h - 24.0 * day);
     }
 
-    /// <summary>It is bedtime by colonist i's own clock.</summary>
-    bool OwnNight(int i, double t) => IsNight(OwnClock(i, t).Hour);
+    /// <summary>It is bedtime by colonist i's own clock: till they get up, a few minutes apart, so nobody queues at the table and the airlock.</summary>
+    bool OwnNight(int i, double t) => OwnClock(i, t) is var (day, hour) && (IsNight(hour) || hour >= _sleepTo && hour < _sleepTo + WakeShiftH(i, day));
+
+    /// <summary>How long after sleep_to_h colonist i gets up that day (h): another order every day, so it is not always the same one who is first at the work.</summary>
+    double WakeShiftH(int i, double day) => (i * 7L + (long)day * 3) % 11 / 10.0 * _wakeSpreadH;
+
+    /// <summary>When meal k is for colonist i that day (own clock, h): breakfast as they get up, the others spread over meal_spread_min.</summary>
+    double MealAt(int i, int k, double day) => _mealH[k] + (k == 0 ? WakeShiftH(i, day) : MealShiftH(i));
 
     /// <summary>An hour of colonist i's own clock as the local hour the player reads.</summary>
     double LocalOf(int i, double ownHour) => (ownHour + (_cNight[i] ? _nightShiftH : 0)) % 24.0;
@@ -73,7 +80,7 @@ public sealed partial class Colony
     {
         var (day, hour) = OwnClock(i, t);
         for (int k = _mealH.Length - 1; k >= 0; k--)
-            if (hour >= _mealH[k] + MealShiftH(i)) return (int)day * 3 + k;
+            if (hour >= MealAt(i, k, day)) return (int)day * 3 + k;
         return (int)day * 3 - 1;
     }
 
@@ -82,9 +89,9 @@ public sealed partial class Colony
     {
         int key = LastMealBefore(i, t);
         if (key < 0 || key <= _cMeal[i]) return -1;
-        double hour = OwnClock(i, t).Hour;
+        var (day, hour) = OwnClock(i, t);
         int k = ((key % 3) + 3) % 3;
-        return hour < _mealH[k] + MealShiftH(i) + _mealWindowH ? key : -1;
+        return hour < MealAt(i, k, day) + _mealWindowH ? key : -1;
     }
 
     /// <summary>The midday meal comes along to a workplace this far from home: they eat it there and work on (at game pace a walk home for it took half the afternoon).</summary>
@@ -99,10 +106,10 @@ public sealed partial class Colony
     /// <summary>The hour of their next meal after t, by their own clock (for the card's "next" line).</summary>
     double NextMealH(int i, double t)
     {
-        double hour = OwnClock(i, t).Hour;
-        foreach (var h in _mealH)
-            if (h + MealShiftH(i) > hour) return h + MealShiftH(i);
-        return _mealH[0] + MealShiftH(i);
+        var (day, hour) = OwnClock(i, t);
+        for (int k = 0; k < _mealH.Length; k++)
+            if (MealAt(i, k, day) > hour) return MealAt(i, k, day);
+        return MealAt(i, 0, day + 1);
     }
 
     /// <summary>Off to eat: whatever they were on is put down (nothing in hand: a load is delivered first), the table is the goal.</summary>
@@ -115,6 +122,7 @@ public sealed partial class Colony
             if (_cJob[i] == JobOperate && _cFor[i] >= 0) _oCrew[M.BOperate[_cFor[i]]]--;
             _cMat[i] = -1;
         }
+        LeavePost(i);
         _cJob[i] = JobEat; _cFor[i] = home; _cMeal[i] = key;
         _cGoal[i] = home; _cPick[i] = MealPick; _cStay[i] = double.PositiveInfinity;
     }

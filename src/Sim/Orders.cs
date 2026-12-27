@@ -202,14 +202,14 @@ public sealed partial class Colony
     int SiteOf(int i) { SeatOf(i); return _cSite[i] >= 0 ? _cSite[i] : SitePostOf(i); }
 
     /// <summary>What there is for colonist i on the site they have a place on: with somebody building and nobody fetching they bring the next load, else they build
-    /// as long as what is there lets them, else they fetch. With the next load in somebody else's hands they wait for it: whoever the player gave the place goes there to wait, whoever
-    /// the colony picked only when they are there already. Else they help elsewhere and look here again after it.</summary>
+    /// as long as what is there lets them, else they fetch. With the next load in somebody else's hands whoever is there already waits for it. Else they help elsewhere and look
+    /// here again after it: nobody walks over only to stand there (Ivo, 2026-12-27).</summary>
     (byte Job, int For) SiteStep(int i, int b)
     {
         var m = M;
         int w = m.BWork[b];
         if (w < 0 || SiteHeld(b) || FlareHold || m.BRide[b]) return (JobNone, -1);
-        bool build = CanProgress(w), fetched = false, near = false;
+        bool build = _cAt[i] == b && !_cOut[i] == M.BIndoor[b] ? CanProgress(w) : WorthBuilding(w), fetched = false, near = false;
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { near |= _mInflight[k] > KitEps; fetched |= near || _mHaulers[k] + _mWaiting[k] > 0; }
         if (build && _cAt[i] != b && _wBuilders[w] > 0)   // the crew there are through with what the materials allow before this one has walked over
         {
@@ -220,7 +220,7 @@ public sealed partial class Colony
         int load = m.WDown[w] || build && (_wBuilders[w] == 0 || fetched) ? -1 : HaulPick(w, -1);
         if (load >= 0 && !SiteHeld(m.MSource[load])) { _mHaulers[load]++; _cMat[i] = load; return (JobHaul, b); }
         if (build) { _wBuilders[w]++; return (JobBuild, b); }
-        return near && _cAt[i] == b && _cPhase[i] == AtPlace || fetched && _cSite[i] == b ? (JobGo, b) : (JobNone, -1);
+        return near && _cAt[i] == b && _cPhase[i] == AtPlace ? (JobGo, b) : (JobNone, -1);
     }
 
     /// <summary>Colonist i's assigned seat (a building index), -1 if none; rebuilt if the layout changed since.</summary>
@@ -250,6 +250,9 @@ public sealed partial class Colony
         for (int w = 0; w < W; w++) if (_cPrio[i * W + w] == level) mask |= 1 << w;
         return mask;
     }
+
+    /// <summary>Every kind of work colonist i does at all.</summary>
+    int AllWork(int i) { int mask = 0; for (int w = 0; w < WorkKind.Names.Length; w++) if (Does(i, w)) mask |= 1 << w; return mask; }
 
     bool Does(int i, int work) => _cPrio.Length == 0 || _cPrio[i * WorkKind.Names.Length + work] != WorkKind.Never;
 
@@ -289,6 +292,7 @@ public sealed partial class Colony
             }
         }
         else if (b >= 0) MayAgain(i, b);
+        if (b < 0 || b != PostOf(i)) LeavePost(i);   // off on the player's word: an open place is the next one's
         _cOrderFor[i] = -1;
         // put down the job they were on (nothing is in their hands here: a load is delivered before an order is taken)
         if (_cTask[i] >= 0) DropTask(i);
