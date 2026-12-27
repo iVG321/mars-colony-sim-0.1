@@ -8,7 +8,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// Scouting on the map (vehicles design step 2): the fog over unexplored ground, the ice tags (IceTags) of the orbital hints and the found
-/// deposits with the soft shade or outline each has on the ground, and the survey's ice map handed to the ground shader (a faint frost on found
+/// deposits with the outline each has on the ground, and the survey's ice map handed to the ground shader (a faint frost on found
 /// deposits always; the full heatmap of mapped ground on the ice view, key V). Reads the snapshot's fog bits and the map's baked deposits;
 /// redraws only when the fog version moves.
 ///
@@ -247,11 +247,11 @@ public sealed partial class ScoutLayer : Node3D
     }
 
     /// <summary>A survey is being sent (the route tool is open): every spot still to be looked at shows its ground.</summary>
-    /// <param name="crew">Colonists are picked: only a spot they could be sent to lights up under the pointer. Else whatever a click would pick.</param>
-    public void Sending(bool on, (double X, double Y)? pointer, bool crew)
+    /// <param name="crew">Where the pointer is on the ground while colonists are picked: a spot they could be sent to there lights up. Null: bare ground lights nothing, only a tag does.</param>
+    public void Sending(bool on, (double X, double Y)? crew)
     {
         _sending = on;
-        _aimed = pointer is not { } p ? null : on || !crew ? MarkAt(p.X, p.Y) : _hints.FirstOrDefault(h => (h.Value.X - p.X) * (h.Value.X - p.X) + (h.Value.Y - p.Y) * (h.Value.Y - p.Y) < h.Value.RadiusM * h.Value.RadiusM).Key;
+        _aimed = crew is not { } p ? null : _hints.FirstOrDefault(h => (h.Value.X - p.X) * (h.Value.X - p.X) + (h.Value.Y - p.Y) * (h.Value.Y - p.Y) < h.Value.RadiusM * h.Value.RadiusM).Key;
         ShowGround();
     }
     IceTags.Mark? _aimed;
@@ -337,8 +337,8 @@ public sealed partial class ScoutLayer : Node3D
 
     MeshInstance3D Ground(IceTags.Mark m) => new()
     {
-        Mesh = _hints.TryGetValue(m, out var h) ? Shade(h.X, h.Y, h.RadiusM) : Outline(_sc.Deposits[_finds[m]]),
-        MaterialOverride = InkOf(m.Maybe ? ConsoleLook.IceMaybeInk with { A = ConsoleLook.IceAreaAlpha } : ConsoleLook.IceInk),
+        Mesh = _hints.TryGetValue(m, out var h) ? Circle(h) : Outline(_sc.Deposits[_finds[m]]),
+        MaterialOverride = InkOf(m.Maybe ? ConsoleLook.IceMaybeInk : ConsoleLook.IceInk),
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
     };
 
@@ -354,32 +354,25 @@ public sealed partial class ScoutLayer : Node3D
 
     const float LiftM = 0.5f;
 
-    /// <summary>The ground of a spot nobody has looked at: a soft round shade that fades out at its edge.</summary>
-    ArrayMesh Shade(double x, double y, double r)
+    /// <summary>The ground of a spot nobody has looked at: the edge of its circle. No fill: the base can stand inside one, and a filled circle looks like haze.</summary>
+    ArrayMesh Circle(HintSpot h)
     {
-        const int turns = 72;
-        int steps = Math.Max(8, (int)(r / 6));
-        var verts = new List<Vector3>(); var tints = new List<Color>(); var order = new List<int>();
-        for (int j = 0; j <= steps; j++)
-            for (int k = 0; k < turns; k++)
-            {
-                double a = 2 * Math.PI * k / turns, rr = r * j / steps;
-                verts.Add(Local(x + rr * Math.Cos(a), y + rr * Math.Sin(a), LiftM));
-                tints.Add(new Color(1, 1, 1, 1 - Mathf.SmoothStep(0.55f, 1f, (float)j / steps)));
-                if (j == 0) continue;
-                int n = (k + 1) % turns, p = (j - 1) * turns, q = j * turns;
-                order.AddRange(new[] { p + k, q + k, q + n, p + k, q + n, p + n });
-            }
-        return Made(verts, tints, order);
+        int turns = Math.Max(72, (int)(2 * Math.PI * h.RadiusM / 4));   // a point every 4 m, so the line follows the ground
+        var loop = Enumerable.Range(0, turns).Select(k => 2 * Math.PI * k / turns)
+            .Select(a => new Vector2((float)_map.MapX(h.X + h.RadiusM * Math.Cos(a)), (float)_map.MapY(h.Y + h.RadiusM * Math.Sin(a)))).ToList();
+        return Line(new() { loop }, h.RadiusM);
     }
 
-    /// <summary>A deposit's own outline on the ground: a thin bright line with a soft glow each side. Its small holes and crumbs are left out.</summary>
-    ArrayMesh Outline(DepositSpot d)
+    /// <summary>A deposit's own outline on the ground. Its small holes and crumbs are left out.</summary>
+    ArrayMesh Outline(DepositSpot d) => Line(Loops(d.Shape), d.RadiusM);
+
+    /// <summary>Closed loops (map metres) as a thin bright line on the ground with a soft glow each side, thicker round a bigger spot.</summary>
+    ArrayMesh Line(List<List<Vector2>> loops, double radiusM)
     {
-        float line = (float)Math.Clamp(d.RadiusM * 0.004, 0.3, 0.9), glow = (float)Math.Clamp(d.RadiusM * 0.036, 1.6, 6.5);
+        float line = (float)Math.Clamp(radiusM * 0.004, 0.3, 0.9), glow = (float)Math.Clamp(radiusM * 0.036, 1.6, 6.5);
         var verts = new List<Vector3>(); var tints = new List<Color>(); var order = new List<int>();
         (float Off, float A)[] across = { (-glow, 0), (-line, 0.3f), (-line, 0.95f), (line, 0.95f), (line, 0.3f), (glow, 0) };
-        foreach (var loop in Loops(d.Shape))
+        foreach (var loop in loops)
         {
             int first = verts.Count, n = loop.Count;
             for (int i = 0; i < n; i++)
