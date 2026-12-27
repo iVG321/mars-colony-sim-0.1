@@ -18,3 +18,4 @@ each building with a proper glyph art ... big rubber buttons ... old school led 
 - **HALE-9 and a shop at rest**: the stores never fill past the level now, so everything bigger than the level (tall turbine, 300 kg of parts) dropped off his list and the colony stood
   still from about sol 180, with a flat battery in the second storm. He now counts what a resting shop could make within `goal_reach_sols` (`DeckUpgrade.cs CountsKg`,
   `hale.json resting_pace_share`). A site placed that way takes the rest as it is made.
+  The tech map's leads look further ahead (`hints.json lead_reach_sols`): the bermed vault's bricks are 90 sols from one press, and waiting at the level gets them no nearer.

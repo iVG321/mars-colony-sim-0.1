@@ -854,6 +854,7 @@ public sealed class HintsDef
     public double LabFromSol { get; init; }
     /// <summary>A lead built from Mars materials is offered once this share of them lies ready.</summary>
     public double LeadReadyShare { get; init; }
+    public double LeadReachSols { get; init; }
     public double HomeSavingSols { get; init; }
     /// <summary>A home nobody needs is offered to be closed up only while no crew ship that needs its bunks lands within the first many sols; the second
     /// many before such a ship, HALE-9 asks to open it again.</summary>

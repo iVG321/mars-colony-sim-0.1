@@ -252,7 +252,7 @@ public static partial class Deck
                     if (maker.Kind != null)
                         yield return at.Place($"{ld.Name}: nothing makes {Why.Res(s.Labels, maker.Res)} yet", string.Format(Inv, "it takes {0:0} kg; {1} waits on the pad", maker.Kg, AKit(data, maker.Kind)), Tone.Notice, maker.Kind, "goals") with { Of = "lead:" + kind, Far = true };
                     if (NoMaker(s, data, st, ld) != null) continue;   // its site would wait for good, and hold up what its kit cost
-                    double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => CountsKg(s, data, st, l.Key, l.Value));
+                    double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => CountsKg(s, data, st, l.Key, l.Value, h.LeadReachSols));
                     if (have < h.LeadReadyShare * all) continue;
                 }
                 if (ld.Cost.KitKg <= 0) yield return at.Place($"{ld.Name} is open", "built from Mars materials: a good part of them lies ready, or is soon made", Tone.Notice, kind, "goals");
