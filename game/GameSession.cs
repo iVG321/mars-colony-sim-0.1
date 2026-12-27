@@ -1915,13 +1915,13 @@ public partial class GameSession : Node3D
         var crew = SelectedCrew(s);
         if (crew.Count == 0 || _hoverCrew >= 0) return;
         var under = _hoverBuilding != null ? s.Buildings.FirstOrDefault(x => x.Id == _hoverBuilding) : null;
-        var tag = TagAt(s, under);
+        var tag = TagAt(s, under, _mouse);
         if (tag != null || GroundAt(_mouse) != null) _intent = CrewIntent(s, crew.Select(i => s.Colonists[i]).ToList(), under, tag);
     }
 
-    /// <summary>The ice spot still to be proved whose tag (or dot) the pointer is on, over whatever stands behind the tag; null: none. The ground round a spot is plain ground.</summary>
-    IceSpot? TagAt(ColonySnapshot s, BuildingSnap? hit)
-        => s.Scout is { } fog && _scout.HoveredId is { } id && (_scout.Tags.OnPlate || hit == null) && _scout.Spot(id, fog) is { Dry: false, Find: null or { ByRadar: true } } spot ? spot : null;
+    /// <summary>The ice spot still to be proved whose tag (or dot) is at that point of the screen, over whatever stands behind the tag; null: none. The ground round a spot is plain ground.</summary>
+    IceSpot? TagAt(ColonySnapshot s, BuildingSnap? hit, Vector2 screen)
+        => s.Scout is { } fog && _scout.Under(screen) is ({ } id, var plate) && (plate || hit == null) && _scout.Spot(id, fog) is { Dry: false, Find: null or { ByRadar: true } } spot ? spot : null;
 
     /// <summary>What a right click there does with these people, and on an ice tag what they do at its spot.</summary>
     OrderIntent CrewIntent(ColonySnapshot s, IReadOnlyList<CrewMemberSnap> who, BuildingSnap? hit, IceSpot? tag)
@@ -2169,7 +2169,7 @@ public partial class GameSession : Node3D
         if (crew.Count == 0) return;
         if (CrewAt(screen) >= 0) return;   // over a colonist: no order (a left click picks them)
         var hit = BuildingAt(screen, s);
-        var tag = TagAt(s, hit);
+        var tag = TagAt(s, hit, screen);
         if (tag != null) hit = null;
         if ((tag != null ? (tag.X, tag.Y) : GroundAt(screen)) is not { } ground) return;
         var who = crew.Select(i => s.Colonists[i]).ToList();

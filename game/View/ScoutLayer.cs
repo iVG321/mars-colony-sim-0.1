@@ -281,6 +281,8 @@ public sealed partial class ScoutLayer : Node3D
         foreach (var m in Tags.Marks) m.Share = at.Count > 0 && at.TryGetValue(IdOf(m), out var w) ? (float)w.Share : -1;
     }
 
+    /// <summary>The spot whose tag or dot is at a point of the screen, and whether it is the tag.</summary>
+    public (string? Id, bool Plate) Under(Vector2 at) => Tags.Under(at) is ({ } m, var plate) ? (IdOf(m), plate) : (null, false);
     /// <summary>The tag or dot under the pointer.</summary>
     public string? HoveredId => Tags.Hovered is { } m ? IdOf(m) : null;
 

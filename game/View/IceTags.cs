@@ -79,9 +79,12 @@ public sealed class IceTags
             Settle(m);
             if (m.Shown) _taken.Add(m.Box);
         }
-        if (pointer is { } mouse)
-            Hovered = Marks.FirstOrDefault(m => m.Shown && m.Box.Grow(3).HasPoint(mouse)) is { } plate && (OnPlate = true) ? plate : Marks.FirstOrDefault(m => m.Dot && m.Foot.DistanceTo(mouse) < 9);
+        if (pointer is { } mouse) (Hovered, OnPlate) = Under(mouse);
     }
+
+    /// <summary>The tag at a point of the screen, by its plate or else by its dot, as they stand now.</summary>
+    public (Mark? Tag, bool Plate) Under(Vector2 at)
+        => Marks.FirstOrDefault(m => m.Shown && m.Box.Grow(3).HasPoint(at)) is { } plate ? (plate, true) : (Marks.FirstOrDefault(m => m.Dot && m.Foot.DistanceTo(at) < 9), false);
 
     /// <summary>Above the spot, as high as it takes to be clear of everything; else below it; else only the dot.</summary>
     void Settle(Mark m)
