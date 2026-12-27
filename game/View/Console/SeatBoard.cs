@@ -61,6 +61,7 @@ public sealed partial class SeatBoard : Control
         (_head, _plan) = (head, plan);
         Lay();
         var all = plan.Day.Concat(plan.Night).ToList();
+        if (_cells.Count < all.Count) return;     // no room to lay them out yet
         for (int i = 0; i < all.Count; i++)
         {
             var (cell, seat) = (_cells[i], all[i]);
@@ -68,8 +69,11 @@ public sealed partial class SeatBoard : Control
             if (cell.Seat == seat && cell.Face == face) continue;
             (cell.Seat, cell.Face) = (seat, face);
             cell.Key.TooltipText = MetalPaint.Tip(seat.Tip);
-            cell.Key.Screen = seat.Who >= 0 ? (on, well, s, h) => Portrait(on, well, s, h, seat, face) : null;
-            cell.Key.Art = seat.Who >= 0 ? null : (on, pad, down, _) => Free(on, pad, down, seat);
+            bool shown = seat.Who >= 0 || seat.Picture.Length > 0;
+            cell.Key.Disabled = seat.Click.Length == 0;     // the robot: nothing to press
+            cell.Key.MouseDefaultCursorShape = seat.Click.Length == 0 ? CursorShape.Arrow : CursorShape.PointingHand;
+            cell.Key.Screen = shown ? (on, well, s, h) => Portrait(on, well, s, h, seat, face) : null;
+            cell.Key.Art = shown ? null : (on, pad, down, _) => Free(on, pad, down, seat);
             QueueRedraw();
         }
         if (plan.Auto is { } a) { _auto.Show(a.Label, null, null, MetalPaint.Amber, null, MetalPaint.Tip(a.Tip)); _auto.Lit = a.Lit; }
@@ -158,8 +162,8 @@ public sealed partial class SeatBoard : Control
             }
             bool free = seat.State is SeatIs.Free && !seat.Moon;
             string name = seat.Moon && MetalPaint.Width(MetalPaint.Bold, seat.Name, 9) > wide ? seat.Name.Split(' ')[0] : seat.Name;
-            Say(name, MetalPaint.Bold, 13, y, free ? MetalPaint.Amber : seat.Who >= 0 ? MetalPaint.Ink : MetalPaint.InkDim);
-            if (seat.Word.Length > 0 && seat.Word != "working" && y + 14 <= Size.Y) Say(seat.Word, MetalPaint.Face, 12, y + 14, seat.Who >= 0 ? Lamp(seat.State).Lerp(Colors.White, 0.25f) : MetalPaint.InkDim);
+            Say(name, MetalPaint.Bold, 13, y, free ? MetalPaint.Amber : seat.Who >= 0 || seat.Picture.Length > 0 ? MetalPaint.Ink : MetalPaint.InkDim);
+            if (seat.Word.Length > 0 && seat.Word != "working" && y + 14 <= Size.Y) Say(seat.Word, MetalPaint.Face, 12, y + 14, seat.Who >= 0 || seat.Picture.Length > 0 ? Lamp(seat.State).Lerp(Colors.White, 0.25f) : MetalPaint.InkDim);
         }
         if (_auto.Visible) DrawRect(new Rect2(_auto.Position, _auto.Size).Grow(1), new Color(0.40f, 0.39f, 0.37f));
     }
@@ -180,6 +184,12 @@ public sealed partial class SeatBoard : Control
             var ts = face.GetSize();
             float shape = pic.Size.X / pic.Size.Y, w = shape < 1 ? ts.X * shape : ts.X, h = shape < 1 ? ts.Y : ts.Y / shape;
             on.DrawTextureRectRegion(face, pic, new Rect2((ts.X - w) / 2, 0, w, h), tint with { A = 1 });
+        }
+        else if (seat.Picture.Length > 0)
+        {
+            on.DrawRect(pic, ConsoleLook.Items.Screen);
+            float side = Mathf.Min(pic.Size.X, pic.Size.Y);
+            ItemPics.Draw(on, new Rect2((pic.GetCenter() - new Vector2(side, side) / 2).Round(), new Vector2(side, side)), seat.Picture, seat.Name, tint);
         }
         else Somebody(on, pic, new Color(0.35f, 0.40f, 0.45f));
         for (float y = Mathf.Round(pic.Position.Y); y < pic.End.Y; y += 3) on.DrawRect(new Rect2(pic.Position.X, y, pic.Size.X, 1), new Color(0, 0, 0, 0.13f));
