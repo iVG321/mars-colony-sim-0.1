@@ -8,7 +8,7 @@
 
   "goals": [
     { "id": "tiles", "label": "Stand up the four solar tiles from the pad", "built": "solar_tile", "count": 10, "fresh": 4, "pays": 6,
-      "note": "Sol 0-1, the first night: the four kits on the pad, an hour's work each. The normal start counts to 16 (its own goal_counts: twelve stand already)" },
+      "note": "Sol 0-1, the first night: the four kits on the pad, an hour's work each. The normal start counts to 24 (its own goal_counts: twenty stand already)" },
     { "id": "first_night", "label": "Everyone through the first night", "alive_at_sol": 1, "pays": 4 },
     { "id": "dig", "label": "Dig the first regolith", "made": "regolith", "kg": 500, "place": "regolith_digger", "pays": 6,
       "note": "The digger's first heap: about a sol of digging" },
@@ -55,7 +55,7 @@
     { "id": "alive_150", "label": "Everyone alive at sol 150", "alive_at_sol": 150, "pays": 12 },
     { "id": "alive_200", "label": "Everyone alive at sol 200", "alive_at_sol": 200, "pays": 12 },
     { "id": "base_t2", "label": "Raise the second deck on the Main Hab", "built": "base_t2", "count": 1, "pays": 12,
-      "note": "Moving day part 2: the base's own next step, from Mars-made parts" },
+      "note": "Moving day part 2: the base's own next step, from Mars-made beams and panels, with a window" },
     { "id": "three_upgrades", "label": "Three upgrades at work", "fitted": 3, "pays": 15, "note": "Met at sols 134-240 in the bot runs; one for a whole kind counts once. Pay is Claude's suggestion" },
     { "id": "soil_half", "label": "Greenhouse soil half as good as black soil", "soil": 0.5, "pays": 12, "note": "About 2.2 kg of compost a m2" },
     { "id": "all_sites", "label": "Work all five known sites", "sites": 5, "pays": 12 },
@@ -66,7 +66,7 @@
     { "id": "storm_3", "label": "Everyone alive through the third dust storm", "alive_through": "storm_3", "pays": 15 },
     { "id": "storm_4", "label": "Everyone alive through the fourth dust storm", "alive_through": "storm_4", "pays": 15 },
     { "id": "farm_hall", "label": "Raise a farm hall", "built": "farm_hall", "count": 1, "pays": 20,
-      "note": "The food ladder's Mars-made step: parts, bricks and polymer" },
+      "note": "The food ladder's Mars-made step: beams, panels, glass and bricks" },
     { "id": "steel_2000", "label": "Make 2,000 kg of Mars steel", "made": "steel", "kg": 2000, "place": "smelter", "pays": 20 },
     { "id": "alive_400", "label": "Everyone alive at sol 400", "alive_at_sol": 400, "pays": 15 },
     { "id": "twenty", "label": "Twenty on Mars", "crew_at_least": 20, "pays": 15 },
@@ -148,6 +148,7 @@
     "buffer_gas":   { "label": "Buffer gas cylinders", "resource": "n2_bottled", "kg": 30, "price": 4, "note": "Old buffer_gas_cylinder" },
     "gas_tank":     { "label": "Buffer gas tank", "resource": "n2_bottled", "kg": 150, "price": 14, "note": "Liquid nitrogen in one big tank, for the air of a big room (new rooms fill from the tanks, 12-23). Cheaper a kilo than cylinders, which are mostly bottle. Placeholder price" },
     "robotics":     { "label": "Robotics kit", "resource": "robotics", "kg": 100, "price": 0, "not_sold": true, "note": "Flies with the founding ships only. Ivo, 2026-12-26: 'for the long run we still have to manufacture them ourselves on mars'" },
+    "glass":        { "label": "Glass crate", "resource": "glass", "kg": 40, "price": 2, "note": "One window's worth, packed on edge in foam (glass, 12-27). Placeholder price" },
     "patch_kits":   { "label": "Patch kits", "resource": "patch_kit", "kg": 2, "price": 2, "note": "Four hull patch kits of 0.5 kg (trouble, 12-22). Placeholder price" },
     "kit:crew_quarters":   { "price": 20 },
     "kit:habitat_inflatable": { "price": 24, "note": "Habitats (12-21): six bunks for 24 MS, 4 MS a bunk against the crew quarters' 5 (placeholder: a soft shell packs small)" },
@@ -233,13 +234,14 @@
       "kit:ice_melter": { "count": 1, "price": 7, "note": "The drill's other half. About 1.8x the catalogue's 4 (lever)" },
       "kit:ice_well": { "count": 1, "price": 18, "note": "Deep ice before the next window (about sol 830). About 1.8x the catalogue's 10 (lever)" },
       "kit:smelter": { "count": 0, "price": 32, "note": "A second smelter: the first ship leaves none, the second one. About 1.8x the catalogue's 18 (lever). The old game built its smelters on Mars; here the kit is the Earth core" },
-      "kit:water_recycler": { "count": 1, "price": 22, "note": "A second water recycler (12-22): the tight start has none, and with a wash station the base's own falls behind at about 12 people. About 1.8x the catalogue's 12 (lever)" }
+      "kit:water_recycler": { "count": 1, "price": 22, "note": "A second water recycler (12-22): the tight start has none, and with a wash station the base's own falls behind at about 12 people. About 1.8x the catalogue's 12 (lever)" },
+      "glass":            { "count": 2, "price": 4,  "note": "One window's worth each, for whoever breaks one or builds faster than the furnace melts. 1.8x the catalogue's 2, rounded (lever). Last on purpose: a colony saves its stock by place in this list, so a new line goes at the end" }
     },
     "restock": [
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:greenhouse": 1, "kit:water_recycler": 1, "kit:comms_mast": 1, "kit:laser_link": 1 },
-      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "gas_tank": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "glass": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:amine_scrubber": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "glass": 1, "gas_tank": 1, "kit:solar_tile": 3, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "glass": 1, "gas_tank": 1, "kit:battery_bank": 1, "kit:surface_reactor": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:greenhouse": 1, "kit:water_recycler": 1, "kit:comms_mast": 1, "kit:laser_link": 1 },
+      { "spares_crate": 2, "food_pallet": 1, "buffer_gas": 2, "glass": 1, "gas_tank": 1, "kit:battery_bank": 1, "kit:wash_station": 1, "kit:gym": 1, "kit:surface_reactor": 1, "kit:fission_plant": 1, "kit:protein_plant": 1, "kit:oxygen_unit": 1, "kit:amine_scrubber": 1, "kit:smelter": 1 }
     ],
     "restock_note": "One entry per ship of a window, in the order of windows.lands_sol: what that ship leaves at the depot as it passes, the sol its cargo lands. The founding window's come at sols 52, 120, 250 and 400; a later window's ship that carries nothing for the colony does not fly and leaves nothing. Lines of stock only. Counts are levers"
   },

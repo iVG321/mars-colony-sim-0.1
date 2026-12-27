@@ -19,6 +19,8 @@ internal sealed class Model
 
     // resources
     public readonly string[] ResId;
+    public readonly double[] ResSitesLeaveKg;    // building sites leave this much of it in store (spine sites_leave_kg)
+    public readonly string[] ResSaved, CSaved;   // the ids of the resources and the names of the converters as a save of this round has them (Save.cs); the same as ResId and CName but for one read as it was
     public readonly ResourceKind[] ResKind;
     public readonly double[] ResMolar;
     public readonly int ResO2Tank;                 // the O2 tanks, and when filling them waits for spare power (spine store_targets spare_fill; null: never)
@@ -315,9 +317,11 @@ internal sealed class Model
         Dt = data.Law("tick"); SolS = data.Law("sol_length"); DayS = data.Law("earth_day"); YearS = data.Law("earth_year");
 
         // what came into the game later stands at the end, so a save made before it counts the others as they are (Save.cs)
-        ResId = data.Resources.Values.Where(r => r.Joined <= joined).OrderBy(r => r.Joined).ThenBy(r => r.Id, StringComparer.Ordinal).Select(r => r.Id).ToArray();
+        ResId = data.Resources.Values.Where(r => r.Joined <= joined).OrderBy(r => r.Joined).ThenBy(r => r.Was ?? r.Id, StringComparer.Ordinal).Select(r => r.Id).ToArray();
+        ResSaved = ResId.Select(r => data.Resources[r].IdAsOf(joined)).ToArray();
         ResKind = ResId.Select(r => data.Resources[r].Kind).ToArray();
         ResBatchS = ResId.Select(r => Spine.StoreTargets.TryGetValue(r, out var t) ? t.BatchH * 3600 : 0).ToArray();
+        ResSitesLeaveKg = ResId.Select(r => Spine.StoreTargets.TryGetValue(r, out var t) ? t.SitesLeaveKg : 0).ToArray();
         ResMolar = ResId.Select(r => data.Resources[r].MolarMass).ToArray();
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
@@ -419,7 +423,7 @@ internal sealed class Model
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
         var sArr = new Dictionary<int, double>(); var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
         var netEff = new double[N]; var netEffSet = new bool[N];
-        var cB = new List<int>(); var cName = new List<string>(); var cMin = new List<double>(); var cPast = new List<bool>();
+        var cB = new List<int>(); var cName = new List<string>(); var cSaved = new List<string>(); var cMin = new List<double>(); var cPast = new List<bool>();
         var cGround = new List<int>(); var cGroundRate = new List<double>();
         var cInS = new List<int>(); var cInC = new List<int>(); var inRes = new List<int>(); var inNet = new List<int>(); var inRate = new List<double>();
         var cOutS = new List<int>(); var cOutC = new List<int>(); var outNet = new List<int>(); var outVent = new List<int>(); var outRate = new List<double>();
@@ -450,7 +454,7 @@ internal sealed class Model
             var pb = layout[entry];
             {
                 int s = pb.Site;
-                var def = data.Building(pb.Kind, pb.FitList, UpgradesAll).AsOf(joined);   // with its upgrades on (Data/Upgrades.cs)
+                var def = data.Building(pb.Kind, pb.FitList, UpgradesAll).AsOf(joined, data.Resources);   // with its upgrades on (Data/Upgrades.cs)
                 int b = bId.Count;
                 bool field = def.OwnGrid || pb.Field.Length > 0, own = field && pb.State == LayoutEntry.Standing;
                 int NetOf(int r) => own ? ownNet[(GroupOf(pb), r)] : SiteNet[s, r];
@@ -484,7 +488,7 @@ internal sealed class Model
                     if (!down)
                     {
                         if (def.KitResource != null) Mat(R(def.KitResource), def.Cost.KitKg, Math.Min(def.Cost.KitKg / Math.Max(1, def.Cost.Crates), carry), true);
-                        foreach (var (res, kg) in def.Cost.At(PipeKm(def, pb.X, pb.Y, SiteX[s], SiteY[s])).Local.OrderBy(x => x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
+                        foreach (var (res, kg) in def.Cost.At(PipeKm(def, pb.X, pb.Y, SiteX[s], SiteY[s])).Local.OrderBy(x => data.Resources[x.Key].Was ?? x.Key, StringComparer.Ordinal)) Mat(R(res), kg, carry, false);
                         // an upgraded room is lived in, so it can't stand shut and fill as a new one does: its extra air is
                         // piped in before it opens (Hull.cs AirPipeAskKg): buffer gas from the tanks, oxygen from the cabin beside it, which the O2 machines top up
                         if (def.Upgrades != null && def.AirM3 - data.Buildings[def.Upgrades].AirM3 is var more and > 0)
@@ -609,7 +613,7 @@ internal sealed class Model
                         case PartType.Converter:
                         {
                             int c = cB.Count;
-                            cB.Add(b); cName.Add(part.Name ?? def.Name);
+                            cB.Add(b); cName.Add(part.Name ?? def.Name); cSaved.Add(part.NameAsOf(joined) ?? def.Name);
                             int under = def.SitsOn != null ? Placement.GroundUnder(def, pb.X, pb.Y, pb.Rot, plan.Ground) : -1;
                             string intakeOf = "intake_" + def.SitsOn;
                             (double Total, double Frac)? split = null;
@@ -864,7 +868,7 @@ internal sealed class Model
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SArrives = new double[sN.Count]; foreach (var (si, share) in sArr) SArrives[si] = share;
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
-        CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray(); CPastLevel = cPast.ToArray();
+        CBuilding = cB.ToArray(); CName = cName.ToArray(); CSaved = cSaved.ToArray(); CMinLoad = cMin.ToArray(); CPastLevel = cPast.ToArray();
         CAge = Ages();
         CGround = cGround.ToArray(); CGroundRate = cGroundRate.ToArray();
         // the finite ground: the scenario's patches, then the map's deposits: icy regolith counts in soil (its water / its water fraction), dug by

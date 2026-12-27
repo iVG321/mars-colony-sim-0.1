@@ -133,7 +133,7 @@ public static class Upgrading
                 int at = parts.FindIndex(p => p.Type == PartType.Shield);
                 if (at < 0) throw new DataException($"upgrade {u.Id}: {def.Id} has no shield part to lay it over");
                 var sh = parts[at];
-                parts[at] = new PartDef { Type = sh.Type, Name = sh.Name, Law = sh.Law, Band = sh.Band, Resource = sh.Resource, Serves = sh.Serves, Work = sh.Work, Of = sh.Of, OfAll = sh.OfAll,
+                parts[at] = new PartDef { Type = sh.Type, Name = sh.Name, Was = sh.Was, Law = sh.Law, Band = sh.Band, Resource = sh.Resource, Serves = sh.Serves, Work = sh.Work, Of = sh.Of, OfAll = sh.OfAll,
                     Num = new Dictionary<string, double>(sh.Num, StringComparer.Ordinal) { ["bags_m"] = over.ThickM }, In = sh.In, Out = sh.Out };
             }
             if (u.Rounds is { } rd)   // its seat is no longer sat at: one visitor at a time, and how it does without
@@ -143,7 +143,7 @@ public static class Upgrading
                 if (at < 0) throw new DataException($"upgrade {u.Id}: {def.Id} has no operate seat to take the crew from");
                 var seat = parts[at];
                 if (seat.Get("empty_run", 0) > 0) throw new DataException($"upgrade {u.Id}: {def.Id} goes on without crew already (empty_run)");
-                parts[at] = new PartDef { Type = seat.Type, Name = seat.Name, Law = seat.Law, Band = seat.Band, Resource = seat.Resource, Serves = seat.Serves, Work = seat.Work, Of = seat.Of, OfAll = seat.OfAll,
+                parts[at] = new PartDef { Type = seat.Type, Name = seat.Name, Was = seat.Was, Law = seat.Law, Band = seat.Band, Resource = seat.Resource, Serves = seat.Serves, Work = seat.Work, Of = seat.Of, OfAll = seat.OfAll,
                     Num = new Dictionary<string, double>(seat.Num, StringComparer.Ordinal) { ["seats"] = 1, ["alone_run"] = rd.Speed, ["visit_every_h"] = rd.EveryH, ["visit_slow_h"] = rd.SlowH, ["visit_stop_h"] = rd.StopH, ["visit_min"] = rd.VisitMin }, In = seat.In, Out = seat.Out };
             }
             foreach (var c in u.Gives.Concat(u.Costs).Concat(u.With))
@@ -199,7 +199,7 @@ public static class Upgrading
         }
         if (p.Type is PartType.WorkSeat or PartType.Place && num.TryGetValue("seats", out double seats) && (seats < 1 || Math.Abs(seats - Math.Round(seats)) > 1e-9))
             throw new DataException($"{where}: {seats} seats");
-        return new PartDef { Type = p.Type, Name = p.Name, Law = p.Law, Band = p.Band, Resource = p.Resource, Serves = p.Serves, Work = p.Work, Of = p.Of, OfAll = p.OfAll, Num = num, In = ins, Out = outs };
+        return new PartDef { Type = p.Type, Name = p.Name, Was = p.Was, Law = p.Law, Band = p.Band, Resource = p.Resource, Serves = p.Serves, Work = p.Work, Of = p.Of, OfAll = p.OfAll, Num = num, In = ins, Out = outs };
     }
 }
 

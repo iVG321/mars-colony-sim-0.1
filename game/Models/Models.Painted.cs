@@ -878,6 +878,8 @@ public static partial class Models
             p.Turned(0.74f, 0.07f, 0.70f, eye + Vector3.Up * 0.84f, 0, ViewStyle.HullFrame);
             float len = Mathf.Max(w, d);
             for (float a = end + 5.2f; a < len / 2 - 1.5f; a += 6f) { var v = L(a, 0.4f); p.Cowl(v.X, v.Y, v.Z, 0.20f, 1.0f); }
+            // light wells: the glass that brings daylight down to the bunks
+            for (int i = 0; i < 4 && seats > 0; i++) { var g = L(end + 5.2f + (len - 6.5f) * (i + 0.5f) / 4, Mathf.Min(w, d) * 0.20f); p.SunPipe(g.X, g.Y, g.Z, 0.5f); }
             int panels = seats == 0 ? 0 : Math.Clamp(seats / 6, 1, 5);
             for (int i = 0; i < panels; i++) { var r = L(-len / 2 + 5f + (len - 8f) * (i + 0.5f) / panels, -Mathf.Min(w, d) * 0.24f); p.Radiator(r, alongX ? 0 : 90, 2.6f, 1.0f); }
             return;

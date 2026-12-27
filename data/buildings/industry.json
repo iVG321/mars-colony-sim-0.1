@@ -77,8 +77,8 @@
       "footprint": [12, 8],
       "clearance": { "all": 4, "rooms": 10, "homes": 20 },
       "ports": ["power"],
-      "build_cost": { "parts_kg": 250, "bricks_kg": 1200, "regolith_kg": 4000, "crew_hours": 120, "crew": 4, "power_kw": 3.0 },
-      "build_note": "Mars-made, no Earth kit, as the old game built its smelters (old regolith_smelter: built only here): 250 kg of building parts for the frame, the crane and the casting bed, 1,200 kg of bricks for the hearth and 4,000 kg of regolith rammed in as the shaft's lining. The parts are about 45 sols of steel from one smelter worked by a crew of four (5 to 6 kg a sol, 12-27), and it makes them back in ten (lever). 120 crew-hours. Placeholders",
+      "build_cost": { "beams_kg": 250, "bricks_kg": 1200, "regolith_kg": 4000, "crew_hours": 120, "crew": 4, "power_kw": 3.0 },
+      "build_note": "Mars-made, no Earth kit, as the old game built its smelters (old regolith_smelter: built only here): 250 kg of beams for the frame, the crane and the casting bed, 1,200 kg of bricks for the hearth and 4,000 kg of regolith rammed in as the shaft's lining. The parts are about 45 sols of steel from one smelter worked by a crew of four (5 to 6 kg a sol, 12-27), and it makes them back in ten (lever). 120 crew-hours. Placeholders",
       "pile": { "resource": "slag", "at": [9.5, -3], "max_r_m": 3, "density_kg_m3": 1500 },
       "menu": "industry",
       "blurb": "Four smelters in one: 4 kg/h of steel on 20 kW, with six at work in suits. It eats 50 kg/h of regolith, and its conveyor heaps the slag outside. Wants a 40 kW reactor.",
@@ -116,11 +116,11 @@
       "build_cost": { "kit_kg": 1500, "crates": 6, "crew_hours": 24, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit 1,500 kg: the old workshop's 1,200 kg pressure shell and its 300 kg fit-out (docs/buildings.md 2.4). 24 crew-hours, placeholder",
       "menu": "industry",
-      "blurb": "A small pressurised shop docked to the base: a lathe and mill cut spares from steel, a bench makes building parts, a crucible melts scrap back into steel. Two seats, worked in shirtsleeves.",
+      "blurb": "A small pressurised shop docked to the base: a lathe and mill cut spares from steel, two benches make beams and wall panels to build with, a crucible melts scrap back into steel. Two seats, worked in shirtsleeves.",
       "waits": { "say": "Does nothing until you have steel. First the digger, then the smelter that makes steel.", "until": ["steel"] },
       "unlock": "ws",
       "model": "workshop",
-      "source": "The old workshop module (old devices.json workshop: a 3 m cylinder 4 m long, 20 m3, 52 m2 of wall at U 0.3, 0.5 MJ/K, leak 0.1%/sol, two seats). Spares: the old workshop's repair_spare row, a 40 kg spare machined from 45 kg of Mars steel in 8 h at 3 kW (the 5 kg of swarf goes to the scrap bin). Parts: 1 kg/h of welded and cut steel stock at 1.5 kW (placeholder). Scrap: an induction crucible melts 1 kg/h back into 0.6 kg of steel (Ivo's ~0.6 yield; the rest is oxide and slag, vented as dross) at 0.9 kWh per kg melted (old metal_shop melt figure), so 1 kW. Every machine's power ends as heat in its room; its radiator sheds it"
+      "source": "The old workshop module (old devices.json workshop: a 3 m cylinder 4 m long, 20 m3, 52 m2 of wall at U 0.3, 0.5 MJ/K, leak 0.1%/sol, two seats). Spares: the old workshop's repair_spare row, a 40 kg spare machined from 45 kg of Mars steel in 8 h at 3 kW (the 5 kg of swarf goes to the scrap bin). Beams and panels: docs/journal/glass-and-beams.md. Scrap: an induction crucible melts 1 kg/h back into 0.6 kg of steel (Ivo's ~0.6 yield; the rest is oxide and slag, vented as dross) at 0.9 kWh per kg melted (old metal_shop melt figure), so 1 kW. Every machine's power ends as heat in its room; its radiator sheds it"
     },
     "parts": [
       { "part": "air_volume", "volume_m3": 20, "leak_per_sol": 0.001 },
@@ -130,16 +130,21 @@
         "note": "52 m2 of wall under the same 10 cm blanket as the base and the quarters, U 0.15 (balance 50, 12-19: the old workshop's 5 cm blanket at U 0.3 spent 1.3 kW a sol keeping an often empty 20 m3 shop warm, three times the smelter's draw). 0.5 MJ/K. Heater U x A x 130 K = 1.0 kW. Radiator: the machines put up to 5.5 kW into 20 m3; 18 m2 sheds about 5 kW at 24 C with the walls' 0.65 kW (placeholder, as the base's fin row)" },
       { "part": "converter", "name": "Spares lathe", "law": "fixed",
         "in": { "power_kw": 3.0, "steel_kg_h": 5.625 }, "out": { "spares_kg_h": 5.0, "scrap_kg_h": 0.625 } },
-      { "part": "converter", "name": "Parts bench", "law": "fixed",
-        "in": { "power_kw": 1.5, "steel_kg_h": 1.0 }, "out": { "parts_kg_h": 1.0 } },
+      { "part": "converter", "name": "Beam bench", "law": "fixed", "was": "Parts bench", "was_till": 3,
+        "in": { "power_kw": 1.5, "steel_kg_h": 2.1 }, "out": { "beams_kg_h": 2.0, "scrap_kg_h": 0.1 },
+        "note": "Bar stock heated, rolled and welded into frames: 0.75 kWh a kg. Hot rolling on Earth takes about 0.6 (OSTI 769469), a small shop a bit more (assumption). 5% goes in the scrap bin (placeholder)" },
       { "part": "converter", "name": "Scrap crucible", "law": "fixed", "past_level": 1, "min_load": 0.4,
         "in": { "power_kw": 1.0, "scrap_kg_h": 1.0 }, "out": { "steel_kg_h": 0.6, "vent_dross_kg_h": 0.4 } },
       { "part": "converter", "name": "Patch bench", "law": "fixed",
         "in": { "power_kw": 0.2, "polymer_kg_h": 0.5 }, "out": { "patch_kit_kg_h": 0.5 },
         "note": "Hull patch kits (trouble, 12-22): one an hour at a seat, half a kilo of polymer each (old hull_patch make_colonist_h, stock_per_kit_kg); a press and an extractor hood, 0.2 kW (placeholder)" },
+      { "part": "converter", "name": "Panel bench", "law": "fixed", "joined": 3,
+        "in": { "power_kw": 1.0, "steel_kg_h": 0.85, "polymer_kg_h": 0.15 }, "out": { "panels_kg_h": 1.0 },
+        "note": "Wall and floor panels: two 0.6 mm steel skins (9.4 kg/m2) on 50 mm of polyethylene foam at 35 kg/m3 (1.75 kg/m2) is 16% polymer, taken as 15 (derived). Power and pace are placeholders" },
       { "part": "sensor", "law": "hatch", "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)" },
       { "part": "store", "resource": "steel", "capacity_kg": 300, "note": "Bar stock rack" },
-      { "part": "store", "resource": "parts", "capacity_kg": 500, "note": "Finished parts rack: holds what the spine asks for (store_targets parts fill_to_kg), it stopped at 300" },
+      { "part": "store", "resource": "beams", "capacity_kg": 500, "note": "The beam rack along the wall" },
+      { "part": "store", "resource": "panels", "capacity_kg": 300, "joined": 3, "note": "Panels stood on edge. Placeholder size" },
       { "part": "work_seat", "serves": "operate", "seats": 2 },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 4, "note": "Spindles, bearings and the crucible's coil: about 250 sols at 12 h a sol. Placeholder" }
     ]
@@ -151,25 +156,27 @@
       "footprint": [5, 3],
       "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power"],
-      "build_cost": { "earth_part": "Metal shop drive pack", "kit_kg": 300, "crates": 3, "parts_kg": 150, "bricks_kg": 600, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
-      "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). The rest is Mars-made: 150 kg of building parts from the workshop's parts bench for the frame, beds and hood (balance 50, 12-19: was 300 kg, the old Mars iron 300; at the first smelter's pace that put the metal shop past sol 150, so the frame is lighter, placeholder), and 600 kg of bricks for the furnace bed and floor (old metal_shop Mars cost: iron 300 + sintered regolith 300; bricks double for the floor, placeholder). 40 crew-hours, placeholder",
+      "build_cost": { "earth_part": "Metal shop drive pack", "kit_kg": 300, "crates": 3, "beams_kg": 150, "bricks_kg": 600, "crew_hours": 40, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Kit 300 kg: the Earth core (the induction furnace's power supply, the arc head's controller, the mill's spindle and drives). The rest is Mars-made: 150 kg of beams from the workshop's beam bench for the frame, beds and hood (balance 50, 12-19: was 300 kg, the old Mars iron 300; at the first smelter's pace that put the metal shop past sol 150, so the frame is lighter, placeholder), and 600 kg of bricks for the furnace bed and floor (old metal_shop Mars cost: iron 300 + sintered regolith 300; bricks double for the floor, placeholder). 40 crew-hours, placeholder",
       "menu": "industry",
-      "blurb": "The second shop, out in the open: twice the workshop's spares, parts and scrap melting, with the hot metal kept out of the cabin air. Two seats, worked in suits.",
+      "blurb": "The second shop, out in the open: twice the workshop's spares, beams, panels and scrap melting, with the hot metal kept out of the cabin air. Two seats, worked in suits.",
       "waits": { "say": "Does nothing until you have steel. The smelter makes it.", "until": ["steel"] },
       "unlock": "ms",
       "model": "metal_shop",
-      "source": "Tier 2 of the shop (old devices.json metal_shop: furnace, caster and roll stand outside the cabin air; 2 kg/h class, 1.8 kW to melt; wire-arc heads lay 1-10 kg/h, WAAM reviews). Twice the workshop's rows: spares 10 kg/h from 11.25 kg/h of steel at 6 kW, parts 2 kg/h at 3 kW, scrap 2 kg/h melted at 2 kW into 1.2 kg/h of steel. All placeholders"
+      "source": "Tier 2 of the shop (old devices.json metal_shop: furnace, caster and roll stand outside the cabin air; 2 kg/h class, 1.8 kW to melt; wire-arc heads lay 1-10 kg/h, WAAM reviews). Twice the workshop's rows: spares 10 kg/h from 11.25 kg/h of steel at 6 kW, beams 4 kg/h at 3 kW, panels 2 kg/h at 2 kW, scrap 2 kg/h melted at 2 kW into 1.2 kg/h of steel. All placeholders"
     },
     "parts": [
       { "part": "converter", "name": "Spares line", "law": "fixed",
         "in": { "power_kw": 6.0, "steel_kg_h": 11.25 }, "out": { "spares_kg_h": 10.0, "scrap_kg_h": 1.25 } },
-      { "part": "converter", "name": "Parts line", "law": "fixed",
-        "in": { "power_kw": 3.0, "steel_kg_h": 1.9, "polymer_kg_h": 0.1 }, "out": { "parts_kg_h": 2.0 },
-        "note": "Welded frames and panels with their seals, gaskets and liners: 5% polymer by mass (placeholder), so the T2 shop's parts wait on the polymer plant" },
+      { "part": "converter", "name": "Beam line", "law": "fixed", "was": "Parts line", "was_till": 3,
+        "in": { "power_kw": 3.0, "steel_kg_h": 4.2 }, "out": { "beams_kg_h": 4.0, "scrap_kg_h": 0.2 }, "note": "Twice the workshop's beam bench" },
       { "part": "converter", "name": "Scrap furnace", "law": "fixed", "past_level": 1, "min_load": 0.4,
         "in": { "power_kw": 2.0, "scrap_kg_h": 2.0 }, "out": { "steel_kg_h": 1.2, "vent_dross_kg_h": 0.8 } },
-      { "part": "store", "resource": "parts", "capacity_kg": 1000, "note": "Parts racks" },
-      { "part": "work_seat", "serves": "operate", "seats": 4, "note": "Spares line, parts line, the scrap furnace and somebody on the crane" },
+      { "part": "converter", "name": "Panel line", "law": "fixed", "joined": 3,
+        "in": { "power_kw": 2.0, "steel_kg_h": 1.7, "polymer_kg_h": 0.3 }, "out": { "panels_kg_h": 2.0 }, "note": "Twice the workshop's panel bench" },
+      { "part": "store", "resource": "beams", "capacity_kg": 1000, "note": "Beam racks" },
+      { "part": "store", "resource": "panels", "capacity_kg": 1000, "joined": 3, "note": "Panel racks. Placeholder size" },
+      { "part": "work_seat", "serves": "operate", "seats": 4, "note": "Spares line, beams and panels, the scrap furnace and somebody on the crane" },
       { "part": "wear", "life_run_h": 3000, "spares_kg": 40, "repair_h": 6, "note": "Placeholder" }
     ]
   },
@@ -207,8 +214,8 @@
       "footprint": [6, 5],
       "clearance": { "all": 4, "rooms": 8, "homes": 12 },
       "ports": ["power", "water"],
-      "build_cost": { "earth_part": "Polymer works core", "kit_kg": 320, "crates": 2, "parts_kg": 400, "regolith_kg": 5000, "polymer_kg": 20, "crew_hours": 80, "crew": 2, "power_kw": 4.0 },
-      "build_note": "The old works' own recipe (old devices.json polymer_works: 8 spares of 40 kg as the Earth core, 5,000 kg of regolith for the sintered footings, 20 kg of polymer, 80 h at 4 kW), plus 400 kg of building parts for the skid and columns (placeholder: the old one had none)",
+      "build_cost": { "earth_part": "Polymer works core", "kit_kg": 320, "crates": 2, "beams_kg": 400, "regolith_kg": 5000, "polymer_kg": 20, "crew_hours": 80, "crew": 2, "power_kw": 4.0 },
+      "build_note": "The old works' own recipe (old devices.json polymer_works: 8 spares of 40 kg as the Earth core, 5,000 kg of regolith for the sintered footings, 20 kg of polymer, 80 h at 4 kW), plus 400 kg of beams for the skid and columns (placeholder: the old one had none)",
       "menu": "industry",
       "blurb": "Ten polymer plants in one: 1 kg/h of polyethylene from Mars air and clean water. It wants 31 kW, so it waits for a bigger reactor.",
       "unlock": "poly",
@@ -250,6 +257,31 @@
       { "part": "store", "resource": "bricks", "capacity_kg": 3000, "note": "The brick stack" },
       { "part": "work_seat", "serves": "operate", "seats": 2, "note": "One at the hopper, one at the press" },
       { "part": "wear", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "Magnetron, press seals and dies in abrasive dust. Placeholder" }
+    ]
+  },
+
+  "glass_furnace": {
+    "header": {
+      "name": "Glass furnace",
+      "footprint": [4, 3],
+      "clearance": { "all": 4, "rooms": 8, "homes": 12 },
+      "ports": ["power"],
+      "build_cost": { "beams_kg": 40, "bricks_kg": 150, "crew_hours": 16, "crew": 2, "power_kw": 1.0 },
+      "build_note": "Mars-made, no Earth kit: 40 kg of beams for the frame, the hood and the casting table, 150 kg of bricks for the tank and the annealing oven. Placeholders",
+      "menu": "industry",
+      "blurb": "Melts slag into window glass: 0.5 kg an hour on 2.5 kW, with one at work. That is a window a week. Homes made on Mars need glass, and Earth sent only three windows' worth.",
+      "waits": { "say": "Does nothing until you have slag. The smelter leaves it.", "until": ["slag"] },
+      "unlock": "steel",
+      "model": "glass_furnace",
+      "source": "Ivo, 2026-12-27: 'the glass chain is probably next after steel to start early'. Glass from lunar simulants with the iron pulled out by magnets let through over 80% of light above 450 nm (Bromiley et al., University of Edinburgh); our slag still holds about two fifths of the soil's iron, so a magnet stage and a faint green tint stand in for the rest (generous, no source for Mars soil). 5 kWh a kg: big electric furnaces take 0.85 to 0.95 (US patent 7027481; EU CORDIS IN.-00090-91), a tiny one that also anneals thick panes five times that (assumption). Rate, crew and size are Claude's suggestion. A window is 40 kg: a round one 56 cm across, two 25 mm pressure panes as the ISS Cupola's and two 10 mm covers. docs/journal/glass-and-beams.md"
+    },
+    "parts": [
+      { "part": "converter", "name": "Glass tank", "law": "fixed", "min_load": 0.4,
+        "in": { "power_kw": 2.5, "slag_kg_h": 0.525 }, "out": { "glass_kg_h": 0.5, "vent_dross_kg_h": 0.025 },
+        "note": "Kept hot or let go cold: min_load as the brick kiln's" },
+      { "part": "store", "resource": "glass", "capacity_kg": 500, "note": "Finished panes in their rack: twelve windows. Placeholder" },
+      { "part": "work_seat", "serves": "operate", "seats": 1, "note": "One pours, presses and minds the oven" },
+      { "part": "wear", "life_run_h": 2500, "spares_kg": 40, "repair_h": 4, "note": "Heating elements and the tank's lining. Placeholder, as the brick press" }
     ]
   },
 
@@ -295,7 +327,8 @@
       { "part": "store", "resource": "mission_support", "capacity": 100000, "note": "The Mission Support account (data/earth.json), kept with the cargo it buys. Not a size: no account runs full" },
       { "part": "store", "resource": "scrap", "capacity_kg": 2000, "note": "The scrap bin: worn parts out of repairs, swarf from the shops. Placeholder size" },
       { "part": "store", "resource": "patch_kit", "capacity_kg": 10, "note": "A locker of hull patch kits by the crates: twenty of 0.5 kg (placeholder size)" },
-      { "part": "store", "resource": "robotics", "capacity_kg": 1000, "joined": 2, "note": "The robotics kits from Earth in their crates: ten of 100 kg (placeholder size)" }
+      { "part": "store", "resource": "robotics", "capacity_kg": 1000, "joined": 2, "note": "The robotics kits from Earth in their crates: ten of 100 kg (placeholder size)" },
+      { "part": "store", "resource": "glass", "capacity_kg": 1000, "joined": 3, "note": "Window glass from Earth in its crates, stood on edge (placeholder size)" }
     ]
   },
 
@@ -313,16 +346,17 @@
       "build_cost": {
         "kit_kg": 0,
         "crates": 4,
-        "parts_kg": 1000,
+        "beams_kg": 800,
+        "panels_kg": 200,
         "bricks_kg": 1500,
-        "polymer_kg": 80,
+        "polymer_kg": 50,
         "crew_hours": 80,
         "crew": 4,
         "power_kw": 2.0
       },
-      "build_note": "Mars-made, no Earth kit: about half of four metal shops' materials and hours for the same output (tier rule 0.4 to 0.7; split and hours are placeholders)",
+      "build_note": "Mars-made, no Earth kit: about half of four metal shops' materials and hours for the same output (tier rule 0.4 to 0.7; split and hours are placeholders). Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)",
       "menu": "industry",
-      "blurb": "The colony's big shop: spares, building parts and patch kits for hundreds of people, the work of four metal shops with half the crew. Eight work it, in suits.",
+      "blurb": "The colony's big shop: spares, beams, panels and patch kits for hundreds of people, the work of four metal shops with half the crew. Eight work it, in suits.",
       "waits": { "say": "Does nothing until you have steel. The smelter makes it.", "until": ["steel"] },
       "unlock": "ms",
       "model": "supply_works",
@@ -344,15 +378,17 @@
       },
       {
         "part": "converter",
-        "name": "Parts hall",
+        "name": "Beam hall",
+        "was": "Parts hall",
+        "was_till": 3,
         "law": "fixed",
         "in": {
           "power_kw": 10.8,
-          "steel_kg_h": 7.6,
-          "polymer_kg_h": 0.4
+          "steel_kg_h": 16.8
         },
         "out": {
-          "parts_kg_h": 8
+          "beams_kg_h": 16,
+          "scrap_kg_h": 0.8
         }
       },
       {
@@ -382,12 +418,10 @@
           "patch_kit_kg_h": 1
         }
       },
-      {
-        "part": "store",
-        "resource": "parts",
-        "capacity_kg": 3000,
-        "note": "Parts racks"
-      },
+      { "part": "converter", "name": "Panel hall", "law": "fixed", "joined": 3,
+        "in": { "power_kw": 7.2, "steel_kg_h": 6.8, "polymer_kg_h": 1.2 }, "out": { "panels_kg_h": 8 }, "note": "Eight times the workshop's panel bench at 0.9 of its power a kg" },
+      { "part": "store", "resource": "beams", "capacity_kg": 3000, "note": "Beam racks" },
+      { "part": "store", "resource": "panels", "capacity_kg": 3000, "joined": 3, "note": "Panel racks. Placeholder size" },
       {
         "part": "work_seat",
         "serves": "operate",
@@ -417,14 +451,14 @@
       "build_cost": {
         "kit_kg": 0,
         "crates": 2,
-        "parts_kg": 60,
+        "beams_kg": 60,
         "crew_hours": 6,
         "crew": 2,
         "power_kw": 0.2
       },
-      "build_note": "Levelled ground, low steel racks and a tarpaulin: 60 kg of parts, 6 crew-hours (placeholders)",
+      "build_note": "Levelled ground, low steel racks and a tarpaulin: 60 kg of beams, 6 crew-hours (placeholders)",
       "menu": "industry",
-      "blurb": "Racks in the open for steel, building parts, bricks, polymer and spares. Put it beside what makes them or beside where you build: the crew carry less far, and full racks no longer stop a plant.",
+      "blurb": "Racks in the open for steel, beams, panels, glass, bricks, polymer and spares. Put it beside what makes them or beside where you build: the crew carry less far, and full racks no longer stop a plant.",
       "unlock": "ws",
       "model": "storage_yard",
       "source": "The old game's stockpiles (SimStockpiles.cs): a place the player chose for Mars-made goods"
@@ -437,7 +471,7 @@
       },
       {
         "part": "store",
-        "resource": "parts",
+        "resource": "beams",
         "capacity_kg": 1000
       },
       {
@@ -455,7 +489,9 @@
         "resource": "spares",
         "capacity_kg": 400,
         "note": "All capacities are placeholders"
-      }
+      },
+      { "part": "store", "resource": "panels", "capacity_kg": 1000, "joined": 3 },
+      { "part": "store", "resource": "glass", "capacity_kg": 1000, "joined": 3 }
     ]
   }
 }

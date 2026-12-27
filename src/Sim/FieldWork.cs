@@ -195,7 +195,7 @@ public sealed partial class Colony
             {
                 double room = MatRoom(k), have = counted ? 0 : Math.Min(_packLeft[m.MRes[k]], room);
                 _packLeft[m.MRes[k]] -= have;
-                if (room - have > KitEps && m.MSource[k] >= 0 && (!m.MIsKit[k] || _mKitOk[k]) && NetLevelNow(m.MNet[k]) > KitEps) { pad = m.MSource[k]; return k; }
+                if (room - have > KitEps && m.MSource[k] >= 0 && (!m.MIsKit[k] || _mKitOk[k]) && ForSiteKg(k) > KitEps) { pad = m.MSource[k]; return k; }
             }
         }
         return -1;

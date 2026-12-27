@@ -2,6 +2,10 @@
 
 ## Next
 
+- Building parts are gone: things made on Mars take beams and wall panels, and homes take glass too. A glass furnace beside the smelter melts window glass from slag. 120 kg of glass lands with you.
+- A new colony starts with 20 solar tiles standing and four in crates.
+- The robotics kit also fits the polymer plant.
+- Colonies saved on the earlier version open: their building parts are beams now.
 - A plant's card shows what it makes, a tile an item with its own picture: what is happening to it, what goes in, how much is in stock and how much to keep. − and + move that level, for the whole colony. Click the picture and it is made first.
 - Under its level an item is made even while others build; at the level the plant stops and its people are free. Saves from 0.2.1 open, with every level on auto.
 - A dust storm keeps its haze at night: dim and brown, no stars, soft halos round the lamps, and the blowing dust lights up as it passes them.

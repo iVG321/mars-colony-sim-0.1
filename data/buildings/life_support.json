@@ -77,8 +77,10 @@
           "crew_hours": 60,
           "crew": 4,
           "power_kw": 1.0,
-          "parts_kg": 100,
-          "polymer_kg": 20
+          "beams_kg": 60,
+          "panels_kg": 40,
+          "glass_kg": 40,
+          "polymer_kg": 8
         },
         "unlock": "ws",
         "model": "command_hub_2",
@@ -86,7 +88,7 @@
         "upgrades": "base_t1",
         "menu": "habitat",
         "blurb": "A second deck on the base, built while the crew live under it: four more bunks, and twice the air, water, stores and scrubbing. Needs no kit from Earth.",
-        "build_note": "Made on Mars, no kit: 100 kg of building parts (deck, frame, a pressure ring) and 20 kg of polymer (liner, seals, foam). The base runs on while they build. A lever, not a mass sum: Ivo aims for the second deck by about sol 50 (2026-12-26), and one smelter, one parts bench and one polymer plant make about this much by then (played on from his sol 19: done sol 52). Before: 420 and 120"
+        "build_note": "Made on Mars, no kit: 60 kg of beams, 40 kg of panels and 40 kg of glass (deck, frame, a pressure ring) and 8 kg of polymer (liner, seals, foam). The base runs on while they build. A lever, not a mass sum: Ivo aims for the second deck by about sol 50 (2026-12-26), and one smelter, one parts bench and one polymer plant make about this much by then (played on from his sol 19: done sol 52). Before: 420 and 120. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)"
       },
       "parts": [
       { "part": "converter", "name": "Roof dish", "law": "receiver", "min_load": 1, "band": "homes", "heat_share": 0, "in": { "power_kw": 0.05 }, "out": {}, "note": "Listens to the relay orbiters. Outside on the roof, so its heat is not the room's. Placeholder" },
@@ -292,8 +294,10 @@
           "crew_hours": 90,
           "crew": 4,
           "power_kw": 1.0,
-          "parts_kg": 560,
-          "polymer_kg": 150
+          "beams_kg": 280,
+          "panels_kg": 280,
+          "glass_kg": 80,
+          "polymer_kg": 108
         },
         "unlock": "ms",
         "model": "command_hub_3",
@@ -301,7 +305,7 @@
         "upgrades": "base_t2",
         "menu": "habitat",
         "blurb": "A third deck: sixteen bunks in all, the control room and a mess on top. Scrubs and recycles for sixteen on fewer watts a head.",
-        "build_note": "Made on Mars, no kit: 560 kg of building parts (deck, frame, a pressure ring) and 150 kg of polymer (liner, seals, foam). The base runs on while they build. Placeholder"
+        "build_note": "Made on Mars, no kit: 280 kg of beams, 280 kg of panels and 80 kg of glass (deck, frame, a pressure ring) and 108 kg of polymer (liner, seals, foam). The base runs on while they build. Placeholder. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)"
       },
       "parts": [
       { "part": "converter", "name": "Roof dish", "law": "receiver", "min_load": 1, "band": "homes", "heat_share": 0, "in": { "power_kw": 0.05 }, "out": {}, "note": "Listens to the relay orbiters. Outside on the roof, so its heat is not the room's. Placeholder" },
@@ -520,8 +524,8 @@
       "clearance": { "all": 3 },
       "docks": ["e"],
       "ports": ["power", "air"],
-      "build_cost": { "parts_kg": 600, "polymer_kg": 60, "bricks_kg": 1200, "crew_hours": 30, "crew": 3, "power_kw": 1.0 },
-      "build_note": "Mars-made, no Earth kit: 600 kg of building parts for the shell, the hatches and the six suitport rings (Mars steel), 60 kg of polymer for the door and suit seals, 1,200 kg of bricks for the footing and a berm over the north side. 30 crew-hours. Placeholders",
+      "build_cost": { "beams_kg": 360, "panels_kg": 240, "glass_kg": 20, "polymer_kg": 24, "bricks_kg": 1200, "crew_hours": 30, "crew": 3, "power_kw": 1.0 },
+      "build_note": "Mars-made, no Earth kit: 360 kg of beams, 240 kg of panels and 20 kg of glass for the shell, the hatches and the six suitport rings (Mars steel), 24 kg of polymer for the door and suit seals, 1,200 kg of bricks for the footing and a berm over the north side. 30 crew-hours. Placeholders. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)",
       "menu": "habitat",
       "blurb": "The same lock built from Mars steel, polymer seals and a brick berm, with six suitports along both sides: six crew through at once, 7.5 minutes a cycle. No Earth kit; docks on a free hatch like the kit airlock.",
       "unlock": "steel",
@@ -548,8 +552,8 @@
       "clearance": { "all": 3 },
       "docks": ["e"],
       "ports": ["power", "air"],
-      "build_cost": { "parts_kg": 1000, "polymer_kg": 100, "bricks_kg": 2000, "crew_hours": 50, "crew": 4, "power_kw": 2.0 },
-      "build_note": "Mars-made, no Earth kit: 1,000 kg of building parts for the shell and the twelve suitport rings (Mars steel), 100 kg of polymer for the seals, 2,000 kg of bricks for the plinth. Per suitport a little less of everything than the Mars-built airlock (83 kg of parts against 100, 4.2 crew-hours against 5): the next tier pays, but only if all twelve ports are needed. Placeholders",
+      "build_cost": { "beams_kg": 600, "panels_kg": 400, "glass_kg": 80, "polymer_kg": 40, "bricks_kg": 2000, "crew_hours": 50, "crew": 4, "power_kw": 2.0 },
+      "build_note": "Mars-made, no Earth kit: 600 kg of beams, 400 kg of panels and 80 kg of glass for the shell and the twelve suitport rings (Mars steel), 40 kg of polymer for the seals, 2,000 kg of bricks for the plinth. Per suitport a little less of everything than the Mars-built airlock (83 kg of parts against 100, 4.2 crew-hours against 5): the next tier pays, but only if all twelve ports are needed. Placeholders. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)",
       "menu": "habitat",
       "blurb": "A hall with twelve suitports in a row: twelve crew through at once, 7.5 minutes a cycle. Lockers and benches inside, so nobody queues in the corridor. For a base of 40 people and up. Built from Mars steel; docks on a free hatch.",
       "unlock": "ms",

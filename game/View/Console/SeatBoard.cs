@@ -131,8 +131,11 @@ public sealed partial class SeatBoard : Control
     public override void _Draw()
     {
         if (_plan is not { } p) return;
-        float x = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(0, G.Title), _head, 11, MetalPaint.InkFaint);
-        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 7, G.Title), p.Count, 13, MetalPaint.Ink);
+        // the title never runs under the AUTO key: beside a shop's five tiles there is room for a short word only, and none for the count
+        float till = _auto.Visible ? _auto.Position.X - 4 : Size.X;
+        string head = MetalPaint.Width(MetalPaint.Caps, _head, 10) <= till ? _head : "CREW";
+        float x = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(0, G.Title), head, MetalPaint.FitSize(MetalPaint.Caps, head, 11, 9, till), MetalPaint.InkFaint);
+        if (x + 7 + MetalPaint.Width(MetalPaint.Bold, p.Count, 13) <= till) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 7, G.Title), p.Count, 13, MetalPaint.Ink);
         if (p.Night.Count > 0)
         {
             if (_split >= 0) DrawRect(new Rect2(_split, Head, 1, Size.Y - Head), new Color(1, 1, 1, 0.10f));

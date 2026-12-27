@@ -141,7 +141,7 @@ public sealed partial class Colony
             {
                 int d = m.MPickup[k];
                 bool refused = _p.DFull[d] > 0 && _r.Grant[d] <= 0;
-                if (!refused && (!m.MIsKit[k] || _mKitOk[k]) && MatRoom(k) > KitEps && NetLevelNow(m.MNet[k]) >= Load(k) - KitEps) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
+                if (!refused && (!m.MIsKit[k] || _mKitOk[k]) && MatRoom(k) > KitEps && ForSiteKg(k) >= Load(k) - KitEps) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
                 _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; // none at the source for it now (or its band was cut): something else
             }
         }

@@ -190,7 +190,7 @@ public static partial class Why
 
     const double StarvedS = 60;   // less than a minute of its feed in store: nothing to work with (display only)
 
-    /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Parts bench." Null for any other line.</summary>
+    /// <summary>A plant of several recipes, said short: "Scrap crucible running. Waiting for steel: Spares lathe, Beam bench." Null for any other line.</summary>
     public static string? PlantShort(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
         if (b.OperateSeats <= 0 || b.Care != null || b.Off || b.WornOut || b.FlareStopped && b.Operating == 0) return null;   // a flare that stopped the room is the one reason: Line says it
@@ -406,13 +406,26 @@ public static partial class Why
             if (wall.Haulers + wall.Waiting > 0 || wall.CarriedKg > 0) return $"crew carrying the {what} ({here})";
             if (!wall.HasSource) return $"waiting: {what} (no {StoreName(b.Labels, wall.Resource)} at this site; {here})";
             if (wall.KitClaimed) return $"waiting: {what} (the one on the pad goes to a site before it in the queue; {here})";
-            if (wall.SourceKg < 1e-6) return wall.IsKit ? $"waiting: {what} (none on the pad; {here})" : $"waiting: {what} ({StoreName(b.Labels, wall.Resource)} empty; {here})";
+            if (wall.SourceKg < 1e-6) return wall.IsKit ? $"waiting: {what} (none on the pad; {here})" : $"waiting: {what} ({StoreName(b.Labels, wall.Resource)} empty{NothingToMakeItOf(s, b.Labels, wall.Resource)}; {here})";
             if (wall.SourceKg < wall.LoadKg - 1e-6)
-                return string.Format(Inv, "waiting: {0} ({1:0} kg in the {2}, a load is {3:0} kg; {4})", what, wall.SourceKg, StoreName(b.Labels, wall.Resource), wall.LoadKg, here);
+                return string.Format(Inv, "waiting: {0} ({1:0} kg in the {2}, a load is {3:0} kg{5}; {4})", what, wall.SourceKg, StoreName(b.Labels, wall.Resource), wall.LoadKg, here, NothingToMakeItOf(s, b.Labels, wall.Resource));
         }
         else if (w.Builders > 0) return $"crew on the way ({done})";
         if (asleep) return $"waiting: crew asleep ({done})";
         return $"waiting: crew busy ({done})";
+    }
+
+    /// <summary>What a site waits for is made here, but its maker has nothing to make it of: ", no polymer to make it of". Panels stand still for the plastic in them, not for a bench. "": that is not it.</summary>
+    static string NothingToMakeItOf(ColonySnapshot? s, IReadOnlyDictionary<string, ResourceLabel> labels, string res)
+    {
+        if (s == null) return "";
+        foreach (var maker in s.Buildings)
+            if (maker.Work == null)
+                foreach (var p in maker.Parts)
+                    if (p.Out.Any(o => o.Resource == res))
+                        foreach (var (input, perS) in p.In)
+                            if (input != "power" && labels.ContainsKey(input) && s.Stores.Any(x => x.Resource == input) && s.Stores.Where(x => x.Resource == input).Sum(x => x.Level) < perS * StarvedS) return $", no {Res(labels, input)} to make it of";
+        return "";
     }
 
     /// <summary>The placement rule's answer as words: "too close to Wind turbine: move it 3 m off (needs 12 m)".</summary>

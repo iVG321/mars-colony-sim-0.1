@@ -38,7 +38,11 @@
    "regolith": 180000,
    "steel": 14500,
    "spares": 9000,
-   "parts": 21000,
+   "beams": 15000,
+   "panels": 6000,
+   "bricks": 65000,
+   "polymer": 3000,
+   "glass": 3000,
    "food": 26000,
    "compost": 2600
   },
@@ -253,7 +257,8 @@
      "rot": 45.0,
      "start": {
       "steel_kg": 150,
-      "parts_kg": 200
+      "beams_kg": 100,
+      "panels_kg": 60
      },
      "fits": [
       "loading_arm"
@@ -587,7 +592,9 @@
      "rot": 20,
      "start": {
       "steel_kg": 900,
-      "parts_kg": 850,
+      "beams_kg": 200,
+      "panels_kg": 140,
+      "glass_kg": 200,
       "bricks_kg": 4600,
       "polymer_kg": 300,
       "spares_kg": 200
@@ -601,7 +608,9 @@
      "rot": 20,
      "start": {
       "steel_kg": 700,
-      "parts_kg": 800,
+      "beams_kg": 200,
+      "panels_kg": 100,
+      "glass_kg": 200,
       "bricks_kg": 3900,
       "polymer_kg": 260,
       "spares_kg": 100
@@ -680,7 +689,8 @@
      "rot": 20,
      "condition": 0.256,
      "start": {
-      "parts_kg": 2600
+      "beams_kg": 300,
+      "panels_kg": 250
      }
     },
     {
@@ -691,7 +701,8 @@
      "rot": 20,
      "condition": 0.27,
      "start": {
-      "parts_kg": 850
+      "beams_kg": 200,
+      "panels_kg": 150
      },
      "fits": [
       "hard_drive"

@@ -42,6 +42,11 @@ public sealed class ResourceDef
     public string Pieces { get; init; } = "";
     /// <summary>data "joined": it came into the game after saves were out there; read as a part's (FORMAT.md, "joined").</summary>
     public int Joined { get; init; }
+    /// <summary>data "was": the id it had in saves from before round WasTill ("parts" is "beams" since round 3): what those hold of it is this now, kilo for kilo. Null: always this one.</summary>
+    public string? Was { get; init; }
+    public int WasTill { get; init; }
+    /// <summary>The id a save knows it by that has the rounds up to this one.</summary>
+    public string IdAsOf(int joined) => Was != null && joined < WasTill ? Was : Id;
 }
 
 /// <summary>A rate of one resource: per second in SI (W for energy, kg/s for mass). A vent output names its label in Vent and has Resource null;
@@ -70,6 +75,9 @@ public sealed class PartDef
 
     /// <summary>Which round of later parts this one came with, 0 for one that was always there: an older save is read without it, then gets it (FORMAT.md).</summary>
     public int Joined => (int)Get("joined", 0);
+    /// <summary>data "was" and "was_till": its name in saves from before that round (FORMAT.md, "joined").</summary>
+    public string? Was { get; init; }
+    public string? NameAsOf(int joined) => Was != null && joined < Get("was_till", 0) ? Was : Name;
 
     public double Get(string key, double fallback) => Num.TryGetValue(key, out var v) ? v : fallback;
     public double Need(string key) => Num.TryGetValue(key, out var v) ? v : throw new DataException($"part {Type} {Name} is missing '{key}'");
@@ -133,6 +141,12 @@ public sealed record BuildCost(double KitKg, int Crates, double CrewHours, int C
     public IReadOnlyDictionary<string, double> PerKm { get; init; } = new Dictionary<string, double>();
     /// <summary>The cost of one that stands this far (km) from its site.</summary>
     public BuildCost At(double km) => PerKm.Count == 0 ? this : this with { Local = Local.Keys.Union(PerKm.Keys).ToDictionary(r => r, r => Local.GetValueOrDefault(r) + PerKm.GetValueOrDefault(r) * km, StringComparer.Ordinal), PerKm = new Dictionary<string, double>() };
+    /// <summary>data "before": the Mars materials it took in saves from before a round, for a site that was going up then: only where one of them went.</summary>
+    public (int Round, IReadOnlyDictionary<string, double> Local)? Before { get; init; }
+    /// <summary>What it took in a save that has the rounds up to this one: nothing that joined later.</summary>
+    public BuildCost AsOf(int joined, IReadOnlyDictionary<string, ResourceDef> res)
+        => (Before is { } b && joined < b.Round ? b.Local : Local) is var was && (!ReferenceEquals(was, Local) || was.Keys.Any(k => res[k].Joined > joined))
+            ? this with { Local = was.Where(x => res[x.Key].Joined <= joined).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal) } : this;
     /// <summary>Everything the site takes in, kit and Mars materials (kg): the mass that stands as the building.</summary>
     public double TotalKg => KitKg + Local.Values.Sum();
 }
@@ -216,15 +230,16 @@ public sealed class BuildingDef
     public bool Low { get; init; }
 
     /// <summary>The same building with other parts (its upgrades, Upgrades.cs).</summary>
-    internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special) => new()
+    internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special, BuildCost? cost = null) => new()
     {
-        Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = Cost, Menu = Menu, Unlock = Unlock,
+        Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = cost ?? Cost, Menu = Menu, Unlock = Unlock,
         Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 
-    /// <summary>The building as saves made before its later parts know it: without the parts whose "joined" number is over this one (FORMAT.md, "joined").</summary>
-    public BuildingDef AsOf(int joined) => Parts.Any(p => p.Joined > joined) ? WithParts(Parts.Where(p => p.Joined <= joined).ToList(), Special) : this;
+    /// <summary>The building as saves made before its later parts know it: without the parts whose "joined" number is over this one, and at the price it had (FORMAT.md, "joined").</summary>
+    public BuildingDef AsOf(int joined, IReadOnlyDictionary<string, ResourceDef> res)
+        => joined == int.MaxValue ? this : WithParts(Parts.Where(p => p.Joined <= joined).ToList(), Special, Cost.AsOf(joined, res));
 
     /// <summary>People sleep in it (it has a place that serves sleep).</summary>
     public bool IsHome { get; init; }
@@ -284,6 +299,8 @@ public sealed class StoreTarget
     /// <summary>Makers of this resource wait while the site holds under WaitsForKg of that one (parts wait for spares: the steel goes to the lathe first). Null if they never wait.</summary>
     public string? WaitsFor;
     public double WaitsForKg;
+    /// <summary>Building sites and upgrades leave this much of it in store (kg): the spares the next repairs need.</summary>
+    public double SitesLeaveKg;
     /// <summary>drain_to_kg does not hold while the site has under UnlessKg of that one (steel kept for building goes to the lathe when spares run low). Null: it always holds.</summary>
     public string? DrainUnless;
     public double DrainUnlessKg;
@@ -419,6 +436,9 @@ public sealed class PlacedBuilding
     public double? Condition { get; init; }
     /// <summary>"fits": the upgrades fitted to it (data/upgrades.json ids).</summary>
     public IReadOnlyList<string> Fits { get; init; } = Array.Empty<string>();
+    /// <summary>"joined": the round it was added to a scenario that saves already exist of (0: always there). The land is drawn round the starting
+    /// buildings, so an older colony's land is drawn without it: the ground must not move under what stands.</summary>
+    public int Joined { get; init; }
 }
 
 /// <summary>"underway" in the scenario: the colony opens part way through (Sim/Underway.cs, data/FORMAT.md). Everything here is written into the
@@ -872,7 +892,8 @@ public sealed class HintsDef
     /// <summary>One more metal maker is offered when the sites want more of these materials than the ones standing make in this many sols.</summary>
     public double MetalMoreSols { get; init; }
     public IReadOnlyList<string> MetalKinds { get; init; } = Array.Empty<string>();
-    /// <summary>What it offers when the parts bench, not the steel, sets the pace.</summary>
+    /// <summary>What a shop's benches make of steel (beams, panels), and what it offers when a bench, not the steel, sets the pace.</summary>
+    public IReadOnlyList<string> BenchGoods { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> PartsKinds { get; init; } = Array.Empty<string>();
     /// <summary>The most of the reactors' power a plant HALE-9 leads to may take.</summary>
     public double LeadPowerShare { get; init; } = 1;

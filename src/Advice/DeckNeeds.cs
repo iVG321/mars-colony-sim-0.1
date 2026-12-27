@@ -63,7 +63,7 @@ public static partial class Deck
         /// <summary>What of a Mars material is free for that purpose (kg): the stores, less what the building sites still lack and what the needs above it wait for.</summary>
         public double Spare(string purpose, string res)
         {
-            double kg = st.TryGetValue(res, out var x) ? x.Level : 0;
+            double kg = (st.TryGetValue(res, out var x) ? x.Level : 0) - SitesLeaveKg(data, res);
             foreach (var b in s.Buildings) if (b.Work is { Down: false } w) foreach (var m in w.Materials) if (m.Resource == res) kg -= Math.Max(0, m.NeedKg - m.HaveKg - m.CarriedKg);
             int rank = data.Hints.SaveRank(purpose);
             foreach (var w in All) if (w.Local != null && data.Hints.SaveRank(w.For) < rank) kg -= w.Local.GetValueOrDefault(res);
@@ -290,16 +290,16 @@ public static partial class Deck
             && !s.Buildings.Any(b => b.Kind == kind && b.Work is { Down: false }) && (d.Cost.KitKg <= 0 || KitsWaiting(s, data, st, kind) > 0) && NoMaker(s, data, st, d) == null
             && d.Cost.Local.Sum(l => CountsKg(s, data, st, l.Key, l.Value)) >= data.Hints.LeadReadyShare * d.Cost.Local.Sum(l => l.Value);
 
-    /// <summary>The steel is there and the parts bench sets the pace of a site: a bigger shop (hints.json parts_kinds).</summary>
+    /// <summary>The steel is there and the bench sets the pace of a site: a bigger shop (hints.json parts_kinds).</summary>
     static Want? PartsNeed(Look at)
     {
         var (s, data, h) = (at.S, at.Data, at.Data.Hints);
         if (at.ShortNights || h.PartsKinds.Any(k => at.Raising.GetValueOrDefault(k) > 0)) return null;
-        if (Lacking(at).FirstOrDefault(l => l.Good == "parts" && l.Root == "parts" && l.Sols > h.SlowSols) is not { } lack) return null;
-        if (h.PartsKinds.FirstOrDefault(k => at.Placed.GetValueOrDefault(k) == 0 && CanStart(s, data, at.Stock, k)) is not { } kind) return null;
+        if (Lacking(at).FirstOrDefault(l => h.BenchGoods.Contains(l.Good) && l.Root == l.Good && l.Sols > h.SlowSols) is not { } lack) return null;
+        if (h.PartsKinds.FirstOrDefault(k => at.Placed.GetValueOrDefault(k) == 0 && Makes(data.Buildings[k], lack.Good) && CanStart(s, data, at.Stock, k)) is not { } kind) return null;
         return new Want("steel", null, s.Sol)
         {
-            Say = _ => One(at.Place("The steel lies there, the parts bench can't keep up", InSols("the {0} wants {1:0} kg of parts more, {2:0} sols of work round the clock", lack.Site, lack.Kg, lack.Sols), Tone.Notice, kind, "industry")),
+            Say = _ => One(at.Place("The steel lies there, the workshop can't keep up", InSols("the {0} wants {1:0} kg of {3} more, {2:0} sols of work round the clock", lack.Site, lack.Kg, lack.Sols, Why.Res(s.Labels, lack.Good)), Tone.Notice, kind, "industry")),
         };
     }
 
@@ -474,6 +474,9 @@ public static partial class Deck
         if (l.Key == null || NoMaker(s, data, st, d) != null) return null;
         return s.Labels.TryGetValue(l.Key, out var w) && w.Plain.Length > 0 ? w.Plain : Why.Res(s.Labels, l.Key);
     }
+
+    /// <summary>What building sites and upgrades leave of it in store: the spares the next repairs need (spine sites_leave_kg).</summary>
+    static double SitesLeaveKg(GameData data, string res) => data.Spine.StoreTargets.TryGetValue(res, out var t) ? t.SitesLeaveKg : 0;
 
     /// <summary>A Mars material this building takes more of than there is, and that nothing standing or being raised here makes: its site would wait for good.
     /// Null: none, or the thing is on its way.</summary>

@@ -175,7 +175,7 @@ public sealed partial class Colony
                 int n = m.MNet[k];
                 if (n < 0 || m.MIsKit[k] || m.MAir[k] >= 0 || map.OfNet[n] is not (var q and >= 0) || q >= map.First || map.Makers[q, m.WSite[w]].Length == 0) continue;
                 double load = Math.Min(m.MCrate[k], MatRoom(k));
-                if (load <= KitEps || NetLevelNow(n) >= load - KitEps || _wanted.Exists(x => x.Net == n)) continue;
+                if (load <= KitEps || ForSiteKg(k) >= load - KitEps || _wanted.Exists(x => x.Net == n)) continue;
                 _wanted.Add((m.WSite[w], n, map.Makers[q, m.WSite[w]], true));
             }
         }
