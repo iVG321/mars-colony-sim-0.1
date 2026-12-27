@@ -9,7 +9,7 @@ namespace MarsColony.View;
 /// <summary>data/lights.json, read once a colony.</summary>
 public sealed class YardRules
 {
-    public sealed record Lamp(double HighM, Color Colour, float Strength, float ReachM, float SoftM, float OnThings, float PointM, float Point);
+    public sealed record Lamp(double HighM, float ShadeM, Color Colour, float Strength, float ReachM, float SoftM, float OnThings, float PointM, float Point);
     public sealed record MarkerRule(Lamp Lamp, double EveryM, double FirstM, double AsideM, double ClearM);
     public sealed record MastRule(Lamp Lamp, HashSet<string> At, bool Ships, double OneForM, double StandsOffM);
 
@@ -25,7 +25,7 @@ public sealed class YardRules
         static JsonElement Need(JsonElement of, string key) => of.TryGetProperty(key, out var v) ? v : throw new InvalidDataException($"lights.json: {key} is missing");
         static double D(JsonElement of, string key) => Need(of, key).GetDouble();
         static float F(JsonElement of, string key) => Need(of, key).GetSingle();
-        static Lamp LampOf(JsonElement e) => new(D(e, "high_m"), Need(e, "colour") is var c ? new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()) : default,
+        static Lamp LampOf(JsonElement e) => new(D(e, "high_m"), F(e, "shade_m"), Need(e, "colour") is var c ? new Color(c[0].GetSingle(), c[1].GetSingle(), c[2].GetSingle()) : default,
             F(e, "strength"), F(e, "reach_m"), F(e, "soft_m"), F(e, "on_things"), F(e, "point_m"), F(e, "point"));
         JsonElement routes = Need(doc.RootElement, "routes"), marker = Need(doc.RootElement, "marker"), mast = Need(doc.RootElement, "mast"), power = Need(doc.RootElement, "power");
         LongestM = D(routes, "longest_m"); FencedM = D(routes, "fenced_m"); OnePlaceM = D(routes, "one_place_m"); ShareTheWay = D(routes, "share_the_way");
@@ -48,11 +48,12 @@ public sealed partial class YardLights : Node3D
 {
     const float DeepM = 1.5f, TrackKeepM = 1.6f, CableKeepM = 0.6f, PipeKeepM = 1.2f;
 
-    /// <summary>One kind of light, drawn: the post, what it lights and the glow round it.</summary>
+    /// <summary>One kind of light, drawn: the post, the stouter one that only throws its shadow, what it lights and the glow round it.</summary>
     sealed class Kind
     {
         public required YardRules.Lamp Lamp;
-        public required SeenMesh Post, Light, Point;
+        public required SeenMesh Post, Shade, Light, Point;
+        public required MultiMeshInstance3D[] Lit;   // seen only while they burn
         public required ShaderMaterial[] Looks;
     }
 
@@ -75,11 +76,11 @@ public sealed partial class YardLights : Node3D
 
     public override void _Ready()
     {
-        _markers = Make(_rules.Marker.Lamp, Post((float)_rules.Marker.Lamp.HighM), 0);
-        _masts = Make(_rules.Mast.Lamp, Tower((float)_rules.Mast.Lamp.HighM), 1);
+        _markers = Make(_rules.Marker.Lamp, Post, 0);
+        _masts = Make(_rules.Mast.Lamp, Tower, 1);
     }
 
-    Kind Make(YardRules.Lamp lamp, ArrayMesh post, float flood)
+    Kind Make(YardRules.Lamp lamp, Func<float, float, ArrayMesh> post, float flood)
     {
         float r = lamp.ReachM, high = (float)lamp.HighM, top = high + (flood > 0 ? 0.5f : 1.2f);
         var looks = new[] { "yard_post", "yard_light", "yard_point" }.Select(name => new ShaderMaterial { Shader = GD.Load<Shader>($"res://art/shaders/{name}.gdshader") }).ToArray();
@@ -94,14 +95,24 @@ public sealed partial class YardLights : Node3D
         looks[2].SetShaderParameter("size", lamp.PointM); looks[2].SetShaderParameter("bright", lamp.Point); looks[2].SetShaderParameter("high", high);
         looks[1].SetShaderParameter("dust_wind", ViewStyle.StormWindMps); looks[1].SetShaderParameter("dust_shine", ViewStyle.NightStormDustShine);
         looks[2].SetShaderParameter("halo", ViewStyle.NightStormHalo); looks[2].SetShaderParameter("halo_bright", ViewStyle.NightStormHaloBright);
-        SeenMesh Many(Mesh mesh, ShaderMaterial look, bool shadow)
+        var lit = new List<MultiMeshInstance3D>();
+        SeenMesh Many(Mesh mesh, Material look, GeometryInstance3D.ShadowCastingSetting shadow, bool burns = false)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = look, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+            var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = look, CastShadow = shadow };
+            AddChild(node);
+            if (burns) lit.Add(node);
             return new SeenMesh(mm, Transform3D.Identity);
         }
         var box = MeshMerge.Build(new List<(Mesh, Transform3D, Color)> { (new BoxMesh { Size = new Vector3(2 * r, top + DeepM, 2 * r) }, new Transform3D(Basis.Identity, new Vector3(0, (top - DeepM) / 2, 0)), Colors.White) });
-        return new Kind { Lamp = lamp, Post = Many(post, looks[0], true), Light = Many(box, looks[1], false), Point = Many(new QuadMesh { Size = new Vector2(2, 2) }, looks[2], false), Looks = looks };
+        const GeometryInstance3D.ShadowCastingSetting none = GeometryInstance3D.ShadowCastingSetting.Off;
+        // its far side throws the shadow, so the thin post inside it stands in the sun
+        var stout = new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Front };
+        return new Kind
+        {
+            Lamp = lamp, Post = Many(post(high, 0), looks[0], none), Shade = Many(post(high, lamp.ShadeM), stout, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly),
+            Light = Many(box, looks[1], none, burns: true), Point = Many(new QuadMesh { Size = new Vector2(2, 2) }, looks[2], none, burns: true), Looks = looks, Lit = lit.ToArray(),
+        };
     }
 
     // alpha 0 marks the glass that shines (yard_post.gdshader)
@@ -111,30 +122,31 @@ public sealed partial class YardLights : Node3D
         (new CylinderMesh { BottomRadius = r, TopRadius = rTop < 0 ? r : rTop, Height = y1 - y0, RadialSegments = sides, Rings = 1 }, new Transform3D(Basis.Identity, new Vector3(0, (y0 + y1) / 2, 0)), c);
     static (Mesh, Transform3D, Color) Block(Vector3 size, Vector3 at, Color c, Basis? turn = null) => (new BoxMesh { Size = size }, new Transform3D(turn ?? Basis.Identity, at), c);
 
-    /// <summary>A marker: a foot plate pinned to the ground, a thin pole with a band of reflecting tape, a ring of glass under a small hood.</summary>
-    static ArrayMesh Post(float high) => MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
+    /// <summary>A marker: a foot plate pinned to the ground, a thin pole with a band of reflecting tape, a ring of glass under a small hood. least: no part thinner than this (m from its middle).</summary>
+    static ArrayMesh Post(float high, float least) => MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
     {
         Tube(0.12f, 0, 0.025f, Dark, 12), Tube(0.045f, 0.03f, 0.10f, Dark, rTop: 0.03f),
-        Tube(0.022f, 0.05f, high - 0.07f, Steel, 6), Tube(0.027f, high * 0.60f, high * 0.60f + 0.10f, Tape, 6),
-        Tube(0.05f, high - 0.09f, high - 0.07f, Dark), Tube(0.045f, high - 0.07f, high + 0.03f, Glass), Tube(0.075f, high + 0.03f, high + 0.06f, Dark, rTop: 0.05f),
+        Tube(Mathf.Max(least, 0.022f), 0.05f, high - 0.07f, Steel, 6), Tube(0.027f, high * 0.60f, high * 0.60f + 0.10f, Tape, 6),
+        Tube(0.05f, high - 0.09f, high - 0.07f, Dark), Tube(Mathf.Max(least, 0.045f), high - 0.07f, high + 0.03f, Glass), Tube(Mathf.Max(least, 0.075f), high + 0.03f, high + 0.06f, Dark, rTop: Mathf.Max(least, 0.05f)),
     });
 
     /// <summary>A mast: three legs on ballast feet, a tapering pole, a beam of four floods looking down along -z. A foot of the pole is where it stands.</summary>
-    static ArrayMesh Tower(float high)
+    static ArrayMesh Tower(float high, float least)
     {
+        float R(float r) => Mathf.Max(least, r);
         var parts = new List<(Mesh, Transform3D, Color)>
         {
-            Tube(0.10f, 0, 1.3f, Dark), Tube(0.075f, 1.3f, high * 0.62f, Steel, rTop: 0.06f), Tube(0.05f, high * 0.62f, high + 0.12f, Steel, rTop: 0.04f),
+            Tube(R(0.10f), 0, 1.3f, Dark), Tube(R(0.075f), 1.3f, high * 0.62f, Steel, rTop: R(0.06f)), Tube(R(0.05f), high * 0.62f, high + 0.12f, Steel, rTop: R(0.04f)),
             Tube(0.105f, 1.32f, 1.62f, Tape), Tube(0.09f, high * 0.62f - 0.05f, high * 0.62f + 0.05f, Dark),
             Block(new Vector3(0.34f, 0.5f, 0.2f), new Vector3(0, 0.95f, 0.18f), Dark),
-            Block(new Vector3(1.9f, 0.07f, 0.09f), new Vector3(0, high, 0), Steel),
+            Block(new Vector3(1.9f, 2 * R(0.035f), 2 * R(0.045f)), new Vector3(0, high, 0), Steel),
         };
         for (int k = 0; k < 3; k++)
         {
             float a = Mathf.Tau * k / 3 + Mathf.Pi / 3;
             var foot = new Vector3(Mathf.Sin(a) * 0.95f, 0.06f, Mathf.Cos(a) * 0.95f); var neck = new Vector3(0, 1.25f, 0);
             var along = (foot - neck).Normalized(); var side = along.Cross(Vector3.Up).Normalized();
-            parts.Add((new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.03f, Height = foot.DistanceTo(neck), RadialSegments = 6, Rings = 1 }, new Transform3D(new Basis(side, along, side.Cross(along)), (foot + neck) / 2), Steel));
+            parts.Add((new CylinderMesh { TopRadius = R(0.03f), BottomRadius = R(0.03f), Height = foot.DistanceTo(neck), RadialSegments = 6, Rings = 1 }, new Transform3D(new Basis(side, along, side.Cross(along)), (foot + neck) / 2), Steel));
             parts.Add(Block(new Vector3(0.42f, 0.12f, 0.42f), foot, Dark, new Basis(Vector3.Up, a)));
         }
         var tilt = new Basis(Vector3.Right, Mathf.DegToRad(-50));
@@ -190,8 +202,8 @@ public sealed partial class YardLights : Node3D
         float to = on ? 1 : 0, was = _wave;
         _wave = _wave < 0 ? to : Mathf.MoveToward(_wave, to, (float)dt / (on ? _rules.OnS : _rules.OffS));
         if (_wave != was) foreach (var set in new[] { _markers, _masts }) foreach (var m in set.Looks) m.SetShaderParameter("wave", _wave);
-        foreach (var set in new[] { _markers, _masts }) { set.Post.See(); if (_wave > 0) { set.Light.See(); set.Point.See(); } }
-        if ((_wave > 0) != (was > 0) || was < 0) foreach (var c in GetChildren()) if (c is MultiMeshInstance3D m && m.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off) m.Visible = _wave > 0;
+        foreach (var set in new[] { _markers, _masts }) { set.Post.See(); set.Shade.See(); if (_wave > 0) { set.Light.See(); set.Point.See(); } }
+        if ((_wave > 0) != (was > 0) || was < 0) foreach (var set in new[] { _markers, _masts }) foreach (var m in set.Lit) m.Visible = _wave > 0;
     }
 
     void Stand()
@@ -199,7 +211,7 @@ public sealed partial class YardLights : Node3D
         foreach (var (set, mast) in new[] { (_markers, false), (_masts, true) })
         {
             var mine = _lights.Where(l => l.Mast == mast).ToList();
-            set.Post.Resize(mine.Count); set.Light.Resize(mine.Count); set.Point.Resize(mine.Count);
+            set.Post.Resize(mine.Count); set.Shade.Resize(mine.Count); set.Light.Resize(mine.Count); set.Point.Resize(mine.Count);
             for (int k = 0; k < mine.Count; k++)
             {
                 var l = mine[k];
@@ -208,11 +220,11 @@ public sealed partial class YardLights : Node3D
                 float yaw = mast ? Mathf.Atan2(-toward.X, -toward.Z) : seed * Mathf.Tau;
                 var at = new Vector3((float)l.X, foot, (float)-l.Y);
                 var custom = new Color(l.Order, seed, -toward.X, -toward.Z);
-                Put(set.Post, k, new Transform3D(new Basis(Vector3.Up, yaw), at), custom);
+                foreach (var post in new[] { set.Post, set.Shade }) Put(post, k, new Transform3D(new Basis(Vector3.Up, yaw), at), custom);
                 Put(set.Light, k, new Transform3D(Basis.Identity, at + toward), custom);
                 Put(set.Point, k, new Transform3D(Basis.Identity, at), custom);
             }
-            set.Post.Changed(); set.Light.Changed(); set.Point.Changed();
+            set.Post.Changed(); set.Shade.Changed(); set.Light.Changed(); set.Point.Changed();
         }
     }
 

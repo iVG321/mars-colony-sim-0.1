@@ -62,7 +62,7 @@ public sealed partial class WorldLayer : Node3D
         _sun = new DirectionalLight3D
         {
             ShadowEnabled = true, LightColor = ViewStyle.DaySun, LightEnergy = ViewStyle.DayLightEnergy,
-            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits, DirectionalShadowSplit1 = 0.08f, DirectionalShadowSplit2 = 0.2f, DirectionalShadowSplit3 = 0.45f,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
             DirectionalShadowMaxDistance = 400f, DirectionalShadowBlendSplits = true, LightAngularDistance = ViewStyle.SunAngularDeg, ShadowBlur = ViewStyle.ShadowBlur,
             ShadowOpacity = ViewStyle.ShadowOpacity,
         };
@@ -108,7 +108,14 @@ public sealed partial class WorldLayer : Node3D
     {
         _sun.DirectionalShadowMaxDistance = _nightLight.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistanceM * 2.6f, 60f, ViewStyle.ShadowLongestM);
         float down = Mathf.Min(Mathf.Asin(Mathf.Clamp(eye.GlobalBasis.Z.Y, 0f, 1f)) + Mathf.DegToRad(eye.Fov) / 2, Mathf.Pi / 2);   // the steepest line of sight
-        _reach = eyeHighM / Mathf.Max(0.05f, Mathf.Sin(down)) < ViewStyle.ShadowLongestM;
+        float nearest = eyeHighM / Mathf.Max(0.05f, Mathf.Sin(down)), most = _sun.DirectionalShadowMaxDistance;
+        _reach = nearest < ViewStyle.ShadowLongestM;
+        // the four maps share the ground in the picture, not the air before it: through the play view's long lens the first three lay in the air, and a thin pole's shadow in the last,
+        // coarsest one shimmered as the sun went round
+        float air = Mathf.Min(0.8f, 0.9f * nearest / most);   // a little nearer: what stands up from the ground
+        foreach (var light in new[] { _sun, _nightLight })
+            (light.DirectionalShadowSplit1, light.DirectionalShadowSplit2, light.DirectionalShadowSplit3) =
+                (Mathf.Lerp(air, 1, ViewStyle.ShadowSplit1), Mathf.Lerp(air, 1, ViewStyle.ShadowSplit2), Mathf.Lerp(air, 1, ViewStyle.ShadowSplit3));
         Shadows();
         float corner = 1f - Mathf.SmoothStep(ViewStyle.SsaoFadeM.X, ViewStyle.SsaoFadeM.Y, cameraDistanceM);
         _env.Environment.SsaoEnabled = corner > 0f;
