@@ -5,6 +5,7 @@ render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, fog_disabled, 
 #include "res://art/shaders/stones.gdshaderinc"
 
 global uniform vec3 light_way;
+global uniform float shade_now;
 global uniform float seat_now;      // how much of it shows in the light of this hour (WorldLayer)
 uniform vec2 seam_px = vec2(0.8, 6.0);   // stones of this radius in pixels, from and to: a dark line round every little one looks inked
 uniform vec3 seam_tone = vec3(0.16, 0.10, 0.08);   // what is left of the ground's colour in the dark of it
@@ -25,7 +26,7 @@ void vertex() {
     vec3 w = (VERTEX - at) * left;
     vec2 slope = INSTANCE_CUSTOM.xy;
     float low = 1.0 - smoothstep(0.2, 0.75, light_way.y);
-    w.xz -= light_way.xz * (seam_lee * low * r * left * (1.0 - UV.x));
+    w.xz -= light_way.xz * (seam_lee * low * shade_now * r * left * (1.0 - UV.x));
     w.y = dot(slope, w.xz) - INSTANCE_CUSTOM.z * left + lift_m + 0.00015 * away;
     // as the stone shrinks to a pixel, and as the far picture comes in
     float dark = left * seat_now * smoothstep(seam_px.x, seam_px.y, r * px_a_m) * (1.0 - smoothstep(far_stones_seen.x, far_stones_seen.y, 1.0 / px_a_m));

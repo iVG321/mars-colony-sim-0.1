@@ -14,6 +14,27 @@ uniform float on_things = 1.0;   // the share of it that what stands up from the
 uniform float high = 1.0;        // the lamp over the ground (m)
 uniform float flood = 0.0;       // 1: floodlights on a mast; 0: a lamp under a hood, which throws its light down and out
 global uniform float night;
+global uniform float murk;
+global uniform vec2 dust_blown;   // how far the storm's dust has blown (m, TerrainLayer.Blow)
+uniform vec2 dust_wind = vec2(9.0, 4.0);
+uniform float dust_shine = 1.5;   // how much more of the light the blowing dust gives back than what lies still, in a storm in the dark
+
+// where the storm's dust is now: the very streaks the ground has (ground.gdshader, storm), so what lights up is what blows
+float hash(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float dust_at(vec2 p) {
+    vec2 wd = normalize(dust_wind);
+    vec2 sp = mat2(vec2(wd.x, -wd.y), vec2(wd.y, wd.x)) * (p - dust_blown);
+    return smoothstep(0.2, 0.8, noise(sp * vec2(0.012, 0.07) + 3.0)) * smoothstep(0.3, 0.75, noise(sp * vec2(0.05, 0.35) + 9.0));
+}
 
 varying flat vec3 middle;
 varying flat vec3 lamp;
@@ -57,5 +78,6 @@ void fragment() {
     float hood = flood > 0.5 ? 1.0 : 1.0 - 0.7 * smoothstep(-0.1, 1.0, p.y - lamp.y);
     float deep = smoothstep(-1.5, -0.5, p.y - middle.y);
     deep *= mix(1.0, on_things, smoothstep(0.35, 0.9, p.y - middle.y));
+    if (murk > 0.01) deep *= 1.0 + murk * dust_shine * (dust_at(p.xz) - 0.2) * (1.0 - smoothstep(0.3, 1.2, p.y - middle.y));   // it blows low: walls and windows keep still
     ALBEDO = vec3(1.0) + colour * power * edge * edge * fade * faces * hood * deep;
 }

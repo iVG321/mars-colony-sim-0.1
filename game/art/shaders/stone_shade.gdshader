@@ -7,11 +7,13 @@ stencil_mode read, write, compare_not_equal, 9;
 #include "res://art/shaders/stones.gdshaderinc"
 
 global uniform vec3 light_way;
+global uniform float shade_now;   // 0 as the sun's shadows give way to the night light's (WorldLayer)
 uniform vec3 sky_fill = vec3(0.4);
 uniform float shade = 1.0;
 uniform float lift_m = 0.006;
 uniform float longest = 5.0;
 uniform float low_sky = 0.0;        // and this much of the sky's light with it: round a low sun the sky is brightest
+varying flat vec3 way;              // light_way as light() sees it
 
 void vertex() {
     vec3 at = MODEL_MATRIX[3].xyz;
@@ -26,6 +28,7 @@ void vertex() {
     w.y = dot(slope, w.xz) - INSTANCE_CUSTOM.z * left + lift_m + 0.00015 * away;
     VERTEX = left > 0.0 ? at + w : at - vec3(0.0, 1.0, 0.0);
     NORMAL = normalize(vec3(-slope.x, 1.0, -slope.y));
+    way = (VIEW_MATRIX * vec4(light_way, 0.0)).xyz;
 }
 
 void fragment() {
@@ -36,8 +39,9 @@ void fragment() {
 }
 
 void light() {
-    if (LIGHT_IS_DIRECTIONAL) {
+    // only the light the shadow lies along: at dusk and dawn the sun and the night light both shine for a while, and the second one would take low_sky off once more
+    if (LIGHT_IS_DIRECTIONAL && dot(LIGHT, way) > 0.999) {
         vec3 sun = LIGHT_COLOR * ATTENUATION / PI * max(dot(NORMAL, LIGHT), 0.0);
-        DIFFUSE_LIGHT -= shade * (sun + low_sky * sky_fill * ATTENUATION) / max(sky_fill + sun, vec3(1e-4));
+        DIFFUSE_LIGHT -= shade * shade_now * (sun + low_sky * sky_fill * ATTENUATION) / max(sky_fill + sun, vec3(1e-4));
     }
 }

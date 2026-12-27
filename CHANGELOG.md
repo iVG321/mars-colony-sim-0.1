@@ -4,6 +4,8 @@
 
 - A plant's card shows what it makes, a tile an item with its own picture: what is happening to it, what goes in, how much is in stock and how much to keep. − and + move that level, for the whole colony. Click the picture and it is made first.
 - Under its level an item is made even while others build; at the level the plant stops and its people are free. Saves from 0.2.1 open, with every level on auto.
+- A dust storm keeps its haze at night: dim and brown, no stars, soft halos round the lamps, and the blowing dust lights up as it passes them.
+- Dusk and dawn are one smooth change. No dark dip before the night light comes, and no jumping shadows.
 - The smelter makes 1 kg of steel an hour (was 0.4), on 6.75 kW. Short of power it slows down instead of stopping.
 - When a building site waits for parts, bricks, polymer or steel, one person goes and makes it before the others start the next site. Regolith bags wait till everything else is built.
 - The Earth shop is in groups and says how many lines are further down. A line that is sold out says when yours lands, or when there are more.

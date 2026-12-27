@@ -198,6 +198,7 @@ public sealed partial class TerrainLayer : Node3D
         m.SetShaderParameter("frost_colour", ViewStyle.TerrainFrost);
         m.SetShaderParameter("storm_dust", ViewStyle.StormHaze);
         m.SetShaderParameter("storm_wind", ViewStyle.StormWindMps);
+        m.SetShaderParameter("murk_shine", ViewStyle.NightStormDustShine);
     }
 
     float _storm = -1f;
@@ -218,6 +219,7 @@ public sealed partial class TerrainLayer : Node3D
         if (seconds <= 0) return;
         _blown += ViewStyle.StormWindMps * seconds;
         foreach (var m in Soils.Append(_skirtMaterial)) m.SetShaderParameter("storm_blown", _blown);
+        RenderingServer.GlobalShaderParameterSet("dust_blown", _blown);
     }
 
     /// <summary>True when every chunk near the camera has its near level (screenshots wait for it).</summary>
