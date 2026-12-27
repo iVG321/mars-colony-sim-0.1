@@ -335,6 +335,10 @@ public sealed class Spine
     public required IReadOnlyDictionary<string, string> FamilyBand { get; init; }
     public required IReadOnlyDictionary<string, string> BandOf { get; init; }
     public required IReadOnlyDictionary<string, StoreTarget> StoreTargets { get; init; }
+    /// <summary>What one person makes, while a site waits for it, before others start on more building work (make_for_sites).</summary>
+    public IReadOnlyList<string> MakeForSites { get; init; } = Array.Empty<string>();
+    /// <summary>At most one such maker for every so many people at a site, at least one.</summary>
+    public double MakeForCrewEach { get; init; } = 1;
 
     public int BandIndex(string band)
     {
@@ -849,6 +853,7 @@ public sealed class HintsDef
     public double LeadPowerShare { get; init; } = 1;
     /// <summary>A plant under this draw never waits for that.</summary>
     public double LeadPowerFreeKw { get; init; }
+    public IReadOnlyList<string> LeadPowerAny { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> MetalWants { get; init; } = Array.Empty<string>();
     /// <summary>By what the machines must keep pace with the crew on (o2, co2, water_dirty): the kinds offered when they do not.</summary>
     /// <summary>The makers of buffer gas offered when a room needs more than the tanks can spare, and the wait for one that is worth a word.</summary>
@@ -995,6 +1000,9 @@ public sealed class EarthDef
     public double DepotDropS { get; init; }
     /// <summary>For the view: how long before touchdown a drop capsule shows in the sky (s).</summary>
     public double DepotDescentS { get; init; }
+    /// <summary>For the view: how long the empty capsule stands by the pad (sols), and the words on its card.</summary>
+    public double DropStaySols { get; init; } = 1;
+    public IReadOnlyDictionary<string, string> Capsule { get; init; } = new Dictionary<string, string>();
     /// <summary>For the view: how long before touchdown a ship shows in the sky (s).</summary>
     public double ShipDescentS { get; init; }
 }

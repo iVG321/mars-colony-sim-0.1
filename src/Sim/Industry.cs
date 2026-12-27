@@ -119,6 +119,68 @@ public sealed partial class Colony
         return best;
     }
 
+    [NotSaved] readonly List<(int Site, int[] Makers)> _wanted = new();   // this tick: what a site waits for and which seats here make it, the fastest first
+    [NotSaved] int[] _siteCrew = Array.Empty<int>();   // this tick, with _wanted: who lives at each site
+    [NotSaved] long _wantedTick = -1;
+    [NotSaved] Model? _wantedModel;
+
+    /// <summary>The seat to take before more building work: a site waits for something made here (spine.json make_for_sites), a plant that makes it can run
+    /// and nobody makes it yet. One seat a material, and only so many for the crew there is (crew_each); -1 if there is none.</summary>
+    int PickMaker(int site, int ownO, int mask)
+    {
+        var m = M;
+        if (_wantedTick != _tick || !ReferenceEquals(_wantedModel, m)) FindWanted();
+        int hands = 0, open = -1;
+        foreach (var (s, makers) in _wanted)
+        {
+            if (s != site) continue;
+            int best = -1;
+            foreach (int o in makers)
+            {
+                if (_oCrew[o] - (o == ownO ? 1 : 0) > 0) { hands++; best = -1; break; }   // somebody is on it
+                if (RunsAlone(o) && PlantHasWork(o)) { best = -1; break; }                 // or a robot
+                if (best >= 0 || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || RunsAlone(o) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO)) continue;
+                int b = m.OBuilding[o], band = PlantBand(o);
+                if (!HeldOutside(b, band) && !HeldCold(b, band)) best = o;
+            }
+            if (open < 0) open = best;
+        }
+        return open >= 0 && hands < Math.Max(1, (int)(_siteCrew[site] / m.Spine.MakeForCrewEach)) ? open : -1;
+    }
+
+    /// <summary>Once a tick at most, and only when somebody is about to take a building job: the materials the sites wait for with no load of them in store.</summary>
+    void FindWanted()
+    {
+        var m = M;
+        _wantedTick = _tick; _wantedModel = m;
+        _wanted.Clear();
+        if (_siteCrew.Length != m.SiteId.Length) _siteCrew = new int[m.SiteId.Length]; else Array.Clear(_siteCrew);
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i]) _siteCrew[_home[i]]++;
+        var seen = new HashSet<int>();   // nets: one a site and material
+        foreach (var made in m.Spine.MakeForSites)
+        for (int w = 0; w < m.WorkCount; w++)
+        {
+            if (m.WDown[w] || _workLate[w] || SiteHeld(m.WBuilding[w])) continue;
+            for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
+            {
+                int n = m.MNet[k];
+                if (n < 0 || m.MIsKit[k] || m.MAir[k] >= 0 || m.ResId[m.MRes[k]] != made) continue;
+                double load = Math.Min(m.MCrate[k], MatRoom(k));
+                if (load <= KitEps || NetLevelNow(n) >= load - KitEps || !seen.Add(n)) continue;
+                var makers = new List<(int O, double Rate)>();
+                for (int q = m.SiteOpStart[m.WSite[w]]; q < m.SiteOpStart[m.WSite[w] + 1]; q++)
+                {
+                    int o = m.SiteOpList[q]; double rate = 0;
+                    for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
+                        if (m.COperate[c] == o)
+                            for (int x = m.COutStart[c]; x < m.COutStart[c] + m.COutCount[c]; x++) if (m.COutNet[x] == n) rate += m.COutRate[x];
+                    if (rate > 0) makers.Add((o, rate));
+                }
+                if (makers.Count > 0) _wanted.Add((m.WSite[w], makers.OrderByDescending(x => x.Rate).Select(x => x.O).ToArray()));
+            }
+        }
+    }
+
     /// <summary>A room under the cold harm line takes nobody in for work that can wait till it is warm again. Life support cannot, nor can the bench the spares
     /// come from while there is not a repair's worth left (its heater may want them); repairs never ask here, and the player's own seat goes in anyway.</summary>
     bool HeldCold(int b, int band)

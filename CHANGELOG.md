@@ -1,5 +1,15 @@
 # What changed
 
+## Next
+
+- The smelter makes 1 kg of steel an hour (was 0.4), on 6.75 kW. Short of power it slows down instead of stopping.
+- When a building site waits for parts, bricks, polymer or steel, one person goes and makes it before the others start the next site. Regolith bags wait till everything else is built.
+- The Earth shop is in groups and says how many lines are further down. A line that is sold out says when yours lands, or when there are more.
+- The build card says when a kit you bought lands.
+- A landed capsule has a card. It no longer comes down in the legs of a lamp mast.
+- A machine with a robotics kit says until when it is fine alone, and can have a night shift: somebody up at night who drops by.
+- HALE-9's photos: more to say under them, and not every colony gets the same angle.
+
 ## v0.2.1 (26 December 2026)
 
 The playtest release: the battery looks after itself, building sites take the people you pick, and HALE-9 gets you the crew quarters in time.

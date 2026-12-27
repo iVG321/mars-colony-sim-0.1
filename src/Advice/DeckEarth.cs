@@ -135,6 +135,17 @@ public static partial class Deck
 
     }
 
+    /// <summary>The next capsule of this line that is bought and not down yet, or null.</summary>
+    public static DropSnap? OnItsWay(EarthSnap? e, string item) => e?.Drops.Where(d => !d.Down && d.Item == item).MinBy(d => d.LandSol);
+
+    /// <summary>When a capsule lands: "today 14:20", "sol 27".</summary>
+    public static string LandsAt(ColonySnapshot s, DropSnap d)
+        => SolDay(s, d.LandSol) == SolDay(s, s.Sol) ? "today " + SolClock(s, d.LandSol) : string.Format(Inv, "sol {0}", SolDay(s, d.LandSol));
+
+    /// <summary>What a depot line with nothing left says in place of its price.</summary>
+    public static string DepotGone(ColonySnapshot s, DepotSnap d)
+        => d.Left > 0 ? "" : OnItsWay(s.Earth, d.Item) is { } c ? "bought, lands " + LandsAt(s, c) : d.NextSol >= 0 ? string.Format(Inv, "back on sol {0}", SolDay(s, d.NextSol)) : "sold out";
+
     /// <summary>A depot chip's hover: what one drop carries, its price, how long it takes, what is left.</summary>
     public static string DepotTip(EarthSnap e, DepotSnap d) => string.Format(Inv,
         "{0}: {1}{2} a drop, on the cargo pad {3:0.0} sols after you buy it. The depot holds {4}{5}.{6}",
@@ -222,6 +233,17 @@ public static partial class Deck
         }
         return new DeckCard(sh.Label, sh.Window == 0 ? "Founding fleet" : $"Window {sh.Window} fleet", status, tone, why, "Ship",
             new[] { new DeckColumn("ABOARD", aboard), new DeckColumn("CLOCK", clock) });
+    }
+
+    /// <summary>A landed drop capsule's card: what it brought, and when.</summary>
+    public static DeckCard Capsule(ColonySnapshot s, GameData data, DropSnap d)
+    {
+        var w = data.Earth.Capsule;
+        double kg = s.Earth?.Depot.FirstOrDefault(x => x.Item == d.Item)?.Kg ?? 0;
+        string gone = string.Format(Inv, "sol {0}", SolDay(s, d.LandSol + data.Earth.DropStaySols));
+        var load = new DeckRow(d.Label, kg > 0 ? string.Format(Inv, "{0:#,0} kg", kg) : "", Tone.Calm, Said(w["why"], ("gone", gone)));
+        return new DeckCard(w["title"], w["sub"], w["status"], Tone.Good, Said(w["why"], ("gone", gone)), "Capsule",
+            new[] { new DeckColumn("BROUGHT", new[] { load, new DeckRow("Now", w["where"]) }), new DeckColumn("CLOCK", new[] { new DeckRow("Landed", LandsAt(s, d)) }) });
     }
 
     /// <summary>What the ships on the way bring of a resource: one row each (the forecast's clocks land them).</summary>

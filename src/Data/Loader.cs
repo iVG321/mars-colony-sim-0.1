@@ -725,7 +725,7 @@ public static partial class Loader
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
             AirSpareShare = Val("air_spare_share").GetDouble(), AirLeadSols = Val("air_lead_sols").GetDouble(),
-            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), PartsKinds = List("parts_kinds"), LeadPowerShare = Val("lead_power_share").GetDouble(), LeadPowerFreeKw = Val("lead_power_free_kw").GetDouble(), MetalWants = List("metal_wants"),
+            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), PartsKinds = List("parts_kinds"), LeadPowerShare = Val("lead_power_share").GetDouble(), LeadPowerAny = List("lead_power_any"), LeadPowerFreeKw = Val("lead_power_free_kw").GetDouble(), MetalWants = List("metal_wants"),
             GasKinds = List("gas_kinds"), GasWaitSols = Val("gas_wait_sols").GetDouble(),
             AirKinds = Val("air_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockKinds = Val("stock_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
@@ -911,7 +911,7 @@ public static partial class Loader
         {
             Width = (int)N(u, "width", 1200), Height = (int)N(u, "height", 800), Sharp = N(u, "sharp", 1), Jpg = N(u, "jpg", 0.9), MostPrints = (int)N(u, "most_prints", 60),
             MostAlbums = (int)N(u, "most_albums", 12), LookEveryS = N(u, "look_every_s", 0.3), Tries = (int)N(u, "tries", 3), Good = N(u, "good", 0.7), Enough = N(u, "enough", 0.5),
-            GapH = N(u, "gap_h", 1.5), CardS = N(u, "card_s", 6), DarkMean = N(u, "dark_mean", 0), BrightMean = N(u, "bright_mean", 1), LeastContrast = N(u, "least_contrast", 0),
+            GapH = N(u, "gap_h", 1.5), CardS = N(u, "card_s", 6), Angles = (int)N(u, "angles", 6), AngleSlack = N(u, "angle_slack", 0), DarkMean = N(u, "dark_mean", 0), BrightMean = N(u, "bright_mean", 1), LeastContrast = N(u, "least_contrast", 0),
         };
         var shots = new Dictionary<string, ShotDef>(StringComparer.Ordinal);
         foreach (var p in root.GetProperty("shots").EnumerateObject())
@@ -1044,11 +1044,14 @@ public static partial class Loader
         }
         if (founding.Count > ships.Count) throw new DataException("earth.json: more founding waves than ships");
         var depot = new List<DepotLine>();
-        double dropS = 0, descentS = 0;
+        double dropS = 0, descentS = 0, staySols = 1;
+        var capsule = new Dictionary<string, string>(StringComparer.Ordinal);
         if (r.TryGetProperty("depot", out var dp))
         {
             dropS = V(dp, "drop_sols") * sol;
             descentS = V(dp, "descent_min") * 60;
+            staySols = V(dp, "stay_sols");
+            foreach (var w0 in dp.GetProperty("capsule").EnumerateObject()) capsule[w0.Name] = w0.Value.GetString()!;
             // what each ship of a window leaves at the depot, in the order of lands_sol
             var restock = new List<Dictionary<string, int>>();
             if (dp.TryGetProperty("restock", out var rs))
@@ -1081,7 +1084,7 @@ public static partial class Loader
             PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol, SeatCheckSols = V(w, "seat_check_sols"),
             LandingCheckSols = V(w, "landing_check_sols"), LandingRecheckS = V(w, "landing_recheck_sols") * sol, CheckCrewSols = V(w, "check_crew_sols"), CheckAheadS = V(w, "check_ahead_h") * 3600,
             NoLaunchWhileParked = V(w, "no_launch_while_parked") > 0, ZoneX = zone[0].GetDouble(), ZoneY = zone[1].GetDouble(), SpacingM = V(w, "landing_spacing_m"), RampFootM = V(w, "ramp_foot_m"), ShipDescentS = V(w, "ship_descent_min") * 60,
-            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, DepotDescentS = descentS,
+            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, DepotDescentS = descentS, DropStaySols = staySols, Capsule = capsule,
         };
     }
 
@@ -1140,6 +1143,8 @@ public static partial class Loader
             FamilyBand = Strings(r.GetProperty("family_band")),
             BandOf = Strings(r.GetProperty("band_of")),
             StoreTargets = targets,
+            MakeForSites = r.TryGetProperty("make_for_sites", out var mfs) ? mfs.GetProperty("value").EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
+            MakeForCrewEach = r.TryGetProperty("make_for_sites", out var mfe) ? Math.Max(1, Num(mfe, "crew_each", 1)) : 1,
         };
     }
 

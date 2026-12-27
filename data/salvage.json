@@ -8,7 +8,7 @@
 
   "kit": {
     "steel": { "value": 0.2, "unit": "1", "status": "placeholder", "note": "Share of the rest of the kit cut into stock for the steel rack. The old game gave back half of a retired unit's mass as metal and found it too much (a unit made from 200 kg gave 800). Earth's kits are mostly aluminium and stainless steel; the colony has one metal, so steel stands in for both, as in the old game" },
-    "scrap": { "value": 0.1, "unit": "1", "status": "placeholder", "note": "Share that is mixed metal for the scrap crucible, which makes 0.6 kg of steel a kg. A 1,500 kg smelter gives about 300 kg of steel and 150 of scrap, 40 sols of its own work. The check against buying kits to cut up: at most about 40 kg of steel a Mission Support point, once, where a smelter's kit (18 MS) makes that every four sols for as long as it stands" }
+    "scrap": { "value": 0.1, "unit": "1", "status": "placeholder", "note": "Share that is mixed metal for the scrap crucible, which makes 0.6 kg of steel a kg. A 1,500 kg smelter gives about 300 kg of steel and 150 of scrap, 16 sols of its own work round the clock. The check against buying kits to cut up: at most about 40 kg of steel a Mission Support point, once, where a smelter's kit (18 MS) makes that every two sols for as long as it stands" }
   },
   "kit_by_kind": {
     "habitat_inflatable": { "steel": 0.08, "scrap": 0.03, "polymer": 0.02, "note": "Mostly fabric: the frame and floor are metal, the clean liner is worth melting. 120 kg of polymer: most of what a bermed vault takes" },
@@ -37,7 +37,7 @@
     "times": { "value": 3, "unit": "1", "status": "lever", "note": "Claude's suggestion" },
     "from_kg": { "value": 40, "unit": "kg", "status": "lever", "note": "He says nothing for less than this much steel, parts, polymer and spares together, counting only what the stores have room for" },
     "rows": [
-      { "old": ["smelter"], "makes": ["steel"], "from": "regolith", "keep": 0, "hale": "The {big} pours a {building}'s whole sol while the kettle boils. There is good steel in the {building}. It is currently shaped like a {building}." },
+      { "old": ["smelter"], "makes": ["steel"], "from": "regolith", "keep": 0, "hale": "The {big} pours a {building}'s whole sol before lunch. There is good steel in the {building}. It is currently shaped like a {building}." },
       { "old": ["workshop", "metal_shop"], "makes": ["parts", "spares"], "keep": 0, "hale": "The {big} cuts everything the {building} did, and more of it. The {building} would make a fine pile of parts. It has the experience." },
       { "old": ["polymer_plant"], "makes": ["polymer"], "keep": 0, "hale": "The {big} has taken over the {building}'s job. Nobody has told the {building}." },
       { "old": ["atmosphere_processor", "atmosphere_processor_mk2"], "makes": ["n2_bottled"], "keep": 0, "hale": "The {building} is still breathing in Mars, one lungful at a time. The {big} does the same in gulps. I would let the little one retire." },

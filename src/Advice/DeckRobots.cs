@@ -70,12 +70,22 @@ public static partial class Deck
     public static string RefitToast(UpgradeDef u, BuildingSnap to, BuildingSnap from) => $"{u.Label}: from the {Low(from.Name)} to the {Low(to.Name)}. The {Low(from.Name)} wants people again";
 
     /// <summary>The robotics rows of a machine that runs alone: when somebody was there last, and what comes of it if nobody goes.</summary>
-    static DeckRow? RoundsRow(BuildingSnap b)
+    static DeckRow? RoundsRow(ColonySnapshot s, BuildingSnap b)
     {
         if (b.Rounds is not { } r) return null;
-        string tip = string.Format(Inv, "A robotics kit runs it at {0:0}% of full speed, day and night. Whoever is free drops by every {1:0} hours. After {2:0} without a visit it slows down, after {3:0} it stops. A dust storm keeps them away", r.Best * 100, r.EveryH, r.SlowH, r.StopH);
-        string now = b.Operating > 0 ? "somebody is there" : b.OperateComing > 0 ? "on the way" : !r.Busy ? "nothing to do" : string.Format(Inv, "{0:0} h ago", Math.Floor(r.SinceH));
-        return new DeckRow("Last visit", now, r.SinceH >= r.StopH - 0.1 ? Tone.Warning : r.SinceH > r.SlowH ? Tone.Notice : Tone.Calm, tip) { Bar = Math.Clamp(1 - r.SinceH / r.StopH, 0, 1), Meter = Meter.Level };
+        string tip = string.Format(Inv, "A robotics kit runs it at {0:0}% of full speed, day and night. Whoever is free drops by every {1:0} hours. After {2:0} without a visit it slows down, after {3:0} it stops. A dust storm keeps them away.\nLast visit: {4:0} h ago", r.Best * 100, r.EveryH, r.SlowH, r.StopH, Math.Floor(r.SinceH));
+        string now = b.Operating > 0 ? "somebody is there" : b.OperateComing > 0 ? "on the way" : !r.Busy && !b.Parts.Any(p => p.Run > 0) ? "nothing to do" 
+            : r.SinceH < r.SlowH ? "fine alone until " + Until(r.SlowH) : r.SinceH < r.StopH - 0.1 ? "slowing, stops at " + Until(r.StopH) : "stopped, wants a visit";
+        string Until(double h) => Cards.Clock(((s.LocalHour + h - r.SinceH) % 24 + 24) % 24);   // never a day off: stop_h is under one
+        return new DeckRow("Robot", now, r.SinceH >= r.StopH - 0.1 ? Tone.Warning : r.SinceH > r.SlowH ? Tone.Notice : Tone.Calm, tip) { Bar = Math.Clamp(1 - r.SinceH / r.StopH, 0, 1), Meter = Meter.Level };
+    }
+
+    /// <summary>The night shift of a machine that runs alone: somebody up at night, who does the visits.</summary>
+    static DeckRow RoundsNight(BuildingSnap b)
+    {
+        bool on = b.NightStaff > 0;
+        string tip = "Somebody is up at night, from 18:00 to 10:00, and does the visits. In between they do what else there is. The colony picks who" + (on && b.NightStaffed == 0 ? ". Nobody is free for it now" : "");
+        return new DeckRow("Night shift", "", on && b.NightStaffed == 0 ? Tone.Notice : Tone.Calm, tip) { Keys = new[] { new RowKey("night:" + b.Id, on ? "ON" : "OFF", tip + (on ? "\nClick: no night shift any more" : "\nClick: put one on"), true, on) } };
     }
 
     /// <summary>How a machine that runs alone is doing, short: "Runs alone. Next visit in 3 h".</summary>

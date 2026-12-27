@@ -220,6 +220,7 @@ public sealed partial class Hud : CanvasLayer
             else if (sel.Group is { Count: > 0 } g) body.ShowSelection(Deck.Group(s, g), null, cardKeys, "Right click a building, a site or the pad: they all go.");
             else if (sel.Vehicle is { } veh) body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), cardKeys, sel.Drawing ? "Right click: one step back. Double click or the base: send it." : "Right click the ground: it drives there.");
             else if (sel.Ship is { } ship) body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), cardKeys, "");
+            else if (sel.Capsule is { } drop) body.ShowSelection(Deck.Capsule(s, _data, drop), Thumb("drop_capsule"), cardKeys, "");
             else if (sel.Ice is { } ice) body.ShowSelection(Deck.Ice(s, _data, ice), null, cardKeys, "");
             else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
         }
@@ -234,6 +235,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
             : sel.Ice is { } oi ? $"{Deck.Ice(s, _data, oi).Title} still selected. Click here for its card, Esc clears."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
+            : sel.Capsule != null ? "The capsule still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, f, voice.Card) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f, _data), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
@@ -286,16 +288,19 @@ public sealed partial class Hud : CanvasLayer
         if (s.Earth is not { } e) return chips;
         // the orbital depot first: a click buys one drop capsule now
         foreach (var d in e.Depot)
-            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, e.Money(d.Price), 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d) + Deck.PartFor(_data, d.Item), Depot: true, Left: d.Left));
+            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, e.Money(d.Price), 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d) + Deck.PartFor(_data, d.Item), Depot: true, Left: d.Left) { Group = Shelf(d.Item), Gone = Deck.DepotGone(s, d) });
         foreach (var c in e.Catalogue)
         {
             int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;
             string what = c.Seat ? "a crew seat: a colonist for good" : c.Kg > 0 ? $"{c.Kg:0} kg" : "";
             chips.Add(new ManifestChip(c.Item, c.Label, e.Money(c.Price), n, !e.CutOff && c.Price <= e.MsHeld + 1e-9,
-                $"{c.Label}: {what}, {e.Money(c.Price)}.\nClick adds one to the manifest; right click takes one off (the money comes back)." + Deck.PartFor(_data, c.Item)));
+                $"{c.Label}: {what}, {e.Money(c.Price)}.\nClick adds one to the manifest; right click takes one off (the money comes back)." + Deck.PartFor(_data, c.Item)) { Group = c.Seat ? "crew" : Shelf(c.Item) });
         }
         return chips;
     }
+
+    /// <summary>The group a line stands in: a kit's place in the build menu, else supplies.</summary>
+    string Shelf(string item) => item.StartsWith("kit:", StringComparison.Ordinal) && _data.Buildings.TryGetValue(item[4..], out var d) && d.Menu != null ? d.Menu : "supplies";
 
     /// <summary>The build menu's cards: every kind with a menu in its header, in the data's order (the ladder of each group), with what it takes
     /// against what is here and, where it cannot go up now, the reason and the way out. asks: HALE-9's card, whose button may name one of them.</summary>
@@ -358,15 +363,17 @@ public sealed partial class Hud : CanvasLayer
             else if (needsKit && kits == 0)
             {
                 state = BuildState.NoKit;
+                var coming = Deck.OnItsWay(s.Earth, "kit:" + def.Id);
                 var depot = s.Earth?.Depot.FirstOrDefault(d => d.Item == "kit:" + def.Id && d.Left > 0);
                 var line = s.Earth?.Catalogue.FirstOrDefault(c => c.Item == "kit:" + def.Id);
                 string word = def.KitWord;   // "kit", or the Earth half's own name
                 bool halves = cost.EarthPart != null && cost.Local.Count > 0;
-                badge = depot != null ? $"{(cost.EarthPart != null ? "Earth part" : "Buy a kit")}, {s.Earth!.Money(depot.Price)}" : cost.EarthPart != null ? "No Earth part here" : lying > 0 ? "Kits spoken for" : "No kit here";
+                badge = coming != null ? $"Lands {Deck.LandsAt(s, coming)}" : depot != null ? $"{(cost.EarthPart != null ? "Earth part" : "Buy a kit")}, {s.Earth!.Money(depot.Price)}" : cost.EarthPart != null ? "No Earth part here" : lying > 0 ? "Kits spoken for" : "No kit here";
                 says = halves ? Deck.BothHalves(_data, def, depot?.Price ?? line?.Price, s.Earth) + (depot != null ? $" The orbital depot has the {word} (Earth tab)." : line != null ? $" Earth can send the {word} on the next launch (Earth tab)." : $" Earth does not sell the {word} now.")
                     : depot != null ? $"No {word} here. The orbital depot sells one for {s.Earth!.Money(depot.Price)} (Earth tab)."
                     : line != null ? $"No {word} here. Earth can send one on the next launch for {s.Earth!.Money(line.Price)} (Earth tab)." : $"No {word} here, and Earth does not sell one now.";
                 if (lying > 0 && !halves) says = $"The sites laid out already take every {word} on the pad. " + (says.IndexOf(". ", StringComparison.Ordinal) is > 0 and var cutAt ? says[(cutAt + 2)..] : "");
+                if (coming != null) says = $"One is bought. Its capsule lands {Deck.LandsAt(s, coming)}, by the cargo pad." + (halves ? " " + says : "");
             }
             else if (missing.Count > 0)
             {
@@ -498,6 +505,8 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
     public VehicleSnap? Vehicle { get; init; }
     /// <summary>A known site (data/expeditions.json).</summary>
     public ExpeditionSnap? Site { get; init; }
+    /// <summary>A landed drop capsule.</summary>
+    public DropSnap? Capsule { get; init; }
     /// <summary>A spot with ice under it, or maybe.</summary>
     public IceSpot? Ice { get; init; }
     public RouteCostSnap? Route { get; init; }
@@ -508,5 +517,5 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
     /// <summary>All the buildings picked together, the one whose card is open first; empty: it alone.</summary>
     public IReadOnlyList<BuildingSnap>? Many { get; init; }
     public int Alike => Many?.Count ?? 0;
-    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null && Ice == null;
+    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null && Ice == null && Capsule == null;
 }

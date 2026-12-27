@@ -135,7 +135,7 @@ public sealed partial class Hud
                 null, null, null, null,
             });
         }
-        if (sel.Ship != null) return (new DeckKey?[] { new("look", "Look there", "", "The camera goes to it"), null }, NoKeys);
+        if (sel.Ship != null || sel.Capsule != null) return (new DeckKey?[] { new("look", "Look there", "", "The camera goes to it"), null }, NoKeys);
         var t = Tools;
         int dusty = s.CleaningsOpen, troubles = Deck.Troubles(Needs).Count;
         bool loose = troubles == 0 && Needs.Any(n => n.Tone >= Tone.Warning);   // trouble with no place to go to: his list has it

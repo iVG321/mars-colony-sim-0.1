@@ -34,7 +34,8 @@ public static partial class Deck
 
     public static string NightToast(ColonySnapshot s, BuildingSnap b, bool on)
     {
-        int want = b.Staff > 0 ? b.Staff : b.OperateSeats, free = FreeHands(s);
+        int want = b.Rounds != null ? 1 : b.Staff > 0 ? b.Staff : b.OperateSeats, free = FreeHands(s);
+        if (on && b.Rounds != null && free > 0) return $"{b.Name}: somebody stays up at night and does the visits";
         return !on ? $"{b.Name}: no night shift" : free < want ? $"{b.Name}: a night shift of {want} wanted, only {free} free" : $"{b.Name}: a night shift of {want}, {free - want} free hands left";
     }
 

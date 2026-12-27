@@ -190,12 +190,17 @@ public partial class GameSession
         }
         _composer.Look(s, _buildings, shot, it.At, it.Radius * 2 + 70, _folkAt, aspect, nobody: w.M.Posed != null, now);
         var first = w.M.Series ? _prints.FirstOrDefault(p => p.Moment == w.M.Id) : null;
-        int tries = w.Tries, most = AlbumGoes.Tries;
+        int tries = w.Tries, most = Math.Max(AlbumGoes.Tries, AlbumGoes.Angles);
+        double good = AlbumGoes.Good, slack = AlbumGoes.AngleSlack;
+        ulong seed = _host.WorldSeed;
         return (w, it, Task.Run<Framing?>(() =>
         {
             if (first != null)
                 return _composer.Again(new CamPose(new Vector3(first.X, first.Y, first.Z), first.Distance, first.YawDeg, first.PitchDeg, first.FovDeg), it) is { } again ? again with { Score = 1 } : null;
             var all = line != null ? _composer.LinedUp(it, line, most) : _composer.Round(it, most);
+            // the sides about as good as the best: the colony's seed says which, so two colonies do not get the same picture
+            int alike = all.Count(f => f.Score >= good && f.Score >= all[0].Score - slack);
+            if (Deck.PhotoPick(seed, w.M.Id + "/side", alike) is > 0 and var side) { var f = all[side]; all.RemoveAt(side); all.Insert(0, f); }
             return all.Count > tries ? all[tries] : all.Count > 0 && tries > 0 ? all[^1] : null;
         }));
     }
@@ -362,7 +367,7 @@ public partial class GameSession
         var rover = w.M.About.Contains("rover") ? s.Vehicles.Where(v => v.Aboard).OrderByDescending(AwayKm).FirstOrDefault() : null;
         if (rover?.DriverName is { } at) people = new List<string> { at }.Concat(rover.RiderNames).Distinct().ToList();
         var words = Deck.PhotoWords(s, w.M, new PhotoFacts(people, s.Buildings.FirstOrDefault(b => b.Id == w.Event)?.Name ?? "", w.E?.What ?? "",
-            w.E is { Kind: LogKind.Death } d ? d.What : "", w.M.Posed == "newcomers" ? w.E?.N ?? people.Count : s.Colonists.Count(c => c.Alive), rover != null ? AwayKm(rover) : 0), _prints.Count(p => p.Moment == w.M.Id));
+            w.E is { Kind: LogKind.Death } d ? d.What : "", w.M.Posed == "newcomers" ? w.E?.N ?? people.Count : s.Colonists.Count(c => c.Alive), rover != null ? AwayKm(rover) : 0), _prints.Count(p => p.Moment == w.M.Id), _host.WorldSeed);
         var last = s.Log.Count > 0 ? s.Log[^1] : null;
         return new Print(file, w.M.Id, s.Sol, Deck.PhotoWhen(s), words.Title, words.Line, people, w.M.Keep,
             f.Pose.Focus.X, f.Pose.Focus.Y, f.Pose.Focus.Z, f.Pose.Distance, f.Pose.YawDeg, f.Pose.PitchDeg, f.Pose.FovDeg)
