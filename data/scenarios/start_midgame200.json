@@ -40,6 +40,8 @@
    "spares": 9000,
    "beams": 15000,
    "panels": 6000,
+   "bricks": 65000,
+   "polymer": 3000,
    "glass": 3000,
    "food": 26000,
    "compost": 2600

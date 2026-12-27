@@ -379,7 +379,7 @@ public static partial class Models
             foreach (float a in new[] { -0.25f, 0.25f }) p.Box(0.03f, 0.20f, 0.30f, -tw / 2 - 0.012f, 0, a * td, IndHot);
         }, hot: true);
         // slag in at the back, the stack beside it
-        p.Funnel(0.40f, 0.62f, 0.10f, tx - 0.32f, crown + 0.36f, tz - 0.42f, k.Steel, WorksSoil);
+        p.Funnel(0.34f, 0.62f, 0.10f, tx - 0.34f, crown + 0.47f, tz, k.Steel, WorksSoil);
         p.Cyl(0.15f, 1.25f, tx + 0.46f, crown + 0.85f, tz - 0.42f, k.Dark, seg: 14);
         foreach (float y in new[] { 0.42f, 1.42f }) p.Cyl(0.20f, 0.09f, tx + 0.46f, crown + y, tz - 0.42f, f, seg: 14);
         p.Vent(tx + 0.46f, crown + 1.6f, tz - 0.42f, 0.14f);
