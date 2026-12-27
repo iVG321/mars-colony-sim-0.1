@@ -32,6 +32,7 @@ Ivo and Claude are still brainstorming this. **It is not a build order.** Build 
 - **A rich field** is the place to find it.
 - **Research is spent** on Mars technology. A special experiment pays research, and Earth may pay money for it too.
 - **First-ever things need research.** Nobody has put a 40 kW reactor on Mars.
+- **New habitats need beams, panels and windows.** Glass comes right after steel; the colony lands with a small supply. Glass domes are for later.
 - **Wellbeing is a special node:** a gym, a common room, and somewhere to pee in the very first base.
 - **Needs start lenient** ("recently landed") and unlock with time. A proper shower comes later.
 - **At the far end,** the commander of 1,000 people wants a private suite with their own washstation and shower, 100 m3 of space, electronics and good bandwidth (for Marsflix).
@@ -52,7 +53,7 @@ What feeds what, as sketched: regolith to steel (through the metal ore in it) an
 
 ### Claude's suggestions, NOT agreed
 
-- Glass, and the recipes above for beams, panels and chips.
+- The recipes above for glass, beams, panels and chips. Numbers: docs/journal/glass-and-beams.md.
 - Beams and panels replace today's "building parts".
 - The rich field is found on the map later, and is regolith with more ore in it.
 - Brine stays a loss, not a good. Slag, scrap, compost and patch kits stay off the main chart.
