@@ -14,4 +14,4 @@ each building with a proper glyph art ... big rubber buttons ... old school led 
 - **The card** (`Advice/DeckStock.cs`, `View/Console/ItemBoard.cs`, sizes in `console.json items`): a tile for every recipe, or for everything that comes out where there is only one
   (the smelter: steel, oxygen, slag). Homes, gyms and labs keep their old card. It took the place of "In a day"; power moved to the condition column.
 - **Pictures**: Ivo's three sheets are in `tools/items`, `cut.py` cuts them into `game/art/items`. `resources.json picture` names an item's. So far they show on the plant card only,
-  not in the top bar, on sites or in the Earth shop. Sixteen of the 33 are for things the game does not have yet.
+  not in the top bar, on sites or in the Earth shop. Twelve of the 33 are for things the game does not have yet.
