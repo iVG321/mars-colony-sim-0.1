@@ -105,7 +105,8 @@ public sealed partial class SeatBoard : Control
         }
         _auto.Visible = p.Auto != null;
         _auto.FontPx = 10;
-        (_auto.Position, _auto.Size) = (new Vector2(L.HeadWide - 40, 0), new Vector2(38, 16));
+        float auto = Size.X < L.HeadWide ? 34 : 38;   // a narrow console: at the edge of the panel, not over it
+        (_auto.Position, _auto.Size) = (new Vector2(Mathf.Min(L.HeadWide - 2, Size.X - 2) - auto, 0), new Vector2(auto, 16));
         QueueRedraw();
     }
 
@@ -143,7 +144,8 @@ public sealed partial class SeatBoard : Control
                 MetalPaint.Text(this, font, new Vector2(Mathf.Max(0, Mathf.Round(mid - MetalPaint.Width(font, text, px) / 2)), line), text, px, ink);
             }
             bool free = seat.State is SeatIs.Free && !seat.Moon;
-            Say(seat.Name, MetalPaint.Bold, 13, y, free ? MetalPaint.Amber : seat.Who >= 0 ? MetalPaint.Ink : MetalPaint.InkDim);
+            string name = seat.Moon && MetalPaint.Width(MetalPaint.Bold, seat.Name, 9) > wide ? seat.Name.Split(' ')[0] : seat.Name;
+            Say(name, MetalPaint.Bold, 13, y, free ? MetalPaint.Amber : seat.Who >= 0 ? MetalPaint.Ink : MetalPaint.InkDim);
             if (seat.Word.Length > 0 && seat.Word != "working" && y + 14 <= Size.Y) Say(seat.Word, MetalPaint.Face, 12, y + 14, seat.Who >= 0 ? Lamp(seat.State).Lerp(Colors.White, 0.25f) : MetalPaint.InkDim);
         }
         if (_auto.Visible) DrawRect(new Rect2(_auto.Position, _auto.Size).Grow(1), new Color(0.40f, 0.39f, 0.37f));
