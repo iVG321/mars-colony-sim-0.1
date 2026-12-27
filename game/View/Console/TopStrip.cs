@@ -22,8 +22,8 @@ public sealed partial class TopStrip : Control
         public bool Hidden;
         /// <summary>1 as its number has just changed, down to 0 (console.json flash).</summary>
         public float Flash;
-        /// <summary>Of a display with several amounts: where each one stands, and which of them is lit.</summary>
-        public readonly List<float> PartX = new();
+        /// <summary>Of a display with several amounts: where each one stands, the line before it, and which of them is lit.</summary>
+        public readonly List<float> PartX = new(), PartLine = new();
         public readonly List<Tone> PartAlarm = new();
     }
 
@@ -157,21 +157,16 @@ public sealed partial class TopStrip : Control
     /// <summary>The coldest room's label in full where the look has the room for its units; the tight looks say COLDEST.</summary>
     static string LabelOf(Cell c, ConsoleLook.StripLook l) => c.Words.Id == "temp" && !l.PartUnits ? "COLDEST" : c.Words.Label;
 
-    static float WidthOf(Cell c, ConsoleLook.StripLook l, List<float>? at = null)
+    /// <summary>Of a display with several amounts: what each needs of the glass, from the line before it to the line after.</summary>
+    static float[] PartsOf(Cell c, ConsoleLook.StripLook l) => c.Words.Parts.Select((p, i) =>
+        (i > 0 ? PartPad(l) : l.Pad) + W(MetalPaint.Face, p.Sign, l.Unit) + SignGap + Reading(p.Id, l, l.PartUnits || i == c.Words.Parts.Count - 1) + (i < c.Words.Parts.Count - 1 ? PartPad(l) : l.Pad)).ToArray();
+    /// <summary>From a line in a display to the words beside it: what there is at the display's own edge, but never too close.</summary>
+    static float PartPad(ConsoleLook.StripLook l) => Mathf.Max(l.Pad, PartGap);
+
+    static float WidthOf(Cell c, ConsoleLook.StripLook l)
     {
-        float x = l.Pad;
-        if (c.Words.Parts.Count > 0)
-        {
-            for (int i = 0; i < c.Words.Parts.Count; i++)
-            {
-                var p = c.Words.Parts[i];
-                if (i > 0) x += 2 * PartGap;
-                at?.Add(x);
-                x += W(MetalPaint.Face, p.Sign, l.Unit) + SignGap + Reading(p.Id, l, l.PartUnits || i == c.Words.Parts.Count - 1);
-            }
-            return Mathf.Ceil(x + l.Pad);
-        }
-        if (c.Words.Sky != null) return Mathf.Ceil(SkyWidth(l) + 2 * PartGap + Reading(c.Words.Id, l, true) + 2 * l.Pad);
+        if (c.Words.Parts.Count > 0) return Mathf.Ceil(PartsOf(c, l).Sum());
+        if (c.Words.Sky != null) return Mathf.Ceil(SkyWidth(l) + 2 * PartPad(l) + Reading(c.Words.Id, l, true) + 2 * l.Pad);
         return Mathf.Ceil(Mathf.Max(Reading(c.Words.Id, l, true), W(MetalPaint.Caps, LabelOf(c, l), l.Label)) + 2 * l.Pad);
     }
 
@@ -204,19 +199,36 @@ public sealed partial class TopStrip : Control
         }
         // what is left over goes to every display alike
         var shown = _cells.Where(c => !c.Hidden).ToList();
-        float spare = Mathf.Max(0, right - Total(_look)), each = shown.Count == 0 ? 0 : Mathf.Floor(spare / (shown.Count + 1));
+        float spare = Mathf.Max(0, right - Total(_look));
+        // first it makes the amounts of one display as wide as each other
+        var even = new HashSet<Cell>();
+        foreach (var c in shown.Where(c => c.Words.Parts.Count > 1))
+            if (Mathf.Ceil(PartsOf(c, _look).Max() * c.Words.Parts.Count) - WidthOf(c, _look) is var more && more <= spare) { even.Add(c); spare -= more; }
+        // to the last pixel: the strip ends at its right cap as it begins at its left one
+        float each = Mathf.Floor(spare / (shown.Count + 1));
+        int odd = (int)(spare - each * (shown.Count + 1));
+        float Extra() => each + (odd-- > 0 ? 1 : 0);
         (_metal.Position, _metal.Size, _metal.Rail, _metal.Frame) = (Vector2.Zero, new Vector2(right, high), rail, frame);
         (_face.Position, _face.Size) = (Vector2.Zero, Size);
         float x = _metal.Cap + frame, y = rail + frame, h = high - 2 * y;
         var wells = new List<Rect2>();
         Rect2 Well(float w) { var r = new Rect2(x, y, w, h); wells.Add(r); x += w + between; return r; }
-        _clockCell.Rect = Well(ClockWidth(_look) + each);
+        _clockCell.Rect = Well(ClockWidth(_look) + Extra());
         foreach (var k in _speeds) { var r = Well(_look.Speed); (k.Position, k.Size, k.FontPx) = (r.Position, r.Size, _look.Value - 2); k.QueueRedraw(); }
         foreach (var c in shown)
         {
-            c.PartX.Clear();
-            c.Rect = Well(WidthOf(c, _look, c.PartX) + each);
-            for (int i = 0; i < c.PartX.Count; i++) c.PartX[i] += each * (i + 0.5f) / c.PartX.Count;
+            c.PartX.Clear(); c.PartLine.Clear();
+            var parts = c.Words.Parts.Count > 0 ? PartsOf(c, _look) : Array.Empty<float>();
+            if (even.Contains(c)) Array.Fill(parts, parts.Max());
+            float need = parts.Length > 0 ? Mathf.Ceil(parts.Sum()) : WidthOf(c, _look);
+            c.Rect = Well(need + Extra());
+            float at = 0;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                c.PartLine.Add(Mathf.Round(at));
+                c.PartX.Add(Mathf.Round(at) + (i > 0 ? PartPad(_look) : _look.Pad));
+                at += parts[i] + (c.Rect.Size.X - need) / parts.Length;
+            }
         }
         _metal.Wells(wells);
         _metal.QueueRedraw();
@@ -277,17 +289,17 @@ public sealed partial class TopStrip : Control
         if (w.Sky != null)
         {
             var sky = ConsoleLook.Skies[w.Sky.State];
-            float sign = SkySign(l), divide = whole - Reading(w.Id, l, true) - PartGap;
+            float sign = SkySign(l), divide = whole - Reading(w.Id, l, true) - PartPad(l);
             Signs.Draw(_face, sky.Sign, new Vector2(x, Mathf.Round(r.GetCenter().Y - sign / 2)), sign, sky.Ink);
             x += sign + SkyGap(l);
             float after = MetalPaint.Text(_face, MetalPaint.Bold, new Vector2(x, baseY), sky.Word, l.Value, sky.Ink);
             if (w.Sky.Small.Length > 0 && !l.SkyStacked)
             {
-                int small = MetalPaint.FitSize(MetalPaint.Face, w.Sky.Small, l.Unit, 8, divide - PartGap - after - SignGap);
+                int small = MetalPaint.FitSize(MetalPaint.Face, w.Sky.Small, l.Unit, 8, divide - PartPad(l) - after - SignGap);
                 MetalPaint.Text(_face, MetalPaint.Face, new Vector2(after + SignGap, baseY), w.Sky.Small, small, MetalPaint.InkDim);
             }
-            _face.DrawLine(new Vector2(divide - 0.5f, r.Position.Y + 6), new Vector2(divide - 0.5f, r.End.Y - 5), new Color(1, 1, 1, 0.14f), 1f);
-            room = divide - PartGap - x;
+            _face.DrawLine(new Vector2(divide - 0.5f, r.Position.Y + 6), new Vector2(divide - 0.5f, r.End.Y - 6), new Color(1, 1, 1, 0.14f), 1f);
+            room = divide - PartPad(l) - x;
         }
         string label = LabelOf(c, l);
         if (w.Sky is { Small.Length: > 0 } && l.SkyStacked) (label, ink) = (w.Sky.Small, MetalPaint.InkDim);
@@ -304,8 +316,8 @@ public sealed partial class TopStrip : Control
         for (int i = 0; i < w.Parts.Count && i < c.PartX.Count; i++)
         {
             var p = w.Parts[i];
-            float at = r.Position.X + c.PartX[i], end = i + 1 < c.PartX.Count ? r.Position.X + c.PartX[i + 1] - 2 * PartGap : r.End.X - l.Pad;
-            if (i > 0) _face.DrawLine(new Vector2(at - PartGap - 0.5f, r.Position.Y + 6), new Vector2(at - PartGap - 0.5f, r.End.Y - 5), new Color(1, 1, 1, 0.14f), 1f);
+            float at = r.Position.X + c.PartX[i], line = r.Position.X + c.PartLine[i] - 0.5f, end = i + 1 < c.PartX.Count ? r.Position.X + c.PartLine[i + 1] - PartPad(l) : r.End.X - l.Pad;
+            if (i > 0) _face.DrawLine(new Vector2(line, r.Position.Y + 6), new Vector2(line, r.End.Y - 6), new Color(1, 1, 1, 0.14f), 1f);
             float after = MetalPaint.Text(_face, MetalPaint.Face, new Vector2(at, baseY), p.Sign, l.Unit, c.PartAlarm[i] >= Tone.Warning ? MetalPaint.ToneInk(c.PartAlarm[i], MetalPaint.InkDim) : MetalPaint.InkDim) + SignGap;
             Amount(new Vector2(after, baseY), p.Id, p.Value, l.PartUnits || i == w.Parts.Count - 1 ? p.Unit : "", end - after, c.PartAlarm[i]);
         }

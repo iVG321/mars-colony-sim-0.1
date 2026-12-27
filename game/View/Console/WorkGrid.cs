@@ -90,7 +90,7 @@ public sealed partial class WorkGrid : Control
         MetalPaint.Text(this, MetalPaint.Caps, new Vector2(4, 12), $"COLONIST ({_rows.Count})", 11, MetalPaint.InkFaint);
         MetalPaint.Text(this, MetalPaint.Caps, new Vector2(NameW, 12), "DOING", 11, MetalPaint.InkFaint);
         for (int w = 0; w < WorkKind.Names.Length; w++)
-            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x0 + w * cw + 6, 12), WorkKind.Names[w].ToUpperInvariant(), 11, MetalPaint.InkDim);
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(Mathf.Round(x0 + (w + 0.5f) * cw - MetalPaint.Width(MetalPaint.Caps, WorkKind.Names[w].ToUpperInvariant(), 11) / 2), 12), WorkKind.Names[w].ToUpperInvariant(), 11, MetalPaint.InkDim);
         int n = Math.Min(RowsShown(), _rows.Count - _scroll);
         for (int k = 0; k < n; k++)
         {

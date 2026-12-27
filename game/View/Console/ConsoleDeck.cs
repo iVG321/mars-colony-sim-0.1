@@ -67,17 +67,13 @@ public sealed partial class ConsoleDeck : Control
         float high = DeckH - Trim - 2 - Foot, y = Trim + 2;
         // the map and the pad go by the height; a narrow window takes from both alike
         float squeeze = Mathf.Clamp(view.X / 1200f, 0.72f, 1);
-        float mapW = Mathf.Round(high * 1.08f * squeeze), padW = Mathf.Round(high * 1.15f * Mathf.Max(squeeze, 0.98f));
+        float mapW = Mathf.Round(high * 1.08f * squeeze), padW = KeyPad.WideFor(high * 1.15f * Mathf.Max(squeeze, 0.98f));
         float keyH = Mathf.Round(Mathf.Clamp(high * 0.18f, 22, 30));
         _mapWell = new Rect2(5, y, mapW, high - keyH - 2);
         (Map.Position, Map.Size) = (_mapWell.Position + new Vector2(4, 4), _mapWell.Size - new Vector2(8, 8));
         _mapKeys.Position = new Vector2(5, y + high - keyH);
         _mapKeys.Size = new Vector2(mapW, keyH);
-        // three keys that share the map's width
-        int font = keyH < 26 ? 10 : 12;
-        float side = 30;
-        while (_mapKeys.Lay(new RowLook(keyH, 0, 3, font, 0, side, Mathf.Min(4, side)), 9999) > mapW && (side > 2 || font > 8))
-            if (side > 2) side--; else font--;
+        _mapKeys.LayEven(mapW, keyH, 3, keyH < 26 ? 10 : 12);     // three keys alike, as wide as the map
         (_pad.Position, _pad.Size) = (new Vector2(view.X - padW - 5, y), new Vector2(padW, high));
         float cx = 5 + mapW + Post, cw = view.X - padW - 5 - Post - cx;
         (_body.Position, _body.Size) = (new Vector2(cx, y), new Vector2(cw, high));

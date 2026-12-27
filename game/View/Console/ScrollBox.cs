@@ -56,7 +56,8 @@ public sealed partial class ScrollBox : Control
     readonly Control _held;
     readonly DeckBar _bar = new();
     float _at;
-    const float Step = 40;
+    /// <summary>How far a notch of the wheel goes.</summary>
+    public float Step { get; set; } = 40;
 
     public ScrollBox(Control held)
     {

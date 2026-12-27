@@ -24,6 +24,8 @@ public sealed partial class EarthList : Control
     List<ManifestChip> _shown = new();
     bool _launch;       // the next launch's shelf is open, else the depot's
     int _scroll, _cols = 1, _rows = 1;
+    /// <summary>How far its two keys stand over the line the heads beside it begin on: their words are level with those.</summary>
+    public const float HeadUp = 4;
     const float TabH = 24, Gap = 4, LineH = 21, MoreH = 20, GroupW = 72, BarW = DeckBar.Wide + 4;
     readonly DeckBar _bar = new();
     readonly List<(int Row, int Col, int Wide)> _spots = new();   // where each line stands
@@ -99,7 +101,9 @@ public sealed partial class EarthList : Control
         bool longer = total > _rows;
         if (longer) _rows = Math.Max(1, (int)((high - MoreH - 2) / (LineH + 1)));   // the key that says so takes a line
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, total - _rows));
-        float w1 = Mathf.Floor((Size.X - GroupW - BarW - (_cols - 1) * Gap) / _cols);
+        // to the last pixel, so they end where the bar for the rest does
+        float room = Size.X - GroupW - BarW + Gap;
+        float ColX(int k) => GroupW + Mathf.Round(room * k / _cols);
         for (int i = 0; i < Math.Max(_shown.Count, _lines.Count); i++)
         {
             if (i >= _lines.Count) AddLine();
@@ -107,8 +111,8 @@ public sealed partial class EarthList : Control
             b.Visible = i < _shown.Count && _spots[i].Row >= _scroll && _spots[i].Row < _scroll + _rows;
             if (!b.Visible) continue;
             var (r, k, wide) = _spots[i];
-            b.Position = new Vector2(GroupW + k * (w1 + Gap), TabH + 6 + (r - _scroll) * (LineH + 1));
-            b.Size = new Vector2(wide * w1 + (wide - 1) * Gap, LineH);
+            b.Position = new Vector2(ColX(k), TabH + 6 + (r - _scroll) * (LineH + 1));
+            b.Size = new Vector2(ColX(k + wide) - Gap - ColX(k), LineH);
             b.TooltipText = MetalPaint.Tip(_shown[i].Tip);
             b.QueueRedraw();
         }

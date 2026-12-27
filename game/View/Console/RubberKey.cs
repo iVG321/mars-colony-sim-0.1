@@ -263,8 +263,10 @@ public sealed partial class RubberKey : Button
         if (Under != null)
         {
             // two lines, in the middle, cut to the pad if they must be
-            float most = well.Size.X - (Even ? 8 : 12), first = mid - 1 - Lift, second = mid + (UnderPx > 0 ? UnderPx + 3 : FontPx) + 0.5f - Lift;
+            float most = well.Size.X - (Even ? 8 : 12), first = mid - 1 - Lift, second = mid + UnderPx + 3.5f - Lift;
             int px2 = UnderPx > 0 ? UnderPx : Even ? FontPx : FontPx - 1;
+            // two lines of one size stand as far from the pad's top as from its foot
+            if (UnderPx == 0) { first = mid + (FontPx * CapHigh - FontPx - 1.5f) / 2 - Lift; second = first + FontPx + 1.5f; }
             if (s is 0 or 1) (first, second) = (Mathf.Round(first), Mathf.Round(second));
             foreach (var (text, size, y, ink) in new[] { (Word, FontPx, first, rest), (Under, px2, second, Print ?? rest) })
             {
@@ -273,7 +275,7 @@ public sealed partial class RubberKey : Button
             }
             return;
         }
-        float line = mid + FontPx * 0.355f;
+        float line = mid + FontPx * CapHigh / 2;
         if (s is 0 or 1) line = Mathf.Round(line);
         float after = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, line), Word, FontPx, rest.Lerp(lit, on));
         if (Count != null)
@@ -281,10 +283,17 @@ public sealed partial class RubberKey : Button
         float SignTop(float m) => s is 0 or 1 ? Mathf.Round(m - SignPx / 2) : m - SignPx / 2;
     }
 
-    /// <summary>A key's word as it is cut in: whole, or its two halves on two lines where it is too wide, in letters that fit.</summary>
+    /// <summary>How high a capital letter stands, of the letters' size.</summary>
+    const float CapHigh = 0.71f;
+    /// <summary>The biggest letters two lines of which stand on a key this high.</summary>
+    public static int TwoLines(float high) => Math.Max(9, (int)((high - 8.5f) / (1 + CapHigh)));
+
+    /// <summary>A key's word as it is cut in: whole, or its two halves on two lines where it is too wide, cut where they are most alike, in letters that fit.</summary>
     public static (string Word, string? Under, int Px) Cut(string word, int px, float room)
     {
         int at = word.IndexOf(' ');
+        for (int next = at; next >= 0; next = word.IndexOf(' ', next + 1))
+            if (Math.Max(next, word.Length - next) < Math.Max(at, word.Length - at)) at = next;
         if (at < 0 || MetalPaint.Width(MetalPaint.Bold, word, px) <= room) return (word, null, MetalPaint.FitSize(MetalPaint.Bold, word, px, 8, room));
         string first = word[..at], rest = word[(at + 1)..];
         return (first, rest, Math.Min(MetalPaint.FitSize(MetalPaint.Bold, first, px, 8, room), MetalPaint.FitSize(MetalPaint.Bold, rest, px, 8, room)));

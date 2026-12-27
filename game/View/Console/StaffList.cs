@@ -15,7 +15,7 @@ public sealed partial class StaffList : Control
     readonly DeckBar _bar = new();
     Vector2 _mouse = new(-1, -1);
     readonly List<(Rect2 Rect, RowKey Key)> _keys = new();
-    const float RowH = 23, HeadH = 40;
+    const float RowH = 23, HeadH = 38;
 
     public StaffList()
     {
@@ -71,9 +71,9 @@ public sealed partial class StaffList : Control
     {
         _keys.Clear();
         _leds.Begin();
-        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(4, 14), MetalPaint.Fit(MetalPaint.Bold, _hands.Text, 14, Size.X - 8), 14, MetalPaint.ToneInk(_hands.Tone, MetalPaint.Ink));
+        MetalPaint.Text(this, MetalPaint.Bold, new Vector2(4, 12), MetalPaint.Fit(MetalPaint.Bold, _hands.Text, 14, Size.X - 8), 14, MetalPaint.ToneInk(_hands.Tone, MetalPaint.Ink));
         foreach (var (x, head) in new[] { (4f, "WORKPLACE"), (NameW, "WORKERS"), (HereX, "NOW"), (StateX, "HOW IT RUNS") })
-            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, 34), head, 11, MetalPaint.InkFaint);
+            MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, 32), head, 11, MetalPaint.InkFaint);
         if (_rows.Count == 0) MetalPaint.Text(this, MetalPaint.Face, new Vector2(4, HeadH + 16), "No building needs workers yet. The first plants will.", 13, MetalPaint.InkDim);
         int n = Math.Min(RowsShown(), _rows.Count - _scroll);
         for (int k = 0; k < n; k++)
@@ -84,7 +84,7 @@ public sealed partial class StaffList : Control
             if (band.HasPoint(_mouse)) DrawRect(band, new Color(1, 1, 1, 0.06f));
             else if (k % 2 == 1) DrawRect(band, new Color(1, 1, 1, 0.03f));
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(4, y + 16), MetalPaint.Fit(MetalPaint.Face, row.Name, 14, NameW - 10), 14, MetalPaint.Ink);
-            RowKeys.Draw(this, row.Keys, NameW + RowKeys.Width, y + 1, RowH - 3, _mouse, _keys);
+            RowKeys.Draw(this, row.Keys, NameW + RowKeys.WidthOf(row.Keys), y + 1, RowH - 3, _mouse, _keys);
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(HereX, y + 16), row.Here, 13, MetalPaint.InkDim);
             float room = Size.X - StateX - 18;
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(StateX, y + 16), MetalPaint.Fit(MetalPaint.Face, row.State, 13, room), 13, MetalPaint.ToneInk(row.Tone, MetalPaint.InkDim));
@@ -105,13 +105,17 @@ static class RowKeys
     const float KeyW = 24, NumW = 58, AutoW = 44, Space = 3;
     public const float Width = KeyW * 2 + NumW + AutoW + Space * 3;
 
+    static float WideOf(RowKey k) => k.Id.Length == 0 ? NumW : k.Label.Length > 1 ? AutoW : KeyW;
+    /// <summary>What these keys take: not every row has an Auto.</summary>
+    public static float WidthOf(IReadOnlyList<RowKey> keys) => keys.Sum(WideOf) + Space * Math.Max(0, keys.Count - 1);
+
     /// <summary>Draws them with their right end at x; the rects to click go into hits.</summary>
     public static void Draw(CanvasItem ci, IReadOnlyList<RowKey> keys, float right, float y, float h, Vector2 mouse, List<(Rect2, RowKey)> hits)
     {
-        float x = right - Width;
+        float x = right - WidthOf(keys);
         foreach (var k in keys)
         {
-            float w = k.Id.Length == 0 ? NumW : k.Label.Length > 1 ? AutoW : KeyW;
+            float w = WideOf(k);
             var r = new Rect2(x, y, w, h);
             int size = k.Label.Length == 1 ? 16 : 13;
             if (k.Id.Length > 0) { MetalPaint.Key(ci, r, k.Lit, k.Enabled && r.HasPoint(mouse), !k.Enabled); hits.Add((r, k)); }
