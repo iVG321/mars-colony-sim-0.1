@@ -16,7 +16,11 @@ public static class GameSettings
     public static readonly Vector2I[] Sizes = { new(1280, 720), new(1600, 900), new(1920, 1080), new(2560, 1440) };
     public static readonly float[] Scales = { 0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f };
 
-    public static WindowMode Window { get; private set; } = WindowMode.Maximized;
+    /// <summary>How the game opens. Ivo, 27 Dec 2026: "can we start in full screen".</summary>
+    public static WindowMode Window { get; private set; } = WindowMode.Fullscreen;
+    /// <summary>How it stands now: F11 changes this alone, so the next start opens as picked in the settings.</summary>
+    public static WindowMode Shown { get; private set; } = WindowMode.Fullscreen;
+    static WindowMode _besideFull = WindowMode.Maximized;
     public static Vector2I Size { get; private set; } = new(1600, 900);
     public static float UiScale { get; private set; } = 1f;
     /// <summary>On: a new warning or critical row in Needs you drops the speed to SlowTo when it runs faster than SlowAbove.</summary>
@@ -92,7 +96,7 @@ public static class GameSettings
         var cfg = new ConfigFile();
         if (cfg.Load(FilePath) == Error.Ok)
         {
-            Window = Enum.TryParse<WindowMode>((string)cfg.GetValue("display", "window", Window.ToString()), out var w) ? w : Window;
+            Window = Enum.TryParse<WindowMode>((string)cfg.GetValue("display", "window_picked", Window.ToString()), out var w) ? w : Window;   // "window" is from before 2026-12-27: written with any other setting, whether the player had picked it or not
             Size = (Vector2I)cfg.GetValue("display", "size", Size);
             UiScale = (float)(double)cfg.GetValue("display", "ui_scale", (double)UiScale);
             AutoSlow = (bool)cfg.GetValue("game", "auto_slow", AutoSlow);
@@ -110,7 +114,7 @@ public static class GameSettings
             CrewOrder = ((string)cfg.GetValue("crew", "order", "")).Split(',', StringSplitOptions.RemoveEmptyEntries);
             CrewBolts = ((string)cfg.GetValue("crew", "bolts", "")).Split(',', StringSplitOptions.RemoveEmptyEntries);
         }
-        if (!keepWindow) ApplyWindow(root);
+        if (keepWindow) Shown = WindowMode.Windowed; else ApplyWindow(Window);
         ApplyScale(root);
         ApplyVsync();
     }
@@ -118,8 +122,10 @@ public static class GameSettings
     public static void SetFrameLine(bool on) { FrameLine = on; Save(); }
     public static void SetVsync(bool on) { Vsync = on; ApplyVsync(); Save(); }
     static void ApplyVsync() => DisplayServer.WindowSetVsyncMode(Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
-    public static void SetWindow(Window root, WindowMode mode) { Window = mode; ApplyWindow(root); Save(); }
-    public static void SetSize(Window root, Vector2I size) { Size = size; if (Window != WindowMode.Windowed) Window = WindowMode.Windowed; ApplyWindow(root); Save(); }
+    public static void SetWindow(Window root, WindowMode mode) { Window = mode; ApplyWindow(mode); Save(); }
+    /// <summary>F11: full screen, or back to the window it was before.</summary>
+    public static void FlipFullscreen() => ApplyWindow(Shown == WindowMode.Fullscreen ? _besideFull : WindowMode.Fullscreen);
+    public static void SetSize(Window root, Vector2I size) { Size = size; SetWindow(root, WindowMode.Windowed); }
     public static void SetUiScale(Window root, float scale) { UiScale = scale; ApplyScale(root); Save(); }
     /// <summary>The --ui-scale switch: this run only, not written to the file.</summary>
     public static void SetUiScaleForRun(Window root, float scale) { UiScale = scale; ApplyScale(root); }
@@ -145,7 +151,7 @@ public static class GameSettings
     public static void SaveSound() => Save();
     public static void SetMuted(bool on) { Muted = on; SoundDesk.Current?.Volumes(); Save(); }
 
-    public static string WindowText => Window switch { WindowMode.Windowed => "Window", WindowMode.Maximized => "Maximized window", _ => "Fullscreen" };
+    public static string WindowText => Shown switch { WindowMode.Windowed => "Window", WindowMode.Maximized => "Maximized window", _ => "Fullscreen" };
     public static string SizeText => $"{Size.X} × {Size.Y}";
     public static string ScaleText => ShownScale < UiScale - 0.005f ? string.Format(Inv, "{0:0}% (this window fits {1:0}%)", UiScale * 100, ShownScale * 100) : string.Format(Inv, "{0:0}%", UiScale * 100);
     public static string VolumeText => Muted ? "off" : string.Format(Inv, "{0:0}%", Volume * 100);
@@ -154,10 +160,12 @@ public static class GameSettings
     /// Maximizing or sizing it from here would push the window under that bar and cut off the bottom of the console.</summary>
     public static bool Embedded => Engine.IsEmbeddedInEditor();
 
-    static void ApplyWindow(Window root)
+    static void ApplyWindow(WindowMode mode)
     {
         if (Embedded) return;
-        switch (Window)
+        Shown = mode;
+        if (mode != WindowMode.Fullscreen) _besideFull = mode;
+        switch (mode)
         {
             case WindowMode.Fullscreen:
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
@@ -196,7 +204,7 @@ public static class GameSettings
     static void Save()
     {
         var cfg = new ConfigFile();
-        cfg.SetValue("display", "window", Window.ToString());
+        cfg.SetValue("display", "window_picked", Window.ToString());
         cfg.SetValue("display", "size", Size);
         cfg.SetValue("display", "ui_scale", (double)UiScale);
         cfg.SetValue("game", "auto_slow", AutoSlow);

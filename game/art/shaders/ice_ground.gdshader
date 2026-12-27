@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
-// The soft shade or outline an ice tag has on the ground (ScoutLayer). It lies on the ground's coarse shape, so it is drawn as if it were a
+// The outline an ice tag has on the ground (ScoutLayer). It lies on the ground's coarse shape, so it is drawn as if it were a
 // little nearer to the camera than it is: the finer ground never pokes through it, while a hill in front still hides it.
 uniform vec4 ink : source_color = vec4(1.0);
 

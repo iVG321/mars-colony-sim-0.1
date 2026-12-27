@@ -16,6 +16,8 @@
 - The build card says when a kit you bought lands.
 - A landed capsule has a card. It no longer comes down in the legs of a lamp mast.
 - A machine with a robotics kit says until when it is fine alone, and can have a night shift: somebody up at night who drops by.
+- The game opens in full screen. F11 or Alt + Enter goes back to a window and in again; the settings decide how it opens.
+- An ice spot shows its edge on the ground, not a filled circle that looked like haze. Its tag shows and picks it; bare ground no longer does.
 - HALE-9's photos: more to say under them, and not every colony gets the same angle.
 
 ## v0.2.1 (26 December 2026)

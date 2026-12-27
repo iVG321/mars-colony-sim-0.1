@@ -1933,9 +1933,8 @@ public partial class GameSession : Node3D
         var free = _hud.Visible ? new Rect2(0, _hud.StripBottomY, view.X, _hud.DeckTopY - _hud.StripBottomY) : new Rect2(Vector2.Zero, view);
         _labels.IceRoom = (free, _hud.Visible && _hud.Hale.Visible ? _hud.Hale.GetGlobalRect() : default, onMap ? _mouse : null);
         bool crew = SelectedCrew(s).Count > 0;
-        bool clear = _hoverCrew < 0 && _hoverBuilding == null && _placing == null && !_cancelling;   // a click there would pick the ground
         _scout.Pick(IcePicked ? _selected : null);
-        _scout.Sending(_route != null, onMap && _route == null && (crew || clear) ? GroundAt(_mouse) : null, crew);
+        _scout.Sending(_route != null, onMap && _route == null && crew ? GroundAt(_mouse) : null);
     }
 
     /// <summary>The intent words by the pointer, green when the order can go, red with the reason when it cannot; the cursor to match.</summary>
@@ -2252,7 +2251,7 @@ public partial class GameSession : Node3D
         if (hit != null && more && _group == null && PickedBuilding(s) != null) { PickAlso(s, hit); return; }
         _group = null;
         if (hit != null) Select(hit.Id);
-        else if (!more && (_scout.HoveredId ?? _scout.IdAt(g.X, -g.Z)) is { } ice && (ice != _selected || _double)) Select(ice);   // the open ground of an ice spot; once more, and nothing is picked
+        else if (!more && _scout.HoveredId is { } ice && (ice != _selected || _double)) Select(ice);   // the dot of an ice spot with no room for its tag; once more, and nothing is picked. Bare ground picks nothing
         else { _selected = null; _moreOpen = false; _hudDirty = true; }
     }
 

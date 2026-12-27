@@ -45,7 +45,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("frames", out var fr)) _shotFrames = int.Parse(fr, Inv);
         var root = GetTree().Root;
         if (_args.TryGetValue("saves", out var testDir)) GameSettings.FilePath = Path.Combine(testDir, "settings.cfg");
-        if (_shot == null) GameSettings.Load(root, keepWindow: OS.GetCmdlineArgs().Contains("--resolution") || _args.ContainsKey("press"));   // a click script stays where the command line or override.cfg put it, off the monitor somebody plays on
+        if (_shot == null) GameSettings.Load(root, keepWindow: WindowTold() || _args.ContainsKey("press") || _args.ContainsKey("saves"));   // a click script stays where the command line or override.cfg put it, off the monitor somebody plays on
         if (_args.TryGetValue("ui-scale", out var sc)) GameSettings.SetUiScaleForRun(root, float.Parse(sc, Inv));
         _dataDir = Loader.FindDataDir(ProjectSettings.GlobalizePath("res://"));
         GameSettings.HoldFrameCap(_dataDir);
@@ -88,6 +88,18 @@ public partial class Main : Node3D
             if (screen.Length > 6) _menu.Show(screen[6..]);
         }
         else if (screen.Length > 0 && !_inGame) _menu.Show(screen);
+    }
+
+    /// <summary>The command line says itself where the window goes. Asked of the system: Godot takes these switches out of OS.GetCmdlineArgs. (.NET knows them on Windows only.)</summary>
+    static bool WindowTold()
+        => (OperatingSystem.IsLinux() ? File.ReadAllText("/proc/self/cmdline").Split('\0') : System.Environment.GetCommandLineArgs()).TakeWhile(a => a != "--").Any(a => a is "--resolution" or "--position" or "--screen" or "--windowed" or "-w");
+
+    /// <summary>F11 or Alt + Enter, in the menus too: full screen, or back to a window.</summary>
+    public override void _Input(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false } k || k.Keycode != Key.F11 && !(k.AltPressed && k.Keycode is (Key.Enter or Key.KpEnter))) return;
+        GetViewport().SetInputAsHandled();
+        GameSettings.FlipFullscreen();
     }
 
     /// <summary>The start screen: the menu over the normal start, frozen.</summary>

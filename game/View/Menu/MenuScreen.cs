@@ -289,9 +289,9 @@ public sealed partial class MenuScreen : CanvasLayer
         Button? window = null, size = null, scale = null, vsync = null, slow = null, lessons = null, volume = null;
         window = Button("", () =>
         {
-            GameSettings.SetWindow(root, (GameSettings.WindowMode)(((int)GameSettings.Window + 1) % 3));
+            GameSettings.SetWindow(root, (GameSettings.WindowMode)(((int)GameSettings.Shown + 1) % 3));
             Refresh();
-        }, "Window, maximized window or fullscreen");
+        }, "Window, maximized window or fullscreen. F11 flips it for now");
         size = Button("", () =>
         {
             int i = Array.IndexOf(GameSettings.Sizes, GameSettings.Size);
