@@ -5,10 +5,10 @@ using MarsColony.Snapshot;
 namespace MarsColony.View;
 
 /// <summary>
-/// The Crew tab under its keys. People: the drawers (CrewDrawers.cs), and over them, when a group is opened or somebody is searched, that group as a list. A click picks somebody,
-/// a second one sends the camera to them. Workplaces and Job order are the lists of old. Its four keys stand in the tabs' own metal (DeckBody.cs); only a window
+/// The Crew tab under its keys. People: the drawers (CrewDrawers.cs), and over them, when a group is opened or somebody is searched, that group as a list. A click opens
+/// their card and sends the camera to them. Workplaces and Job order are the lists of old. Its four keys stand in the tabs' own metal (DeckBody.cs); only a window
 /// too narrow for them there has them here in a row of their own.
-/// Ids it sends: "tab:PAGE", "person:N" (the page stays open over them), "search".
+/// Ids it sends: "tab:PAGE", "person:N" (their card, in the page's place), "search".
 /// </summary>
 public sealed partial class CrewPage : Control
 {

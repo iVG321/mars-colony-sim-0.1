@@ -39,6 +39,8 @@ public sealed class ResourceDef
     public double PieceKg { get; init; }
     /// <summary>The short everyday word for it ("dirt"); "": its name.</summary>
     public string Plain { get; init; } = "";
+    /// <summary>What people do to get it here: "make", "dig".</summary>
+    public string Won { get; init; } = "make";
     public string Pieces { get; init; } = "";
     /// <summary>data "joined": it came into the game after saves were out there; read as a part's (FORMAT.md, "joined").</summary>
     public int Joined { get; init; }

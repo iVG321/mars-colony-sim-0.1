@@ -645,7 +645,7 @@ public static partial class Loader
                 From = p.Value.TryGetProperty("from", out var whose) ? whose.GetString() ?? "" : "",
                 NoLimit = p.Value.TryGetProperty("no_limit", out var nl) && nl.ValueKind == JsonValueKind.True,
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
-                PieceKg = Num(p.Value, "piece_kg", 0), Plain = p.Value.TryGetProperty("plain", out var pw) ? pw.GetString() ?? "" : "", Pieces = p.Value.TryGetProperty("pieces", out var pcs) ? pcs.GetString() ?? name : name, Joined = (int)Num(p.Value, "joined", 0),
+                PieceKg = Num(p.Value, "piece_kg", 0), Won = p.Value.TryGetProperty("won", out var won) ? won.GetString() ?? "make" : "make", Plain = p.Value.TryGetProperty("plain", out var pw) ? pw.GetString() ?? "" : "", Pieces = p.Value.TryGetProperty("pieces", out var pcs) ? pcs.GetString() ?? name : name, Joined = (int)Num(p.Value, "joined", 0),
                 Was = p.Value.TryGetProperty("was", out var was) ? was.GetString() : null, WasTill = (int)Num(p.Value, "was_till", 0),
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",

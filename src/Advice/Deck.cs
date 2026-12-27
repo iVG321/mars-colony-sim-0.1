@@ -662,8 +662,8 @@ public static partial class Deck
         else if (c.PostId != null)
         {
             var post = s.Buildings.FirstOrDefault(b => b.Id == c.PostId);
-            if (post?.Work != null) rows.Add(new DeckRow($"Builds {post.Name}", SeatState(c, post), Tone.Calm, "The colony picked them for the number you set there. They carry for it and build on it by turns until it stands, and help elsewhere while it waits for material", c.PostId));
-            else rows.Add(new DeckRow($"Works at {post?.Name ?? c.PostId}", SeatState(c, post), Tone.Calm, "The colony picked them for the worker number you set there. They stay with it, but for meals, bed, a wash, danger and life support repairs", c.PostId));
+            if (post?.Work != null) rows.Add(new DeckRow($"Builds {post.Name}", SeatState(c, post), Tone.Calm, "In an open place there for now: they carry for it and build on it by turns. When they eat or sleep the next spare one steps in", c.PostId));
+            else rows.Add(new DeckRow($"Works at {post?.Name ?? c.PostId}", SeatState(c, post), Tone.Calm, c.ShiftH > 0 ? "On the night shift there. When the day's people have taken over they help elsewhere till bed" : "In an open place there for now. When they eat or sleep the next spare one steps in", c.PostId));
         }
         if (!c.HasOrder && c.LastOrder is { } last && s.Sol - last.Sol < 1)
         {

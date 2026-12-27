@@ -740,7 +740,7 @@ public partial class GameSession : Node3D
                 else if (id.StartsWith("seatany:", StringComparison.Ordinal))
                 {
                     _hud.SeatFor = null;
-                    Press("staff:+1:" + id[8..]);
+                    Press("staff:open:" + id[8..]);
                 }
                 else if (id.StartsWith("seatgive:", StringComparison.Ordinal))
                 {
@@ -753,9 +753,8 @@ public partial class GameSession : Node3D
                     var p = id.Split(':', 3);
                     int who = int.Parse(p[1], Inv);
                     _live.Order(new SeatOrder(who, ""));
-                    // a number set by the player goes down with them, else the colony would send somebody else at once
-                    if (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { Staff: > 0 } place) _live.Order(new StaffOrder(StaffAt(place), place.Staff - 1));
-                    Said?.Invoke($"{s.Colonists[who].Name}: a free hand again");
+                    // one step back: the place stays open, to anyone; another right click closes it
+                    Said?.Invoke($"{s.Colonists[who].Name}: a free hand again" + (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { } place ? $". The place at {place.Name} is anyone's" : ""));
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("night:", StringComparison.Ordinal))
@@ -771,9 +770,8 @@ public partial class GameSession : Node3D
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
                 else if (id.StartsWith("person:", StringComparison.Ordinal))
                 {
-                    // the Crew tab: a click picks them and the page stays, a second one sends the camera there
-                    string who = "crew:" + id[7..];
-                    if (_selected == who && TabOver) LookAt(who); else { Select(who); OpenTabOver(); }
+                    // the Crew tab: a click on a face is a click on a face anywhere, their card and the camera with them (ALL CREW on the card leads back)
+                    GoTo("crew:" + id[7..]);
                 }
                 else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))
                 {

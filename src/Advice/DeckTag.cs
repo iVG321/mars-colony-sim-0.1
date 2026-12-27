@@ -55,6 +55,32 @@ public static partial class Deck
     /// <summary>A site's place in the building queue, before its name: "Nr 2 · ", a field's "Nr 2-4 · "; nothing with no other site to wait behind.</summary>
     static string PlaceMark(int from, int to, int of) => of < 2 || from < 1 ? "" : from == to ? $"Nr {from} · " : $"Nr {from}-{to} · ";
 
+    /// <summary>What a site still lacks that is dug or made here, and about how long that takes somebody at the machine: "400 kg still to dig, about 7 h". Of several things, the one
+    /// that takes longest. Null: it lacks nothing of the kind, or nothing here makes it.</summary>
+    static string? StillToMake(BuildingSnap b, ColonySnapshot s)
+    {
+        string? says = null; double most = 0;
+        foreach (var m in b.Work!.Down ? Array.Empty<MaterialSnap>() : b.Work.Materials)
+        {
+            double kg = m.Piped || m.IsKit ? 0 : m.NeedKg - m.HaveKg - m.CarriedKg - m.SourceKg;
+            if (kg < 1) continue;
+            double perS = 0; bool late = false;
+            foreach (var by in s.Buildings)
+            {
+                if (by.Work != null || by.Off || by.Site != b.Site) continue;
+                double rate = 0;
+                foreach (var p in by.Parts) if (p.Operated) foreach (var (res, r) in p.Out) if (res == m.Resource) rate += r;
+                if (rate > perS) (perS, late) = (rate, by.NightStaff > 0 || by.Rounds != null);
+            }
+            if (perS <= 0 || kg / perS <= most) continue;
+            most = kg / perS;
+            double h = most / 3600, sols = h / (late ? 24 : b.Work.SolWorkH);
+            string word = b.Labels.TryGetValue(m.Resource, out var l) ? l.Won : "make";
+            says = string.Format(Inv, "{0:#,0} kg {1}still to {2}, about {3}", Math.Ceiling(kg), word == "dig" ? "" : m.Word + " ", word, sols < 0.95 ? string.Format(Inv, "{0:0} h", Math.Max(1, h)) : string.Format(Inv, sols < 10 ? "{0:0.#} sols" : "{0:0} sols", sols));
+        }
+        return says;
+    }
+
     /// <summary>A building's tag and its tone, or null when there is nothing the player needs to see from afar.</summary>
     public static (string Text, Tone Tone)? Tag(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot s)
     {
@@ -63,6 +89,7 @@ public static partial class Deck
         {
             string site = Why.Site(b, s);
             string done = PlaceMark(w.Place, w.Place, w.Queue) + string.Format(Inv, "{0}{1} {2:0}%", b.Name, w.Levelling ? ", levelling" : "", Math.Floor(w.Done * 100));
+            if (StillToMake(b, s) is { } left) return ($"{done}, {left}", Tone.Notice);
             if (!site.StartsWith("waiting: ", StringComparison.Ordinal)) return (done, Tone.Calm);
             return ($"{done}, waiting for {WaitsFor(site)}", Tone.Notice);
         }

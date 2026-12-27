@@ -74,6 +74,8 @@ public sealed record BuildingSnap(
     /// <summary>The worker number the player set (for its site while it is one), -1 on auto; and how many of the crew are kept for it (named by the player, or posted by the colony).</summary>
     public int Staff { get; init; } = -1;
     public int Staffed { get; init; }
+    /// <summary>An open place here has something to do for whoever stands in it: the machine can run, or the site has a load to bring or a stretch worth building.</summary>
+    public bool PlaceCalls { get; init; } = true;
     /// <summary>A plant's night shift: how many it wants (0: none), and how many keep it.</summary>
     public int NightStaff { get; init; }
     public int NightStaffed { get; init; }
@@ -586,6 +588,8 @@ public sealed record ResourceLabel(string Id, string Name, string Word, string S
     public string Pieces { get; init; } = "";
     /// <summary>The short everyday word for it where there is no room ("dirt"); "": Word.</summary>
     public string Plain { get; init; } = "";
+    /// <summary>What people do to get it here: "make", "dig".</summary>
+    public string Won { get; init; } = "make";
 }
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);

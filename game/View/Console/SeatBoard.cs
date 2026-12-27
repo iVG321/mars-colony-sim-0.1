@@ -14,7 +14,7 @@ public sealed partial class SeatBoard : Control
     /// <summary>Somebody's picture.</summary>
     public Func<int, Texture2D?>? FaceOf { get; set; }
 
-    sealed class Cell { public RubberKey Key = null!; public Seat? Seat; public Texture2D? Face; }
+    sealed class Cell { public RubberKey Key = null!, Pin = null!; public Seat? Seat; public Texture2D? Face; }
     readonly List<Cell> _cells = new();
     readonly RubberKey _auto = new() { Latches = false };
     SeatPlan? _plan;
@@ -73,6 +73,8 @@ public sealed partial class SeatBoard : Control
             cell.Key.Disabled = seat.Click.Length == 0;     // the robot: nothing to press
             cell.Key.MouseDefaultCursorShape = seat.Click.Length == 0 ? CursorShape.Arrow : CursorShape.PointingHand;
             cell.Key.Screen = shown ? (on, well, s, h) => Portrait(on, well, s, h, seat, face) : null;
+            cell.Pin.Visible = seat.Pick.Length > 0;
+            cell.Pin.TooltipText = "Give this place to somebody for good";
             cell.Key.Art = shown ? null : (on, pad, down, _) => Free(on, pad, down, seat);
             QueueRedraw();
         }
@@ -89,11 +91,14 @@ public sealed partial class SeatBoard : Control
         int n = p.Day.Count + p.Night.Count;
         while (_cells.Count < n)
         {
-            var cell = new Cell { Key = new RubberKey { Latches = false } };
+            var cell = new Cell { Key = new RubberKey { Latches = false }, Pin = new RubberKey { Latches = false, Visible = false } };
+            cell.Pin.Art = (on, pad, down, _) => Plus(on, pad.GetCenter() + new Vector2(0, down * 0.5f), pad.Size.X * 0.30f, Mathf.Max(2, pad.Size.X * 0.13f));
+            cell.Pin.Pressed += () => { if (cell.Seat is { Pick.Length: > 0 } s) Pressed?.Invoke(s.Pick); };
             cell.Key.Pressed += () => { if (cell.Seat is { Click.Length: > 0 } s) Pressed?.Invoke(s.Click); };
             cell.Key.RightPressed += () => { if (cell.Seat is { Right.Length: > 0 } s) Pressed?.Invoke(s.Right); };
             _cells.Add(cell);
             AddChild(cell.Key);
+            AddChild(cell.Pin);
         }
         var (key, rows, day, night) = Plan(p, Size.Y, Size.X);
         // the first key stands under the title's first letter and the last one ends where the panel does: the day's from the left, the night's to the right, the line in the middle
@@ -109,12 +114,15 @@ public sealed partial class SeatBoard : Control
         {
             var k = _cells[i].Key;
             k.Visible = i < n;
-            if (i >= n) { _cells[i].Seat = null; continue; }
+            if (i >= n) { _cells[i].Seat = null; _cells[i].Pin.Visible = false; continue; }
             bool late = i >= p.Day.Count;
             int at = late ? i - p.Day.Count : i, across = Math.Max(1, late ? night : day);
             var cell = new Rect2((late ? _nightX : 0) + X(at % across), Head + at / across * (key.Y + L.Gap), key.X, key.Y);
             var well = cell.Grow(-L.Frame);
             (k.Position, k.Size) = (well.Position, well.Size);
+            // the small key that gives an open place to somebody: in the picture's lower corner, over the lamp
+            float side = Mathf.Round(Mathf.Clamp(well.Size.X * 0.34f, 13, 24));
+            (_cells[i].Pin.Position, _cells[i].Pin.Size) = (well.End - new Vector2(side + 2, side + 9), new Vector2(side, side));
         }
         _auto.Visible = p.Auto != null;
         _auto.FontPx = 10;
@@ -199,7 +207,30 @@ public sealed partial class SeatBoard : Control
         for (int i = 0; i < 3; i++) on.DrawRect(new Rect2(pic.Position.X, pic.Position.Y + i, pic.Size.X, 1), new Color(0, 0, 0, 0.45f - 0.14f * i));
         on.DrawRect(pic.Grow(-0.5f), new Color(1, 1, 1, 0.10f + 0.25f * hover), false, 1);
         LampPaint.Lit(on, new Rect2(glass.Position.X + 2, glass.End.Y - lampH - 0.5f, glass.Size.X - 4, lampH), Lamp(seat.State), 1);
-        if (seat.Lent) { float half = Mathf.Clamp(pic.Size.X * 0.10f, 3, 5.5f); Plus(on, pic.End - new Vector2(half + 3, half + 3), half, half * 0.45f); }     // the place itself is still to be given
+        if (seat.Shift.Length > 0) Band(on, pic, seat.Shift);
+    }
+
+    /// <summary>Which shift the place is of, on a dark band over the head.</summary>
+    static void Band(CanvasItem on, Rect2 r, string word)
+    {
+        int px = r.Size.X < 44 ? 8 : 10;
+        on.DrawRect(new Rect2(r.Position, new Vector2(r.Size.X, px + 4)), new Color(0, 0, 0, 0.62f));
+        MetalPaint.Text(on, MetalPaint.Caps, new Vector2(Mathf.Round(r.GetCenter().X - MetalPaint.Width(MetalPaint.Caps, word, px) / 2), r.Position.Y + px + 1), word, px, word == "NIGHT" ? L.MoonInk : MetalPaint.Amber);
+    }
+
+    /// <summary>A click on the words under a face or a free place: what the place itself is asked for.</summary>
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { Pressed: true } mb || mb.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return;
+        foreach (var c in _cells)
+        {
+            if (c.Seat is not { } seat || !c.Key.Visible || !new Rect2(c.Key.Position.X - L.Frame, c.Key.Position.Y + c.Key.Size.Y, c.Key.Size.X + 2 * L.Frame, 34).HasPoint(mb.Position)) continue;
+            string id = mb.ButtonIndex == MouseButton.Right ? seat.Right : seat.Pick.Length > 0 ? seat.Pick : seat.Click;
+            if (id.Length == 0) return;
+            AcceptEvent();
+            Pressed?.Invoke(id);
+            return;
+        }
     }
 
     /// <summary>A free place: somebody pressed into the rubber, and what a click does.</summary>
@@ -214,6 +245,7 @@ public sealed partial class SeatBoard : Control
         if (closed) on.DrawLine(new Vector2(r.Position.X + r.Size.X * 0.2f, r.End.Y - r.Size.Y * 0.16f), new Vector2(r.End.X - r.Size.X * 0.2f, r.Position.Y + r.Size.Y * 0.16f), new Color(0.66f, 0.49f, 0.24f), 2.4f, true);
         else if (seat.Moon) Moon(on, mid, size * 1.1f);
         else Plus(on, mid, size, Mathf.Max(2.4f, size * 0.36f));
+        if (seat.Shift.Length > 0 && !closed) Band(on, r, seat.Shift);
     }
 
     /// <summary>The picture on the key that leaves it to the colony.</summary>

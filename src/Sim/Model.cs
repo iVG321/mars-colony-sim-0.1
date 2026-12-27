@@ -332,7 +332,7 @@ internal sealed class Model
         int order = 0;
         foreach (var rd in data.Resources.Values)
             labels[rd.Id] = new ResourceLabel(rd.Id, rd.Name, rd.Name.Length > 1 && char.IsLower(rd.Name[1]) ? char.ToLowerInvariant(rd.Name[0]) + rd.Name[1..] : rd.Name,
-                rd.Store, rd.Tip, rd.Cell, order++) { PieceKg = rd.PieceKg, Pieces = rd.Pieces, Plain = rd.Plain };
+                rd.Store, rd.Tip, rd.Cell, order++) { PieceKg = rd.PieceKg, Pieces = rd.Pieces, Plain = rd.Plain, Won = rd.Won };
         Labels = labels;
         Sigma = data.Law("stefan_boltzmann"); SinkK = data.Law("radiator_sink_k"); CrewHeatW = data.Crew.Need("heat_w");
 

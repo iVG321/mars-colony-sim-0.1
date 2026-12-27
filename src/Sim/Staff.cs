@@ -193,6 +193,19 @@ public sealed partial class Colony
         return -1;
     }
 
+    /// <summary>The plan's numbers for the machines, by day and by night. The picture asks for them too, before the first tick of a colony just loaded.</summary>
+    void NumbersFromPlan()
+    {
+        var m = M;
+        for (int o = 0; o < _oStaff.Length; o++)
+        {
+            string id = m.BId[m.OBuilding[o]];
+            if (RunsAlone(o)) { _oStaff[o] = -1; _oNight[o] = Plan.NightAt(id) ? 1 : 0; continue; }   // one up at night, who drops by (Walk.cs)
+            _oStaff[o] = Plan.StaffOf(id) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
+            _oNight[o] = Plan.NightAt(id) && !LookedAfter(o) ? _oStaff[o] >= 0 ? _oStaff[o] : m.OSeats[o] : 0;
+        }
+    }
+
     /// <summary>The inputs phase: the plan's worker numbers as people. A number is so many open places: each is kept filled by whoever is spare. Whoever stands in one has it till they leave
     /// for a meal, bed or a wash; then the next spare one steps in, and they come back to it only if it is free then. Looked at again when the plan, the layout or the crew changed,
     /// when somebody left a place, every rethink_s while one is short, and once an hour. A night shift is kept by the same people: it is their day that is moved. The highest band is
@@ -206,14 +219,7 @@ public sealed partial class Colony
         if (Plan.Version == _postVersion && ReferenceEquals(_postModel, m) && _postCrew == n && _postDead == _dead && _postHour == hour && _time < _postAt) return;
         bool numbers = Plan.Version != _postVersion || !ReferenceEquals(_postModel, m);
         _postVersion = Plan.Version; _postModel = m; _postCrew = n; _postDead = _dead; _postHour = hour; _postAt = double.PositiveInfinity;
-        if (numbers)
-            for (int o = 0; o < _oStaff.Length; o++)
-            {
-                string id = m.BId[m.OBuilding[o]];
-                if (RunsAlone(o)) { _oStaff[o] = -1; _oNight[o] = Plan.NightAt(id) ? 1 : 0; continue; }   // one up at night, who drops by (Walk.cs)
-                _oStaff[o] = Plan.StaffOf(id) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
-                _oNight[o] = Plan.NightAt(id) && !LookedAfter(o) ? _oStaff[o] >= 0 ? _oStaff[o] : m.OSeats[o] : 0;
-            }
+        if (numbers) NumbersFromPlan();
         if (numbers)
         {
             for (int w = 0; w < _wStaff.Length; w++) _wStaff[w] = SiteNumber(w);
