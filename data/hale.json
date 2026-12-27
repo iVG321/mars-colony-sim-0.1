@@ -116,7 +116,6 @@
     "gallery": "A home cut into the ground. It will be here long after the warranty.",
     "fission": "Half a megawatt. A town's worth, for a place that is nearly a town.",
     "mars_year": "Once round the sun, all of us. I will allow a party.",
-    "steelworks": "Four smelters in one building. Bring people. Bring ear plugs.",
-    "glass_furnace": "Slag in, windows out. People ask for a view, and I have seen the view."
+    "steelworks": "Four smelters in one building. Bring people. Bring ear plugs."
   }, "unit": "", "status": "lever", "note": "What he says of each goal of data/earth.json, by its id. A goal without a line shows its measure only" }
 }
