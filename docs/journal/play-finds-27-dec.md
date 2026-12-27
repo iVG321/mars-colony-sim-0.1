@@ -41,3 +41,7 @@ How much the marker's shadow changes from picture to picture (spread of its dark
 
 - Gate: normal, tight and beginner to sol 300, 0 deaths; build check and save check pass.
 - 1,000 people: 1.39 ms a tick (main 1.41). The new shadow shares cost 0.13 ms a frame.
+
+## Fix at the merge
+
+With a night shift on, a day worker whose hours were done left a two-seat machine for the empty seat and came straight back, over and over (on a colony of four with the smelter and digger at night: 59 bursts in 3 sols, none after). Somebody relieved is now left free till bed.

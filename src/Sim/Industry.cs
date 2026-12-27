@@ -111,7 +111,7 @@ public sealed partial class Colony
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
             if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o, o == ownO) || StoppedOff(i, JobOperate, m.OBuilding[o])) continue;
-            if (_oStaff[o] >= 0 || o == ownO && Relieved(i, o)) continue; // the player set its number: its people are posted to it (Staff.cs)
+            if (_oStaff[o] >= 0 || Relieved(i, o)) continue; // the player set its number: its people are posted to it (Staff.cs)
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band) || HeldCold(m.OBuilding[o], band)) continue;
             if (RunsAlone(o))
@@ -152,7 +152,7 @@ public sealed partial class Colony
             {
                 if (_oCrew[o] - (o == ownO ? 1 : 0) > 0) { if (!_makersOn.Contains(o)) _makersOn.Add(o); best = -1; break; }   // somebody is on it
                 if (RunsAlone(o) && PlantHasWork(o, true, net)) { best = -1; break; }      // or a robot
-                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || RunsAlone(o) || StoppedOff(i, JobOperate, m.OBuilding[o]) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
+                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || Relieved(i, o) || RunsAlone(o) || StoppedOff(i, JobOperate, m.OBuilding[o]) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
                 int b = m.OBuilding[o], band = PlantBand(o);
                 if (!HeldOutside(b, band) && !HeldCold(b, band)) best = o;
             }

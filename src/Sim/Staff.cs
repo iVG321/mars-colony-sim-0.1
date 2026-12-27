@@ -176,7 +176,7 @@ public sealed partial class Colony
         var m = M;
         int best = -1, band = int.MaxValue;
         for (int k = m.SiteOpStart[_home[i]]; k < m.SiteOpStart[_home[i] + 1]; k++)
-            if (m.SiteOpList[k] is var o && _oShort[o] > 0 && PlantBand(o) < band && PlaceCalls(o) && CanStaff(i, o)) { best = o; band = PlantBand(o); }
+            if (m.SiteOpList[k] is var o && _oShort[o] > 0 && PlantBand(o) < band && PlaceCalls(o) && !Relieved(i, o) && CanStaff(i, o)) { best = o; band = PlantBand(o); }
         if (best < 0) return -1;
         _oShort[best]--;
         return _cPost[i] = m.OBuilding[best];
@@ -266,13 +266,13 @@ public sealed partial class Colony
             bool calls = night || have[o] >= want || PlaceCalls(o);
             while (have[o] < want && calls)
             {
-                int who = Nearest(b, i => (night ? _cPost[i] < 0 && _cPhase[i] != Riding : Spare(i)) && CanStaff(i, o), night ? JobNone : JobOperate);
+                int who = Nearest(b, i => (night ? _cPost[i] < 0 && _cPhase[i] != Riding : Spare(i) && !Relieved(i, o)) && CanStaff(i, o), night ? JobNone : JobOperate);
                 if (who < 0 && places > hands)
                     for (int q = order.Count - 1; q > k && who < 0; q--)   // more places than people: from a night shift, then from the lowest band that has somebody
                     {
                         var (from, lateToo) = order[q];
                         if (lateToo == night && PlantBand(from) <= PlantBand(o)) break;
-                        for (int i = 0; i < n && who < 0; i++) if (_cPost[i] == m.OBuilding[from] && _cNight[i] == lateToo && CanStaff(i, o)) who = i;
+                        for (int i = 0; i < n && who < 0; i++) if (_cPost[i] == m.OBuilding[from] && _cNight[i] == lateToo && (night || !Relieved(i, o)) && CanStaff(i, o)) who = i;
                         if (who >= 0) (lateToo ? late : day)[from]--;
                     }
                 if (who < 0) break;
