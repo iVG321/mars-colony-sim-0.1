@@ -210,6 +210,18 @@ public static class ViewStyle
     // 0.07 in clear air (7% haze on the base, about a third over the far map at the default zoom).
     public const float HazeAtFocusClear = 0.07f, HazeTauPower = 1.1f, HazeSkyAffectStorm = 0.85f;
     public const float ShadowOpacity = 0.9f, StormShadowFade = 0.85f;   // world graphics: was 0.68, then 0.86 (slice 1)
+    // a dust storm by night (Ivo, 27 Dec 2026: the haze by day "really breaks the immersion when it clears up"): the same haze in a dim rust brown, by the
+    // storm's depth, and halos round what shines. By day none of these count
+    public static readonly Color NightStormHorizon = new(0.310f, 0.200f, 0.140f), NightStormZenith = new(0.140f, 0.085f, 0.060f);
+    public static readonly Color NightStormFill = new(0.60f, 0.49f, 0.45f), NightStormLight = new(0.64f, 0.53f, 0.48f);
+    public const float NightStormHaze = 2.6f;                             // times as thick as the same storm's by day: dim haze hides less
+    public const float NightStormGlow = 0.9f, NightStormGlowFrom = 0.7f;   // how strong the halos are, and how bright a thing has to be to have one
+    public static readonly float[] NightStormGlowLevels = [0f, 0.4f, 0.8f, 1f, 1f, 0.7f, 0f];   // narrow to wide
+    // a yard lamp's own halo, this many times as wide as the lamp's glow in clear air, and its strength; how much more of a lamp's or a window's light the blowing dust gives back than still ground
+    public const float NightStormHalo = 8f, NightStormHaloBright = 0.55f, NightStormDustShine = 1.8f;
+    // dusk and dawn (the sun's height, degrees): the sun's beam goes from the first to the second while the night light comes up from the third to the second;
+    // then the night light's shadows come in over the last so many degrees
+    public const float SunFadesDeg = 2f, SunGoneDeg = -7f, NightLightFromDeg = 0f, NightShadowsInDeg = 4f;
     public static readonly Color StormHaze = new(0.78f, 0.45f, 0.26f);
     public const float StormSunTint = 0.6f, StormAmbientTint = 0.8f;
 

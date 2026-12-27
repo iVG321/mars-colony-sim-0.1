@@ -92,6 +92,8 @@ public sealed partial class YardLights : Node3D
         looks[1].SetShaderParameter("strength", lamp.Strength); looks[1].SetShaderParameter("reach", r); looks[1].SetShaderParameter("soft", lamp.SoftM);
         looks[1].SetShaderParameter("on_things", lamp.OnThings); looks[1].SetShaderParameter("high", high); looks[1].SetShaderParameter("flood", flood);
         looks[2].SetShaderParameter("size", lamp.PointM); looks[2].SetShaderParameter("bright", lamp.Point); looks[2].SetShaderParameter("high", high);
+        looks[1].SetShaderParameter("dust_wind", ViewStyle.StormWindMps); looks[1].SetShaderParameter("dust_shine", ViewStyle.NightStormDustShine);
+        looks[2].SetShaderParameter("halo", ViewStyle.NightStormHalo); looks[2].SetShaderParameter("halo_bright", ViewStyle.NightStormHaloBright);
         SeenMesh Many(Mesh mesh, ShaderMaterial look, bool shadow)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };

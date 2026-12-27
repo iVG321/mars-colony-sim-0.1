@@ -7,6 +7,7 @@ stencil_mode read, write, compare_not_equal, 9;
 #include "res://art/shaders/stones.gdshaderinc"
 
 global uniform vec3 light_way;
+global uniform float shade_now;   // 0 as the sun's shadows give way to the night light's (WorldLayer)
 uniform vec3 sky_fill = vec3(0.4);
 uniform float shade = 1.0;
 uniform float lift_m = 0.006;
@@ -38,6 +39,6 @@ void fragment() {
 void light() {
     if (LIGHT_IS_DIRECTIONAL) {
         vec3 sun = LIGHT_COLOR * ATTENUATION / PI * max(dot(NORMAL, LIGHT), 0.0);
-        DIFFUSE_LIGHT -= shade * (sun + low_sky * sky_fill * ATTENUATION) / max(sky_fill + sun, vec3(1e-4));
+        DIFFUSE_LIGHT -= shade * shade_now * (sun + low_sky * sky_fill * ATTENUATION) / max(sky_fill + sun, vec3(1e-4));
     }
 }

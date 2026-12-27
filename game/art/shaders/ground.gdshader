@@ -87,6 +87,8 @@ uniform vec2 base_origin = vec2(0.0);
 uniform vec2 base_size = vec2(0.0001);
 uniform vec3 base_light : source_color = vec3(1.0, 0.86, 0.66);
 global uniform float night;
+global uniform float murk;     // a dust storm in the dark (WorldLayer)
+uniform float murk_shine = 2.0;   // how much more of a lamp's light the blowing dust gives back then than the ground does
 // the morning frost (shader pass 2): 0 to 1 from the outside air's temperature (TerrainView.SetFrost), a look only
 uniform float frost = 0.0;
 uniform vec3 frost_colour : source_color = vec3(0.86, 0.86, 0.9);
@@ -869,12 +871,14 @@ void fragment() {
 
     // a dust storm: long pale streaks of blowing dust run over everything along the wind, a few metres to a hundred long, and the ground
     // under the dust goes flatter and paler. From high up those are too small to see: there whole plumes, hundreds of metres long, blow over the land, from the storm's first day
+    float gust = 0.0;
     if (storm > 0.01) {
         mat2 to_wind = mat2(vec2(wd.x, -wd.y), vec2(wd.y, wd.x));     // x along the wind, y across it
         vec2 sp = to_wind * (p - storm_blown);
         float plume = noise(sp * vec2(0.012, 0.07) + 3.0);            // ~80 m long, ~15 m wide
         float wisp = noise(sp * vec2(0.05, 0.35) + 9.0);               // ~20 m by 3 m inside them
         float streak = smoothstep(0.4, 0.8, plume) * (0.55 + 0.45 * wisp);
+        gust = streak;
         float lum = dot(c, vec3(0.3, 0.55, 0.15));
         c = mix(c, mix(vec3(lum), c, 0.6) * 0.9 + storm_dust * 0.08, 0.25 * storm);    // the dust in the air flattens the ground
         c = mix(c, storm_dust * 1.05, streak * storm * 0.45);
@@ -974,7 +978,7 @@ void fragment() {
     NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(dome.x, 0.0, dome.y, 0.0)).xyz);
     c = mix(c, haze_colour, smoothstep(0.0, 1.0, skirt));
     ALBEDO = c;
-    EMISSION = ice_glow + plan_glow + mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), 0.55) * base_light * base.g * night * 2.9;   // the Ice overlay reads at night too
+    EMISSION = ice_glow + plan_glow + mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))), 0.55) * base_light * base.g * night * 2.9 * (1.0 + murk * murk_shine * gust);   // the Ice overlay reads at night too
     ROUGHNESS = mix(mix(0.97, 0.86, road), 0.7, frost_cover);
     SPECULAR = 0.2;
 }
