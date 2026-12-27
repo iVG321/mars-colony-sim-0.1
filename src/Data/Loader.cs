@@ -634,6 +634,7 @@ public static partial class Loader
             d[p.Name] = new ResourceDef
             {
                 Id = p.Name, Name = name, Kind = kind, MolarMass = mm,
+                Picture = p.Value.TryGetProperty("picture", out var pic) ? pic.GetString() ?? p.Name : p.Name,
                 From = p.Value.TryGetProperty("from", out var whose) ? whose.GetString() ?? "" : "",
                 NoLimit = p.Value.TryGetProperty("no_limit", out var nl) && nl.ValueKind == JsonValueKind.True,
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
@@ -1113,7 +1114,7 @@ public static partial class Loader
                 WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
-                DrainToFrac = Opt(t.Value, "drain_to_frac"), FillToKg = Opt(t.Value, "fill_to_kg"),
+                DrainToFrac = Opt(t.Value, "drain_to_frac"), Keep = KeepOf(t.Name, t.Value),
                 DrainVentsOnly = t.Value.TryGetProperty("drain_vents_only", out var dvo) && dvo.ValueKind == JsonValueKind.True,
                 ReserveFloor = t.Value.TryGetProperty("reserve_floor", out var tf) && tf.ValueKind == JsonValueKind.Object
                     ? bands.Select(b => tf.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : 0).ToArray() : null,
@@ -1121,6 +1122,15 @@ public static partial class Loader
                     ? bands.Select(b => fb.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : double.NaN).ToArray() : null,
             };
         }
+        static KeepRule? KeepOf(string name, JsonElement t)
+        {
+            if (!t.TryGetProperty("keep", out var k)) return null;
+            double kg = Num(k, "kg", 0), step = Num(k, "step_kg", 0);
+            if (step <= 0) throw new DataException($"spine.json store_targets.{name}.keep: step_kg must be over 0");
+            return new KeepRule(kg, Num(k, "per_person_kg", 0), Math.Max(kg, Num(k, "most_kg", kg)), step, Num(k, "least_kg", 0), Num(k, "piece_kg", 0));
+        }
+        var makeFirst = r.TryGetProperty("make_first", out var mfs) ? mfs.GetProperty("value").EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>();
+        if (makeFirst.FirstOrDefault(x => targets.GetValueOrDefault(x)?.Keep == null) is { } bare) throw new DataException($"spine.json make_first: {bare} has no store_targets keep");
         var heat = r.GetProperty("heat");
         var wear = r.GetProperty("wear");
         var fc = r.GetProperty("forecast");
@@ -1143,8 +1153,8 @@ public static partial class Loader
             FamilyBand = Strings(r.GetProperty("family_band")),
             BandOf = Strings(r.GetProperty("band_of")),
             StoreTargets = targets,
-            MakeForSites = r.TryGetProperty("make_for_sites", out var mfs) ? mfs.GetProperty("value").EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
-            MakeForCrewEach = r.TryGetProperty("make_for_sites", out var mfe) ? Math.Max(1, Num(mfe, "crew_each", 1)) : 1,
+            MakeFirst = makeFirst, CallBelow = r.TryGetProperty("make_first", out var mfc) ? Math.Clamp(Num(mfc, "call_below", 1), 0, 1) : 1,
+            MakeCrewEach = r.TryGetProperty("make_first", out var mfe) ? Math.Max(1, Num(mfe, "crew_each", 1)) : 1,
         };
     }
 

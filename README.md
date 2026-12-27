@@ -44,7 +44,7 @@ colonists on copied sites, to check the tick budget.
 
 - **Esc** in a game (with nothing selected) is the pause menu: Resume, Save, Load, Settings, Quit to menu.
 - **Saves**: three slots and an autosave once a sol, in the game's user folder (`%APPDATA%\Godot\app_userdata\Mars Colony Sim 0.1\saves`).
-  A loaded game starts paused. A save from another save format, or with another building or part layout (kinds, stores, parts), is listed with the reason and cannot be loaded. Changed numbers in `spine.json` or the building files do not stop a load: the save takes the data as it is now.
+  A loaded game starts paused. A save from another save format (one from format 37 opens, with every stock level on auto), or with another building or part layout (kinds, stores, parts), is listed with the reason and cannot be loaded. Changed numbers in `spine.json` or the building files do not stop a load: the save takes the data as it is now.
 - **Settings** (kept in `settings.cfg` beside the saves): display (window, maximized, fullscreen), window size, UI scale, auto-slow on warnings
   (a new warning or critical row in Needs you drops 5x and 10x to 1x; on by default), volume (a placeholder: no sounds yet).
 

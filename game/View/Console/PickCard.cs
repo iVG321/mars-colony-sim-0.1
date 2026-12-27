@@ -86,7 +86,7 @@ public sealed partial class PickCard : Control
     void Lay()
     {
         if (_card is not { } card) return;
-        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}"))}|{_now[0] != null}|{_now[1] != null}";
+        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}";
         if (key == _laid) return;
         _laid = key;
         float x = Pic + 10, w = HeadW - x - 8, h = KeyHigh, cap = _keyStrip.Cap, cell = Mathf.Floor((w - 2 * cap - 1) / 2);
@@ -113,6 +113,14 @@ public sealed partial class PickCard : Control
         // and places for people take what their keys need
         var own = new float[count];
         for (int i = 0; i < count; i++) own[i] = Mathf.Min(Seated(card.Panels[i]), room * (count == 1 ? 1 : 0.62f));
+        // a plant's tiles: as wide as they want, the people beside them too, and the last panel what it can be read at
+        if (count > 0 && card.Panels[0].Columns[0].Tiles is { } tiles)
+        {
+            float rest = count > 2 ? Small ? 124 : 170 : 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * 0.36f) : Small ? 124 : 170 : 0;
+            float glass = 16;
+            own[0] = count == 1 ? 0 : Mathf.Min(ItemBoard.Want(tiles.Count) + glass, Mathf.Max(ItemBoard.Least(tiles.Count) + glass, room - seats - rest));
+            if (count > 1 && own[1] > 0) own[1] = Mathf.Min(own[1], Mathf.Max(90, room - own[0] - rest));
+        }
         float free = room - own.Sum(), sharing = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
         for (int i = 0; i < count; i++) if (own[i] == 0 && Table(i) && free * (float)card.Panels[i].Wide / sharing < TableWide) own[i] = Mathf.Min(TableWide, free / Math.Max(1, own.Count(o => o == 0)) * 1.2f);
         float tables = own.Sum(), others = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
@@ -134,7 +142,7 @@ public sealed partial class PickCard : Control
 
     /// <summary>What a panel with places in it needs: their keys, and a readable width for whatever stands beside them. 0: it has none.</summary>
     float Seated(DeckPanel p) => p.Columns.FirstOrDefault(c => c.Seats != null)?.Seats is not { } s ? 0
-        : SeatBoard.Want(s, Panel.Inner(Size.Y - 6)) + 16 + (p.Columns.Count - 1) * (Small ? 150 : 200);
+        : SeatBoard.Want(s, Panel.Inner(Size.Y - 6)) + 16 + p.Columns.Where(c => c.Seats == null).Sum(c => c.Rows.Any(r => r.Keys != null) ? Small ? RowKeys.Width + 16 : 230 : Small ? 150 : 200);
 
     public override void _Draw()
     {

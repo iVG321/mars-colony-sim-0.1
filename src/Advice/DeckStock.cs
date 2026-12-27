@@ -1,0 +1,146 @@
+using MarsColony.Data;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Advice;
+
+/// <summary>Something a recipe takes: its picture's name (data/resources.json "picture") and its hover.</summary>
+public sealed record TileInput(string Item, string Name, string Picture, string Tip, bool Missing);
+
+/// <summary>
+/// One thing a plant makes, a tile of its own (the view's ItemBoard): the picture, what is happening to it in a few words, how much there is against the level to keep, and
+/// the keys that move the level. Dim: it cannot be made yet. Share: of the level, or of the store for what has no level. First: a click on the picture, null where there is none.
+/// </summary>
+public sealed record ItemTile(string Key, string Name, string Picture, string State, Tone Tone, bool Dim, string Tip, string Here, double Share, bool Enough, IReadOnlyList<TileInput> In)
+{
+    public RowKey? First { get; init; }
+    /// <summary>−, the level itself (a click: back to the colony's own) and +; null: it has no level.</summary>
+    public RowKey? Less { get; init; }
+    public RowKey? Keep { get; init; }
+    public RowKey? More { get; init; }
+    /// <summary>What stands in the keys' place where there is no level.</summary>
+    public string Foot { get; init; } = "";
+}
+
+/// <summary>The tiles of a plant's card. A stock level is one for the whole colony. The keys' ids: "keep:+:ITEM", "keep:-:ITEM", "keep:auto:ITEM", "first:ITEM".</summary>
+public static partial class Deck
+{
+    static string StockAmount(StockSnap x, double kg) => x.PieceKg > 0 ? Math.Floor(kg / x.PieceKg + 1e-6).ToString("0", Inv) : string.Format(Inv, "{0:#,0} kg", Math.Floor(kg + 1e-6));
+
+    /// <summary>A tile for every recipe of a plant; for a plant with a single one, a tile for everything that comes out of it. Null: it makes nothing that is kept in a store,
+    /// or it is a home, whose machines only look after the people in it.</summary>
+    static DeckColumn? TileColumn(ColonySnapshot s, GameData? data, BuildingSnap b, IReadOnlyList<CutSnap> cuts)
+    {
+        if (b.Work != null || b.OwnGrid || b.Beds > 0 || b.Pool != null || data?.Buildings.GetValueOrDefault(b.Kind) is not { } def) return null;
+        bool Goods(string r) => data.Resources.TryGetValue(r, out var d) && d.Kind == ResourceKind.Mass;
+        var recipes = new List<(PartDef Part, PartRunSnap Run, List<string> Out)>();
+        foreach (var part in def.Parts)
+        {
+            if (part.Type != PartType.Converter || part.Law is "in_use" or "lab_draw" or "crop") continue;
+            var gives = part.Out.Select(o => o.Resource).OfType<string>().Where(r => Goods(r) && !part.In.Any(i => i.Resource == r)).ToList();   // a pump hands on what it takes
+            if (gives.Count > 0 && b.Parts.FirstOrDefault(p => p.Name == part.Name) is { } run) recipes.Add((part, run, gives));
+        }
+        if (recipes.Count == 0) return null;
+        var tiles = new List<ItemTile>();
+        foreach (var (part, run, gives) in recipes)
+            foreach (var item in recipes.Count == 1 ? gives : gives.Take(1)) tiles.Add(Tile(s, data, b, cuts, part, run, item, gives));
+        return new DeckColumn("MAKES", Array.Empty<DeckRow>()) { Tiles = tiles };
+    }
+
+    static ItemTile Tile(ColonySnapshot s, GameData data, BuildingSnap b, IReadOnlyList<CutSnap> cuts, PartDef part, PartRunSnap run, string item, List<string> gives)
+    {
+        var res = data.Resources[item];
+        string word = Why.Res(b.Labels, item), name = Cap(word);
+        bool past = part.Get("past_level", 0) > 0;   // it runs on over the level, so the keys that set the level stand on the tile that keeps to it
+        var stock = past ? null : s.Stocks.FirstOrDefault(x => x.Resource == item);
+        double Held(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
+        double hour = run.Out.Where(o => o.Resource == item).Sum(o => o.PerS) * 3600;
+
+        // what goes in, and what of it nobody has
+        var takes = new List<TileInput>();
+        string? lacks = null;
+        foreach (var (r, perS) in run.In)
+        {
+            if (!data.Resources.TryGetValue(r, out var d)) continue;
+            if (r == "power") { takes.Add(new TileInput(r, d.Name, d.Picture, string.Format(Inv, "Power: {0:0.0} kW at full speed", perS / 1000), false)); continue; }
+            if (d.Kind != ResourceKind.Mass) continue;
+            double here = Held(r);
+            bool none = here < perS * s.TickS;
+            if (none) lacks ??= r;
+            string w = Why.Res(b.Labels, r);
+            takes.Add(new TileInput(r, Cap(w), d.Picture, $"{Cap(w)}: {Amount(perS * 3600 / Math.Max(1e-9, hour))} for a kilo of {word}\n{Kg1(here)} here" + (Maker(s, data, b, r) is { } maker ? $", {maker} makes it" : ""), none));
+        }
+        string source = takes.FirstOrDefault(t => t.Item != "power") is { } main ? Low(main.Name) : "waste";
+        double power = run.In.Where(x => x.Resource == "power").Sum(x => x.PerS);
+        bool cannot = lacks != null && !s.Buildings.Any(x => x.Work == null && x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == lacks))) && !Leaves(b, lacks);
+
+        bool runs = run.Run > 1e-6;
+        if (runs) takes = takes.Select(t => t with { Missing = false }).ToList();   // it takes it as it comes in
+        bool wanted = stock != null && (stock.SitesShort || stock.Level < stock.Keep - 1e-6);
+        string? held = Why.PartState(b, run, cuts);
+        (string state, Tone tone) = b.Off || b.ShutDown ? ("Switched off", Tone.Calm)
+            : runs ? (stock is { SitesShort: true } ? "Making it now, for a building site" : "Making it now", Tone.Good)
+            : cannot && lacks != null ? (Maker(s, data, b, lacks) is { } by ? $"Needs {by}" : $"No {Why.Res(b.Labels, lacks)} yet", Tone.Calm)
+            : lacks != null ? ($"Waiting: no {Why.Res(b.Labels, lacks)} yet", wanted ? Tone.Notice : Tone.Calm)
+            : stock != null && !wanted ? ("Enough in stock", Tone.Calm)
+            : run.Held is HeldWhy.Crew && b.OperateSeats > 0 ? (b.OperateComing > 0 ? "Somebody is on the way" : wanted ? "Next in line" : past ? "Nobody at it now" : "Waiting: nobody here", Tone.Notice)
+            : held != null ? (Sentence(InShort(held)), Tone.Notice)
+            : ("Resting", Tone.Calm);
+
+        string tip = name + (past ? $" from {source}" : "") + ": " + Low(state) + (held is { } h && h.Contains(" (", StringComparison.Ordinal) && !runs ? $"\n{Sentence(h)}" : "")
+            + $"\nAt full speed {Amount(hour)} an hour" + (power > 0 ? string.Format(Inv, ", with {0:0.0} kW", power / 1000) : "")
+            + (gives.Count > 1 ? $". It leaves {string.Join(" and ", gives.Where(g => g != item).Select(g => Why.Res(b.Labels, g)))} too" : "");
+        string key = b.Kind + ":" + part.Name + ":" + item;
+        if (stock is not { } x)
+        {
+            var stores = s.Stores.Where(z => z.Resource == item).ToList();
+            double here = stores.Sum(z => z.Level), room = stores.Sum(z => z.Capacity);
+            bool open = double.IsPositiveInfinity(room) || room <= 0;
+            var from = past ? $"{name} from {source}" : name;
+            return new ItemTile(key, from, res.Picture, state, tone, cannot, tip, Mass(here), open ? 0 : Math.Clamp(here / room, 0, 1), false, takes)
+            {
+                Foot = past ? "Always worked up" : open ? "No limit" : "Room for " + Mass(room),
+            };
+        }
+        string keep = StockAmount(x, x.Keep), what = x.PieceKg > 0 && data.Resources[item].Pieces is { Length: > 0 } p2 ? Low(p2) : word;
+        bool up = x.Up > x.Keep + 1e-6, down = x.Down < x.Keep - 1e-6;
+        string rule = $"Keep {keep} of {what} in stock: one number for the whole colony, the same on every building that makes them.\nUnder it somebody goes and makes more, even while others build. At it the work stops and they are free."
+            + (x.ForSites > 0.5 ? $"\nBuilding sites still want {StockAmount(x, x.ForSites)}: that is made on top" : "\nWhat a building site needs is made on top");
+        return new ItemTile(key, name, res.Picture, state, tone, cannot, tip, StockAmount(x, x.Level), x.Keep > 0 ? Math.Clamp(x.Level / x.Keep, 0, 1) : 1, x.Level >= x.Keep - 1e-6, takes)
+        {
+            First = new RowKey("first:" + item, "", (x.First ? $"{name} first: made before anything else.\nClick: back in line with the rest" : "Click: make this first, before anything else, until there is enough of it") + "\n" + tip, true, x.First),
+            Less = new RowKey("keep:-:" + item, "−", down ? $"Keep {StockAmount(x, x.Down)}" : x.Least > 0 ? $"Never under {StockAmount(x, x.Least)}: a repair may need it" : "None for the shelf: made only when a site needs it", down),
+            Keep = new RowKey("keep:auto:" + item, keep, rule + (x.Set ? "\nYou set this. Click: back to auto, the colony picks the level, more as more people come" : "\nOn auto: the colony picks the level, more as more people come. Click: hold it as it is now"), true, x.Set),
+            More = new RowKey("keep:+:" + item, "+", up ? $"Keep {StockAmount(x, x.Up)}" : "The stores hold no more. Another store makes room", up),
+        };
+    }
+
+    static string Amount(double kg) => string.Format(Inv, kg >= 100 ? "{0:#,0} kg" : kg >= 1 ? "{0:0.#} kg" : "{0:0.##} kg", kg);
+
+    /// <summary>The first few words of why something waits: "waiting: power (the battery is low, ...)" is "waiting: power".</summary>
+    static string InShort(string why) => why.IndexOf(" (", StringComparison.Ordinal) is var k && k > 0 ? why[..k] : why;
+
+    /// <summary>The plant leaves it over itself (the lathe's scrap).</summary>
+    static bool Leaves(BuildingSnap b, string item) => b.Parts.Any(p => p.Out.Any(o => o.Resource == item));
+
+    /// <summary>Who makes a thing: "the smelter" that stands, or "a polymer plant" that could. Null: nobody.</summary>
+    static string? Maker(ColonySnapshot s, GameData data, BuildingSnap b, string item) => Leaves(b, item) ? null :
+        s.Buildings.FirstOrDefault(x => x.Work == null && x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == item))) is { } stands ? "the " + Low(stands.Name)
+            : data.Buildings.Values.FirstOrDefault(d => d.Menu != null && d.Id != b.Kind && d.Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(o => o.Resource == item))) is { } could ? "a " + Low(could.Name) : null;
+
+    /// <summary>The level a press asks for (kg), under 0 for auto; null: there is no such item.</summary>
+    public static double? StockStep(ColonySnapshot s, string step, string resource) => s.Stocks.FirstOrDefault(x => x.Resource == resource) is not { } x ? null
+        : step == "+" ? x.Up : step == "-" ? x.Down : x.Set ? -1 : x.Keep;
+
+    public static string StockToast(ColonySnapshot s, string resource, double kg)
+    {
+        string name = s.Labels.TryGetValue(resource, out var l) ? l.Name : resource;
+        return s.Stocks.FirstOrDefault(x => x.Resource == resource) is not { } x ? name
+            : kg < 0 ? $"{name}: on auto, the colony picks how much to keep" : kg <= 0 ? $"{name}: none for the shelf, made only when a site needs it" : $"{name}: {StockAmount(x, kg)} to keep, in the whole colony";
+    }
+
+    /// <summary>What a click on an item's picture asks for: first, or back in line. Null: there is no such item.</summary>
+    public static bool? FirstStep(ColonySnapshot s, string resource) => s.Stocks.FirstOrDefault(x => x.Resource == resource) is { } x ? !x.First : null;
+
+    public static string FirstToast(ColonySnapshot s, string resource, bool on)
+        => (s.Labels.TryGetValue(resource, out var l) ? l.Name : resource) + (on ? ": first, before anything else is made" : ": back in line");
+}

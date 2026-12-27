@@ -27,6 +27,8 @@ public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows)
 {
     /// <summary>The places of a building or a site, each a key: they stand where the rows would. Null: none.</summary>
     public SeatPlan? Seats { get; init; }
+    /// <summary>What a plant makes, a tile an item: they stand where the rows would. Null: none.</summary>
+    public IReadOnlyList<ItemTile>? Tiles { get; init; }
     /// <summary>A few words at the right end of the head.</summary>
     public string Note { get; init; } = "";
     /// <summary>Its meters stand up side by side, each with its number beside it and its name under it, where the panel has the room.</summary>

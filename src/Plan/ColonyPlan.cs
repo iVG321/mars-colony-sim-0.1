@@ -60,6 +60,10 @@ public sealed record NightOrder(string BuildingId, bool On) : Order;
 public sealed record StoreRoomOrder(string BuildingId, bool Close) : Order;
 /// <summary>How generously the colony lives: What is "water" or "food", Level 0 sparing, 1 normal, 2 generous.</summary>
 public sealed record StandardOrder(string What, int Level) : Order;
+/// <summary>How much of an item the colony keeps in stock (spine.json store_targets keep), everywhere it is made: Kg, or under 0 for the level data gives a crew this size.</summary>
+public sealed record KeepOrder(string Resource, double Kg) : Order;
+/// <summary>Make this item before the others: its plant's other work waits while it is short, and it is the first somebody is sent to make. The last one marked goes first.</summary>
+public sealed record MakeFirstOrder(string Resource, bool On) : Order;
 /// <summary>A drawn survey route for a vehicle: it drives the points in order (a colonist who does "drive" work takes its seat first), its
 /// radar mapping a strip either side, then comes home to a pad. Route = the points as "x,y;x,y;..." metres (orders hold plain values only).</summary>
 public sealed record VehicleRouteOrder(string VehicleId, string Route) : Order
@@ -127,6 +131,8 @@ public sealed class ColonyPlan
     readonly SortedDictionary<string, int> _staff = new(StringComparer.Ordinal);
     readonly SortedSet<string> _night = new(StringComparer.Ordinal), _stored = new(StringComparer.Ordinal);
     readonly SortedDictionary<string, int> _standard = new(StringComparer.Ordinal);
+    readonly SortedDictionary<string, double> _keep = new(StringComparer.Ordinal);
+    readonly List<string> _makeFirst = new();   // the last one marked on top
     readonly List<Order> _pending = new();
     readonly List<Standing> _standing = new();
     readonly int _maxBump;
@@ -218,6 +224,8 @@ public sealed class ColonyPlan
             Version++;
             return;
         }
+        if (order is KeepOrder ko) { if (ko.Kg < 0) _keep.Remove(ko.Resource); else _keep[ko.Resource] = ko.Kg; return; }
+        if (order is MakeFirstOrder mf) { _makeFirst.Remove(mf.Resource); if (mf.On) _makeFirst.Insert(0, mf.Resource); return; }
         if (order is KeepSurveyOrder ks)
         {
             _standing.RemoveAll(s => s.Order == SurveyWord && s.Target == ks.VehicleId);
@@ -260,6 +268,12 @@ public sealed class ColonyPlan
     public IReadOnlyCollection<string> StoredRooms => _stored;
     /// <summary>The colony's standard for "water" or "food": 0 sparing, 1 normal, 2 generous.</summary>
     public int StandardOf(string what) => _standard.TryGetValue(what, out var v) ? v : 1;
+
+    /// <summary>The items the player wants made before others, the first of all on top.</summary>
+    public IReadOnlyList<string> MakeFirst => _makeFirst;
+
+    /// <summary>The level the player set for an item (kg), NaN where they left it to the colony.</summary>
+    public double KeepOf(string resource) => _keep.TryGetValue(resource, out var kg) ? kg : double.NaN;
 
     /// <summary>A standing order: "eva" through Target every EverySols, the first at sol EverySols.</summary>
     public void Schedule(ScriptLine line)
@@ -314,6 +328,8 @@ public sealed class ColonyPlan
         foreach (var kv in _staff) c._staff[kv.Key] = kv.Value;
         c._night.UnionWith(_night); c._stored.UnionWith(_stored);
         foreach (var kv in _standard) c._standard[kv.Key] = kv.Value;
+        foreach (var kv in _keep) c._keep[kv.Key] = kv.Value;
+        c._makeFirst.AddRange(_makeFirst);
         c._pending.AddRange(_pending);
         foreach (var s in _standing) c._standing.Add(new Standing(s.Order, s.Target, s.EverySols, s.NextSol));
         return c;
@@ -341,9 +357,14 @@ public sealed class ColonyPlan
         foreach (var set in new[] { _night, _stored }) { w.Write(set.Count); foreach (var id in set) w.Write(id); }
         w.Write(_standard.Count);
         foreach (var kv in _standard) { w.Write(kv.Key); w.Write(kv.Value); }
+        w.Write(_keep.Count);
+        foreach (var kv in _keep) { w.Write(kv.Key); w.Write(kv.Value); }
+        w.Write(_makeFirst.Count);
+        foreach (var id in _makeFirst) w.Write(id);
     }
 
-    public static ColonyPlan Read(BinaryReader r, Spine spine)
+    /// <summary>format: the save's (Colony.SaveFormat); one from before 38 has no stock levels and nothing to make first.</summary>
+    public static ColonyPlan Read(BinaryReader r, Spine spine, int format)
     {
         var p = new ColonyPlan(spine) { Version = r.ReadInt32() };
         for (int i = r.ReadInt32(); i > 0; i--) p._bump[r.ReadString()] = r.ReadInt32();
@@ -355,6 +376,8 @@ public sealed class ColonyPlan
         for (int i = r.ReadInt32(); i > 0; i--) p._staff[r.ReadString()] = r.ReadInt32();
         foreach (var set in new[] { p._night, p._stored }) for (int i = r.ReadInt32(); i > 0; i--) set.Add(r.ReadString());
         for (int i = r.ReadInt32(); i > 0; i--) p._standard[r.ReadString()] = r.ReadInt32();
+        if (format >= 38) for (int i = r.ReadInt32(); i > 0; i--) p._keep[r.ReadString()] = r.ReadDouble();
+        if (format >= 38) for (int i = r.ReadInt32(); i > 0; i--) p._makeFirst.Add(r.ReadString());
         return p;
     }
 

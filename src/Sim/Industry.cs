@@ -67,13 +67,14 @@ public sealed partial class Colony
     }
 
     /// <summary>One of its converters wants to run (before the crew) and has something in every input. What only trickles in (kept steel over its mark, scrap: Model.ResBatchS) waits till it is worth the walk: nobody is sent for that, and whoever works it off goes when next to nothing is left.</summary>
-    bool PlantHasWork(int o, bool there = true)
+    /// <param name="only">Only what makes this net's item counts; -1: anything it does.</param>
+    bool PlantHasWork(int o, bool there = true, int only = -1)
     {
         var m = M;
         int band = PlantBand(o);
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {
-            if (_cFree[c] <= 0 || M.COperate[c] != o) continue;
+            if (_cFree[c] <= 0 || M.COperate[c] != o || only >= 0 && !Makes(c, only)) continue;
             bool fed = true;
             for (int k = 0; k < m.CInCount[c] && fed; k++)
             {
@@ -81,10 +82,17 @@ public sealed partial class Colony
                 if (n < 0 || m.NetRes[n] == m.ResPower) continue;
                 double floor = m.NetFloor != null ? m.NetFloor[n * m.Bands + band] * m.NetCap[n] : 0; // under its band's floor it is not theirs to take
                 if (_netLevel[n] <= floor + KitEps) fed = false;
-                if (m.ResBatchS[m.NetRes[n]] > 0 && _netLevel[n] - (!double.IsNaN(m.NetDrainKg[n]) && DrainHolds(c, n) ? m.NetDrainKg[n] : 0) < m.CInRate[i] * m.ResBatchS[m.NetRes[n]] * (there ? LastOfBatch : 1)) fed = false;
+                if (m.ResBatchS[m.NetRes[n]] > 0 && _netLevel[n] - (KeptBack(c, n) is var back && !double.IsNaN(back) && DrainHolds(c, n) ? back : 0) < m.CInRate[i] * m.ResBatchS[m.NetRes[n]] * (there ? LastOfBatch : 1)) fed = false;
             }
             if (fed) return true;
         }
+        return false;
+    }
+
+    /// <summary>Converter c puts something into net n.</summary>
+    bool Makes(int c, int n)
+    {
+        for (int x = M.COutStart[c]; x < M.COutStart[c] + M.COutCount[c]; x++) if (M.COutNet[x] == n) return true;
         return false;
     }
 
@@ -119,66 +127,70 @@ public sealed partial class Colony
         return best;
     }
 
-    [NotSaved] readonly List<(int Site, int[] Makers)> _wanted = new();   // this tick: what a site waits for and which seats here make it, the fastest first
+    [NotSaved] readonly List<(int Site, int Net, int[] Makers, bool Low)> _wanted = new();   // this tick: what is to be made before more building work, and the seats that make it, the fastest first
+    [NotSaved] readonly List<int> _makersOn = new();      // scratch: the seats somebody makes one of them at
     [NotSaved] int[] _siteCrew = Array.Empty<int>();   // this tick, with _wanted: who lives at each site
     [NotSaved] long _wantedTick = -1;
     [NotSaved] Model? _wantedModel;
 
-    /// <summary>The seat to take before more building work: a site waits for something made here (spine.json make_for_sites), a plant that makes it can run
-    /// and nobody makes it yet. One seat a material, and only so many for the crew there is (crew_each); -1 if there is none.</summary>
+    /// <summary>The seat to take before more building work: a site waits for something made here or its stock is low (spine.json make_first), a plant that makes it
+    /// can run and nobody makes it yet. One seat an item, and only so many for the crew there is (crew_each); -1 if there is none. Whoever makes one stays till its level is reached.</summary>
     int PickMaker(int site, int ownO, int mask)
     {
         var m = M;
         if (_wantedTick != _tick || !ReferenceEquals(_wantedModel, m)) FindWanted();
-        int hands = 0, open = -1;
-        foreach (var (s, makers) in _wanted)
+        _makersOn.Clear();
+        int open = -1;
+        foreach (var (s, net, makers, low) in _wanted)
         {
             if (s != site) continue;
             int best = -1;
             foreach (int o in makers)
             {
-                if (_oCrew[o] - (o == ownO ? 1 : 0) > 0) { hands++; best = -1; break; }   // somebody is on it
-                if (RunsAlone(o) && PlantHasWork(o)) { best = -1; break; }                 // or a robot
-                if (best >= 0 || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || RunsAlone(o) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO)) continue;
+                if (_oCrew[o] - (o == ownO ? 1 : 0) > 0) { if (!_makersOn.Contains(o)) _makersOn.Add(o); best = -1; break; }   // somebody is on it
+                if (RunsAlone(o) && PlantHasWork(o, true, net)) { best = -1; break; }      // or a robot
+                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || RunsAlone(o) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
                 int b = m.OBuilding[o], band = PlantBand(o);
                 if (!HeldOutside(b, band) && !HeldCold(b, band)) best = o;
             }
             if (open < 0) open = best;
         }
-        return open >= 0 && hands < Math.Max(1, (int)(_siteCrew[site] / m.Spine.MakeForCrewEach)) ? open : -1;
+        return open >= 0 && _makersOn.Count < Math.Max(1, (int)(_siteCrew[site] / m.Spine.MakeCrewEach)) ? open : -1;
     }
 
-    /// <summary>Once a tick at most, and only when somebody is about to take a building job: the materials the sites wait for with no load of them in store.</summary>
+    /// <summary>Once a tick at most, and only when somebody is about to take a building job: first what the sites wait for with no load of it in store, then
+    /// the stocks under their level (Low: far enough under it to call somebody; else only whoever is at it already goes on).</summary>
     void FindWanted()
     {
-        var m = M;
+        var m = M; var map = m.Stocks;
         _wantedTick = _tick; _wantedModel = m;
         _wanted.Clear();
         if (_siteCrew.Length != m.SiteId.Length) _siteCrew = new int[m.SiteId.Length]; else Array.Clear(_siteCrew);
         for (int i = 0; i < _alive.Length; i++) if (_alive[i]) _siteCrew[_home[i]]++;
-        var seen = new HashSet<int>();   // nets: one a site and material
-        foreach (var made in m.Spine.MakeForSites)
         for (int w = 0; w < m.WorkCount; w++)
         {
             if (m.WDown[w] || _workLate[w] || SiteHeld(m.WBuilding[w])) continue;
             for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
             {
                 int n = m.MNet[k];
-                if (n < 0 || m.MIsKit[k] || m.MAir[k] >= 0 || m.ResId[m.MRes[k]] != made) continue;
+                if (n < 0 || m.MIsKit[k] || m.MAir[k] >= 0 || map.OfNet[n] is not (var q and >= 0) || q >= map.First || map.Makers[q, m.WSite[w]].Length == 0) continue;
                 double load = Math.Min(m.MCrate[k], MatRoom(k));
-                if (load <= KitEps || NetLevelNow(n) >= load - KitEps || !seen.Add(n)) continue;
-                var makers = new List<(int O, double Rate)>();
-                for (int q = m.SiteOpStart[m.WSite[w]]; q < m.SiteOpStart[m.WSite[w] + 1]; q++)
-                {
-                    int o = m.SiteOpList[q]; double rate = 0;
-                    for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
-                        if (m.COperate[c] == o)
-                            for (int x = m.COutStart[c]; x < m.COutStart[c] + m.COutCount[c]; x++) if (m.COutNet[x] == n) rate += m.COutRate[x];
-                    if (rate > 0) makers.Add((o, rate));
-                }
-                if (makers.Count > 0) _wanted.Add((m.WSite[w], makers.OrderByDescending(x => x.Rate).Select(x => x.O).ToArray()));
+                if (load <= KitEps || NetLevelNow(n) >= load - KitEps || _wanted.Exists(x => x.Net == n)) continue;
+                _wanted.Add((m.WSite[w], n, map.Makers[q, m.WSite[w]], true));
             }
         }
+        int Place(int net) => _firstRank.Length > 0 && _firstRank[map.OfNet[net]] is var r && r < int.MaxValue ? r - map.Res.Length : map.OfNet[net];   // the player's own first
+        _wanted.Sort((a, b) => Place(a.Net) != Place(b.Net) ? Place(a.Net).CompareTo(Place(b.Net)) : a.Net.CompareTo(b.Net));   // the first in the data's list first
+        for (int q = 0; q < map.First; q++)
+            for (int s = 0; s < m.SiteId.Length; s++)
+            {
+                if (map.Net[q, s] is not (var n and >= 0) || map.Makers[q, s].Length == 0) continue;
+                double level = NetLevelNow(n);
+                if (level >= _stockTo[n] - KitEps || _wanted.Exists(x => x.Net == n)) continue;
+                var low = (s, n, map.Makers[q, s], level < m.Spine.CallBelow * KeepKg(q, s));
+                if (IsFirst(n)) _wanted.Insert(FirstPlace(n), low); else _wanted.Add(low);
+            }
+        int FirstPlace(int n) { int at = 0; while (at < _wanted.Count && IsFirst(_wanted[at].Net) && Place(_wanted[at].Net) < Place(n)) at++; return at; }   // before what sites wait for, too
     }
 
     /// <summary>A room under the cold harm line takes nobody in for work that can wait till it is warm again. Life support cannot, nor can the bench the spares

@@ -48,6 +48,8 @@ public static partial class Deck
         bool marked = data != null && data.Buildings.TryGetValue(b.Kind, out var spot) && spot.Marked;
         if (marked) (status, tone, why) = ("Marked", Tone.Good, "");
 
+        var tiles = TileColumn(s, data, b, cuts);
+        var told = tiles?.Tiles!.Select(t => t.Key[(t.Key.LastIndexOf(':') + 1)..]).ToHashSet() ?? new HashSet<string>();
         var cols = new List<DeckColumn>();
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
         if (WorkersAt(s, b) is { } who) cols.Add(who);
@@ -62,14 +64,25 @@ public static partial class Deck
             }));
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
         if (data != null && UpgradeColumn(s, data, b) is { } ups && ups.Rows.Any(r => r.Left != "Slots")) cols.Add(ups);   // free slots alone: they stand beside the name
-        if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
+        if (HoldRows(s, b, told) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
         if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next
         var panels = new List<DeckPanel>();
-        if (FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
+        if (tiles != null)
+        {
+            // a plant: its tiles, who works there, and the rest under each other
+            panels.Add(new DeckPanel(new[] { tiles }, 3));
+            if (cols.FirstOrDefault(c => c.Seats != null) is { } who2) { panels.Add(new DeckPanel(new[] { who2 }, 1.2)); cols.Remove(who2); }
+            double draws = -b.Flows.Where(x => x.Resource == "power" && x.PerS < 0).Sum(x => x.PerS);
+            if (draws > 0) state.Insert(0, new DeckRow("Power", Flow("power", draws), Tone.Calm, "What it draws now"));
+            if (state.Count > 0) { cols.Insert(0, new DeckColumn("CONDITION", state)); condition = null; }
+            if (cols.Count > 0) panels.Add(new DeckPanel(cols.ToList(), 1.2));
+            cols.Clear();
+        }
+        else if (FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
         else if (cols.Count > 1) { panels.Add(new DeckPanel(new[] { cols[0] })); cols.RemoveAt(0); }
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
         if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));
@@ -146,14 +159,15 @@ public static partial class Deck
     /// <summary>What it holds, the fullest first. Empty shelves are counted in one line: a cargo pad has one for every kit Earth sells.</summary>
     static string Kg1(double kg) => kg is >= 0.05 and < 9.95 ? string.Format(Inv, "{0:0.0} kg", kg) : Mass(kg);
 
-    static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b)
+    /// <param name="told">What the card says in a line of its own (its stock level): not again here.</param>
+    static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b, IReadOnlySet<string> told)
     {
         string Amount(StoreSnap st) => st.Resource == "power" ? string.Format(Inv, "{0:0} of {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
             : double.IsPositiveInfinity(st.Capacity) ? Mass(st.Level) + ", no limit"
             : st.Capacity >= 10000 ? $"{Mass(st.Level)} of {Mass(st.Capacity)}" : string.Format(Inv, "{0:0} of {1:0} kg", st.Level, st.Capacity);
         var rows = new List<DeckRow>();
         bool pad = b.Stores.Count > 8;
-        foreach (var st in b.Stores.Where(x => !pad || x.Level >= 0.5).OrderByDescending(x => pad ? x.Level : 0))
+        foreach (var st in b.Stores.Where(x => (!pad || x.Level >= 0.5) && !told.Contains(x.Resource)).OrderByDescending(x => pad ? x.Level : 0))
         {
             rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 || double.IsPositiveInfinity(st.Capacity) ? null : Math.Clamp(st.Level / st.Capacity, 0, 1), Meter = st.Resource == "power" ? Meter.Level : Meter.Progress });
             // its own tank is one of several on the same pipe: the colony's total is the number that matters
