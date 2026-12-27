@@ -21,7 +21,7 @@ public sealed partial class DeckBody : Control
     string _goalsSaid = "", _labSaid = "";
     readonly BuildMenu _build = new();
     readonly EarthList _catalogue = new();
-    readonly DeckColumns _manifest = new();
+    readonly DeckColumns _manifest = new() { HeadH = EarthList.RowsFrom };     // its rows level with the shop's
     readonly BuildCard _buildCard = new();
     readonly CrewPage _crew = new();
     readonly RubberKey[] _pages = CrewPage.Keys.Select(_ => new RubberKey()).ToArray();     // the Crew tab's own keys, in the tabs' metal
@@ -172,7 +172,7 @@ public sealed partial class DeckBody : Control
         float catW = Mathf.Floor((w - 2 * side) * EarthShare);
         Page(_catalogue, earth, side, catW, first - EarthList.HeadUp);
         Page(_manifestBox, earth, side + catW + 16, w - 2 * side - catW - 16, first);
-        _manifest.Small = true;
+        _manifest.Small = _catalogue.Small = Small;
         _manifest.QueueRedraw();
         bool crew = _nothing && TabKey == "crew";
         Whole(_crew, crew);
@@ -266,7 +266,7 @@ public sealed partial class DeckBody : Control
             _ => "Hover the numbers up top for more.",
         });
         if (_tab == "build") _build.Show(build, placing);
-        else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); _manifestBox.Fit(w => _manifest.WantFor(manifest, w)); }
+        else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); float high = Size.Y - _manifestBox.Position.Y; Ends(_manifestBox, high, _manifest.WantFor(manifest, _manifestBox.Size.X), _manifest.WholeLines(high), _manifest.RowHigh); _manifestBox.Fit(w => _manifest.WantFor(manifest, w)); }
         else if (_tab == "jobs") _crew.Grid.Show(jobs);
         else if (_tab == "workers") _crew.Staff.Show(work, hands);
         else if (_tab == "power" && power != null)
@@ -283,7 +283,7 @@ public sealed partial class DeckBody : Control
     {
         _columns.Show(cols);
         float high = Size.Y - _columnsBox.Position.Y;
-        Ends(_columnsBox, high, _columns.WantFor(cols, _columnsBox.Size.X), _columns.WholeLines(high), _columns.RowHigh);
+        Ends(_columnsBox, high, _columns.WantFor(cols, _columnsBox.Size.X), _columns.WholeLines(high) + (_columns.BarsUnder(cols) ? 2 : 0), _columns.RowHigh);
         _columnsBox.Fit(w => _columns.WantFor(cols, w));
         if (of != _columnsOf) { _columnsOf = of; _columnsBox.ToTop(); }
     }
@@ -292,7 +292,7 @@ public sealed partial class DeckBody : Control
     static void Ends(ScrollBox box, float high, float want, float whole, float row)
     {
         box.Step = 2 * row;
-        box.Size = new Vector2(box.Size.X, want > high + 0.5f ? Mathf.Min(high, whole + 3) : high);
+        box.Size = new Vector2(box.Size.X, want > high + 0.5f ? Mathf.Min(high, whole) : high);
     }
 
     void SetHint(string text)
@@ -364,7 +364,9 @@ public sealed partial class DeckColumns : Control
     readonly List<(Rect2 Rect, RowKey Key)> _keys = new();
     Vector2 _mouse = new(-1, -1);
 
-    const float Gap = 19, HeadH = 17;
+    const float Gap = 19;
+    /// <summary>From the top to the first row, with the heads in it.</summary>
+    public float HeadH { get; init; } = 17;
     const int MostWrap = 3;
     int FontSize => Small ? 13 : 14;
     float Line => Small ? 18 : 20;
@@ -414,15 +416,15 @@ public sealed partial class DeckColumns : Control
     /// <summary>One drawn column: a stretch of a column's rows; Next: it carries on the one before.</summary>
     readonly record struct Strip(DeckColumn Col, int From, int To, bool Next);
 
-    /// <summary>A row on its lines, what stands at the left and at the right of each: plain words up to three lines; the words beside a
-    /// number up to two; and where the value leaves no room for the words' longest one (a sentence, a narrow column), the words on a line of
+    /// <summary>A row on its lines, what stands at the left and at the right of each: plain words up to three lines, the words beside a
+    /// number too; and where the value leaves no room for the words' longest one (a sentence, a narrow column), the words on a line of
     /// their own and the value under them.</summary>
     List<(string Left, string Right)> Lay(DeckRow row, float w)
     {
         if (row.Right.Length == 0) return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, w, MostWrap).Select(l => (l, "")).ToList();
         float room = w - MetalPaint.Width(MetalPaint.Bold, row.Right, FontSize) - 10;
         if (row.Left.Split(' ').All(word => MetalPaint.Width(MetalPaint.Face, word, FontSize) <= room))
-            return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, room, 2).Select((l, i) => (l, i == 0 ? row.Right : "")).ToList();
+            return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, room, MostWrap).Select((l, i) => (l, i == 0 ? row.Right : "")).ToList();
         var lines = new List<(string, string)> { (MetalPaint.Fit(MetalPaint.Face, row.Left, FontSize, w), "") };
         lines.AddRange(MetalPaint.Wrap(MetalPaint.Bold, row.Right, FontSize, w, MostWrap).Select(r => ("", r)));
         return lines;
@@ -580,7 +582,9 @@ public sealed partial class DeckColumns : Control
 
     /// <summary>As much of a height as whole lines under the head fill.</summary>
     public float RowHigh => Line;
-    public float WholeLines(float high) => HeadH + Mathf.Floor((high - HeadH - 1) / Line) * Line + 1;
+    /// <summary>A bar may lie under a last line: that needs a little more.</summary>
+    public bool BarsUnder(IReadOnlyList<DeckColumn> cols) => cols.Any(c => c.Rows.Any(r => r.Bar != null));
+    public float WholeLines(float high) => Mathf.Min(high, HeadH + Mathf.Floor((high - HeadH) / Line) * Line + 1);
 
     /// <summary>The height that shows every row of these columns at a width.</summary>
     public float WantFor(IReadOnlyList<DeckColumn> cols, float width) => Shelves(cols, width).Sum(shelf => High(shelf, width));
@@ -600,7 +604,7 @@ public sealed partial class DeckColumns : Control
         var strips = Strips(cols, width);
         if (strips.Count == 0) return 0;
         var ws = Widths(strips, width);
-        return HeadH + strips.Select((st, i) => Stands(st.Col, ws[i]) ? 3 : LinesOf(st, ws[i])).Max() * Line + (cols.Any(c => c.Rows.Any(r => r.Bar != null)) ? 3 : 0);     // a bar under the last line needs a little more
+        return HeadH + strips.Select((st, i) => Stands(st.Col, ws[i]) ? 3 : LinesOf(st, ws[i])).Max() * Line + (BarsUnder(cols) ? 3 : 0);
     }
 
     public override void _Draw()

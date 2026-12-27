@@ -265,8 +265,8 @@ public sealed partial class RubberKey : Button
             // two lines, in the middle, cut to the pad if they must be
             float most = well.Size.X - (Even ? 8 : 12), first = mid - 1 - Lift, second = mid + UnderPx + 3.5f - Lift;
             int px2 = UnderPx > 0 ? UnderPx : Even ? FontPx : FontPx - 1;
-            // two lines of one size stand as far from the pad's top as from its foot
-            if (UnderPx == 0) { first = mid + (FontPx * CapHigh - FontPx - 1.5f) / 2 - Lift; second = first + FontPx + 1.5f; }
+            // two lines of one size stand as far from the pad's top as from its foot; under a letter in the corner they keep clear of it
+            if (UnderPx == 0 && _letter.Length == 0) { first = mid + (FontPx * CapHigh - FontPx - 1.5f) / 2 - Lift; second = first + FontPx + 1.5f; }
             if (s is 0 or 1) (first, second) = (Mathf.Round(first), Mathf.Round(second));
             foreach (var (text, size, y, ink) in new[] { (Word, FontPx, first, rest), (Under, px2, second, Print ?? rest) })
             {
@@ -301,13 +301,14 @@ public sealed partial class RubberKey : Button
 
     void DrawCard(Face card, Rect2 pad, float down, Color ink)
     {
-        float edge = Mathf.Round(Mathf.Clamp(pad.Size.Y * 0.09f, 4, 8)), pic = pad.Size.Y - 2 * edge;
+        // the name comes first: on a high key the picture takes no more of the width, and stands as far from the side as from top and foot
+        float pic = Mathf.Round(Mathf.Min(pad.Size.Y - 2 * Mathf.Clamp(pad.Size.Y * 0.09f, 4, 8), pad.Size.X * 0.4f)), edge = Mathf.Round((pad.Size.Y - pic) / 2);
         var well = new Rect2(new Vector2(pad.Position.X + edge, pad.Position.Y + edge).Round(), new Vector2(pic, pic).Round());
         DrawRect(well.Grow(1), new Color(0, 0, 0, 0.55f));
         if (card.Picture is { } tex) DrawTextureRect(tex, well, false, card.Locked || card.Dim ? new Color(0.5f, 0.5f, 0.55f, 0.7f) : Colors.White);
         card.Drawn?.Invoke(this, well);
         if (card.Tick) MetalPaint.Tick(this, new Vector2(well.End.X - 9, well.End.Y - 9));
-        float x = well.End.X + 9, room = pad.End.X - x - 6;
+        float x = well.End.X + 8, room = pad.End.X - x - 4;
         int name = MetalPaint.Wrap(MetalPaint.Bold, Word, FontPx, room, 9).Count > 2 ? FontPx - 1 : FontPx, small = FontPx - 1;
         var lines = MetalPaint.Wrap(MetalPaint.Bold, Word, name, room, 2);
         // a name of one line leaves room for two of the state
