@@ -276,7 +276,7 @@ public static partial class Deck
     /// <summary>The reactors here carry this plant (hints.json lead_power_share). Homes and power sources ask elsewhere.</summary>
     static bool PowerFor(Look at, BuildingDef d)
     {
-        if (d.IsHome || d.IsPowerSource) return true;
+        if (d.IsHome || d.IsPowerSource || at.Data.Hints.LeadPowerAny.Contains(d.Id)) return true;
         double kw = d.Parts.Where(p => p.Type == PartType.Converter).Sum(p => p.In.Where(x => x.Resource == "power").Sum(x => x.PerSecond)) / 1000;
         double firm = at.S.Buildings.Where(b => b.Work == null && !b.Off && at.Data.Buildings.ContainsKey(b.Kind)).Sum(b => at.Data.Buildings[b.Kind].Parts
             .Where(p => p.Type == PartType.Generator && p.Law is not ("solar" or "wind")).Sum(p => p.Get("rated_kw", 0)));

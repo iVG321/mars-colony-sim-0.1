@@ -429,10 +429,15 @@ public sealed partial class Colony
         if (m.SiteOpStart[site + 1] > m.SiteOpStart[site])
         {
             // a plant's seat, in a band above the site's (a site wins a tie: building first; one to build first ranks right under life support)
-            int band = _dBand[m.WToolDemand[bestW]];
+            int band = _workLate[bestW] ? SiteBand(bestW) : _dBand[m.WToolDemand[bestW]];
             if (_workFirst[bestW]) band = Math.Min(band, m.BuildFirstBand);
             var op = PickOperate(site, ownO, band - 1, mask);
             if (op.Job != JobNone) return op;
+            if (!_workFirst[bestW] && PickMaker(site, ownO, mask) is var maker and >= 0)
+            {
+                if (maker != ownO) _oCrew[maker]++;
+                return (JobOperate, m.OBuilding[maker]);
+            }
         }
         if (bestJob == JobBuild) _wBuilders[bestW]++; else { _mHaulers[bestMat]++; _cMat[i] = bestMat; }
         return (bestJob, m.WBuilding[bestW]);

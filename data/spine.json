@@ -5,6 +5,8 @@
 
   "bump": { "bands": 1, "note": "The player may move one building up or down this many bands. Nothing is bumped into or out of life_support (it is locked on top)" },
 
+  "make_for_sites": { "value": ["parts", "bricks", "polymer", "steel"], "crew_each": 4, "status": "lever", "source": "Ivo, 2026-12-27: people laid regolith bags and nobody made parts", "note": "While a building site waits for one of these and there is no load of it in store, one person makes it (at a plant here that can run and has nobody) before anybody starts on other building work. One, not everybody, and no more than one maker for every crew_each people (Claude's suggestion): with four, a second one at the polymer plant left nobody to build. The first in the list goes first. Sites marked Build first, people and worker numbers the player set, repairs and life support still go before it" },
+
   "battery": {
     "note": "One store with a reserve floor per band: a band may draw the battery down to its floor and no further. Emergency packs are not part of it. Floors are shares of the net's battery capacity.",
     "reserve_floor": { "life_support": 0.0, "homes": 0.2, "food": 0.5, "industry": 0.75, "research": 0.66 },

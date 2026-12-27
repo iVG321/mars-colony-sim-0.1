@@ -725,7 +725,7 @@ public static partial class Loader
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
             AirSpareShare = Val("air_spare_share").GetDouble(), AirLeadSols = Val("air_lead_sols").GetDouble(),
-            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), PartsKinds = List("parts_kinds"), LeadPowerShare = Val("lead_power_share").GetDouble(), LeadPowerFreeKw = Val("lead_power_free_kw").GetDouble(), MetalWants = List("metal_wants"),
+            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), PartsKinds = List("parts_kinds"), LeadPowerShare = Val("lead_power_share").GetDouble(), LeadPowerAny = List("lead_power_any"), LeadPowerFreeKw = Val("lead_power_free_kw").GetDouble(), MetalWants = List("metal_wants"),
             GasKinds = List("gas_kinds"), GasWaitSols = Val("gas_wait_sols").GetDouble(),
             AirKinds = Val("air_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockKinds = Val("stock_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
@@ -1140,6 +1140,8 @@ public static partial class Loader
             FamilyBand = Strings(r.GetProperty("family_band")),
             BandOf = Strings(r.GetProperty("band_of")),
             StoreTargets = targets,
+            MakeForSites = r.TryGetProperty("make_for_sites", out var mfs) ? mfs.GetProperty("value").EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
+            MakeForCrewEach = r.TryGetProperty("make_for_sites", out var mfe) ? Math.Max(1, Num(mfe, "crew_each", 1)) : 1,
         };
     }
 
