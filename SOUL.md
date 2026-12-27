@@ -19,3 +19,49 @@
 **Never:** a spreadsheet. A cockpit of gauges. A death you didn't see coming.
 
 **Every free pass names the line above it serves, and the moment the player will notice.**
+
+## The bigger vision (WORK IN PROGRESS, 27 December 2026)
+
+Ivo and Claude are still brainstorming this. **It is not a build order.** Build nothing from it without Ivo's go.
+
+### Ivo's
+
+- **The colony grows up.** After steel come more goods and sub-goods, and growing needs that pull you on.
+- **Chips sit in the middle of the economy,** not at the far end: high-end machines and gadgets need them.
+- **Steel has a step before it:** dig regolith, get metal ore, make steel.
+- **Research is spent** on Mars technology. A special experiment pays research, and Earth may pay money for it too.
+- **First-ever things need research.** Nobody has put a 40 kW reactor on Mars.
+- **Wellbeing is a special node:** a gym, a common room, and somewhere to pee in the very first base.
+- **Needs start lenient** ("recently landed") and unlock with time. A proper shower comes later.
+- **At the far end,** the commander of 1,000 people wants a private suite with their own washstation and shower, 100 m3 of space, electronics and good bandwidth (for Marsflix).
+
+### The chain (* = not in the game yet)
+
+| Group | Goods |
+|---|---|
+| From Mars | regolith, ice, Mars air, metal ore* |
+| Materials | steel, polymer, bricks, glass* |
+| Made things | beams*, panels*, chips*, spare parts |
+| Life support, in its own box | O2, N2, CO2, water (clean, dirty), food |
+| Numbers | research*, money (Earth's $) |
+
+Research hours and rock samples exist today. A research number you save and spend does not.
+
+What feeds what, as sketched: regolith to steel and bricks, later glass. Metal ore to steel. CO2 and water to polymer. Steel to beams and spare parts. Steel and polymer to panels. Glass, polymer and water to chips. All of it goes into homes, machines, robots and rovers.
+
+### Claude's suggestions, NOT agreed
+
+- Glass, and the recipes above for beams, panels and chips.
+- Beams and panels replace today's "building parts".
+- Metal ore is a rich field you find on the map later, not a new step at the start. (Ivo wrote it as a step, so ask.)
+- Brine stays a loss, not a good. Slag, scrap, compost and patch kits stay off the main chart.
+- "Research opens what Mars makes, money buys what Earth makes. If nobody has done it on Mars, it needs both."
+- An experiment leans towards research or towards money.
+- Wellbeing is a level you keep up, not something you spend. Only a toilet and sink in the first base.
+- The landing bonus fades over about 30 sols, person by person. Only a few appointed people get the fancy wants.
+- Order: check the sums at 4, 50, 200 and 1,000 people; then research; beams and panels; toilet and needs; ore field, glass and chips; staff and the commander's suite.
+
+### Still open
+
+- Do chips also wear out, or only go into new things?
+- Is the commander the player, or a colonist you appoint?
