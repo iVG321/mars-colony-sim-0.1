@@ -73,11 +73,11 @@ public static partial class Deck
     static DeckRow? RoundsRow(ColonySnapshot s, BuildingSnap b)
     {
         if (b.Rounds is not { } r) return null;
-        string tip = string.Format(Inv, "A robotics kit runs it at {0:0}% of full speed, day and night. Whoever is free drops by every {1:0} hours. After {2:0} without a visit it slows down, after {3:0} it stops. A dust storm keeps them away.\nLast visit: {5:0} h ago", r.Best * 100, r.EveryH, r.SlowH, r.StopH, Math.Floor(r.SinceH));
-        string now = b.Operating > 0 ? "somebody is there" : b.OperateComing > 0 ? "on the way" : !r.Busy ? "nothing to do" 
+        string tip = string.Format(Inv, "A robotics kit runs it at {0:0}% of full speed, day and night. Whoever is free drops by every {1:0} hours. After {2:0} without a visit it slows down, after {3:0} it stops. A dust storm keeps them away.\nLast visit: {4:0} h ago", r.Best * 100, r.EveryH, r.SlowH, r.StopH, Math.Floor(r.SinceH));
+        string now = b.Operating > 0 ? "somebody is there" : b.OperateComing > 0 ? "on the way" : !r.Busy && !b.Parts.Any(p => p.Run > 0) ? "nothing to do" 
             : r.SinceH < r.SlowH ? "fine alone until " + Until(r.SlowH) : r.SinceH < r.StopH - 0.1 ? "slowing, stops at " + Until(r.StopH) : "stopped, wants a visit";
         string Until(double h) => Cards.Clock(((s.LocalHour + h - r.SinceH) % 24 + 24) % 24);   // never a day off: stop_h is under one
-        return new DeckRow("The robot", now, r.SinceH >= r.StopH - 0.1 ? Tone.Warning : r.SinceH > r.SlowH ? Tone.Notice : Tone.Calm, tip) { Bar = Math.Clamp(1 - r.SinceH / r.StopH, 0, 1), Meter = Meter.Level };
+        return new DeckRow("Robot", now, r.SinceH >= r.StopH - 0.1 ? Tone.Warning : r.SinceH > r.SlowH ? Tone.Notice : Tone.Calm, tip) { Bar = Math.Clamp(1 - r.SinceH / r.StopH, 0, 1), Meter = Meter.Level };
     }
 
     /// <summary>The night shift of a machine that runs alone: somebody up at night, who does the visits.</summary>

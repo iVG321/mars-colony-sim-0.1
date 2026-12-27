@@ -126,6 +126,7 @@ public partial class GameSession : Node3D
             if (def is { Marked: true, Pile: { } heap }) node.AddChild(HeapLayer.Lone((float)heap.MaxRadiusM * 0.7f));   // a spot alone says little: its card shows it in use
         }
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
+        else if (kind == "drop_capsule") node = BuildingLayer.Lone(Models.Models.DropCapsule(open: true), spot);
         else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
         else if (kind.StartsWith("site_", StringComparison.Ordinal)) SiteLayer.Raise(node = new Node3D { Position = spot }, kind[5..]);
         else return false;
