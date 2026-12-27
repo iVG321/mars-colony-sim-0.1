@@ -24,7 +24,14 @@ public sealed partial class EarthList : Control
     List<ManifestChip> _shown = new();
     bool _launch;       // the next launch's shelf is open, else the depot's
     int _scroll, _cols = 1, _rows = 1;
-    const float TabH = 24, Gap = 4, LineH = 21, MoreH = 20, GroupW = 72, BarW = DeckBar.Wide + 4;
+    /// <summary>How far its two keys stand over the line the heads beside it begin on: their words are level with those.</summary>
+    public const float HeadUp = 4;
+    /// <summary>From that line to where the first row begins.</summary>
+    public const float RowsFrom = TabH + 6 - HeadUp - 2;
+    public bool Small { get; set; }
+    /// <summary>A key, with a pixel to the next: together a row of the columns beside it.</summary>
+    float LineH => Small ? 17 : 19;
+    const float TabH = 24, Gap = 4, MoreH = 20, GroupW = 72, BarW = DeckBar.Wide + 4;
     readonly DeckBar _bar = new();
     readonly List<(int Row, int Col, int Wide)> _spots = new();   // where each line stands
     readonly List<(int Row, string Group)> _heads = new();
@@ -99,7 +106,9 @@ public sealed partial class EarthList : Control
         bool longer = total > _rows;
         if (longer) _rows = Math.Max(1, (int)((high - MoreH - 2) / (LineH + 1)));   // the key that says so takes a line
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, total - _rows));
-        float w1 = Mathf.Floor((Size.X - GroupW - BarW - (_cols - 1) * Gap) / _cols);
+        // to the last pixel, so they end where the bar for the rest does
+        float room = Size.X - GroupW - BarW + Gap;
+        float ColX(int k) => GroupW + Mathf.Round(room * k / _cols);
         for (int i = 0; i < Math.Max(_shown.Count, _lines.Count); i++)
         {
             if (i >= _lines.Count) AddLine();
@@ -107,8 +116,8 @@ public sealed partial class EarthList : Control
             b.Visible = i < _shown.Count && _spots[i].Row >= _scroll && _spots[i].Row < _scroll + _rows;
             if (!b.Visible) continue;
             var (r, k, wide) = _spots[i];
-            b.Position = new Vector2(GroupW + k * (w1 + Gap), TabH + 6 + (r - _scroll) * (LineH + 1));
-            b.Size = new Vector2(wide * w1 + (wide - 1) * Gap, LineH);
+            b.Position = new Vector2(ColX(k), TabH + 6 + (r - _scroll) * (LineH + 1));
+            b.Size = new Vector2(ColX(k + wide) - Gap - ColX(k), LineH);
             b.TooltipText = MetalPaint.Tip(_shown[i].Tip);
             b.QueueRedraw();
         }
@@ -131,7 +140,7 @@ public sealed partial class EarthList : Control
             float y = TabH + 6 + (from - _scroll) * (LineH + 1);
             DrawRect(new Rect2(0, y, 3, (to - from + 1) * (LineH + 1) - 1), BuildMenu.Swatch(_heads[k].Group) with { A = 0.8f });   // the same colour as in the Build tab
             string name = _heads[k].Group.ToUpperInvariant();
-            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(8, y + LineH / 2 + 4), name, MetalPaint.FitSize(MetalPaint.Bold, name, 11, 9, GroupW - 12), MetalPaint.InkDim);
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(8, y + LineH - 5), name, MetalPaint.FitSize(MetalPaint.Bold, name, 11, 9, GroupW - 12), MetalPaint.InkDim);
         }
     }
 
@@ -183,7 +192,7 @@ public sealed partial class EarthList : Control
         var c = _shown[i];
         bool gone = c.Depot && c.Left <= 0, booked = c.Count > 0;
         MetalPaint.Key(b, new Rect2(Vector2.Zero, b.Size), booked, b.IsHovered(), gone || !c.Afford);
-        float y = b.Size.Y / 2 + 4, pw = MetalPaint.Width(MetalPaint.Bold, gone ? c.Gone : c.Price, 12);
+        float y = b.Size.Y - 5, pw = MetalPaint.Width(MetalPaint.Bold, gone ? c.Gone : c.Price, 12);
         // the shelf already says kits; the hover has the whole name
         string label = c.Label.EndsWith(" kit", StringComparison.Ordinal) ? c.Label[..^4] : c.Label;
         string name = gone ? label : c.Depot ? $"{c.Left}× {label}" : booked ? $"{c.Count}× {label}" : label;

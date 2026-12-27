@@ -14,7 +14,7 @@ public sealed partial class PowerPanel : Control
     public event Action<string>? KeyPressed;
     public bool Small { get; set; }
 
-    readonly DeckColumns _sides = new(), _bands = new();
+    readonly DeckColumns _sides = new() { WideBars = true }, _bands = new();
     readonly NeedsList _helps = new() { OneColumn = true };
     PowerCard? _card;
     const float Gap = 18, MidGap = 8, HelpHeadH = 17, SidesShare = 0.52f;
@@ -47,6 +47,10 @@ public sealed partial class PowerPanel : Control
     float HelpsW(float w) => w - SidesW(w) - Gap;
 
     float TopH(float w) => Mathf.Max(_sides.WantFor(_card!.Sides, SidesW(w)), _card.Helps.Count == 0 ? 0 : HelpHeadH + _helps.WantFor(_card.Helps, HelpsW(w), 2000));
+
+    /// <summary>As much of a height as whole rows of makers and wanters fill.</summary>
+    public float WholeLines(float high, float w) => Words(w).Count * LineH + 6 is var y && high > y + 40 ? y + _sides.WholeLines(high - y) : high;
+    public float RowHigh => _sides.RowHigh;
 
     /// <summary>The height that shows all of it.</summary>
     public float WantFor(PowerCard card, float w)

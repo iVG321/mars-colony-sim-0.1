@@ -141,9 +141,10 @@ public sealed partial class HaleCard : Control
 
         // his name, and what kind of thing it is, over a thin line
         float headY = RimT + fs + 6;
-        _eye.Position = new Vector2(x - 5, RimT + 3); _eye.Size = new Vector2(20, fs + 7);
+        // its rim stands on the edge everything under it stands on, its middle level with his name
+        _eye.Position = new Vector2(x - 10 + Eye.Rim, headY - Mathf.Round((fs + 1) * 0.355f) - 10); _eye.Size = new Vector2(20, 20);
         _eye.Look(_tone, c.Tone == Tone.Critical && t == null ? 0.55f : c.Tone == Tone.Warning && t == null ? 1.1f : 2.6f);
-        _runs.Add((new Vector2(x + 18, headY), MetalPaint.Bold, fs + 1, "HALE-9", MetalPaint.Teal));
+        _runs.Add((new Vector2(x + 16, headY), MetalPaint.Bold, fs + 1, "HALE-9", MetalPaint.Teal));
         string state = (t != null ? t.Note : c.State).ToUpperInvariant() + (t == null && _rest.Count > 0 && c.Kind != CardKind.Calm ? $"  1 of {_rest.Count + 1}" : "");
         _runs.Add((new Vector2(x + room - MetalPaint.Width(MetalPaint.Face, state, fs - 1), headY), MetalPaint.Face, fs - 1, state, t == null && c.Tone >= Tone.Warning ? _tone : MetalPaint.InkDim));
         float y = headY + 7;
@@ -170,7 +171,7 @@ public sealed partial class HaleCard : Control
             _runs.Add((new Vector2(x, y), MetalPaint.Bold, fs, MetalPaint.Fit(MetalPaint.Bold, c.Left, fs, room - rightW - 8), ink));
             _runs.Add((new Vector2(x + room - rightW, y), MetalPaint.Bold, fs, c.Right, c.Kind is CardKind.Goal or CardKind.News ? MetalPaint.Amber : dim));
             y += 4;
-            if (c.Bar is { } share) { _bar = new Rect2(x, y - 3, room, 13); _barShare = (float)Math.Clamp(share, 0, 1); y += 10; }
+            if (c.Bar is { } share) { _bar = new Rect2(x, y - 1, room, 13); _barShare = (float)Math.Clamp(share, 0, 1); y += 11; }
         }
         string tip = "";
         if (t is { Lines.Count: > 0 })
@@ -282,7 +283,7 @@ public sealed partial class HaleCard : Control
         WornMetal.Plate(this, MetalPaint.Chamfer(screen, 2), new Color(0.62f, 0.605f, 0.585f), new Vector2(900, 20), 0.8f);
         var glass = screen.Grow(-3);
         SunkDisplay.Glass(this, glass, null, Talk == null && Card.Tone >= Tone.Warning ? _tone with { A = 0.7f } : null);
-        DrawLine(new Vector2(glass.Position.X + 6, _ruleY + 0.5f), new Vector2(glass.End.X - 6, _ruleY + 0.5f), new Color(1, 1, 1, 0.14f), 1f);
+        DrawLine(new Vector2(RimL + Pad, _ruleY + 0.5f), new Vector2(Size.X - RimR - Pad, _ruleY + 0.5f), new Color(1, 1, 1, 0.14f), 1f);
         foreach (var (at, font, size, text, ink) in _runs) MetalPaint.Text(this, font, at, text, size, ink);
         _leds.Begin();
         // his measure is progress, or how long there is left: one colour, and his alarm's when there is one
@@ -311,6 +312,7 @@ public sealed partial class HaleCard : Control
     {
         Color _ink; float _beat; Tween? _breath;
 
+        public const float Rim = 5;
         public Eye() { MouseFilter = MouseFilterEnum.Ignore; }
 
         public void Look(Color ink, float beatS)
@@ -331,7 +333,7 @@ public sealed partial class HaleCard : Control
         {
             var c = Size / 2;
             DrawCircle(c, 7.5f, _ink with { A = 0.18f });
-            DrawCircle(c, 5f, _ink with { A = 0.45f });
+            DrawCircle(c, Rim, _ink with { A = 0.45f });
             DrawCircle(c, 3f, _ink.Lightened(0.35f));
         }
     }

@@ -50,6 +50,10 @@ public sealed partial class CrewPage : Control
 
     /// <summary>No room for the page's keys beside the tabs: they stand here, over the page.</summary>
     public bool OwnKeys { get => _keys.Visible; set { if (_keys.Visible == value) return; _keys.Visible = value; Lay(); } }
+    /// <summary>From the page's edges to the words of its lists, left and right alike, and from its top to their heads.</summary>
+    public Vector2 Inset { get => _inset; set { if (_inset == value) return; _inset = value; Lay(); } }
+    Vector2 _inset = new(RowPad, 0);
+    const float RowPad = 4;     // how far the shade behind a row reaches past its words
     /// <summary>The key that is down.</summary>
     public string KeyDown => Searching ? "search" : _page;
 
@@ -158,7 +162,7 @@ public sealed partial class CrewPage : Control
             top = KeysLook.High + 2;
         }
         foreach (var (c, on) in new (Control, bool)[] { (Grid, _page == Jobs), (Staff, _page == Workplaces) })
-            (c.Visible, c.Position, c.Size) = (on, new Vector2(0, top), new Vector2(Size.X, Size.Y - top));
+            (c.Visible, c.Position, c.Size) = (on, new Vector2(_inset.X - RowPad, top + _inset.Y), new Vector2(Mathf.Max(0, Size.X - 2 * (_inset.X - RowPad)), Size.Y - top - _inset.Y));
         bool people = _page == People, list = people && (Searching || _group != null);
         _drawers.Position = new Vector2(0, top);
         _drawers.Size = new Vector2(Size.X, Size.Y - top);
@@ -188,7 +192,7 @@ public sealed partial class CrewPage : Control
             var d = CrewRules.Drawers[_group!.Value.Drawer];
             _title.Say($"{d.Name}{(_group.Value.Row >= 0 ? ", " + d.Rows[_group.Value.Row] : "")}: {many}", d.Ink);
         }
-        (_list.Position, _list.Size) = (new Vector2(0, top + HeadH + 3), new Vector2(Size.X, Size.Y - top - HeadH - 3));
+        (_list.Position, _list.Size) = (new Vector2(_inset.X - RowPad, top + HeadH + 3), new Vector2(Size.X - 2 * (_inset.X - RowPad), Size.Y - top - HeadH - 3));
         _list.Show(shown, p => Deck.Words(_s, _data, CrewRules.Lines, p, _byId), _picked);
     }
 

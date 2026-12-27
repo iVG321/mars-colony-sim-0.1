@@ -24,7 +24,7 @@ public sealed partial class NeedsList : Control
 
     readonly List<Button> _rows = new();
     readonly List<Row> _shown = new();
-    readonly Dictionary<(string, string, string?, int, int), (List<Run>, int)> _flows = new();
+    readonly Dictionary<(string, string, string?, int, int, float), (List<Run>, int)> _flows = new();
     readonly Label _more = new() { MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Right };
     readonly Label _calm = new() { MouseFilter = MouseFilterEnum.Ignore, Text = "  Nothing else needs you." };
     IReadOnlyList<Need> _last = Array.Empty<Need>();
@@ -69,7 +69,9 @@ public sealed partial class NeedsList : Control
     static string? IdOf(Need n) => n.Press != null && n.Verb != null ? "press:" + n.Press : n.Who.Count > 0 ? "who:" + string.Join(",", n.Who.Select(w => w[5..])) : n.BuildingId;
     static string? VerbOf(Need n) => n.Press != null || n.Who.Count > 0 ? n.Verb : null;
 
-    float ChipW(string? verb) => verb == null ? 0 : MetalPaint.Width(MetalPaint.Bold, "▸ " + verb, FontSize - 1) + 18;
+    float ChipW(string? verb) => verb == null ? 0 : Mathf.Max(_chips, WordsW(verb));
+    float WordsW(string verb) => MetalPaint.Width(MetalPaint.Bold, "▸ " + verb, FontSize - 1) + 18;
+    float _chips;      // the buttons stand under each other, all as wide as the widest (one far too long goes its own way)
 
     /// <summary>The needs as lines: each with its steps, and with what follows from it folded into one line, or all of it when it is open.</summary>
     List<Item> Lines(IReadOnlyList<Need> needs)
@@ -93,7 +95,7 @@ public sealed partial class NeedsList : Control
     {
         var n = item.Need;
         width -= item.Level * Indent;
-        var key = (n.Title, n.Detail, VerbOf(n), (int)width, item.Level);
+        var key = (n.Title, n.Detail, VerbOf(n), (int)width, item.Level, _chips);
         if (_flows.TryGetValue(key, out var known)) return new Row(item, known.Item1, known.Item2);
         if (_flows.Count > 400) _flows.Clear();
         var runs = new List<Run>();
@@ -145,6 +147,7 @@ public sealed partial class NeedsList : Control
     (List<Row> Rows, int Cols) Lay(IReadOnlyList<Need> needs, float width, float height)
     {
         var lines = Lines(needs);
+        _chips = Mathf.Ceil(lines.Select(l => VerbOf(l.Need) is { } v ? WordsW(v) : 0).Where(w => w <= width * 0.36f).DefaultIfEmpty(0).Max());
         var one = lines.Select(n => Flow(n, width)).ToList();
         return OneColumn || Fits(one, 1, height) ? (one, 1) : (lines.Select(n => Flow(n, (width - ColGap) / 2)).ToList(), 2);
     }
@@ -218,7 +221,7 @@ public sealed partial class NeedsList : Control
             var key = new Rect2(r.Size.X - w - 5, (r.Size.Y - 20) / 2, w, 20);
             MetalPaint.Key(b, key, true, hover);
             if (hover) b.DrawRect(key, MetalPaint.Teal, false, 1f);
-            MetalPaint.Text(b, MetalPaint.Bold, new Vector2(key.Position.X + 9, key.Position.Y + 14), "▸ " + verb, FontSize - 1, MetalPaint.Teal.Lightened(0.25f));
+            MetalPaint.Text(b, MetalPaint.Bold, new Vector2(key.Position.X + Mathf.Round((w - WordsW(verb)) / 2) + 9, key.Position.Y + 14), "▸ " + verb, FontSize - 1, MetalPaint.Teal.Lightened(0.25f));
         }
         float top = (r.Size.Y - row.Lines * Line) / 2;
         foreach (var run in row.Runs)

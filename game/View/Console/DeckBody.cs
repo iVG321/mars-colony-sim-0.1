@@ -21,7 +21,7 @@ public sealed partial class DeckBody : Control
     string _goalsSaid = "", _labSaid = "";
     readonly BuildMenu _build = new();
     readonly EarthList _catalogue = new();
-    readonly DeckColumns _manifest = new();
+    readonly DeckColumns _manifest = new() { HeadH = EarthList.RowsFrom };     // its rows level with the shop's
     readonly BuildCard _buildCard = new();
     readonly CrewPage _crew = new();
     readonly RubberKey[] _pages = CrewPage.Keys.Select(_ => new RubberKey()).ToArray();     // the Crew tab's own keys, in the tabs' metal
@@ -48,7 +48,7 @@ public sealed partial class DeckBody : Control
 
     /// <summary>The tab keys, by the room there is.</summary>
     static RowLook TabLook(float width) => width < 760 ? new(32, 2, 3, 11, 0, 5, 4) : width < 1000 ? new(33, 2, 3, 13, 15, 7, 5) : width < 1300 ? new(37, 3, 3, 13, 17, 12, 7) : new(41, 3, 4, 15, 20, 15, 8);
-    const float Under = 4;
+    const float Under = 4, PanelFrame = 3;     // between the tabs and what is under them; the metal round a card's panel
     /// <summary>From the top of the body to the content under the tab keys.</summary>
     float TabTop => TabLook(Size.X).High + Under;
     /// <summary>The key that is down: the Crew tab's three pages are one tab.</summary>
@@ -110,7 +110,9 @@ public sealed partial class DeckBody : Control
         _goals.Show(g1.ToUpperInvariant(), null, null, TabLamp, null, "Earth's goals (G): each pays once", g2);
         // the lab's running job: its name beside LAB, how far and how long under it
         var (l1, l2) = Halves(_labSaid, _labSaid.Count(ch => ch == '·') > 1 ? 2 : 1);
-        _lab.Show(l1, null, null, TabLamp, MetalPaint.Amber, MetalPaint.Tip($"The science lab's job and its time left: click for the tech map (K)\n{_labSaid}"), l2);
+        string labTip = MetalPaint.Tip($"The science lab's job and its time left: click for the tech map (K)\n{_labSaid}");
+        // idle: one line, as the goals beside it
+        if (_labSaid.Count(ch => ch == '·') > 1) _lab.Show(l1, null, null, TabLamp, MetalPaint.Amber, labTip, l2); else _lab.Show(l1, null, l2, TabLamp, MetalPaint.Amber, labTip);
         Arrange();
     }
 
@@ -138,7 +140,7 @@ public sealed partial class DeckBody : Control
             _side.Add(new Rect2(c.Position, c.Size));
             right -= width + 2 * look.Frame + 1;
         }
-        foreach (var k in new[] { _goals, _lab, _back }) k.FontPx = look.Font - 2;
+        foreach (var k in new[] { _goals, _lab }) k.FontPx = k.Under == null ? look.Font - 2 : Math.Min(look.Font - 2, RubberKey.TwoLines(high));
         _lab.Visible = false;
         float goals = Mathf.Max(Mathf.Ceil(_goals.Inner), MetalPaint.Width(MetalPaint.Bold, "GOALS 00 OF 00", look.Font - 2)) + 2 * look.Pad;
         // a small window with the interface scaled up: the tabs come first, what stands beside them only where there is room
@@ -160,24 +162,24 @@ public sealed partial class DeckBody : Control
         _tabs.Lay(look, w, _side);
         float top = TabTop;
         void Whole(Control c, bool on) { c.Visible = on; c.Position = new Vector2(0, top); c.Size = new Vector2(w, h - top); }
+        // words stand on the card's own lines: under the first and the last key above them, their heads where a panel has its title
+        float side = _tabs.Cap + look.Frame, first = top + PanelFrame + ConsoleLook.Card.Top;
+        void Page(Control c, bool on, float from, float wide, float at) { c.Visible = on; c.Position = new Vector2(from, at); c.Size = new Vector2(Mathf.Max(0, wide), h - at); }
         Whole(_card, !_nothing);
         Whole(_build, _nothing && _tab == "build");
         if (!_build.Visible) _buildCard.Show(null, default, 0);
         bool earth = _nothing && _tab == "earth";
-        float catW = Mathf.Floor(w * EarthShare);
-        _catalogue.Visible = earth;
-        _catalogue.Position = new Vector2(0, top);
-        _catalogue.Size = new Vector2(catW, h - top);
-        _manifestBox.Visible = earth;
-        _manifestBox.Position = new Vector2(catW + 16, top);
-        _manifestBox.Size = new Vector2(Mathf.Max(0, w - catW - 16), h - top);
-        _manifest.Small = true;
+        float catW = Mathf.Floor((w - 2 * side) * EarthShare);
+        Page(_catalogue, earth, side, catW, first - EarthList.HeadUp);
+        Page(_manifestBox, earth, side + catW + 16, w - 2 * side - catW - 16, first);
+        _manifest.Small = _catalogue.Small = Small;
         _manifest.QueueRedraw();
         bool crew = _nothing && TabKey == "crew";
         Whole(_crew, crew);
+        _crew.Inset = new Vector2(side, first - top);
         _power.Small = Small;
-        Whole(_powerBox, _nothing && _tab == "power");
-        Whole(_columnsBox, _nothing && !_powerBox.Visible && !_build.Visible && !earth && !crew);
+        Page(_powerBox, _nothing && _tab == "power", side, w - 2 * side, first);
+        Page(_columnsBox, _nothing && !_powerBox.Visible && !_build.Visible && !earth && !crew, side, w - 2 * side, first);
         _columns.Small = Small;
         _columns.QueueRedraw();
     }
@@ -264,18 +266,33 @@ public sealed partial class DeckBody : Control
             _ => "Hover the numbers up top for more.",
         });
         if (_tab == "build") _build.Show(build, placing);
-        else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); _manifestBox.Fit(w => _manifest.WantFor(manifest, w)); }
+        else if (_tab == "earth") { _catalogue.Show(catalogue); _manifest.Show(manifest); float high = Size.Y - _manifestBox.Position.Y; Ends(_manifestBox, high, _manifest.WantFor(manifest, _manifestBox.Size.X), _manifest.WholeLines(high), _manifest.RowHigh); _manifestBox.Fit(w => _manifest.WantFor(manifest, w)); }
         else if (_tab == "jobs") _crew.Grid.Show(jobs);
         else if (_tab == "workers") _crew.Staff.Show(work, hands);
-        else if (_tab == "power" && power != null) { _powerBox.Fit(w => _power.WantFor(power, w)); _power.Show(power); }
+        else if (_tab == "power" && power != null)
+        {
+            float high = Size.Y - _powerBox.Position.Y;
+            Ends(_powerBox, high, _power.WantFor(power, _powerBox.Size.X), _power.WholeLines(high, _powerBox.Size.X - DeckBar.Wide - 6), _power.RowHigh);
+            _powerBox.Fit(w => _power.WantFor(power, w));
+            _power.Show(power);
+        }
         else ShowColumns(_tab == "goals" ? goals : colony, _tab);
     }
 
     void ShowColumns(IReadOnlyList<DeckColumn> cols, string of)
     {
         _columns.Show(cols);
+        float high = Size.Y - _columnsBox.Position.Y;
+        Ends(_columnsBox, high, _columns.WantFor(cols, _columnsBox.Size.X), _columns.WholeLines(high) + (_columns.BarsUnder(cols) ? 2 : 0), _columns.RowHigh);
         _columnsBox.Fit(w => _columns.WantFor(cols, w));
         if (of != _columnsOf) { _columnsOf = of; _columnsBox.ToTop(); }
+    }
+
+    /// <summary>A list longer than its place ends on a whole row (and the bar under it), and the wheel goes by whole rows.</summary>
+    static void Ends(ScrollBox box, float high, float want, float whole, float row)
+    {
+        box.Step = 2 * row;
+        box.Size = new Vector2(box.Size.X, want > high + 0.5f ? Mathf.Min(high, whole) : high);
     }
 
     void SetHint(string text)
@@ -297,6 +314,8 @@ public sealed partial class DeckBody : Control
         if (!_hintGold) { _hint.Say(_hintText); return; }
         // a whole sentence on a key: over two lines
         float room = Mathf.Max(40, _back.Size.X - 14);
+        _back.FontPx = TabLook(Size.X).Font - 2;
+        if (MetalPaint.Width(MetalPaint.Bold, _hintText, _back.FontPx) > room) _back.FontPx = Math.Min(_back.FontPx, RubberKey.TwoLines(_back.Size.Y));
         IReadOnlyList<string> lines = MetalPaint.Wrap(MetalPaint.Bold, _hintText, _back.FontPx, room, 9);
         if (lines.Count > 2 && _hintText.IndexOf(" still selected", StringComparison.Ordinal) is > 0 and var at)     // too long: what is picked and what a click does; all of it is in the hover
             lines = new[] { _hintText[..at] + " selected", "Click for the card" };
@@ -345,7 +364,9 @@ public sealed partial class DeckColumns : Control
     readonly List<(Rect2 Rect, RowKey Key)> _keys = new();
     Vector2 _mouse = new(-1, -1);
 
-    const float Gap = 19, HeadH = 17;
+    const float Gap = 19;
+    /// <summary>From the top to the first row, with the heads in it.</summary>
+    public float HeadH { get; init; } = 17;
     const int MostWrap = 3;
     int FontSize => Small ? 13 : 14;
     float Line => Small ? 18 : 20;
@@ -395,15 +416,15 @@ public sealed partial class DeckColumns : Control
     /// <summary>One drawn column: a stretch of a column's rows; Next: it carries on the one before.</summary>
     readonly record struct Strip(DeckColumn Col, int From, int To, bool Next);
 
-    /// <summary>A row on its lines, what stands at the left and at the right of each: plain words up to three lines; the words beside a
-    /// number up to two; and where the value leaves no room for the words' longest one (a sentence, a narrow column), the words on a line of
+    /// <summary>A row on its lines, what stands at the left and at the right of each: plain words up to three lines, the words beside a
+    /// number too; and where the value leaves no room for the words' longest one (a sentence, a narrow column), the words on a line of
     /// their own and the value under them.</summary>
     List<(string Left, string Right)> Lay(DeckRow row, float w)
     {
         if (row.Right.Length == 0) return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, w, MostWrap).Select(l => (l, "")).ToList();
         float room = w - MetalPaint.Width(MetalPaint.Bold, row.Right, FontSize) - 10;
         if (row.Left.Split(' ').All(word => MetalPaint.Width(MetalPaint.Face, word, FontSize) <= room))
-            return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, room, 2).Select((l, i) => (l, i == 0 ? row.Right : "")).ToList();
+            return MetalPaint.Wrap(MetalPaint.Face, row.Left, FontSize, room, MostWrap).Select((l, i) => (l, i == 0 ? row.Right : "")).ToList();
         var lines = new List<(string, string)> { (MetalPaint.Fit(MetalPaint.Face, row.Left, FontSize, w), "") };
         lines.AddRange(MetalPaint.Wrap(MetalPaint.Bold, row.Right, FontSize, w, MostWrap).Select(r => ("", r)));
         return lines;
@@ -442,7 +463,7 @@ public sealed partial class DeckColumns : Control
         for (int i = 0; i < col.Rows.Count; i++)
         {
             var row = col.Rows[i];
-            float at = x + 2 + i * each;
+            float at = x + i * each;
             var slot = new Rect2(Mathf.Round(at), top, Mathf.Round(wide), foot - top);
             var ink = Led.WordInk(Lamps(col, row, slot, LedKind.Up)) ?? MetalPaint.Ink;
             // "74%" is 74 here; a unit that is no percent stands small under its number
@@ -459,7 +480,7 @@ public sealed partial class DeckColumns : Control
     int LinesOf(DeckRow row, float w) => w < 40 || row.Mid.Length > 0 ? 1 : row.Keys != null ? NamedAbove(row, w) ? 2 : 1 : Lay(row, w).Count;
 
     /// <summary>A keyed row with a name and no room for it beside its keys: the name takes the line above them.</summary>
-    static bool NamedAbove(DeckRow row, float w) => row.Keys != null && row.Left.Length > 0 && w - RowKeys.Width - 6 <= 40;
+    bool NamedAbove(DeckRow row, float w) => row.Keys != null && row.Left.Length > 0 && w - RowKeys.WidthOf(row.Keys) - 6 < Mathf.Max(40, MetalPaint.Width(MetalPaint.Face, row.Left, FontSize));
 
     int LinesOf(Strip st, float w)
     {
@@ -495,7 +516,7 @@ public sealed partial class DeckColumns : Control
         return list;
     }
 
-    /// <summary>The strips' widths: even, but a column with the worker number's keys is never narrower than they are.</summary>
+    /// <summary>The strips' widths: even, but a column is never narrower than the keys in it while another has room to spare.</summary>
     float[] Widths(List<Strip> strips, float width)
     {
         float room = width - Gap * (strips.Count - 1), even = room / Math.Max(1, strips.Count);
@@ -507,14 +528,63 @@ public sealed partial class DeckColumns : Control
             float left = room - own.Sum(), share = left / Math.Max(1, own.Count(o => o == 0));
             return own.Select(o => o > 0 ? o : share).ToArray();
         }
-        var keyed = strips.Select(st => even < RowKeys.Width && st.Col.Rows.Any(r => r.Keys != null)).ToArray();
-        int wide = keyed.Count(k => k);
-        float rest = wide == 0 || wide == strips.Count ? even : (room - wide * RowKeys.Width) / (strips.Count - wide);
-        return keyed.Select(k => k ? RowKeys.Width : rest).ToArray();
+        return Whole(ByNeed(strips, even), width);
+    }
+
+    /// <summary>Even widths; but where a row would break in two while a column beside it has room to spare, that column gives it some. In steps, so a digit more moves nothing.</summary>
+    float[] ByNeed(List<Strip> strips, float even)
+    {
+        const float step = 12;
+        var need = strips.Select(st => st.Col.Mid.Length > 0 || Stands(st.Col, even) ? even : Need(st)).ToArray();
+        float Need(Strip st)
+        {
+            bool beside = MeterAt(st.Col, even) != null;
+            float most = 0;
+            for (int k = st.From; k < st.To; k++)
+            {
+                var r = st.Col.Rows[k];
+                if (r.Keys != null) most = Mathf.Max(most, RowKeys.WidthOf(r.Keys));
+                else if (beside && Metered(r)) most = Mathf.Max(most, even);     // its lights stand there as they are
+                else if (r.Right.Length > 0) most = Mathf.Max(most, MetalPaint.Width(MetalPaint.Face, r.Left, FontSize) + MetalPaint.Width(MetalPaint.Bold, r.Right, FontSize) + 10);
+                else most = Mathf.Max(most, Mathf.Min(even, MetalPaint.Width(MetalPaint.Face, r.Left, FontSize)));
+            }
+            return Mathf.Ceil(most / step) * step is var steps && steps > even && most <= even ? even : steps;
+        }
+        // the keys in a column stand whole whatever the others have
+        var keys = strips.Select(st => st.Col.Rows.Where(r => r.Keys != null).Select(r => RowKeys.WidthOf(r.Keys!)).DefaultIfEmpty(0).Max()).ToArray();
+        int wide = keys.Count(k => k > even);
+        float rest = wide == 0 || wide == strips.Count ? even : (even * strips.Count - keys.Where(k => k > even).Sum()) / (strips.Count - wide);
+        var ws = keys.Select(k => k > even ? k : rest).ToArray();
+        float Spare(int i) => Mathf.Max(0, ws[i] - Mathf.Max(need[i], LeastWide));
+        foreach (int at in Enumerable.Range(0, need.Length).Where(i => need[i] > ws[i]).OrderBy(i => need[i]))
+        {
+            float more = need[at] - ws[at], spare = Enumerable.Range(0, need.Length).Sum(Spare);
+            if (more > spare) break;
+            for (int i = 0; i < ws.Length; i++) ws[i] -= Spare(i) * more / spare;
+            ws[at] = need[at];
+        }
+        return ws;
+    }
+
+    /// <summary>The same widths with every column from a whole pixel to a whole pixel, the last one ending where the panel does.</summary>
+    static float[] Whole(float[] ws, float width)
+    {
+        float x = 0, at = 0;
+        for (int i = 0; i < ws.Length; i++)
+        {
+            x += ws[i];
+            float end = i == ws.Length - 1 ? Mathf.Floor(width) : Mathf.Round(x);
+            ws[i] = Mathf.Max(0, end - at);
+            x += Gap; at = end + Gap;
+        }
+        return ws;
     }
 
     /// <summary>As much of a height as whole lines under the head fill.</summary>
-    public float WholeLines(float high) => HeadH + Mathf.Floor((high - HeadH - 1) / Line) * Line + 1;
+    public float RowHigh => Line;
+    /// <summary>A bar may lie under a last line: that needs a little more.</summary>
+    public bool BarsUnder(IReadOnlyList<DeckColumn> cols) => cols.Any(c => c.Rows.Any(r => r.Bar != null));
+    public float WholeLines(float high) => Mathf.Min(high, HeadH + Mathf.Floor((high - HeadH) / Line) * Line + 1);
 
     /// <summary>The height that shows every row of these columns at a width.</summary>
     public float WantFor(IReadOnlyList<DeckColumn> cols, float width) => Shelves(cols, width).Sum(shelf => High(shelf, width));
@@ -534,7 +604,7 @@ public sealed partial class DeckColumns : Control
         var strips = Strips(cols, width);
         if (strips.Count == 0) return 0;
         var ws = Widths(strips, width);
-        return HeadH + strips.Select((st, i) => Stands(st.Col, ws[i]) ? 3 : LinesOf(st, ws[i])).Max() * Line + 3;
+        return HeadH + strips.Select((st, i) => Stands(st.Col, ws[i]) ? 3 : LinesOf(st, ws[i])).Max() * Line + (BarsUnder(cols) ? 3 : 0);
     }
 
     public override void _Draw()
@@ -617,12 +687,12 @@ public sealed partial class DeckColumns : Control
                 if (row.Keys != null)
                 {
                     // a row with keys: the words left of them where there is width, else on the line above
-                    float left = w - RowKeys.Width - 6;
+                    float keys = RowKeys.WidthOf(row.Keys), left = w - keys - 6;
                     bool above = NamedAbove(row, w);
                     if (above && used + 2 > fit) break;   // never keys without their name
                     if (above) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, w), size, MetalPaint.InkDim); used++; y += line; }
-                    if (left > 40) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, left), size, MetalPaint.InkDim);
-                    RowKeys.Draw(this, row.Keys, left > 40 ? x + w : x + RowKeys.Width, y - line + 1, line - 1, mouse, _keys);
+                    if (!above) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, left), size, MetalPaint.InkDim);
+                    RowKeys.Draw(this, row.Keys, above ? x + keys : x + w, y - line + 1, line - 1, mouse, _keys);
                     if (row.Tip.Length > 0) _tips.Add((new Rect2(x, y - line, w, line), row.Tip));
                     used++;
                     continue;

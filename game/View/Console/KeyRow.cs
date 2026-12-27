@@ -9,7 +9,8 @@ public partial class MetalStrip : Control
     /// <summary>The metal showing round a well, and the rails of a heavy strip.</summary>
     public float Frame { get; set; } = 4;
     public float Rail { get; set; }
-    public float Cap => Heavy ? 9 : 4;
+    public float Cap => Heavy ? 9 : CapLight;
+    public const float CapLight = 4;
 
     readonly List<Rect2> _wells = new();
     readonly List<RubberKey> _lamps = new();
@@ -180,6 +181,24 @@ public sealed partial class KeyRow : MetalStrip
     {
         _held = id;
         for (int i = 0; i < _faces.Count; i++) _keys[i].Latch(_faces[i].Id == id, heard);
+    }
+
+    /// <summary>Lays the keys out over a width, all alike and to the last pixel, in letters that fit the longest word.</summary>
+    public void LayEven(float width, float high, float frame, int font)
+    {
+        (Rail, Frame) = (0, frame);
+        int n = Math.Max(1, _faces.Count);
+        float room = width - 2 * Cap - (n - 1), least = Mathf.Floor(room / n) - 2 * frame;
+        foreach (var f in _faces) font = Math.Min(font, MetalPaint.FitSize(MetalPaint.Bold, f.Word, font, 8, least - 8));
+        for (int i = 0; i < _faces.Count; i++)
+        {
+            float from = Mathf.Round(room * i / n) + i, to = Mathf.Round(room * (i + 1) / n) + i;
+            (_keys[i].FontPx, _keys[i].SignPx, _keys[i].Space) = (font, 0, 0);
+            (_keys[i].Position, _keys[i].Size) = (new Vector2(Cap + from + frame, frame), new Vector2(to - from - 2 * frame, high - 2 * frame));
+            _keys[i].QueueRedraw();
+        }
+        KeysEnd = width - Cap;
+        Wells(_keys.Take(_faces.Count).Select(k => new Rect2(k.Position, k.Size)));
     }
 
     /// <summary>Lays the keys out from the left, squeezing them if they would pass <paramref name="most"/>: the rubber beside the words, then the signs go, then the letters shrink; returns the width taken.

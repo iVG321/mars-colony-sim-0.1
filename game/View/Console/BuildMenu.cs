@@ -180,7 +180,8 @@ public sealed partial class BuildMenu : Control
                 g.Group == ReadyGroup ? "Everything that can go up now, then the kits on the pad that wait for something" : $"{Capital(g.Group)}: {g.Ready} of {g.Total} can go up now"))
                 .Append(new KeyFace(SearchGroup, "SEARCH", SearchGroup, "/", MetalPaint.Amber, MetalPaint.Amber, "Find anything to build by its name or an everyday word (/)")).ToList());
             _tabs.Hold(_group, false);
-            _tabs.Size = new Vector2(_tabs.Lay(look, Size.X), look.High);
+            _tabs.Lay(look, Size.X);
+            _tabs.Size = new Vector2(Size.X, look.High);     // plain metal to the end, as over and under it
         }
         _shown = !list ? new List<BuildChip>() : Searching ? Finds(_find.Text).ToList() : Members(_group).ToList();
         _shut = list && !Searching && _group != ReadyGroup ? _shown.Where(c => c.Shut).ToList() : new List<BuildChip>();
@@ -211,7 +212,7 @@ public sealed partial class BuildMenu : Control
         _fit = all;
         _first = Math.Clamp(_first, 0, Math.Max(0, _shown.Count - all));
         // the keys share the row's whole width, so a full one ends where the strip does
-        float wide = Mathf.Floor((room - (more ? 2 * (StepWide + between) : 0)) / all) - between, x = cap + _row.Frame, y = _row.Frame, h = high - 2 * _row.Frame;
+        float each = (room - (more ? 2 * (StepWide + between) : 0)) / all, x = cap + _row.Frame, y = _row.Frame, h = high - 2 * _row.Frame;
         var wells = new List<Rect2>();
         _back.Visible = _on.Visible = _row.Visible && more;
         _later.Visible = _row.Visible && _shut.Count > 0;
@@ -236,7 +237,7 @@ public sealed partial class BuildMenu : Control
             k.Show(c.Name, null, null, MetalPaint.Amber, null, "");
             k.Card = new RubberKey.Face(Thumb(c.Thumb), c.Badge, InkOf(c), c.State == BuildState.Locked, _group == ReadyGroup && !Searching && !c.Goes, c.Stands);
             k.Lit = c.Hinted;
-            Put(k, wide);
+            Put(k, Mathf.Round(each * (i + 1)) - Mathf.Round(each * i) - between);     // to the last pixel: a full row ends where the strip does
         }
         if (_later.Visible)
         {

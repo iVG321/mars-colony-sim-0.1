@@ -60,15 +60,21 @@ public sealed partial class KeyPad : Control
         k.QueueRedraw();
     }
 
+    /// <summary>About this wide, so that three keys alike fill it.</summary>
+    public static float WideFor(float wide) { float side = 2 * MetalStrip.CapLight + 2; return side + 3 * Mathf.Round((wide - side) / 3); }
+
     void Lay()
     {
         const float gap = 1;
-        float high = Mathf.Floor((Size.Y - 2 * gap) / 3), cap = _rows[0].Cap, cell = Mathf.Floor((Size.X - 2 * cap - 2) / 3);
+        float all = Size.Y - 2 * gap, high = Mathf.Floor(all / 3), cap = _rows[0].Cap, cell = Mathf.Floor((Size.X - 2 * cap - 2) / 3);
         _font = high < 44 ? 10 : high < 50 ? 11 : 13;
         for (int r = 0; r < 3; r++)
         {
             var strip = _rows[r];
-            strip.Position = new Vector2(0, r * (high + gap)); strip.Size = new Vector2(Size.X, high);
+            // the three of them end where the console's other parts do: a pixel left over goes to a row
+            float top = Mathf.Round(all * r / 3) + r * gap;
+            high = Mathf.Round(all * (r + 1) / 3) + r * gap - top;
+            strip.Position = new Vector2(0, top); strip.Size = new Vector2(Size.X, high);
             List<Rect2> wells = new(), blanks = new();
             for (int c = 0; c < 3; c++)
             {
