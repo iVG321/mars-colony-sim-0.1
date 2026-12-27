@@ -122,7 +122,7 @@
     "comms": { "label": "Comms", "parents": ["sol"],
       "words": "The comms mast: twenty times the base dish's line to Earth. Lights the sample scans in the lab" },
     "steel": { "label": "Steel", "parents": ["reg"], "research": { "name": "Building with Mars steel", "lab_hours": 12, "samples": 2 },
-      "words": "The regolith smelter: the first metal made here." },
+      "words": "The regolith smelter: the first metal made here. Its slag feeds the glass furnace." },
     "kilo": { "label": "Reactor 40 kW", "parents": ["lab", "ws", "ww"], "research": { "name": "A site for the 40 kW reactor", "does": "Earth asks for a site survey and a handling plan before it sends one", "lab_hours": 8, "samples": 0, "for_kits": true },
       "words": "The surface reactor: 40 kW through nights and storms." },
     "im2": { "label": "Ice mine T2", "parents": ["ww", "steel", "lab"], "research": { "name": "Water works for a town", "lab_hours": 10, "samples": 2 },

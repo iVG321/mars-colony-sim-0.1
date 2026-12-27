@@ -271,7 +271,7 @@
       "menu": "industry",
       "blurb": "Melts slag into window glass: 0.5 kg an hour on 2.5 kW, with one at work. That is a window a week. Homes made on Mars need glass, and Earth sent only three windows' worth.",
       "waits": { "say": "Does nothing until you have slag. The smelter leaves it.", "until": ["slag"] },
-      "unlock": "land",
+      "unlock": "steel",
       "model": "glass_furnace",
       "source": "Ivo, 2026-12-27: 'the glass chain is probably next after steel to start early'. Glass from lunar simulants with the iron pulled out by magnets let through over 80% of light above 450 nm (Bromiley et al., University of Edinburgh); our slag still holds about two fifths of the soil's iron, so a magnet stage and a faint green tint stand in for the rest (generous, no source for Mars soil). 5 kWh a kg: big electric furnaces take 0.85 to 0.95 (US patent 7027481; EU CORDIS IN.-00090-91), a tiny one that also anneals thick panes five times that (assumption). Rate, crew and size are Claude's suggestion. A window is 40 kg: a round one 56 cm across, two 25 mm pressure panes as the ISS Cupola's and two 10 mm covers. docs/journal/glass-and-beams.md"
     },
