@@ -277,6 +277,14 @@ public partial class GameSession
         return new BaseTools(_steps.Count > 0 ? _steps[^1] is { Placed: true } p ? $"{p.Name} laid out" : $"{_steps[^1].Name} called off" : null, sites, idle, _cancelling, _goHere);
     }
 
+    /// <summary>The key on the pad: sends the cleaners out, or calls them all off while any are at it.</summary>
+    void CleanKey(ColonySnapshot s)
+    {
+        if (Deck.Cleaners(s).Count == 0) { CleanPanels(s); return; }
+        _live.Order(new StopCleaningOrder());
+        Said?.Invoke("Cleaning called off: the panels stay dusty till you send somebody, or till the crew have slept");
+    }
+
     void CleanPanels(ColonySnapshot s)
     {
         var (trips, why) = Deck.CleanTrips(s);

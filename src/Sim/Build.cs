@@ -217,15 +217,16 @@ public sealed partial class Colony
     }
 
     /// <summary>The first site in the queue with something for this colonist to do: a seat if the kit there lets the work go on, else a load it has room for.</summary>
-    (byte Job, int W, int Mat) PickSite(int site, bool doBuild, bool doHaul)
+    (byte Job, int W, int Mat) PickSite(int i, bool doBuild, bool doHaul)
     {
         var m = M;
+        int site = _home[i];
         if (!doBuild && !doHaul) return (JobNone, -1, -1);
         var queue = WorkQueue();
         for (int k = m.SiteWorkStart[site]; k < m.SiteWorkStart[site + 1]; k++)
         {
             int w = queue[k], b = m.WBuilding[w];
-            if (SiteHeld(b) || m.BRide[b] || _wStaff[w] >= 0) continue;   // one with a number is its own people's (Staff.cs)
+            if (SiteHeld(b) || m.BRide[b] || _wStaff[w] >= 0 || StoppedOff(i, JobBuild, b)) continue;   // one with a number is its own people's (Staff.cs)
             if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
@@ -580,6 +581,7 @@ public sealed partial class Colony
         RelayoutComms(old, m, bMap);
         RelayoutFlare(bMap);   // and so do flare shelters, holes and closed-up rooms
         RelayoutHull(bMap);
+        StopsRelayout(bMap);
         for (int i = 0; i < _alive.Length; i++)
         {
             int site = _home[i];

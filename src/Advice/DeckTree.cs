@@ -103,6 +103,7 @@ public static partial class Deck
         if (!there && c.Doing is not (CrewDoing.Walking or CrewDoing.WaitingLock)) return null;
         if (c.Job == CrewJob.Repair && !there) return s.Buildings.FirstOrDefault(b => b.Id == c.JobFor) is { Cleaning: not null } dusty && !dusty.Wear.Any(x => x.Worn || x.Broken) ? $"Off to clean the {Low(dusty.Name)}" : null;
         if (c.Job != CrewJob.Go || c.OrderForId != null) return null;
+        if (c.WaitsForLoad) return there ? "Waiting for the next load" : $"Off to {c.Checks}";
         if (c.Checks is { } what) return there ? $"Checking {what}" : $"Off to check {what}";
         if (c.ToSpot)
             return IceUnder(s, c) != null

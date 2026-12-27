@@ -40,8 +40,8 @@ public static partial class Deck
         {
             if (!w.Ride && w.Seats > 0)
             {
-                // a place on the site, the same as clicking a free seat on its card
-                if (alive.All(c => c.SiteSeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a place on {b.Name} already" : $"They have places on {b.Name} already");
+                // a place on the site, and there now: somebody with a place there who is off at something else comes back at once
+                if (alive.All(c => c.SiteSeatId == b.Id && OnIt(c, b))) return Refuse(alive.Count == 1 ? $"{alive[0].Name} is on it already" : "They are on it already");
                 int held = s.Colonists.Count(c => c.Alive && c.SiteSeatId == b.Id && !alive.Contains(c)), left = w.Places - held;
                 if (left <= 0) return Refuse(string.Format(Inv, "Can't: every place on {0} is given ({1})", b.Name, w.Places));
                 string does = w.Down ? $"Take down {b.Name}" : w.Levelling ? $"Level the ground for {b.Name}" : $"Build {b.Name}";
@@ -86,7 +86,7 @@ public static partial class Deck
             if (b.Rounds != null && !b.Off) return new OrderIntent(OrderVerb.Go, $"Look in on {b.Name}" + who, true);   // a robotics kit runs it: nobody keeps a seat there
             if (b.Off) return Refuse($"Can't work at {b.Name}: it is switched off");
             // a seat given to a colonist is theirs (the sim's seat rule): the others at the plant make room, so only the given seats count
-            if (alive.All(c => c.SeatId == b.Id)) return Refuse(alive.Count == 1 ? $"{alive[0].Name} has a seat at {b.Name} already" : $"They have seats at {b.Name} already");
+            if (alive.All(c => c.SeatId == b.Id && OnIt(c, b))) return Refuse(alive.Count == 1 ? $"{alive[0].Name} works there already" : "They work there already");
             int taken = s.Colonists.Count(c => c.Alive && c.SeatId == b.Id && !alive.Contains(c));
             int free = b.OperateSeats - taken;
             if (free <= 0) return Refuse(string.Format(Inv, "Can't: {0} is full ({1} of {1} seat{2} given to others)", b.Name, b.OperateSeats, b.OperateSeats == 1 ? "" : "s"));
@@ -99,7 +99,25 @@ public static partial class Deck
         return new OrderIntent(OrderVerb.Go, $"Go to {b.Name}" + who, true);
     }
 
+    /// <summary>At work there or on the way, so there is nothing for an order to change.</summary>
+    static bool OnIt(CrewMemberSnap c, BuildingSnap b) => !c.OrderWaiting && c.JobFor == b.Id;
+
     static OrderIntent Refuse(string why) => new(OrderVerb.Refused, why, false);
+
+    /// <summary>The toast after a Stop: what they put down, and that it is not theirs again today.</summary>
+    public static string Stopped(IReadOnlyList<CrewMemberSnap> crew)
+    {
+        if (crew.Count != 1) return $"{crew.Count} colonists: stopped, back to their own day. They leave those jobs till they have slept";
+        var c = crew[0];
+        return c.HasOrder ? $"{c.Name}: order stopped, back to their own day" : $"{c.Name}: stopped, and leaves that job till they have slept";
+    }
+
+    /// <summary>Everybody on their way to wipe a panel or at it, sent or by themselves.</summary>
+    public static List<CrewMemberSnap> Cleaners(ColonySnapshot s)
+    {
+        var dusty = s.Buildings.Where(b => b.Cleaning != null && !b.Wear.Any(w => w.Worn || w.Broken)).Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        return dusty.Count == 0 ? new() : s.Colonists.Where(c => c.Alive && (c.Doing == CrewDoing.Cleaning || c.Job == CrewJob.Repair && c.JobFor is { } f && dusty.Contains(f) || c.OrderForId is { } o && dusty.Contains(o))).ToList();
+    }
 
     /// <summary>The toast after a right click: who, what, and that it is the player's order.</summary>
     public static string Ordered(IReadOnlyList<CrewMemberSnap> crew, OrderIntent intent)

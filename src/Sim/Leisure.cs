@@ -43,12 +43,12 @@ public sealed partial class Colony
         return NetLevelNow(d) > p.Num("wash_dirty_share") * m.NetCap[d] ? PlaceHold.Dirty : PlaceHold.None;
     }
 
-    /// <summary>A life support repair waits for hands at site s.</summary>
+    /// <summary>A life support part at site s is worn or broken and waits for hands. Dust never is one: a dusty panel still runs.</summary>
     bool LifeRepairWaits(int s)
     {
         if (!_anyJobOpen) return false;
         for (int k = M.SiteJobStart[s]; k < M.SiteJobStart[s + 1]; k++)
-            if (M.SiteJobList[k] is var j && M.JBand[j] == 0 && _jCrew[j] == 0 && JobOpen(j)) return true;
+            if (M.SiteJobList[k] is var j && M.JBand[j] == 0 && M.JWear[j] >= 0 && _jCrew[j] == 0 && JobOpen(j)) return true;
         return false;
     }
 
@@ -73,7 +73,7 @@ public sealed partial class Colony
             for (int u = 0; u < m.UBuilding.Length; u++)
             {
                 int b = m.UBuilding[u];
-                if (m.UServes[u] != serves || m.BSite[b] != s || _uCrew[u] >= m.USeats[u] || m.UStayS[u] > left || !PlaceOpen(u)) continue;
+                if (m.UServes[u] != serves || m.BSite[b] != s || _uCrew[u] >= m.USeats[u] || m.UStayS[u] > left || !PlaceOpen(u) || StoppedOff(i, JobUse, b)) continue;
                 double d = (m.BX[b] - px) * (m.BX[b] - px) + (m.BY[b] - py) * (m.BY[b] - py);
                 if (d < bestD) { bestD = d; best = u; }
             }

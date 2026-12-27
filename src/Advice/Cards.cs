@@ -190,7 +190,7 @@ public static class Cards
     public static string OrderLine(ColonySnapshot s, CrewMemberSnap c)
     {
         if (Deck.FetchDoing(s, c) != null) return "Out for soil for the lab";
-        if (c.Job == CrewJob.Go && c.Checks is { } what) return $"Ordered by you: check {what}";
+        if (c.Job == CrewJob.Go && !c.WaitsForLoad && c.Checks is { } what) return $"Ordered by you: check {what}";
         var byId = s.Buildings.ToDictionary(b => b.Id);
         string id = c.JobFor ?? c.GoalId;
         return OrderLine(c, byId.TryGetValue(id, out var b) ? b.Name : id);

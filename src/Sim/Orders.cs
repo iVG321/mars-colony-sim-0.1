@@ -61,6 +61,7 @@ public sealed partial class Colony
 
     void CopyOrders(Colony o)
     {
+        _cStopped = (int[])o._cStopped.Clone();
         _cOrder = (int[])o._cOrder.Clone(); _cOrderKind = (byte[])o._cOrderKind.Clone();
         _cByYou = (int[])o._cByYou.Clone(); _cRestTill = (double[])o._cRestTill.Clone();
         _cGoX = (double[])o._cGoX.Clone(); _cGoY = (double[])o._cGoY.Clone(); _cSpot = (bool[])o._cSpot.Clone();
@@ -111,6 +112,7 @@ public sealed partial class Colony
         if (double.IsNaN(atS) || !_posed)
         {
             // given with no moment (a script, the runner): taken at their next think, by this tick's end at the latest
+            if (kind == OrderStop) StopTaken(i);
             _cOrder[i] = b; _cOrderKind[i] = kind;
             if (kind == OrderGo) { _cGoX[i] = gx; _cGoY[i] = gy; }
             _cNext[i] = Math.Min(_cNext[i], tEnd);
@@ -124,6 +126,7 @@ public sealed partial class Colony
         double lo = _cPhase[i] == OnLeg ? Math.Max(_time - m.Dt, Math.Min(_time, _cT0[i])) : _time;
         double tc = Math.Clamp(atS, lo, tEnd);
         for (int k = 0; k < 6 && _cNext[i] < tc; k++) Think(i, _cNext[i], tEnd);
+        if (kind == OrderStop) StopTaken(i);
         _cOrder[i] = b; _cOrderKind[i] = kind;
         if (kind == OrderGo) { _cGoX[i] = gx; _cGoY[i] = gy; }
         _cNext[i] = Math.Min(_cNext[i], tc);
@@ -199,8 +202,8 @@ public sealed partial class Colony
     int SiteOf(int i) { SeatOf(i); return _cSite[i] >= 0 ? _cSite[i] : SitePostOf(i); }
 
     /// <summary>What there is for colonist i on the site they have a place on: with somebody building and nobody fetching they bring the next load, else they build
-    /// as long as what is there lets them, else they fetch. On the site already, with the next load in somebody else's hands, they wait for it; else
-    /// they help elsewhere and look here again after it.</summary>
+    /// as long as what is there lets them, else they fetch. With the next load in somebody else's hands they wait for it: whoever the player gave the place goes there to wait, whoever
+    /// the colony picked only when they are there already. Else they help elsewhere and look here again after it.</summary>
     (byte Job, int For) SiteStep(int i, int b)
     {
         var m = M;
@@ -217,7 +220,7 @@ public sealed partial class Colony
         int load = m.WDown[w] || build && (_wBuilders[w] == 0 || fetched) ? -1 : HaulPick(w, -1);
         if (load >= 0 && !SiteHeld(m.MSource[load])) { _mHaulers[load]++; _cMat[i] = load; return (JobHaul, b); }
         if (build) { _wBuilders[w]++; return (JobBuild, b); }
-        return near && _cAt[i] == b && _cPhase[i] == AtPlace ? (JobGo, b) : (JobNone, -1);
+        return near && _cAt[i] == b && _cPhase[i] == AtPlace || fetched && _cSite[i] == b ? (JobGo, b) : (JobNone, -1);
     }
 
     /// <summary>Colonist i's assigned seat (a building index), -1 if none; rebuilt if the layout changed since.</summary>
@@ -273,20 +276,19 @@ public sealed partial class Colony
         byte kind = _cOrderKind[i];
         int b = _cOrder[i];
         _cOrderKind[i] = OrderNone; _cOrder[i] = -1;
-        if (kind == OrderStop && _cByYou[i] < 0)
+        if (kind == OrderStop)
         {
-            // at a meal or in bed with an order standing: the order goes, the meal or the night stays
-            if (_cOrderFor[i] >= 0) EndOrder(i, _cOrderFor[i], OrderEndWhy.Stopped, _cEndJobNow(i));
-            // at the seat the player gave them (the plan took the seat away with the stop): up from it
-            else if (_cJob[i] == JobOperate && _cFor[i] >= 0)
+            if (_cByYou[i] >= 0) EndOrder(i, _cOrderFor[i] >= 0 ? _cOrderFor[i] : _cByYou[i], OrderEndWhy.Stopped, _cJob[i]);
+            else if (_cOrderFor[i] >= 0) EndOrder(i, _cOrderFor[i], OrderEndWhy.Stopped, _cEndJobNow(i));   // the order stood while they ate, slept or went to
+            else if (_cFor[i] >= 0 && _cJob[i] is not (JobEat or JobShelter)) EndOrder(i, _cFor[i], OrderEndWhy.Stopped, _cJob[i]);   // work they picked themselves, or a place the plan just took away
+            if (_cByYou[i] < 0 && _cJob[i] is JobNone or JobEat or JobShelter)
             {
-                EndOrder(i, _cFor[i], OrderEndWhy.Stopped, JobOperate);
-                _oCrew[m.BOperate[_cFor[i]]]--;
-                _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t;
+                // a meal, bed and cover from a flare are no work: they stay. A stroll outside ends
+                if (_cJob[i] == JobNone && _cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; }
+                return;
             }
-            return;
         }
-        if (kind == OrderStop && _cByYou[i] >= 0) EndOrder(i, _cOrderFor[i] >= 0 ? _cOrderFor[i] : _cByYou[i], OrderEndWhy.Stopped, _cJob[i]);
+        else if (b >= 0) MayAgain(i, b);
         _cOrderFor[i] = -1;
         // put down the job they were on (nothing is in their hands here: a load is delivered before an order is taken)
         if (_cTask[i] >= 0) DropTask(i);
@@ -402,8 +404,10 @@ public sealed partial class Colony
     {
         var m = M;
         int w = m.BWork[b];
+        var (seat, place) = PlaceNow(i);
         if (w >= 0)
         {
+            if (place == m.BId[b] && SiteStep(i, b) is { Job: JobBuild or JobHaul } step) return step;   // theirs: they carry and build by turns
             if (CanProgress(w)) { _wBuilders[w]++; return (JobBuild, b); }
             if (!m.WDown[w] && HaulPick(w, -1) is var q and >= 0) { _mHaulers[q]++; _cMat[i] = q; return (JobHaul, b); }
         }
@@ -417,7 +421,7 @@ public sealed partial class Colony
             return (JobHaul, m.WBuilding[ww]);
         }
         int o = m.BOperate[b];
-        if (o >= 0 && PlantReady(o)) { _oCrew[o]++; return (JobOperate, b); }
+        if (o >= 0 && (PlantReady(o) || seat == m.BId[b] && PlaceOpenTo(i, b, true))) { _oCrew[o]++; return (JobOperate, b); }
         // a worn part or a dusty panel here: fit spares (fetching them first) or clean
         int site = m.BSite[b];
         for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)

@@ -75,7 +75,8 @@
     "worn_below": { "value": 0.25, "unit": "1", "status": "lever", "note": "Old seal wear warned at 0.4 of the median life (seal_wear.warn_share_of_median); a quarter left gives the crew a few sols for the common parts" },
     "worn_output_at_zero": { "value": 0.5, "unit": "1", "status": "lever", "note": "A worn part's output just before it breaks. Not sourced" },
     "clean_first_order_sols": { "value": 1, "unit": "sol", "status": "lever", "source": "Ivo, 2026-12-26: cleaning the dusty panels is one of the first jobs", "note": "How long the crew leave the dust they landed to until the player sends somebody (HALE-9's second step); after it, or once one panel is clean, they wipe the rest by themselves. The length is Claude's suggestion" },
-    "clean_below": { "value": 0.94, "unit": "1", "status": "lever", "source": "old scenario crews.clean_below was 0.9; raised so the first cleaning comes near sol 30 at 0.2 %/sol dust", "note": "A solar panel whose dust leaves less than this share of its output posts a cleaning job (crew time, no spares)" }
+    "clean_below": { "value": 0.94, "unit": "1", "status": "lever", "source": "old scenario crews.clean_below was 0.9; raised so the first cleaning comes near sol 30 at 0.2 %/sol dust", "note": "A solar panel whose dust leaves less than this share of its output posts a cleaning job (crew time, no spares)" },
+    "clean_band": { "value": "industry", "status": "lever", "source": "Ivo, 2026-12-27: two people he had put on a battery bank went to wipe panels instead", "note": "The band wiping a panel ranks in, whatever band its power serves: ordinary work for free hands. It never counts as a life support repair, so it takes nobody off a place the player gave them" }
   },
 
   "work": {

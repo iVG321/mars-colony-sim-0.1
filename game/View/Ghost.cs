@@ -59,7 +59,7 @@ public sealed partial class Ghost : Node3D
     (TurnedBox Box, double Z, Land? Land) _soilKey;
     (TurnedBox Box, bool Ok, Land? Land) _footKey, _ringKey;
     readonly MeshInstance3D _kept = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Kept() };
-    (string Kind, double Rot, int Cx, int Cy, int Layout, Land? Land) _keptKey;
+    (string Kind, double Turn, int Cx, int Cy, int Layout, Land? Land) _keptKey;
     readonly MeshInstance3D _perimeter = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(1f, 0.78f, 0.15f, 0.9f)) };
     (string, (double, double, double), int, Land?) _perimeterKey;
     readonly WorldTag _label = new() { Priority = 6 };
@@ -181,6 +181,9 @@ public sealed partial class Ghost : Node3D
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }
 
+    readonly Dictionary<string, Node3D> _hitNodes = new(StringComparer.Ordinal);   // the amber models made so far, kept while the layout stays: the ghost goes back and forth over the same few
+    readonly HashSet<string> _hitNow = new(StringComparer.Ordinal);
+
     /// <summary>Everything in the way of the ghost, lit up: its own model, in amber, over the one that stands.</summary>
     public void InTheWay(GameData data, BuildingDef def, double x, double y, double rot, PlaceCheck check, ColonySnapshot s)
     {
@@ -188,18 +191,31 @@ public sealed partial class Ghost : Node3D
         if (!_hits.Visible) return;
         var key = (def.Id, x, y, rot, s.LayoutVersion);
         if (key == _hitsKey) return;
+        if (_hitsKey.Layout != s.LayoutVersion)
+        {
+            foreach (var old in _hitNodes.Values) old.QueueFree();
+            _hitNodes.Clear();
+        }
         _hitsKey = key;
-        foreach (var old in _hits.GetChildren()) { _hits.RemoveChild(old); old.QueueFree(); }
+        _hitNow.Clear();
+        int fresh = 0;
+        const int AFrame = 2;   // new amber models in one frame; the rest come in the next ones
         const int Most = 24;   // a perimeter over a whole colony: the nearest rule breaker is in the words, the rest is plain to see
         foreach (var b in s.Buildings)
         {
             var o = new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg);
-            if (b.Id != check.BlockerId && (_hits.GetChildCount() >= Most || !Placement.InTheWay(data, def.Id, x, y, rot, o))) continue;
+            if (b.Id != check.BlockerId && (_hitNow.Count >= Most || !Placement.InTheWay(data, def.Id, x, y, rot, o))) continue;
+            _hitNow.Add(b.Id);
+            if (_hitNodes.ContainsKey(b.Id)) continue;
+            if (b.Id != check.BlockerId && fresh >= AFrame) { _hitsKey.Kind = ""; continue; }   // asked again next frame
+            fresh++;
             var node = new Node3D { Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)b.RotDeg)), new Vector3((float)b.X, (float)b.Z, (float)-b.Y)) };
             foreach (var part in BuildingLayer.ModelOf(data.Buildings[b.Kind], data).Parts)
                 node.AddChild(new MeshInstance3D { Mesh = part.Mesh, Transform = part.At, MaterialOverride = _hitMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             _hits.AddChild(node);
+            _hitNodes[b.Id] = node;
         }
+        foreach (var (id, node) in _hitNodes) if (_hitNow.Contains(id) != node.Visible) node.Visible = !node.Visible;
     }
 
     /// <summary>A kind that keeps every room this far off gets its perimeter drawn (a reactor), not only its tint.</summary>
@@ -211,19 +227,14 @@ public sealed partial class Ghost : Node3D
         var key = (def.Id, def.Pressurised ? (0, 0, 0) : (x, y, rot), s.LayoutVersion, OnLand.Now);
         if (key == _perimeterKey) return;
         _perimeterKey = key;
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        bool any = false;
+        var at = new List<Vector3>();
         void Line(TurnedBox box, double ring)
         {
             // dashes a metre and a half long, a stretch of the line each
             foreach (var (px, py, nx, ny) in PowerLines.Round(box, ring, 3))
             {
                 Vector3 On(double u, double v) { double ax = px - ny * u + nx * v, ay = py + nx * u + ny * v; return new((float)ax, OnLand.At(ax, ay) + 0.12f, (float)-ay); }
-                Vector3 a = On(-0.75, 0), b = On(0.75, 0), c = On(0.75, 0.3), d = On(-0.75, 0.3);
-                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
-                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
-                any = true;
+                Quad(at, On(-0.75, 0), On(0.75, 0), On(0.75, 0.3), On(-0.75, 0.3));
             }
         }
         if (def.Pressurised)
@@ -233,24 +244,42 @@ public sealed partial class Ghost : Node3D
         }
         else if (def.Clearance.Rooms >= PerimeterFromM)
             Line(TurnedBox.Of(def, x, y, rot), def.Clearance.Rooms);
-        _perimeter.Mesh = any ? st.Commit() : null;
+        _perimeter.Mesh = Soup(at.ToArray());
     }
 
     const double KeptReachM = 26, KeptStepM = 6, KeptCellM = 0.25;
+    Task<Vector3[]>? _keptWork;
+    (string Kind, double Turn, int Cx, int Cy, int Layout, Land? Land) _keptAsked;
 
     /// <summary>The ground round the ghost that the buildings near it keep free of this kind (Placement.KeptClear), tinted: it fits wherever its
-    /// footprint stays off the tint. Made again only when the kind, its turn or the layout changes, or the ghost has moved a few metres on.</summary>
+    /// footprint stays off the tint. Made again only when what it shows changes (the kind, the layout, the turn of a kind that stands in rows) or the
+    /// ghost has moved a few metres on, and off the frame: the tint reaches far past the ghost, so the old one serves until the new one is in.</summary>
     public void KeptGround(GameData data, BuildingDef def, double x, double y, double rot, ColonySnapshot s)
     {
         // a room goes onto a hatch (its squares) and an upgrade onto its building: neither looks for free ground
         _perimeter.Visible = true;
         _kept.Visible = !def.Pressurised && def.Upgrades == null;
         if (!_kept.Visible) return;
+        if (_keptWork is { IsCompleted: true } done)
+        {
+            _keptWork = null;
+            _keptKey = _keptAsked;
+            if (done.Exception is { } wrong) GD.PushError($"kept ground: {wrong.InnerException}");
+            _kept.Mesh = done.IsCompletedSuccessfully ? Soup(done.Result) : null;
+        }
         int kx = (int)Math.Round(x / KeptStepM), ky = (int)Math.Round(y / KeptStepM);
-        var key = (def.Id, rot, kx, ky, s.LayoutVersion, OnLand.Now);
-        if (key == _keptKey) return;
-        _keptKey = key;
-        double x0 = kx * KeptStepM - KeptReachM, y0 = ky * KeptStepM - KeptReachM;
+        double turn = def.Clearance.Row != null ? Math.Round(Placement.Turn360(rot) % 180, 6) : 0;   // half a turn round, a row's gaps are the same
+        var key = (def.Id, turn, kx, ky, s.LayoutVersion, OnLand.Now);
+        if (_keptKey.Kind != def.Id || _keptKey.Layout != s.LayoutVersion) _kept.Mesh = null;   // another kind's tint, or one with a building short, would lie
+        if (key == _keptKey || _keptWork != null) return;
+        _keptAsked = key;
+        var land = OnLand.Now;
+        _keptWork = Task.Run(() => KeptCells(data, def, kx * KeptStepM - KeptReachM, ky * KeptStepM - KeptReachM, rot, s, land));
+    }
+
+    /// <summary>The tinted cells from (x0, y0) on, as triangles on the ground. Off the main thread: it reads only what nobody writes.</summary>
+    static Vector3[] KeptCells(GameData data, BuildingDef def, double x0, double y0, double rot, ColonySnapshot s, Land? land)
+    {
         int n = (int)(2 * KeptReachM / KeptCellM);
         var tint = new bool[n * n];
         foreach (var b in s.Buildings)
@@ -260,15 +289,13 @@ public sealed partial class Ghost : Node3D
             int Cell(double at, double from) => (int)Math.Clamp(Math.Floor((at - from) / KeptCellM), -1, n);
             int i0 = Math.Max(0, Cell(b.X - b.HalfX - ring, x0)), i1 = Math.Min(n - 1, Cell(b.X + b.HalfX + ring, x0));
             int j0 = Math.Max(0, Cell(b.Y - b.HalfY - ring, y0)), j1 = Math.Min(n - 1, Cell(b.Y + b.HalfY + ring, y0));
-            var o = new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg);
+            if (i0 > i1 || j0 > j1 || Placement.KeptClear(data, def, rot, new Footprint(b.Id, b.Kind, b.X, b.Y, b.RotDeg)) is not { } kept) continue;
             for (int j = j0; j <= j1; j++)
                 for (int i = i0; i <= i1; i++)
-                    if (!tint[j * n + i]) tint[j * n + i] = Placement.KeptClear(data, def, rot, o, x0 + (i + 0.5) * KeptCellM, y0 + (j + 0.5) * KeptCellM);
+                    if (!tint[j * n + i]) tint[j * n + i] = kept.Holds(x0 + (i + 0.5) * KeptCellM, y0 + (j + 0.5) * KeptCellM);
         }
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        bool any = false;
-        Vector3 On(double px, double py) => new((float)px, OnLand.At(px, py) + 0.05f, (float)-py);
+        var at = new List<Vector3>();
+        Vector3 On(double px, double py) => new((float)px, (float)(land?.HeightAt(px, py) ?? 0) + 0.05f, (float)-py);
         const int Longest = 16;   // cells in one strip, short enough to lie on a slope
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
@@ -277,12 +304,28 @@ public sealed partial class Ghost : Node3D
                 int from = i;
                 while (i + 1 < n && i + 1 - from < Longest && tint[j * n + i + 1]) i++;
                 double ax = x0 + from * KeptCellM, bx = x0 + (i + 1) * KeptCellM, ay = y0 + j * KeptCellM, by = ay + KeptCellM;
-                Vector3 a = On(ax, ay), b = On(bx, ay), c = On(bx, by), d = On(ax, by);
-                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
-                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
-                any = true;
+                Quad(at, On(ax, ay), On(bx, ay), On(bx, by), On(ax, by));
             }
-        _kept.Mesh = any ? st.Commit() : null;
+        return at.ToArray();
+    }
+
+    static void Quad(List<Vector3> at, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+    {
+        at.Add(a); at.Add(b); at.Add(c);
+        at.Add(a); at.Add(c); at.Add(d);
+    }
+
+    /// <summary>Loose triangles as a mesh, handed over whole (a call to the engine for every corner is what made placing stutter); null for none.</summary>
+    static ArrayMesh? Soup(Vector3[] at, Color[]? tints = null)
+    {
+        if (at.Length == 0) return null;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = at;
+        if (tints != null) arrays[(int)Mesh.ArrayType.Color] = tints;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
     }
 
     /// <summary>A street being dragged: every passage it would lay, and its words over the far end.</summary>
@@ -372,9 +415,7 @@ public sealed partial class Ghost : Node3D
     {
         double w = box.Hx + 1.5, h = box.Hy + 1.5;   // with the shoulder kept flat round it
         int nx = Math.Clamp((int)Math.Round(2 * w), 2, 60), ny = Math.Clamp((int)Math.Round(2 * h), 2, 60);
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        bool any = false;
+        var at = new List<Vector3>(); var tints = new List<Color>();
         for (int j = 0; j < ny; j++)
             for (int i = 0; i < nx; i++)
             {
@@ -382,14 +423,12 @@ public sealed partial class Ghost : Node3D
                 var (mx, my) = box.World((x0 + x1) / 2, (y0 + y1) / 2);
                 double over = OnLand.At(mx, my) - z;
                 if (Math.Abs(over) < 0.06) continue;
-                st.SetColor((over > 0 ? CutColour : FillColour) with { A = (float)Math.Min(0.85, 0.25 + 0.5 * Math.Abs(over)) });
+                var tint = (over > 0 ? CutColour : FillColour) with { A = (float)Math.Min(0.85, 0.25 + 0.5 * Math.Abs(over)) };
                 Vector3 On(double lx, double ly) { var (px, py) = box.World(lx, ly); return new((float)px, OnLand.At(px, py) + 0.1f, (float)-py); }
-                Vector3 a = On(x0, y0), b = On(x1, y0), c = On(x1, y1), d = On(x0, y1);
-                st.AddVertex(a); st.AddVertex(b); st.AddVertex(c);
-                st.AddVertex(a); st.AddVertex(c); st.AddVertex(d);
-                any = true;
+                Quad(at, On(x0, y0), On(x1, y0), On(x1, y1), On(x0, y1));
+                for (int k = 0; k < 6; k++) tints.Add(tint);
             }
-        return any ? st.Commit() : null;
+        return Soup(at.ToArray(), tints.ToArray());
     }
 
     /// <summary>A rectangle of flat bars on the ground, half extents hx (x) by hy (north), bar width t.</summary>

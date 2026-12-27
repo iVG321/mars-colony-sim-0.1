@@ -414,14 +414,18 @@ public sealed record CrewMemberSnap(
     public string? OrderForId { get; init; }
     /// <summary>The player's last order that ended, and why; null if none yet.</summary>
     public OrderEndSnap? LastOrder { get; init; }
-    /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
     /// <summary>Set once they are dead: what of, when, where.</summary>
     public DeathSnap? Death { get; init; }
+    /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
     public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null || SiteSeatId != null;
+    /// <summary>There is something for the player's Stop to end: an order, a place, or work they picked themselves. Aboard a vehicle nobody stops: that is the vehicle's trip.</summary>
+    public bool CanStop => Alive && Doing != CrewDoing.Driving && (HasOrder || Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Shelter));
     /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
     public string? SeatId { get; init; }
     /// <summary>The building whose site the player gave them a place on (they carry for it and build on it until it is done); null if none.</summary>
     public string? SiteSeatId { get; init; }
+    /// <summary>At the site of their place, or on the way there, with nothing to put together yet: the next load is still coming.</summary>
+    public bool WaitsForLoad => Job == CrewJob.Go && Checks != null && SiteSeatId != null && SiteSeatId == JobFor;
     /// <summary>The building whose worker number keeps them (Staff), picked by the colony; null for a free hand.</summary>
     public string? PostId { get; init; }
     /// <summary>The corners of their leg between (X0, Y0) and (X1, Y1), as x, y pairs (round buildings outside, through doors inside); null

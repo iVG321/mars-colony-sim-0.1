@@ -101,15 +101,16 @@ public sealed partial class Colony
 
     /// <summary>The operate seat a waking colonist takes: the lowest band first (a bumped plant goes first), then the plant with the
     /// fewest crew for its seats, the one they sit at already on a tie. -1 if none has work and a free seat.</summary>
-    int PickPlant(int site, int ownO, int bandAbove, int mask)
+    int PickPlant(int i, int ownO, int bandAbove, int mask)
     {
         var m = M;
+        int site = _home[i];
         int best = -1, bestBand = bandAbove; double bestFill = double.MaxValue;
         for (int k = m.SiteOpStart[site]; k < m.SiteOpStart[site + 1]; k++)
         {
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
-            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o, o == ownO)) continue;
+            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o, o == ownO) || StoppedOff(i, JobOperate, m.OBuilding[o])) continue;
             if (_oStaff[o] >= 0) continue; // the player set its number: its people are posted to it (Staff.cs)
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band) || HeldCold(m.OBuilding[o], band)) continue;
@@ -135,9 +136,10 @@ public sealed partial class Colony
 
     /// <summary>The seat to take before more building work: a site waits for something made here or its stock is low (spine.json make_first), a plant that makes it
     /// can run and nobody makes it yet. One seat an item, and only so many for the crew there is (crew_each); -1 if there is none. Whoever makes one stays till its level is reached.</summary>
-    int PickMaker(int site, int ownO, int mask)
+    int PickMaker(int i, int ownO, int mask)
     {
         var m = M;
+        int site = _home[i];
         if (_wantedTick != _tick || !ReferenceEquals(_wantedModel, m)) FindWanted();
         _makersOn.Clear();
         int open = -1;
@@ -149,7 +151,7 @@ public sealed partial class Colony
             {
                 if (_oCrew[o] - (o == ownO ? 1 : 0) > 0) { if (!_makersOn.Contains(o)) _makersOn.Add(o); best = -1; break; }   // somebody is on it
                 if (RunsAlone(o) && PlantHasWork(o, true, net)) { best = -1; break; }      // or a robot
-                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || RunsAlone(o) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
+                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || RunsAlone(o) || StoppedOff(i, JobOperate, m.OBuilding[o]) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
                 int b = m.OBuilding[o], band = PlantBand(o);
                 if (!HeldOutside(b, band) && !HeldCold(b, band)) best = o;
             }

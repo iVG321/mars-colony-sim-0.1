@@ -19,6 +19,11 @@
 - The game opens in full screen. F11 or Alt + Enter goes back to a window and in again; the settings decide how it opens.
 - An ice spot shows its edge on the ground, not a filled circle that looked like haze. Its tag shows and picks it; bare ground no longer does.
 - HALE-9's photos: more to say under them, and not every colony gets the same angle.
+- Your orders come first. A place you gave somebody, at a plant or on a building site, is only left for a life support part that is worn or broken, never for dust. Cleaning panels is ordinary work for free hands.
+- A right click on the building somebody has a place at sends them there now, whatever they are doing. A builder waits at the site while the next load is on its way.
+- Stop works on everything they do, their own picks too, and they leave that job alone till they have slept. While anybody cleans, Clean panels is Stop cleaning.
+- An ice spot is its tag, with people picked too: right click the tag to send them there. The ground round it is plain ground, and the edge is a thin line at any zoom.
+- Placing a building no longer stutters.
 
 ## v0.2.1 (26 December 2026)
 

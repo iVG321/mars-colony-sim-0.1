@@ -35,7 +35,7 @@ public static partial class Deck
     /// <summary>Who has the player's order to this spot: on their way, or at work on it.</summary>
     public static IReadOnlyList<CrewMemberSnap> IceGoers(ColonySnapshot s, IceSpot at) => IceGoers(s, at.X, at.Y, at.Find is { } f ? FindReach(s, f) : at.RadiusM);
 
-    /// <summary>What a right click on the open ground of a spot would do with the picked colonists; null: nothing more than going there.</summary>
+    /// <summary>What a right click on a spot's tag would do with the picked colonists; null: nothing more than going there.</summary>
     public static OrderIntent? IceIntent(IceSpot at, OrderIntent go) => !go.Ok || at.Dry || at.Find is { ByRadar: false } ? null
         : go with { Words = at.Find != null ? "Take an ice core here" + go.Words["Go here".Length..] : "Look for ice here" + go.Words["Go here".Length..] };
 
@@ -153,7 +153,7 @@ public static partial class Deck
         if (!f.ByRadar) lines.Add(string.Format(Inv, "{0:0}% ice, ", f.WaterFraction * 100) + (f.DepthM < 0.05 ? DownWords(f) : DownWords(f) + " down"));
         string? taker = IceTaker(f, data)?.Name;
         return new IceWords(rich ?? (f.ByRadar ? water + " ?" : water), rich ?? Cap(f.Family), lines,
-            f.Core != IceCoreStage.None ? "Its ice core goes to the lab first" : f.ByRadar ? f.Near ? "Click it: an ice core makes sure" : "Survey on foot to be sure" : taker != null ? $"Place the {Low(taker)} here" : "", f.ByRadar ? Tone.Warning : Tone.Notice);
+            f.Core != IceCoreStage.None ? "Its ice core goes to the lab first" : f.ByRadar ? f.Near ? "Click it: an ice core makes sure" : "Right click here with somebody picked, to be sure" : taker != null ? $"Place the {Low(taker)} here" : "", f.ByRadar ? Tone.Warning : Tone.Notice);
     }
 
     /// <summary>A spot seen from orbit that nobody has looked at yet.</summary>
@@ -161,7 +161,7 @@ public static partial class Deck
     {
         var lines = new List<string> { string.Format(Inv, "Seen from orbit, {0:0}% likely", odds * 100) };
         if (mapped >= 0.02) lines.Add(string.Format(Inv, "{0:0}% of it searched", mapped * 100));
-        return new IceWords(string.Format(Inv, "ice? {0:0}%", odds * 100), "Maybe ice", lines, "Send a rover or somebody to survey it", Tone.Warning);
+        return new IceWords(string.Format(Inv, "ice? {0:0}%", odds * 100), "Maybe ice", lines, "Send a rover, or right click here with somebody picked", Tone.Warning);
     }
 
     /// <summary>The line of news when ice is found.</summary>

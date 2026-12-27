@@ -1270,7 +1270,7 @@ internal sealed class Model
         for (int g = 0; g < GBuilding.Length; g++)
         {
             if (GCleanS[g] <= 0 || GDustPerSol[g] <= 0) continue;
-            jB.Add(GBuilding[g]); jW.Add(-1); jG.Add(g); jSp.Add(0); jWork.Add(Math.Max(Dt, GCleanS[g])); jKey.Add("clean:" + GKey[g]); jBand.Add(famBandOf(GBuilding[g]));
+            jB.Add(GBuilding[g]); jW.Add(-1); jG.Add(g); jSp.Add(0); jWork.Add(Math.Max(Dt, GCleanS[g])); jKey.Add("clean:" + GKey[g]); jBand.Add(Spine.BandIndex(Spine.Wear.CleanBand));
         }
         JBuilding = jB.ToArray(); JWear = jW.ToArray(); JGen = jG.ToArray(); JSparesKg = jSp.ToArray(); JWorkS = jWork.ToArray(); JKey = jKey.ToArray(); JBand = jBand.ToArray();
         JSite = JBuilding.Select(b => BSite[b]).ToArray();

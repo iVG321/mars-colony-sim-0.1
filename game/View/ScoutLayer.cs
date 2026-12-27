@@ -247,33 +247,16 @@ public sealed partial class ScoutLayer : Node3D
     }
 
     /// <summary>A survey is being sent (the route tool is open): every spot still to be looked at shows its ground.</summary>
-    /// <param name="crew">Where the pointer is on the ground while colonists are picked: a spot they could be sent to there lights up. Null: bare ground lights nothing, only a tag does.</param>
-    public void Sending(bool on, (double X, double Y)? crew)
+    public void Sending(bool on)
     {
         _sending = on;
-        _aimed = crew is not { } p ? null : _hints.FirstOrDefault(h => (h.Value.X - p.X) * (h.Value.X - p.X) + (h.Value.Y - p.Y) * (h.Value.Y - p.Y) < h.Value.RadiusM * h.Value.RadiusM).Key;
         ShowGround();
     }
-    IceTags.Mark? _aimed;
 
     // ---------------------------------------------------------------- picking one: "ice:K" a find (its deposit), "ice:hN" an orbital hint nobody has settled
 
     public const string Ice = "ice:";
     string IdOf(IceTags.Mark m) => _hints.TryGetValue(m, out var h) ? $"{Ice}h{h.Id}" : $"{Ice}{_finds[m]}";
-
-    /// <summary>The smallest spot whose ground (x, y) lies on: inside a find's outline, or a hint's circle.</summary>
-    IceTags.Mark? MarkAt(double x, double y)
-    {
-        IceTags.Mark? best = null; double size = double.MaxValue;
-        foreach (var m in Tags.Marks)
-        {
-            var (cx, cy, r) = _hints.TryGetValue(m, out var h) ? (h.X, h.Y, h.RadiusM) : _sc.Deposits[_finds[m]] is var d ? (d.X, d.Y, d.RadiusM) : default;
-            if (r >= size || (cx - x) * (cx - x) + (cy - y) * (cy - y) > r * r) continue;
-            if (!m.Maybe && DepositMap.Shape(_sc.Deposits[_finds[m]].Shape, _map.MapX(x), _map.MapY(y)) <= 0.02) continue;   // as Scouting.DepositInCell
-            (best, size) = (m, r);
-        }
-        return best;
-    }
 
     public IEnumerable<string> Ids => Tags.Marks.Select(IdOf);
 
@@ -298,7 +281,8 @@ public sealed partial class ScoutLayer : Node3D
         foreach (var m in Tags.Marks) m.Share = at.Count > 0 && at.TryGetValue(IdOf(m), out var w) ? (float)w.Share : -1;
     }
 
-    public string? IdAt(double x, double y) => MarkAt(x, y) is { } m ? IdOf(m) : null;
+    /// <summary>The spot whose tag or dot is at a point of the screen, and whether it is the tag.</summary>
+    public (string? Id, bool Plate) Under(Vector2 at) => Tags.Under(at) is ({ } m, var plate) ? (IdOf(m), plate) : (null, false);
     /// <summary>The tag or dot under the pointer.</summary>
     public string? HoveredId => Tags.Hovered is { } m ? IdOf(m) : null;
 
@@ -329,7 +313,7 @@ public sealed partial class ScoutLayer : Node3D
     {
         foreach (var m in Tags.Marks)
         {
-            bool on = ReferenceEquals(m, Tags.Hovered) || ReferenceEquals(m, Tags.Picked) || ReferenceEquals(m, _aimed) || m.Maybe && (_sending || _iceFull);
+            bool on = ReferenceEquals(m, Tags.Hovered) || ReferenceEquals(m, Tags.Picked) || m.Maybe && (_sending || _iceFull);
             if (_ground.TryGetValue(m, out var g)) { if (g.Visible != on) g.Visible = on; }
             else if (on) _marks.AddChild(_ground[m] = Ground(m));
         }
@@ -360,31 +344,28 @@ public sealed partial class ScoutLayer : Node3D
         int turns = Math.Max(72, (int)(2 * Math.PI * h.RadiusM / 4));   // a point every 4 m, so the line follows the ground
         var loop = Enumerable.Range(0, turns).Select(k => 2 * Math.PI * k / turns)
             .Select(a => new Vector2((float)_map.MapX(h.X + h.RadiusM * Math.Cos(a)), (float)_map.MapY(h.Y + h.RadiusM * Math.Sin(a)))).ToList();
-        return Line(new() { loop }, h.RadiusM);
+        return Line(new() { loop });
     }
 
     /// <summary>A deposit's own outline on the ground. Its small holes and crumbs are left out.</summary>
-    ArrayMesh Outline(DepositSpot d) => Line(Loops(d.Shape), d.RadiusM);
+    ArrayMesh Outline(DepositSpot d) => Line(Loops(d.Shape));
 
-    /// <summary>Closed loops (map metres) as a thin bright line on the ground with a soft glow each side, thicker round a bigger spot.</summary>
-    ArrayMesh Line(List<List<Vector2>> loops, double radiusM)
+    /// <summary>Closed loops (map metres) as a thin bright line on the ground with a soft glow each side. Every point stands on the line itself and
+    /// carries which way it goes from there; the shader takes it out by pixels, so the line is as thin close up as from far off.</summary>
+    ArrayMesh Line(List<List<Vector2>> loops)
     {
-        float line = (float)Math.Clamp(radiusM * 0.004, 0.3, 0.9), glow = (float)Math.Clamp(radiusM * 0.036, 1.6, 6.5);
-        var verts = new List<Vector3>(); var tints = new List<Color>(); var order = new List<int>();
-        (float Off, float A)[] across = { (-glow, 0), (-line, 0.3f), (-line, 0.95f), (line, 0.95f), (line, 0.3f), (glow, 0) };
+        var verts = new List<Vector3>(); var ways = new List<Vector2>(); var tints = new List<Color>(); var order = new List<int>();
+        // red: how far out, 1 the glow's edge, 0 the line's
+        (float Side, float Glow, float A)[] across = { (-1, 1, 0), (-1, 0, 0.3f), (-1, 0, 0.95f), (1, 0, 0.95f), (1, 0, 0.3f), (1, 1, 0) };
         foreach (var loop in loops)
         {
             int first = verts.Count, n = loop.Count;
             for (int i = 0; i < n; i++)
             {
                 var (p, q) = (loop[(i + n - 1) % n], loop[(i + 1) % n]);
-                var side = new Vector2(p.Y - q.Y, q.X - p.X).Normalized();
-                foreach (var (off, alpha) in across)
-                {
-                    var at = loop[i] + side * off;
-                    verts.Add(Local(_map.SimX(at.X), _map.SimY(at.Y), LiftM));
-                    tints.Add(new Color(1, 1, 1, alpha));
-                }
+                var way = new Vector2(p.Y - q.Y, q.X - p.X).Normalized();
+                var at = Local(_map.SimX(loop[i].X), _map.SimY(loop[i].Y), LiftM);
+                foreach (var (side, glow, alpha) in across) { verts.Add(at); ways.Add(way * side); tints.Add(new Color(glow, 0, 0, alpha)); }
                 for (int k = 0; k + 1 < across.Length; k += k == 0 || k == 2 ? 2 : 1)
                 {
                     int a = first + i * across.Length + k, b = first + (i + 1) % n * across.Length + k;
@@ -392,16 +373,17 @@ public sealed partial class ScoutLayer : Node3D
                 }
             }
         }
-        return Made(verts, tints, order);
+        return Made(verts, ways, tints, order);
     }
 
-    static ArrayMesh Made(List<Vector3> verts, List<Color> tints, List<int> order)
+    static ArrayMesh Made(List<Vector3> verts, List<Vector2> ways, List<Color> tints, List<int> order)
     {
         var mesh = new ArrayMesh();
         if (order.Count == 0) return mesh;
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = verts.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = ways.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = tints.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
