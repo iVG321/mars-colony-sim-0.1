@@ -1000,6 +1000,9 @@ public sealed class EarthDef
     public double DepotDropS { get; init; }
     /// <summary>For the view: how long before touchdown a drop capsule shows in the sky (s).</summary>
     public double DepotDescentS { get; init; }
+    /// <summary>For the view: how long the empty capsule stands by the pad (sols), and the words on its card.</summary>
+    public double DropStaySols { get; init; } = 1;
+    public IReadOnlyDictionary<string, string> Capsule { get; init; } = new Dictionary<string, string>();
     /// <summary>For the view: how long before touchdown a ship shows in the sky (s).</summary>
     public double ShipDescentS { get; init; }
 }

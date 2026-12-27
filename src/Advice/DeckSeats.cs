@@ -32,9 +32,10 @@ public static partial class Deck
     /// <summary>Who works at a building or on its site, place by place; null where there is nothing to work at and nobody.</summary>
     public static DeckColumn? WorkersAt(ColonySnapshot s, BuildingSnap b)
     {
-        if (b.Work == null && RoundsRow(b) is { } alone)   // a robotics kit runs it: no places, only who drops by
+        if (b.Work == null && RoundsRow(s, b) is { } alone)   // a robotics kit runs it: no places, only who drops by
         {
-            var by = new List<DeckRow> { alone };
+            var by = new List<DeckRow> { alone, RoundsNight(b) };
+            foreach (var c in s.Colonists.Where(c => c.Alive && c.PostId == b.Id && c.JobFor != b.Id).Take(2)) by.Add(new DeckRow(c.Name, "nights", Tone.Calm, $"On the night shift: {c.Name} does the visits while the others sleep", "crew:" + c.Index));
             foreach (var c in s.Colonists.Where(c => c.Alive && c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest)).Take(4))
                 by.Add(new DeckRow(c.Name, c.AtId == b.Id && c.Doing != CrewDoing.Walking ? "here" : "on the way", Tone.Calm, Cards.Colonist(s, c).Why, "crew:" + c.Index));
             return new DeckColumn("VISITS", by);

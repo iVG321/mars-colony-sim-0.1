@@ -235,6 +235,17 @@ public static partial class Deck
             new[] { new DeckColumn("ABOARD", aboard), new DeckColumn("CLOCK", clock) });
     }
 
+    /// <summary>A landed drop capsule's card: what it brought, and when.</summary>
+    public static DeckCard Capsule(ColonySnapshot s, GameData data, DropSnap d)
+    {
+        var w = data.Earth.Capsule;
+        double kg = s.Earth?.Depot.FirstOrDefault(x => x.Item == d.Item)?.Kg ?? 0;
+        string gone = string.Format(Inv, "sol {0}", SolDay(s, d.LandSol + data.Earth.DropStaySols));
+        var load = new DeckRow(d.Label, kg > 0 ? string.Format(Inv, "{0:#,0} kg", kg) : "", Tone.Calm, Said(w["why"], ("gone", gone)));
+        return new DeckCard(w["title"], w["sub"], w["status"], Tone.Good, Said(w["why"], ("gone", gone)), "Capsule",
+            new[] { new DeckColumn("BROUGHT", new[] { load, new DeckRow("Now", w["where"]) }), new DeckColumn("CLOCK", new[] { new DeckRow("Landed", SolDay(s, d.LandSol) == SolDay(s, s.Sol) ? "today " + SolClock(s, d.LandSol) : SolClock(s, d.LandSol)) }) });
+    }
+
     /// <summary>What the ships on the way bring of a resource: one row each (the forecast's clocks land them).</summary>
     static IEnumerable<DeckRow> ShipsBringing(ColonySnapshot s, string resource)
     {

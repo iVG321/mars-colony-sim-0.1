@@ -219,7 +219,8 @@ public sealed partial class Colony
                 int seat = SeatOf(i);
                 bool named = seat >= 0;
                 if (!named) seat = SitePostOf(i) >= 0 ? -1 : PostOf(i);
-                bool keep = seat >= 0 && PlaceOpenTo(i, seat, named);
+                // the night shift of a machine that runs alone keeps nobody there: they are up, and take its visits as they come due (PickPlant)
+                bool keep = seat >= 0 && !RunsAlone(m.BOperate[seat]) && PlaceOpenTo(i, seat, named);
                 int mine = SiteOf(i);   // a place on a building site: its crates and its work by turns, before anything else
                 // a wash or a workout when one is due: a post would never leave them the time else
                 if ((keep || mine >= 0 || ownO >= 0 && LookedAfter(ownO)) && GoUse(i, t)) { if (ownO >= 0) _oCrew[ownO]--; }

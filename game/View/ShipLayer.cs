@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.View;
@@ -81,18 +82,68 @@ public sealed partial class ShipLayer : Node3D
 
     const float DropFromM = 600, SwingDeg = 5;   // a look only; slower and slower toward the ground
 
+    const double CapsuleR = 1.4, ClothR = 1.7, MastR = 1.3, LampR = 0.4, LanderR = 6, FarM = 24;
+    const double ClothX = -1.6, ClothY = -3.4;   // the cloth on the side away from the pad and from where the next ones come down
+    readonly Dictionary<int, (double X, double Y)> _dropAt = new();   // capsule by its place in the snapshot: where it is drawn
+
+    /// <summary>Where capsule k stands: where the sim put it, or the nearest open ground if a building, a heap, a lamp, a mast, a lander or another capsule is there. View only.
+    /// Looked for again only when something new was built on it.</summary>
+    (double X, double Y) DropAt(ColonySnapshot s, GameData data, int k, IReadOnlyList<YardPlan.Light> lamps)
+    {
+        var d = s.Earth!.Drops[k];
+        bool same = _dropSeen == (s.Buildings.Count, lamps);
+        if (_dropAt.TryGetValue(k, out var had) && (same || Open(had.X, had.Y))) return had;
+        for (double off = 0; off <= FarM; off += 1)
+            for (int a = 0; a < (off == 0 ? 1 : 16); a++)
+            {
+                // round it from the west on, the side away from the pad
+                double t = Math.PI + (a % 2 == 0 ? a / 2 : -(a + 1) / 2) * Math.PI / 8, x = d.X + off * Math.Cos(t), y = d.Y + off * Math.Sin(t);
+                if (Open(x, y)) return _dropAt[k] = (x, y);
+            }
+        return _dropAt[k] = (d.X, d.Y);
+
+        bool Open(double x, double y) => Clear(x, y, CapsuleR) && Clear(x + ClothX, y + ClothY, ClothR);
+        bool Clear(double x, double y, double r)
+        {
+            static bool Near(double x, double y, double ox, double oy, double m) => (x - ox) * (x - ox) + (y - oy) * (y - oy) < m * m;
+            foreach (var b in s.Buildings)
+            {
+                if (b.Box.Holds(x, y, r)) return false;
+                if (data.Buildings.TryGetValue(b.Kind, out var def) && def.Pile is { } p && b.Box.World(p.X, p.Y) is var (px, py) && Near(x, y, px, py, p.MaxRadiusM + r)) return false;
+            }
+            foreach (var l in lamps) if (Near(x, y, l.X, l.Y, (l.Mast ? MastR : LampR) + r)) return false;
+            foreach (var sh in s.Earth!.Ships) if ((sh.State == ShipState.Down || sh.CargoDown || sh.ComingDown) && Near(x, y, sh.X, sh.Y, LanderR + r)) return false;
+            foreach (var (o, at) in _dropAt) if (o != k && (Near(x, y, at.X, at.Y, CapsuleR + r) || Near(x, y, at.X + ClothX, at.Y + ClothY, ClothR + r))) return false;
+            return true;
+        }
+    }
+
+    /// <summary>The landed capsule under a ground point (sim x, y): its place in the snapshot, or -1.</summary>
+    public int DropUnder(double x, double y)
+    {
+        foreach (int k in _dropsDown) if (_dropAt.TryGetValue(k, out var at) && (x - at.X) * (x - at.X) + (y - at.Y) * (y - at.Y) <= CapsuleR * CapsuleR) return k;
+        return -1;
+    }
+
+    /// <summary>Capsule k's foot, or null when it is not standing there.</summary>
+    public (double X, double Y)? DropFoot(int k) => _dropsDown.Contains(k) && _dropAt.TryGetValue(k, out var at) ? at : null;
+    readonly List<int> _dropsDown = new();
+    (int Buildings, IReadOnlyList<YardPlan.Light>? Lamps) _dropSeen;   // what was there at the last look
+
     /// <summary>The drop capsules: each falls under its parachute over the last few minutes before touchdown (data descent_min), then
-    /// stands by the pad for a sol with the cloth beside it, its crates on the pad. Drawn from the drop's landing time and the clock now: nothing to step.</summary>
-    public void DrawDrops(ColonySnapshot s, double nowS)
+    /// stands by the pad for a while (data stay_sols) with the cloth beside it, its crates on the pad. Drawn from the drop's landing time and the clock now: nothing to step.</summary>
+    public void DrawDrops(ColonySnapshot s, GameData data, double nowS, IReadOnlyList<YardPlan.Light> lamps)
     {
         if (s.Earth is not { } e) return;
         double now = nowS / s.SolS;
+        _dropsDown.Clear();
         for (int k = 0; k < e.Drops.Count; k++)
         {
             var d = e.Drops[k];
             double toGo = d.LandSol - now;
-            if (toGo > e.DescentSols || now - d.LandSol > 1) continue;
-            var foot = new Vector3((float)d.X, OnLand.At(d.X, d.Y), (float)-d.Y);
+            if (toGo > e.DescentSols || now - d.LandSol > data.Earth.DropStaySols) { _dropAt.Remove(k); continue; }
+            var (dx, dy) = DropAt(s, data, k, lamps);
+            var foot = new Vector3((float)dx, OnLand.At(dx, dy), (float)-dy);
             var turn = new Basis(Vector3.Up, k * 0.7f % 1.2f - 0.6f);   // the hatch more or less to the south, no two alike
             if (toGo > 0)
             {
@@ -103,12 +154,13 @@ public sealed partial class ShipLayer : Node3D
             }
             else
             {
+                _dropsDown.Add(k);
                 _landed.Add(new Transform3D(turn, foot));
-                // the cloth on the side away from the pad and from where the next ones come down
-                double cx = d.X - 1.6, cy = d.Y - 3.4;
+                double cx = dx + ClothX, cy = dy + ClothY;
                 _cloths.Add(new Transform3D(new Basis(Vector3.Up, k * 0.9f % 0.8f - 0.4f), new Vector3((float)cx, OnLand.At(cx, cy), (float)-cy)));
             }
         }
+        _dropSeen = (s.Buildings.Count, lamps);
         _falling.Lay(); _landed.Lay(); _canopies.Lay(); _cloths.Lay();
     }
 

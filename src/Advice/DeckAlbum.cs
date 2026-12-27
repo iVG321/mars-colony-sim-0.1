@@ -12,10 +12,19 @@ public static partial class Deck
 {
     static readonly string[] CountWords = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 
-    /// <summary>The title and HALE-9's line under a print. nth: how many of the same moment came before it (a later one gets the next line).</summary>
-    public static (string Title, string Line) PhotoWords(ColonySnapshot s, MomentDef m, PhotoFacts f, int nth)
+    /// <summary>A number of the colony's own for a moment, always the same one: which of the good angles and which line it gets.</summary>
+    public static int PhotoPick(ulong seed, string moment, int of)
     {
-        string line = m.Lines.Count == 0 ? "" : m.Lines[m.Series ? Math.Min(nth, m.Lines.Count - 1) : nth % m.Lines.Count];
+        ulong h = 14695981039346656037 ^ seed;
+        foreach (char c in moment) h = (h ^ c) * 1099511628211;
+        h ^= h >> 32;
+        return of <= 1 ? 0 : (int)(h % (ulong)of);
+    }
+
+    /// <summary>The title and HALE-9's line under a print. nth: how many of the same moment came before it (a later one gets the next line); a colony starts at a line of its own, but a series keeps its order.</summary>
+    public static (string Title, string Line) PhotoWords(ColonySnapshot s, MomentDef m, PhotoFacts f, int nth, ulong seed)
+    {
+        string line = m.Lines.Count == 0 ? "" : m.Lines[m.Series ? Math.Min(nth, m.Lines.Count - 1) : (nth + PhotoPick(seed, m.Id, m.Lines.Count)) % m.Lines.Count];
         return (Fill(m.Title), Fill(line));
 
         string Fill(string t) => t.Replace("{Count}", f.Count >= 0 && f.Count < CountWords.Length ? CountWords[f.Count] : f.Count.ToString(EndInv), StringComparison.Ordinal)

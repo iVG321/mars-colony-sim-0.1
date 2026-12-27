@@ -220,6 +220,7 @@ public sealed partial class Hud : CanvasLayer
             else if (sel.Group is { Count: > 0 } g) body.ShowSelection(Deck.Group(s, g), null, cardKeys, "Right click a building, a site or the pad: they all go.");
             else if (sel.Vehicle is { } veh) body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), cardKeys, sel.Drawing ? "Right click: one step back. Double click or the base: send it." : "Right click the ground: it drives there.");
             else if (sel.Ship is { } ship) body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), cardKeys, "");
+            else if (sel.Capsule is { } drop) body.ShowSelection(Deck.Capsule(s, _data, drop), null, cardKeys, "");
             else if (sel.Ice is { } ice) body.ShowSelection(Deck.Ice(s, _data, ice), null, cardKeys, "");
             else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
         }
@@ -234,6 +235,7 @@ public sealed partial class Hud : CanvasLayer
             : sel.Vehicle is { } ov ? $"{ov.Name} still selected: right click drives it there. Click here for its card."
             : sel.Ice is { } oi ? $"{Deck.Ice(s, _data, oi).Title} still selected. Click here for its card, Esc clears."
             : sel.Site is { } os ? $"{os.Label} still selected. Click here for its card, Esc clears."
+            : sel.Capsule != null ? "The capsule still selected. Click here for its card, Esc clears."
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, f, voice.Card) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f, _data), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
@@ -503,6 +505,8 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
     public VehicleSnap? Vehicle { get; init; }
     /// <summary>A known site (data/expeditions.json).</summary>
     public ExpeditionSnap? Site { get; init; }
+    /// <summary>A landed drop capsule.</summary>
+    public DropSnap? Capsule { get; init; }
     /// <summary>A spot with ice under it, or maybe.</summary>
     public IceSpot? Ice { get; init; }
     public RouteCostSnap? Route { get; init; }
@@ -513,5 +517,5 @@ public readonly record struct Selection(BuildingSnap? Building, CrewMemberSnap? 
     /// <summary>All the buildings picked together, the one whose card is open first; empty: it alone.</summary>
     public IReadOnlyList<BuildingSnap>? Many { get; init; }
     public int Alike => Many?.Count ?? 0;
-    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null && Ice == null;
+    public bool None => Building == null && Colonist == null && Ship == null && Group == null && Vehicle == null && Site == null && Ice == null && Capsule == null;
 }
