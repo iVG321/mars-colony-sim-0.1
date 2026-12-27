@@ -131,8 +131,8 @@
   },
 
   "card": {
-    "_about": "The grid every panel of a picked thing's card stands on (PickCard.cs, ItemBoard.cs, SeatBoard.cs), in the interface's own pixels. side: from the glass to what is in it, left and right the same; top, foot: the same above and below; title: the line every panel's title stands on; first: where the first row of keys and pictures begins; head: between the picture, the words and the panels; last_wide, last_wide_small: the least a column of the last panel is read at.",
-    "side": 8, "top": 3, "foot": 3, "title": 12, "first": 18, "head": 10, "last_wide": 138, "last_wide_small": 108
+    "_about": "The grid every panel of a picked thing's card stands on (PickCard.cs, ItemBoard.cs, SeatBoard.cs), in the interface's own pixels. side: from the glass to what is in it, left and right the same; top, foot: the same above and below; title: the line every panel's title stands on; first: where the first row of keys and pictures begins; head: between the picture, the words and the panels; last_wide, last_wide_small: the least a column of the last panel is read at; last_most: the most it takes, the console's own metal shows beside it then.",
+    "side": 8, "top": 3, "foot": 3, "title": 12, "first": 18, "head": 10, "last_wide": 138, "last_wide_small": 124, "last_most": 232
   },
 
   "seats": {

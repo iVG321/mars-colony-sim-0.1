@@ -153,7 +153,7 @@ public sealed partial class SeatBoard : Control
             WornMetal.Plate(this, MetalPaint.Chamfer(cell, 3), new Color(0.62f, 0.605f, 0.585f), new Vector2(700, 12), 0.8f);
             DrawRect(well.Grow(1), new Color(0.03f, 0.03f, 0.03f));
             if (p.Small) continue;
-            float wide = cell.Size.X + L.Gap - 2, mid = cell.GetCenter().X, y = cell.End.Y + 13;
+            float wide = cell.Size.X, mid = cell.GetCenter().X, y = cell.End.Y + 13;
             void Say(string text, Font font, int px, float line, Color ink)
             {
                 px = MetalPaint.FitSize(font, text, px, 9, wide);

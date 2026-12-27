@@ -69,7 +69,8 @@ public sealed partial class PickCard : Control
             string label = key.Label.ToUpperInvariant();
             int px = Small ? 11 : 13;
             (string word, string? under, k.FontPx) = k.Size.Y >= 2 * px + 2 ? RubberKey.Cut(label, px, k.Size.X - 12) : (label, null, MetalPaint.FitSize(MetalPaint.Bold, label, px, 8, k.Size.X - 8));
-            k.Letter = key.Letter;
+            // the letter stands beside the word or not at all: it is in the hover too
+            k.Letter = key.Letter.Length > 0 && (k.Size.X - MetalPaint.Width(MetalPaint.Bold, word, k.FontPx)) / 2 < MetalPaint.Width(MetalPaint.Bold, key.Letter, k.FontPx) + 11 ? "" : key.Letter;
             k.Show(word, null, null, MetalPaint.Amber, null, MetalPaint.Tip(key.Tip), under);
             k.Lit = key.Lit;
             k.QueueRedraw();
@@ -127,12 +128,12 @@ public sealed partial class PickCard : Control
             // no room for all three: the last one, how the building is, is on the full card (M) too, and a sliver of it says nothing
             float must = ItemBoard.Least(tiles.Count) + 2 * G.Side + own.Skip(1).Sum();
             if (count == 3 && own[1] > 0 && room - must < 104) (count, room) = (2, room + 7);
-            float rest = count > 2 ? Small ? 124 : 170 : 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * (count > 2 ? 0.36f : 0.45f)) : Small ? 124 : 170 : 0;
+            float rest = 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * (count > 2 ? 0.36f : 0.45f)) : Small ? G.LastWideSmall + 2 * G.Side : 170 : 0;
             // what the places leave is shared evenly: the last panel as wide as a tile, or what its columns are read at
             float glass = 2 * G.Side, left = room - seats;
             if (count > 2) rest = Mathf.Max(card.Panels[2].Columns.Count * (Small ? G.LastWideSmall : G.LastWide) + glass, left / (tiles.Count + 1));
             own[0] = count == 1 ? 0 : ItemBoard.Wide(tiles.Count, left - rest - glass) + glass;
-            if (count > 1 && own[1] > 0) own[1] = Mathf.Min(own[1], Mathf.Max(90, room - own[0] - (count > 2 ? Small ? 124 : 170 : 0)));
+            if (count > 1 && own[1] > 0) own[1] = Mathf.Min(own[1], Mathf.Max(90, room - own[0] - (count > 2 ? Small ? G.LastWideSmall + glass : 170 : 0)));
         }
         float free = room - own.Sum(), sharing = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
         for (int i = 0; i < count; i++) if (own[i] == 0 && Table(i) && free * (float)card.Panels[i].Wide / sharing < TableWide) own[i] = Mathf.Min(TableWide, free / Math.Max(1, own.Count(o => o == 0)) * 1.2f);
@@ -144,6 +145,8 @@ public sealed partial class PickCard : Control
             _panels[i].Visible = i < count;
             if (i >= count) continue;
             float wide = i == count - 1 ? pw - cap2 - 3 - at : Share(i);
+            // a plant with little to say does not stretch over the whole console: the rest is a blank plate
+            if (i == count - 1 && card.Panels[0].Columns[0].Tiles != null && i > 0 && own[i] == 0 && G.LastMost * card.Panels[i].Columns.Count + 2 * G.Side is var most && wide > most + 60) wide = most;
             var well = new Rect2(at, 3, wide, Size.Y - 6);
             wells.Add(well);
             (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);

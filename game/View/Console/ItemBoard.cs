@@ -90,7 +90,7 @@ public sealed partial class ItemBoard : Control
         k.TooltipText = MetalPaint.Tip(key.Tip);
         k.Art = (on, pad, down, ink) =>
         {
-            var mid = pad.GetCenter() + new Vector2(0, down);
+            var mid = pad.GetCenter().Round();     // the pad moves under the finger, its sign with it
             float half = Mathf.Round(Mathf.Min(pad.Size.X, pad.Size.Y) * 0.24f), thick = Mathf.Max(3, Mathf.Round(half * 0.5f));
             on.DrawRect(new Rect2(mid.X - half, mid.Y - thick / 2, 2 * half, thick), ink);
             if (plus) on.DrawRect(new Rect2(mid.X - thick / 2, mid.Y - half, thick, 2 * half), ink);
