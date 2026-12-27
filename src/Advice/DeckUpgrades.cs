@@ -45,7 +45,7 @@ public static partial class Deck
             bool on = (u.Global ? s.Upgrades : b.Fits).Contains(u.Id), here = job != null && data.Buildings[job.Kind].Fit == u;
             var cost = u.CostOn(b.Kind);
             // a kit from Earth: with none in store it can only come off another machine
-            var from = u.FromEarth && !on && !here && SetsFree(s, u) == 0 ? s.Buildings.Where(o => o.Work == null && o.Id != b.Id && o.Fits.Contains(u.Id) && !WorkOn(s, o)).ToList() : null;
+            var from = u.FromEarth && !on && !here && SetsFree(s, data, u) == 0 ? s.Buildings.Where(o => o.Work == null && o.Id != b.Id && o.Fits.Contains(u.Id) && !WorkOn(s, o)).ToList() : null;
             if (from is { Count: 0 }) continue;
             string takes = string.Join(", ", cost.Local.Select(l => Why.Amount(s.Labels, l.Key, l.Value)
                 + (!on && !here && s.Stores.Where(x => x.Resource == l.Key).Sum(x => x.Level) is var have && have < l.Value - 1e-6 && u.Covers == null && !u.FromEarth ? string.Format(Inv, " ({0:0} here)", have) : ""))) + string.Format(Inv, "; {0:0} crew-hours", cost.CrewHours);
@@ -225,7 +225,7 @@ public static partial class Deck
             if (!helps) continue;
             // it ends the longest wait of all: then it may have what lies here, even what the sites lack too (of the good they wait for only if much is still to come)
             string held = ends != null ? string.Format(Inv, "The {0} waits on {1:0} kg {2}. ", ends.Site, ends.Kg, Why.Res(s.Labels, ends.Good)) : "";
-            if (u.CostOn(host.Kind).Local.Any(l => ends != null && ends == slow[0] ? at.Has(l.Key) < l.Value || l.Key == ends.Good && ends.Kg < 3 * l.Value : purse.Spare("upgrade", l.Key) < l.Value)) continue;
+            if (u.CostOn(host.Kind).Local.Any(l => ends != null && ends == slow[0] ? at.Has(l.Key) - SitesLeaveKg(data, l.Key) < l.Value || l.Key == ends.Good && ends.Kg < 3 * l.Value : purse.Spare("upgrade", l.Key) < l.Value)) continue;
             return new Need($"{u.Label} for {(u.Global ? "the whole colony" : "the " + name)}", held + u.Hale.Replace("{building}", name), Tone.Notice, "industry", null)
                 { Verb = $"Fit it · {Mats(s, u.CostOn(host.Kind))}", Press = $"fit:{host.Id}:{u.Id}" };
         }

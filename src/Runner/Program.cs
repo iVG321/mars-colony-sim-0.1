@@ -600,7 +600,7 @@ public static class Program
             s.Buildings.Select(b => b.Dust).DefaultIfEmpty(1).Min() * 100));
         Console.WriteLine(string.Format(Inv, "  soil: without Earth {0:0} sols ({1} first) | {2}", s.Earth?.QuietSols, s.Earth?.QuietFirst ?? "none",
             string.Join(", ", s.Buildings.Where(b => b.Soil != null).Select(b => string.Format(Inv, "{0} {1:0}% ({2:0} of {3:0} kg, +{4:0.00} a sol)", b.Id, b.Soil!.Share * 100, b.Soil.Kg, b.Soil.FullKg, b.Soil.GainKgSol)))));
-        string[] chain = { "food", "waste", "compost", "regolith", "steel", "slag", "scrap", "spares", "polymer", "bricks", "parts", "o2_bottled" };
+        string[] chain = { "food", "waste", "compost", "regolith", "steel", "slag", "scrap", "spares", "polymer", "bricks", "beams", "panels", "glass", "o2_bottled" };
         var have = chain.Where(st.ContainsKey).Select(r => string.Format(Inv, "{0} {1:0.0}/{2:0} kg", r, st[r].Level, st[r].Capacity)).ToList();
         if (have.Count > 0) Console.WriteLine("  industry: " + string.Join(", ", have));
         var f = host.Forecast(horizon);

@@ -14,7 +14,7 @@
     { "id": "lab", "title": "Somewhere to think", "when": "lab", "done": "view:tech", "verb": "Open the tech map", "press": "tech",
       "text": "The science lab stands. It does one thing at a time, and somebody has to sit at the bench. The tech map is mostly dust so far. That is not a fault. It is how much we know." },
     { "id": "workshop", "title": "Things break", "first": true, "when": "stands:workshop",
-      "text": "Steel becomes spare parts here, and parts to build with. It has no steel yet, so it can wait. Every machine wears out: its card says how soon." },
+      "text": "Steel becomes spare parts here, and beams and panels to build with. It has no steel yet, so it can wait. Every machine wears out: its card says how soon." },
     { "id": "ice", "title": "White ground", "first": true, "when": "ice",
       "text": "The lab says ice, and only ice. A drill can stand on that patch now, and nowhere else. There is only so much of it: enough to start on, not enough for a town." },
     { "id": "water", "title": "Your own water", "first": true, "when": "stands:ice_melter",

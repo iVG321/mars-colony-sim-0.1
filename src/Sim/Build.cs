@@ -328,6 +328,9 @@ public sealed partial class Colony
     /// <summary>Room left in a material's store at its site after what is already on its way.</summary>
     double MatRoom(int k) => Math.Max(0, M.MCap[k] - _mHave[k] - _mInflight[k]);
 
+    /// <summary>What lies in store of a material that its site may take: not what is kept for repairs (spine sites_leave_kg), and never a held up site under a stock level set lower than that.</summary>
+    double ForSiteKg(int k) => NetLevelNow(M.MNet[k]) - (M.ResSitesLeaveKg[M.MRes[k]] is var keep and > 0 && !M.MIsKit[k] && M.MNet[k] >= 0 ? Mark(M.MNet[k], keep) : 0);
+
     /// <summary>The apply phase's work step: crates into the hands of those waiting at the pad (what the solver granted), work done at the
     /// seats (as fast as the crew at them and the share of tool power they got). Returns the works that finished.</summary>
     List<int>? Work(double dt)
@@ -470,6 +473,7 @@ public sealed partial class Colony
     /// A store that disappears must be empty by now (the order that removed it moved its contents), else the ledger would break.</summary>
     void Relayout(List<LayoutEntry> layout, List<string>? newRooms = null, double newPacks = double.NaN)
     {
+        bool older = !double.IsNaN(newPacks);   // the layout of an older save, read as it was, becomes today's
         var old = M;
         var m = new Model(old.Data, _sites, layout, old.VentLabels, _oldPads, _upAll);
         m.NavFrom(old);
@@ -510,9 +514,15 @@ public sealed partial class Colony
         var have = new double[m.MatCount]; var mMap = new int[old.MatCount];
         Array.Fill(mMap, -1);
         for (int k = 0; k < m.MatCount; k++)
-            if (mOld.TryGetValue(m.MKey[k], out int j)) { have[k] = _mHave[j]; mMap[j] = k; }
+            if (mOld.TryGetValue(m.MKey[k], out int j))
+            {
+                have[k] = _mHave[j]; mMap[j] = k;
+                if (have[k] <= m.MCap[k] + KitEps) continue;
+                over.Add((m.WSite[m.MWork[k]], m.MRes[k], have[k] - m.MCap[k])); have[k] = m.MCap[k];   // an older save's site, and the building takes less of it now
+            }
         for (int j = 0; j < old.MatCount; j++)
-            if (mMap[j] < 0 && _mHave[j] != 0) throw new LedgerException($"relayout lost {old.MKey[j]} ({_mHave[j]} kg)");
+            if (mMap[j] < 0 && _mHave[j] != 0 && older) over.Add((old.WSite[old.MWork[j]], old.MRes[j], _mHave[j]));   // or none at all: back to its store
+            else if (mMap[j] < 0 && _mHave[j] != 0) throw new LedgerException($"relayout lost {old.MKey[j]} ({_mHave[j]} kg)");
 
         // heat: a volume keeps its temperature by its building; a new room starts at what its walls see, the outside air or the ground (the heat ledger takes it in)
         var volT = new double[m.VolumeCount];

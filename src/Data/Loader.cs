@@ -142,7 +142,7 @@ public static partial class Loader
                     Kind = Str(b, "kind"), Id = Str(b, "id"), Start = start,
                     X = Num(b, "x", 0), Y = Num(b, "y", 0), Rot = Num(b, "rot", 0),
                     Built = b.TryGetProperty("built", out var bt) ? bt.GetDouble() : null, Condition = b.TryGetProperty("condition", out var cd) ? cd.GetDouble() : null,
-                    Fits = Words(b, "fits"),
+                    Fits = Words(b, "fits"), Joined = (int)Num(b, "joined", 0),
                 });
             }
             var ground = new List<GroundPatch>();
@@ -498,6 +498,7 @@ public static partial class Loader
             {
                 Type = type,
                 Name = p.TryGetProperty("name", out var n) ? n.GetString() : null,
+                Was = p.TryGetProperty("was", out var ws) ? ws.GetString() : null,
                 Law = p.TryGetProperty("law", out var lw) ? lw.GetString() : null,
                 Band = p.TryGetProperty("band", out var bd) ? bd.GetString() : null,
                 Resource = resource,
@@ -533,10 +534,16 @@ public static partial class Loader
         int crates = (int)Num(c, "crates", 1), crew = (int)Num(c, "crew", 1);
         if (crates < 1 || crew < 1) throw new DataException($"{id}: build_cost needs at least one crate and one crew seat");
         // every other "<resource>_kg" is a Mars material the site takes besides its kit
-        var local = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var p in c.EnumerateObject())
-            if (p.Name != "kit_kg" && p.Name.EndsWith("_kg", StringComparison.Ordinal) && p.Value.ValueKind == JsonValueKind.Number && p.Value.GetDouble() > 0)
-                local[p.Name[..^3]] = p.Value.GetDouble();
+        static Dictionary<string, double> Materials(JsonElement from)
+        {
+            var d = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var p in from.EnumerateObject())
+                if (p.Name != "kit_kg" && p.Name.EndsWith("_kg", StringComparison.Ordinal) && p.Value.ValueKind == JsonValueKind.Number && p.Value.GetDouble() > 0)
+                    d[p.Name[..^3]] = p.Value.GetDouble();
+            return d;
+        }
+        var local = Materials(c);
+        (int, IReadOnlyDictionary<string, double>)? before = c.TryGetProperty("before", out var old) ? ((int)Num(old, "round", 0), Materials(old)) : null;
         // digging (underground kinds): dig_m3 of ground moved at the site (crew time at crew.json dig_m3_per_crew_h), spoil_m3 of it left over,
         // which goes to the site's spoil_to store (the regolith heap) as the work goes, the rest tipped on the spoil heap beside it
         var perKm = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -545,7 +552,7 @@ public static partial class Loader
         string? spoilTo = c.TryGetProperty("spoil_to", out var st) ? st.GetString() : null;
         if (dig < 0 || spoil < 0 || spoil > dig) throw new DataException($"{id}: build_cost dig_m3 {dig} and spoil_m3 {spoil}: spoil is part of what is dug");
         if (spoil > 0 && spoilTo == null) throw new DataException($"{id}: build_cost spoil_m3 needs spoil_to (the resource the spoil is, e.g. regolith)");
-        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local, PerKm = perKm, DigM3 = dig, SpoilM3 = spoil, SpoilTo = spoilTo,
+        return new BuildCost(Num(c, "kit_kg", 0), crates, Num(c, "crew_hours", 0), crew, Num(c, "power_kw", 0)) { Local = local, Before = before, PerKm = perKm, DigM3 = dig, SpoilM3 = spoil, SpoilTo = spoilTo,
             EarthPart = c.TryGetProperty("earth_part", out var ep) && ep.GetString() is { Length: > 0 } part ? part : null };
     }
 
@@ -639,6 +646,7 @@ public static partial class Loader
                 NoLimit = p.Value.TryGetProperty("no_limit", out var nl) && nl.ValueKind == JsonValueKind.True,
                 Store = p.Value.TryGetProperty("store", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString()! : name + " store",
                 PieceKg = Num(p.Value, "piece_kg", 0), Plain = p.Value.TryGetProperty("plain", out var pw) ? pw.GetString() ?? "" : "", Pieces = p.Value.TryGetProperty("pieces", out var pcs) ? pcs.GetString() ?? name : name, Joined = (int)Num(p.Value, "joined", 0),
+                Was = p.Value.TryGetProperty("was", out var was) ? was.GetString() : null, WasTill = (int)Num(p.Value, "was_till", 0),
                 Unit = p.Value.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString()! : "kg",
                 Tip = p.Value.TryGetProperty("tip", out var tp) && tp.ValueKind == JsonValueKind.String ? tp.GetString()! : "",
                 Cell = p.Value.TryGetProperty("cell", out var ce) && ce.ValueKind == JsonValueKind.String ? ce.GetString()! : "",
@@ -726,7 +734,7 @@ public static partial class Loader
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
             AirSpareShare = Val("air_spare_share").GetDouble(), AirLeadSols = Val("air_lead_sols").GetDouble(),
-            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), PartsKinds = List("parts_kinds"), LeadPowerShare = Val("lead_power_share").GetDouble(), LeadPowerAny = List("lead_power_any"), LeadPowerFreeKw = Val("lead_power_free_kw").GetDouble(), MetalWants = List("metal_wants"),
+            MetalMoreSols = Val("metal_more_sols").GetDouble(), MetalKinds = List("metal_kinds"), PartsKinds = List("parts_kinds"), BenchGoods = List("bench_goods"), LeadPowerShare = Val("lead_power_share").GetDouble(), LeadPowerAny = List("lead_power_any"), LeadPowerFreeKw = Val("lead_power_free_kw").GetDouble(), MetalWants = List("metal_wants"),
             GasKinds = List("gas_kinds"), GasWaitSols = Val("gas_wait_sols").GetDouble(),
             AirKinds = Val("air_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             StockKinds = Val("stock_kinds").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
@@ -1110,7 +1118,7 @@ public static partial class Loader
             targets[t.Name] = new StoreTarget
             {
                 SpareBand = spareBand, SpareOverSols = sf is { } s1 ? Num(s1, "over_sols", 0) : 0, SpareAgainSols = sf is { } s2 ? Num(s2, "again_under_sols", 0) : 0,
-                DrainUnless = du is { } d0 ? Str(d0, "resource") : null, DrainUnlessKg = du is { } d1 ? Num(d1, "kg", 0) : 0, BatchH = Num(t.Value, "batch_h", 0),
+                DrainUnless = du is { } d0 ? Str(d0, "resource") : null, DrainUnlessKg = du is { } d1 ? Num(d1, "kg", 0) : 0, BatchH = Num(t.Value, "batch_h", 0), SitesLeaveKg = Num(t.Value, "sites_leave_kg", 0),
                 WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),

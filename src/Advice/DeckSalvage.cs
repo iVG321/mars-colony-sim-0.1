@@ -173,7 +173,7 @@ public static partial class Deck
     /// <summary>What stripping it gives in words, if it is worth the trouble and there is room for it; else null.</summary>
     static string? Worth(ColonySnapshot s, GameData data, BuildingSnap b)
     {
-        var back = BackFrom(data, b, strip: true).Back.Where(x => x.Key is "steel" or "parts" or "polymer" or "spares").ToList();
+        var back = BackFrom(data, b, strip: true).Back.Where(x => data.Salvage.OutgrownWorth.Contains(x.Key)).ToList();
         var fits = back.Select(x => (x.Key, Kg: Math.Min(x.Value, RoomFor(s, x.Key, b) is var (room, held) ? Math.Max(0, room - held) : 0))).Where(x => x.Kg >= 1).OrderByDescending(x => x.Kg).ToList();
         return fits.Sum(x => x.Kg) < data.Salvage.OutgrownFromKg ? null : string.Join(" and ", fits.Select(x => $"{Tidy(x.Kg)} of {Why.Res(s.Labels, x.Key)}"));
     }

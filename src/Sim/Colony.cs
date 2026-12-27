@@ -40,6 +40,8 @@ public sealed partial class Colony
     double _time;
     /// <summary>This colony had to look for its first ice (scenario ice_hunt). One saved before that was a rule has its patch beside the base, and keeps it.</summary>
     [SaveMayLack] bool _iceHunt;
+    /// <summary>The newest round of starting buildings the land was drawn round (PlacedBuilding.Joined). A save from before it: 0.</summary>
+    [SaveMayLack] int _landRound;
     ulong _worldSeed;      // the map's seed (World layer), and WorldMap.NaturalStart: the map itself is drawn again from it on load, never saved
     double[] _level;       // per store, J or kg
     // the layout: what stands where (Layout.cs). Changes when a building is placed, finished or torn down; the model is compiled from it
@@ -118,7 +120,7 @@ public sealed partial class Colony
         sites.Settle(data, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
-        var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed, _iceHunt = hunt };
+        var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed, _iceHunt = hunt, _landRound = entries.Select(e => e.Joined).DefaultIfEmpty().Max() };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         if (scenario.PanelDust < 1 && !copied) for (int g = 0; g < c._dust.Length; g++) if (c.M.GDustPerSol[g] > 0) c._dust[g] = scenario.PanelDust;   // the base stood here before the crew came
         c.InitVehicles(scenario);
@@ -268,7 +270,7 @@ public sealed partial class Colony
         M = o.M;
         _sites = o._sites;
         Plan = o.Plan.Clone();
-        _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed; _iceHunt = o._iceHunt;
+        _tick = o._tick; _time = o._time; _worldSeed = o._worldSeed; _iceHunt = o._iceHunt; _landRound = o._landRound;
         _lKind = o._lKind; _lId = o._lId; _lSite = o._lSite; _lX = o._lX; _lY = o._lY; _lRot = o._lRot; _lState = o._lState; _lShut = o._lShut; _lZ = o._lZ; _lLevelS = o._lLevelS; _lField = o._lField; _lFit = o._lFit; _upAll = o._upAll; _oldPads = o._oldPads; // replaced whole on a change, never written in place
         _placed = o._placed; _layoutVersion = o._layoutVersion; _ventLabels = o._ventLabels;
         _mHave = (double[])o._mHave.Clone(); _bDone = (double[])o._bDone.Clone(); _builtKg = o._builtKg;

@@ -165,7 +165,7 @@
       "clearance": { "all": 2 },
       "build_cost": {
         "steel_kg": 300,
-        "parts_kg": 200,
+        "beams_kg": 200,
         "spares_kg": 40,
         "per_km": {
           "steel_kg": 1300
@@ -254,14 +254,15 @@
       "build_cost": {
         "kit_kg": 0,
         "crates": 3,
-        "parts_kg": 1200,
+        "beams_kg": 960,
+        "panels_kg": 240,
         "bricks_kg": 1500,
-        "polymer_kg": 60,
+        "polymer_kg": 24,
         "crew_hours": 60,
         "crew": 3,
         "power_kw": 2.0
       },
-      "build_note": "Mars-made, no Earth kit (old water_works: 2,700 kg, 'Earth sends no kit'): 1,200 kg of building parts for the distillers, columns, dryers and the clean tank, 60 kg of polymer for seals and bags, 1,500 kg of bricks for the hall. The split and 60 crew-hours are placeholders, as the oxygen works'",
+      "build_note": "Mars-made, no Earth kit (old water_works: 2,700 kg, 'Earth sends no kit'): 960 kg of beams and 240 kg of panels for the distillers, columns, dryers and the clean tank, 24 kg of polymer for seals and bags, 1,500 kg of bricks for the hall. The split and 60 crew-hours are placeholders, as the oxygen works'. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)",
       "menu": "water",
       "blurb": "Stands on its own, worked in suits. One plant that cleans what 24 water recyclers would, on two thirds of their power: 99.4% of the water comes back.",
       "card_note": "It stands on its own, worked in suits: nothing to connect.",

@@ -444,7 +444,7 @@ public sealed partial class Colony
             if (m.MSource[q] < 0 || Holed(m.MSource[q]) || (from >= 0 && m.MSource[q] != from) || (m.MIsKit[q] && !_mKitOk[q])) continue;
             double crate = m.MCrate[q], going = (_mHaulers[q] + _mWaiting[q]) * crate;
             double load = Math.Min(crate, MatRoom(q) - going);
-            if (load <= KitEps || NetLevelNow(m.MNet[q]) < going + load - KitEps) continue;
+            if (load <= KitEps || ForSiteKg(q) < going + load - KitEps) continue;
             double frac = (_mHave[q] + _mInflight[q] + going) / m.MCap[q];
             if (frac < pickFrac) { pick = q; pickFrac = frac; }
         }

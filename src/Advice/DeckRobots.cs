@@ -13,12 +13,12 @@ public static partial class Deck
     static UpgradeDef? EarthKit(GameData data) => data.Upgrades.Values.FirstOrDefault(u => u.FromEarth && u.Rounds != null);
 
     /// <summary>How many of an upgrade the stores have the goods for, less what the sites already laid out still wait for.</summary>
-    static int SetsFree(ColonySnapshot s, UpgradeDef u)
+    static int SetsFree(ColonySnapshot s, GameData data, UpgradeDef u)
     {
         double sets = double.PositiveInfinity;
         foreach (var (res, kg) in u.Cost.Local)
         {
-            double have = s.Stores.Where(x => x.Resource == res).Sum(x => x.Level)
+            double have = s.Stores.Where(x => x.Resource == res).Sum(x => x.Level) - SitesLeaveKg(data, res)
                 - s.Buildings.Where(b => b.Work is { Down: false }).Sum(b => b.Work!.Materials.Where(m => m.Resource == res).Sum(m => Math.Max(0, m.NeedKg - m.HaveKg - m.CarriedKg)));
             sets = Math.Min(sets, Math.Floor(have / kg + 1e-6));
         }
@@ -36,14 +36,14 @@ public static partial class Deck
     /// <summary>What he says of the step: "2 robots and 3 jobs nobody wants. Choose."</summary>
     static string RobotWhy(ColonySnapshot s, GameData data, StepDef d)
     {
-        int kits = EarthKit(data) is { } u ? SetsFree(s, u) : 0, jobs = EarthKit(data) is { } k ? RobotJobs(s, data, k).Count : 0;
+        int kits = EarthKit(data) is { } u ? SetsFree(s, data, u) : 0, jobs = EarthKit(data) is { } k ? RobotJobs(s, data, k).Count : 0;
         return Said(d.Why, ("robots", Plural(kits, "robot")), ("jobs", Plural(jobs, "job")));
     }
 
     /// <summary>The card "robots:" opens: each machine that could have the kit, side by side, with its own button. Null with no kit or no machine for it.</summary>
     public static DismantleOffer? RobotOffer(ColonySnapshot s, GameData data)
     {
-        if (EarthKit(data) is not { Rounds: { } r } u || SetsFree(s, u) is not (var kits and > 0) || RobotJobs(s, data, u) is not { Count: > 0 } jobs) return null;
+        if (EarthKit(data) is not { Rounds: { } r } u || SetsFree(s, data, u) is not (var kits and > 0) || RobotJobs(s, data, u) is not { Count: > 0 } jobs) return null;
         DismantleChoice Way(BuildingSnap b)
         {
             var rows = new List<DeckRow> { new("People", string.Format(Inv, "{0} → a visit every {1:0} h", b.OperateSeats, r.EveryH), Tone.Good, string.Format(Inv, "It wants {0} standing at it all day now. With the kit somebody drops by for {1:0} minutes", b.OperateSeats, r.VisitMin)) };

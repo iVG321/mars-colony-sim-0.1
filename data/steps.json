@@ -19,7 +19,7 @@
     "turns": "{people} people, {seats} machines to man. They take turns.",
     "robot_title": "Who gets a robot?",
     "robot_lead": "You have {kits} from Earth. A kit runs one machine by itself at {speed} of full speed, day and night. Somebody drops by every {every} hours; after {stop} hours without a visit it stops.",
-    "robot_after": "No regrets: a kit can move to another machine later, for about half a day of work. After these we have to build our own, from steel and parts.",
+    "robot_after": "No regrets: a kit can move to another machine later, for about half a day of work. After these we have to build our own, from steel and spares.",
     "robot_power": "It works nights, and the battery pays for that. You still have {n} in the crates."
   }, "unit": "", "status": "lever", "note": "The card's words for a step: 45 letters at most" },
   "steps": [

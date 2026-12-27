@@ -345,7 +345,7 @@ public sealed partial class Colony
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
         {
             bool piped = m.MAir[k] >= 0;
-            double at = piped ? AirPipeHoldsKg(k) : NetLevelNow(m.MNet[k]);
+            double at = piped ? AirPipeHoldsKg(k) : Math.Max(0, ForSiteKg(k));
             have += _mHave[k]; need += m.MCap[k]; haul += _mHaulers[k]; wait += _mWaiting[k];
             if (m.MIsKit[k]) crate = m.MCrate[k];
             else if (crate == 0) crate = m.MCrate[k];

@@ -27,7 +27,7 @@ public sealed class SaveMayLackAttribute : Attribute;
 public sealed partial class Colony
 {
     /// <summary>Bump this when the file layout or the meaning of a saved field changes. A save of another format is refused with a clear reason.</summary>
-    public const int SaveFormat = 38; // 38: the stock levels the player set and what to make first (in the plan); 37: soil in the greenhouse beds, what the colony would last without Earth; 34: building upgrades (fits per building, the ones for a whole kind); 33: the photo album; 31: new rooms fill from the tanks; 30: the line to Earth (dishes, airtime, results in the queue, calls home); 29: footpaths (walks per cell round the base); 28: night shift, closed rooms, standards, the log, riders, the blade, the pipeline; 27: moving day (known sites, and what each later part adds until it is merged); 26: worn ground (tonnes and grade per cell), field work trips, vehicles that come with a pad; 25: worker numbers (the plan's, posts, how well a building is looked after); 23: people (needs, moods, traits, bad days, places to use), a shut room kept once; 22: levelled ground (each building's level and levelling work, old pads); 20: trouble (repeat storms, solar flares, hull punctures and shut rooms); 19: the depot restocks, radiator panels, new power kits; 18: rest (naps), survey stops taken, a kit kind more on the pad; 17: the tech map and the science lab (nodes researched and made here, the lab job, samples, points); 16: homes (each colonist's bunk and bed slot, their cosmic ray dose so far); 15: hauling and digging (cargo aboard, haul stages, dig sites digging map deposits); 14: vehicles (rows, legs planned again from their saved starts, tracks, radar bits, drivers); 13: scouting fog (explored and surveyed bits, deposits found); 12: the map's seed (World layer: terrain drawn again from it); 11: walking routes (corners of a leg); 10: dust storms (drawn starts, the sky now); 9: the orbital depot (stock left, drop capsules); 8: go-here spots, orders that stick, seat assignments, causes of death; 7: meals, crew orders and work priorities (the plan writes the priorities); 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs; 4: plants (operate seats, why a converter held back); 5: Earth (ships, manifest, goals, Mission Support) and a crew that grows; 6: cargo lands on schedule, landing checks, crowded landings
+    public const int SaveFormat = 39; // 39: beams (building parts till then), panels and glass; 38: the stock levels the player set and what to make first (in the plan); 37: soil in the greenhouse beds, what the colony would last without Earth; 34: building upgrades (fits per building, the ones for a whole kind); 33: the photo album; 31: new rooms fill from the tanks; 30: the line to Earth (dishes, airtime, results in the queue, calls home); 29: footpaths (walks per cell round the base); 28: night shift, closed rooms, standards, the log, riders, the blade, the pipeline; 27: moving day (known sites, and what each later part adds until it is merged); 26: worn ground (tonnes and grade per cell), field work trips, vehicles that come with a pad; 25: worker numbers (the plan's, posts, how well a building is looked after); 23: people (needs, moods, traits, bad days, places to use), a shut room kept once; 22: levelled ground (each building's level and levelling work, old pads); 20: trouble (repeat storms, solar flares, hull punctures and shut rooms); 19: the depot restocks, radiator panels, new power kits; 18: rest (naps), survey stops taken, a kit kind more on the pad; 17: the tech map and the science lab (nodes researched and made here, the lab job, samples, points); 16: homes (each colonist's bunk and bed slot, their cosmic ray dose so far); 15: hauling and digging (cargo aboard, haul stages, dig sites digging map deposits); 14: vehicles (rows, legs planned again from their saved starts, tracks, radar bits, drivers); 13: scouting fog (explored and surveyed bits, deposits found); 12: the map's seed (World layer: terrain drawn again from it); 11: walking routes (corners of a leg); 10: dust storms (drawn starts, the sky now); 9: the orbital depot (stock left, drop capsules); 8: go-here spots, orders that stick, seat assignments, causes of death; 7: meals, crew orders and work priorities (the plan writes the priorities); 2: the layout is state (buildings placed, built, torn down); 3: heat per volume, wear per part, maintenance jobs; 4: plants (operate seats, why a converter held back); 5: Earth (ships, manifest, goals, Mission Support) and a crew that grows; 6: cargo lands on schedule, landing checks, crowded landings
     /// <summary>The oldest format this build still reads: ColonyPlan.Read knows what each one since then lacks.</summary>
     public const int OldestFormat = 37;
     static readonly byte[] Magic = "MCSSAVE1"u8.ToArray();
@@ -42,10 +42,10 @@ public sealed partial class Colony
             ulong h = 14695981039346656037UL;
             void Mix(string s) { foreach (char ch in s) { h ^= ch; h *= 1099511628211UL; } h ^= 0xFF; h *= 1099511628211UL; }
             for (int b = 0; b < m.BuildingCount; b++) { Mix(m.BId[b]); Mix(m.BKind[b]); Mix(m.BState[b].ToString()); }
-            for (int i = 0; i < m.StoreCount; i++) { Mix(m.SKey[i]); Mix(m.ResId[m.SRes[i]]); }
+            for (int i = 0; i < m.StoreCount; i++) { Mix(m.SKey[i]); Mix(m.ResSaved[m.SRes[i]]); }
             foreach (var k in m.GKey) Mix(k);
-            foreach (var n in m.CName) Mix(n);
-            foreach (var id in m.ResId) Mix(id);
+            foreach (var n in m.CSaved) Mix(n);
+            foreach (var id in m.ResSaved) Mix(id);
             foreach (var v in m.VentLabels) Mix(v);
             foreach (var k in m.WpKey) Mix(k);
             foreach (var k in m.JKey) Mix(k);
@@ -200,6 +200,7 @@ public sealed partial class Colony
         try
         {
             var plan = ColonyPlan.Read(r, data.Spine, info.Format);
+            foreach (var res in data.Resources.Values) if (res.Was != null) plan.Rename(res.Was, res.Id);
             var saved = new Dictionary<string, (byte Kind, object Value)>(StringComparer.Ordinal);
             for (int n = r.ReadInt32(); n > 0; n--)
             {
@@ -221,7 +222,8 @@ public sealed partial class Colony
             if (!saved.TryGetValue("_worldSeed", out var seedField) || seedField.Value is not (int, byte[] seedBytes) || seedBytes.Length != 8)
                 throw new SaveException($"Made by a different build of the game: it has no map seed (same save format {SaveFormat}).");
             bool hunt = saved.TryGetValue(nameof(_iceHunt), out var hf) && hf.Value is (int, byte[] { Length: 1 } hb) && hb[0] != 0;
-            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries, hunt);
+            int landRound = saved.TryGetValue(nameof(_landRound), out var lf) && lf.Value is (int, byte[] { Length: 4 } lb) ? BitConverter.ToInt32(lb) : 0;
+            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries.Where(e => e.Joined <= landRound).ToList(), hunt);
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
             byte[] state = Numbers<byte>(saved, "_lState"); bool[] shut = Numbers<bool>(saved, "_lShut");

@@ -27,6 +27,7 @@ public sealed class SalvageDef
     public IReadOnlySet<string> Dirt { get; init; } = new HashSet<string>();
     public double OutgrownTimes { get; init; } = double.PositiveInfinity;
     public double OutgrownFromKg { get; init; }
+    public IReadOnlyList<string> OutgrownWorth { get; init; } = Array.Empty<string>();
     /// <summary>Building materials used up by the building of it: they never come back.</summary>
     public IReadOnlySet<string> Gone { get; init; } = new HashSet<string>();
     public IReadOnlyList<OutgrownRow> Outgrown { get; init; } = Array.Empty<OutgrownRow>();
@@ -93,7 +94,7 @@ public sealed class SalvageDef
             Never = Names(r.GetProperty("never"), "value").Select(Kind).ToHashSet(StringComparer.Ordinal),
             Dirt = Names(r.GetProperty("dirt"), "value").Select(x => resources.ContainsKey(x) ? x : throw Bad($"dirt: '{x}' is not a resource")).ToHashSet(StringComparer.Ordinal),
             Gone = Names(r.GetProperty("gone"), "value").Select(x => resources.ContainsKey(x) ? x : throw Bad($"gone: '{x}' is not a resource")).ToHashSet(StringComparer.Ordinal),
-            OutgrownTimes = Num(og, "times"), OutgrownFromKg = Num(og, "from_kg"), HomesHale = og.GetProperty("homes_hale").GetString()!,
+            OutgrownTimes = Num(og, "times"), OutgrownFromKg = Num(og, "from_kg"), OutgrownWorth = Names(og.GetProperty("worth"), "value").Select(m => resources.ContainsKey(m) ? m : throw Bad($"outgrown worth: '{m}' is not a resource")).ToList(), HomesHale = og.GetProperty("homes_hale").GetString()!,
             Outgrown = og.GetProperty("rows").EnumerateArray().Select(x => new OutgrownRow(Names(x, "old").Select(Kind).ToList(),
                 Names(x, "makes").Select(m => resources.ContainsKey(m) ? m : throw Bad($"outgrown: '{m}' is not a resource")).ToList(), x.GetProperty("keep").GetInt32(), x.GetProperty("hale").GetString()!,
                 x.TryGetProperty("from", out var fr) ? resources.ContainsKey(fr.GetString()!) ? fr.GetString() : throw Bad($"outgrown: '{fr.GetString()}' is not a resource") : null)).ToList(),

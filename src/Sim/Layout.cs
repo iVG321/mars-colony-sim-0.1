@@ -126,7 +126,7 @@ internal sealed class SitePlan
                 ids.Add(sid); xs.Add(sx); ys.Add(sy);
                 foreach (var g in s.Ground) ground.Add(g with { Id = k == 0 ? g.Id : $"{g.Id}@{k}", X = sx + g.X, Y = sy + g.Y });
                 foreach (var b in s.Buildings)
-                    entries.Add(new LayoutEntry(b.Kind, k == 0 ? b.Id : $"{b.Id}@{k}", site, sx + b.X, sy + b.Y, b.Rot, b.Built != null ? LayoutEntry.UnderWay : LayoutEntry.Standing, b.Start) { Fits = string.Join(';', b.Fits) });
+                    entries.Add(new LayoutEntry(b.Kind, k == 0 ? b.Id : $"{b.Id}@{k}", site, sx + b.X, sy + b.Y, b.Rot, b.Built != null ? LayoutEntry.UnderWay : LayoutEntry.Standing, b.Start) { Fits = string.Join(';', b.Fits), Joined = b.Joined });
                 if (copies > 1 && scen.Scale != null)
                     for (int e = 0; e < scen.Scale.ExtraPerSite.Length; e++)
                     {
@@ -175,6 +175,8 @@ internal readonly record struct LayoutEntry(string Kind, string Id, int Site, do
     /// <summary>The upgrades fitted to it (data/upgrades.json ids), ";" between them; empty for none.</summary>
     public string Fits { get => _fits ?? ""; init => _fits = value; }
     readonly string? _fits;
+    /// <summary>The round it was added to the scenario (PlacedBuilding.Joined).</summary>
+    public int Joined { get; init; }
     public string[] FitList => Fits.Length == 0 ? Array.Empty<string>() : Fits.Split(';');
     public LevelPad Pad(GameData data)
         => LevelPad.Under(TurnedBox.Of(data.Buildings[Kind], X, Y, Rot), Z);

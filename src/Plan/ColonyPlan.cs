@@ -381,6 +381,15 @@ public sealed class ColonyPlan
         return p;
     }
 
+    /// <summary>An item has another id since this plan was saved: its stock level and its place among those made first go with it.</summary>
+    public void Rename(string was, string id)
+    {
+        if (_keep.Remove(was, out double kg)) _keep[id] = kg;
+        if (_makeFirst.IndexOf(was) is var i and >= 0) _makeFirst[i] = id;
+        for (int k = 0; k < _pending.Count; k++)
+            _pending[k] = _pending[k] switch { KeepOrder o when o.Resource == was => o with { Resource = id }, MakeFirstOrder o when o.Resource == was => o with { Resource = id }, var o => o };
+    }
+
     static void WriteOrder(BinaryWriter w, Order o)
     {
         var t = o.GetType();
