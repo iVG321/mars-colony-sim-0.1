@@ -51,7 +51,7 @@ Regolith, Earth cores, digging and crew-hours stay. "Steel in all" and "polymer 
 | Farm hall | 2500 + 80 | 2000 | 500 | 900 | 5 | 4000 | 2425 | 80 |
 
 - The second deck drops from 20 to 14 kg of polymer, because polymer is what it waits for (below).
-- **Buried homes take twice the steel of today** (choice 1). The vault's own note puts its barrel at 2.7 t; it was cut to 560 kg when a smelter made 0.4 kg/h.
+- **Buried homes take twice the steel of today** (Ivo, 27 December: picked over today's amounts). The vault's own note puts its barrel at 2.7 t; it was cut to 560 kg when a smelter made 0.4 kg/h.
 - **Their glass is light wells** (Ivo, 27 December: picked over no windows underground): a pane at the surface, a mirrored tube with a bend in it, so daylight comes down and radiation does not.
   Vault 4 of 40 kg, gallery 10, complex 30 with the hall's skylight.
 - **Farm hall**: 60 m2 of 6 mm panes along its crown. Its glazing was described and never paid for. The greenhouse and the grow bay are Earth kits.
