@@ -366,9 +366,10 @@ public sealed partial class DeckColumns : Control
         }
     }
 
-    public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; AddChild(_leds); AddChild(_board); _board.Pressed += id => KeyPressed?.Invoke(id); }
+    public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; AddChild(_leds); AddChild(_board); _board.Pressed += id => KeyPressed?.Invoke(id); AddChild(_items); _items.Pressed += id => KeyPressed?.Invoke(id); }
 
     readonly SeatBoard _board = new();     // a column of places (DeckColumn.Seats) is keys, not rows
+    readonly ItemBoard _items = new();     // a column of tiles (DeckColumn.Tiles) stands alone in its panel
     /// <summary>Somebody's picture, for the places they have.</summary>
     public Func<int, Texture2D?>? FaceOf { set => _board.FaceOf = value; }
     /// <summary>How high the panel these columns stand in is: the places fill it, however far the rows beside them scroll.</summary>
@@ -509,6 +510,9 @@ public sealed partial class DeckColumns : Control
         return keyed.Select(k => k ? RowKeys.Width : rest).ToArray();
     }
 
+    /// <summary>As much of a height as whole lines under the head fill.</summary>
+    public float WholeLines(float high) => HeadH + Mathf.Floor((high - HeadH - 1) / Line) * Line + 1;
+
     /// <summary>The height that shows every row of these columns at a width.</summary>
     public float WantFor(IReadOnlyList<DeckColumn> cols, float width) => Shelves(cols, width).Sum(shelf => High(shelf, width));
 
@@ -537,7 +541,13 @@ public sealed partial class DeckColumns : Control
         _keys.Clear();
         _leds.Begin();
         _board.Visible = _cols.Any(c => c.Seats != null);
-        DrawShelves();
+        _items.Visible = _cols.Count == 1 && _cols[0].Tiles != null;
+        if (_items.Visible)
+        {
+            (_items.Position, _items.Size) = (Vector2.Zero, new Vector2(Size.X, PanelHigh > 0 ? PanelHigh : Size.Y));
+            _items.Show(_cols[0].Tiles!);
+        }
+        else DrawShelves();
         _leds.End();
     }
 

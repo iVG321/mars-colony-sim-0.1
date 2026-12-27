@@ -15,6 +15,9 @@ public sealed class AlbumRules
     public double Enough { get; init; } = 0.5;
     public double GapH { get; init; } = 1.5;
     public double CardS { get; init; } = 6;
+    /// <summary>How many sides a look round keeps, and how far under the best score one may be and still be picked by the colony's seed.</summary>
+    public int Angles { get; init; } = 6;
+    public double AngleSlack { get; init; }
     /// <summary>A print darker or brighter than this on the whole, or flatter, is thrown away (0 to 1).</summary>
     public double DarkMean { get; init; }
     public double BrightMean { get; init; } = 1;

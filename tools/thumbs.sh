@@ -13,7 +13,7 @@ for f in sorted(glob.glob('data/buildings/*.json')):
         if m and m not in seen and (not want or k in want or m in want): seen[m] = k
 for k, v in json.load(open('data/vehicles.json'))['kinds'].items():
     if not want or k in want: seen[v['header']['model']] = k
-for m in ('lander', 'site_sky_crane', 'site_backshell', 'site_heat_shield', 'site_meteorite', 'site_outcrop'):
+for m in ('lander', 'drop_capsule', 'site_sky_crane', 'site_backshell', 'site_heat_shield', 'site_meteorite', 'site_outcrop'):
     if not want or m in want: seen[m] = m
 seen.pop('cable', None)   # drawn as a line between two points, it has no model
 close = {'kilopower': ',0,0,3.4,0.9', 'charging_pad': ',0,-11,4.5', 'reactor_radiator': ',0,-6,3.4', 'wind_turbine': ',0,0,11.5,31', 'wind_spiral': ',0,0,12.5,18'}

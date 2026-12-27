@@ -129,7 +129,7 @@ public sealed partial class Colony
             for (int o = 0; o < _oStaff.Length; o++)
             {
                 string id = m.BId[m.OBuilding[o]];
-                if (RunsAlone(o)) { _oStaff[o] = -1; _oNight[o] = 0; continue; }
+                if (RunsAlone(o)) { _oStaff[o] = -1; _oNight[o] = Plan.NightAt(id) ? 1 : 0; continue; }   // one up at night, who drops by (Walk.cs)
                 _oStaff[o] = Plan.StaffOf(id) is var want and >= 0 ? Math.Min(want, m.OSeats[o]) : -1;
                 _oNight[o] = Plan.NightAt(id) && !LookedAfter(o) ? _oStaff[o] >= 0 ? _oStaff[o] : m.OSeats[o] : 0;
             }

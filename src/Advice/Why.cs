@@ -148,7 +148,7 @@ public static partial class Why
     }
 
     /// <summary>A plant nobody works at because there is nothing to work with: "Waiting for steel, the smelter makes it." The crew are not sent to an empty bin, so
-    /// "waiting for crew" would send the player after the wrong thing. Stock the shops leave on the rack for building (spine store_targets drain_to_kg, and batch_h
+    /// "waiting for crew" would send the player after the wrong thing. Stock the shops leave on the rack for building (StockSnap.KeptBackKg, and spine batch_h
     /// of work over it) is no feed either, and speaks first: it is the recipe nearest to starting. Null while any recipe of it has what it takes.</summary>
     public static string? Starved(BuildingSnap b, ColonySnapshot s, GameData? data)
     {
@@ -165,8 +165,10 @@ public static partial class Why
             {
                 if (res == "power" || !s.Stores.Any(x => x.Resource == res)) continue;
                 double level = Here(res);
-                if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && t.DrainToKg is { } keep && (t.DrainUnless is not { } low || Here(low) >= t.DrainUnlessKg))
+                if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && s.Stocks.FirstOrDefault(x => x.Resource == res) is { KeptBackKg: > 0 } left
+                    && !p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.SitesShort)))   // for a site the shops take all there is
                 {
+                    double keep = left.KeptBackKg;
                     double need = keep + perS * t.BatchH * 3600;
                     if (level < need) { waits = true; if (kept == null || need < kept.Value.Need) kept = (res, level, need, keep); continue; }
                 }
@@ -211,7 +213,7 @@ public static partial class Why
     static string OnSoil(BuildingSnap b) => b.Soil is { Share: < Deck.BlackSoil } s ? string.Format(Inv, ", on soil at {0:0}%", s.Share * 100) : "";
 
     /// <summary>What one recipe of a plant waits on, or null while it runs as hard as it wants.</summary>
-    static string? PartState(BuildingSnap b, PartRunSnap p, IReadOnlyList<CutSnap>? cuts)
+    internal static string? PartState(BuildingSnap b, PartRunSnap p, IReadOnlyList<CutSnap>? cuts)
     {
         var L = b.Labels;
         // a cut first: the inputs it asked for and did not get (an empty store, or power by band)
@@ -250,7 +252,7 @@ public static partial class Why
                 case HeldWhy.NoStore: return $"off: nowhere to put the {Res(L, res)} (no {StoreName(L, res)})";
                 case HeldWhy.Target when res is "waste" or "compost": return p.Want <= 1e-9 ? $"waiting: {Res(L, res)}" : $"working as the {Res(L, res)} comes in";
                 case HeldWhy.Target: return p.Want <= 1e-9 ? $"idle: enough {Res(L, res)} for now" : string.Format(Inv, "at {0:0}%: nearly enough {1}", p.Run * 100, Res(L, res));
-                case HeldWhy.Waits: return $"waiting: the {Res(L, res)} come first, they run low";
+                case HeldWhy.Waits: return $"waiting: the {Res(L, res)} come first";
                 case HeldWhy.Worn: return string.Format(Inv, "at {0:0}%: worn", p.Run * 100);
                 case HeldWhy.Dark: return p.Want <= 1e-9 ? "waiting: sun (dark)" : string.Format(Inv, "at {0:0}%: the sun through its glass{1}", p.Run * 100, OnSoil(b));
                 case HeldWhy.Sunlit: return p.Want <= 1e-9 ? "off: the sun lights the crop" : string.Format(Inv, "at {0:0}%: filling the sun's gap{1}", p.Run * 100, OnSoil(b));

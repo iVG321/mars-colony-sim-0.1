@@ -38,7 +38,7 @@ public sealed partial class BuildMenu : Control
     public event Action<BuildChip?, float>? Looks;
     const string ReadyGroup = "ready", SearchGroup = "search";
     /// <summary>The order a colony needs them in; a group the data adds later follows these.</summary>
-    static readonly string[] Order = { "air", "water", "power", "food", "habitat", "industry", "research", "vehicles" };
+    internal static readonly string[] Order = { "air", "water", "power", "food", "habitat", "industry", "research", "vehicles" };
 
     readonly KeyRow _tabs = new();
     readonly MetalStrip _row = new() { Frame = 3 };

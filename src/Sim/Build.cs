@@ -172,10 +172,12 @@ public sealed partial class Colony
 
     [NotSaved] int[] _workQueue = Array.Empty<int>(), _workPlace = Array.Empty<int>();   // the works in building order (site by site, as Model.SiteWorkList), and each one's place in its site's line (from 1; 0: too far to walk, a driver's)
     [NotSaved] bool[] _workFirst = Array.Empty<bool>();                                  // marked "Build first"
+    [NotSaved] bool[] _workLate = Array.Empty<bool>();                                   // work that asks in a band under construction's (upgrades.json work_as): after every other site
     [NotSaved] int _queueVersion = -1, _firstSeen;
     [NotSaved] Model? _queueModel;
 
-    /// <summary>The order the crew take the sites in: those the player wants first, then by the player's priority up or down, then the oldest.
+    /// <summary>The order the crew take the sites in: those the player wants first, then by the player's priority up or down, then the oldest;
+    /// what can wait by its own data (upgrades.json work_as: regolith bags) goes after the rest.
     /// Never by what a building is: the bands rank what it draws, not when it is built (Ivo, 2026-12-26). Made again when the plan or the layout changes.</summary>
     int[] WorkQueue()
     {
@@ -183,18 +185,23 @@ public sealed partial class Colony
         if (_queueVersion == Plan.Version && ReferenceEquals(_queueModel, m)) return _workQueue;
         _queueVersion = Plan.Version; _queueModel = m;
         var rank = new int[m.WorkCount]; var bump = new int[m.WorkCount];
-        _workFirst = new bool[m.WorkCount]; _workPlace = new int[m.WorkCount];
+        _workFirst = new bool[m.WorkCount]; _workLate = new bool[m.WorkCount]; _workPlace = new int[m.WorkCount];
         Array.Fill(rank, int.MaxValue);
         int nth = 0;
         foreach (var id in Plan.BuildFirst)
             if (Array.IndexOf(m.BId, id) is var b and >= 0 && m.BWork[b] is var w and >= 0) { rank[w] = nth++; _workFirst[w] = true; }
-        for (int w = 0; w < m.WorkCount; w++) bump[w] = Plan.BumpOf(m.BId[m.WBuilding[w]]);
+        int construction = m.Spine.BandIndex(m.Spine.BandOf["construction"]);
+        for (int w = 0; w < m.WorkCount; w++)
+        {
+            bump[w] = Plan.BumpOf(m.BId[m.WBuilding[w]]);
+            _workLate[w] = !m.WDown[w] && m.BDef[m.WBuilding[w]].Fit?.WorkAs != null && m.BBand[m.WBuilding[w]] > construction;
+        }
         _workQueue = (int[])m.SiteWorkList.Clone();
         for (int s = 0; s < m.SiteId.Length; s++)
         {
             int s0 = m.SiteWorkStart[s], n = m.SiteWorkStart[s + 1] - s0;
             if (n == 0) continue;
-            _workQueue.AsSpan(s0, n).ToArray().OrderBy(w => rank[w]).ThenBy(w => bump[w]).ToArray().CopyTo(_workQueue, s0);   // stable: layout order is age
+            _workQueue.AsSpan(s0, n).ToArray().OrderBy(w => rank[w]).ThenBy(w => bump[w]).ThenBy(w => _workLate[w]).ToArray().CopyTo(_workQueue, s0);   // stable: layout order is age
             int place = 0;
             for (int k = s0; k < s0 + n; k++) if (!m.BRide[m.WBuilding[_workQueue[k]]]) _workPlace[_workQueue[k]] = ++place;
         }

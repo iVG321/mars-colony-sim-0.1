@@ -32,9 +32,10 @@ public static partial class Deck
     /// <summary>Who works at a building or on its site, place by place; null where there is nothing to work at and nobody.</summary>
     public static DeckColumn? WorkersAt(ColonySnapshot s, BuildingSnap b)
     {
-        if (b.Work == null && RoundsRow(b) is { } alone)   // a robotics kit runs it: no places, only who drops by
+        if (b.Work == null && RoundsRow(s, b) is { } alone)   // a robotics kit runs it: no places, only who drops by
         {
-            var by = new List<DeckRow> { alone };
+            var by = new List<DeckRow> { alone, RoundsNight(b) };
+            foreach (var c in s.Colonists.Where(c => c.Alive && c.PostId == b.Id && c.JobFor != b.Id).Take(2)) by.Add(new DeckRow(c.Name, "nights", Tone.Calm, $"On the night shift: {c.Name} does the visits while the others sleep", "crew:" + c.Index));
             foreach (var c in s.Colonists.Where(c => c.Alive && c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest)).Take(4))
                 by.Add(new DeckRow(c.Name, c.AtId == b.Id && c.Doing != CrewDoing.Walking ? "here" : "on the way", Tone.Calm, Cards.Colonist(s, c).Why, "crew:" + c.Index));
             return new DeckColumn("VISITS", by);
@@ -87,6 +88,16 @@ public static partial class Deck
         var key = site ? new RowKey("staff:auto:" + b.Id, "AUTO", auto ? "On auto: whoever is free builds here, and others carry for it. Click to keep it to its own people" : "Back to auto: whoever is free builds here, and others carry for it", true, auto)
             : !plant ? null : new RowKey("staff:auto:" + b.Id, "AUTO", auto ? "On auto: crew come and go by themselves, the most urgent work first. Click to keep the number as it is now" : "Back to auto: crew come and go by themselves", true, auto);
         return new DeckColumn(b.Work is { Down: false } ? "BUILDERS" : "WORKERS", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, count, day, night, nightCount, key) };
+    }
+
+    /// <summary>The night shift of a machine that runs alone, as a place of its own: its card has the room (DeckCards). The visits keep the rest of its rows.</summary>
+    static (DeckColumn Visits, DeckColumn Night) VisitsApart(ColonySnapshot s, BuildingSnap b, DeckColumn visits)
+    {
+        var row = RoundsNight(b);
+        var night = s.Colonists.Where(c => c.Alive && c.PostId == b.Id && b.NightStaff > 0).Take(1).Select(c => Taken(s, b, c, false, true)).ToList();
+        if (night.Count == 0) night.Add(new Seat(SeatIs.Free, b.NightStaff > 0 ? "Night" : "Night shift", b.NightStaff > 0 ? "nobody free" : "off", row.Keys![0].Tip, "night:" + b.Id, "", Moon: true));
+        return (visits with { Rows = visits.Rows.Where(r => r.Left != row.Left).ToList() },
+            new DeckColumn("NIGHT", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, "", night, Array.Empty<Seat>(), "", null) });
     }
 
     /// <summary>How long a site still takes so many people, in sols of their work. What no store has yet comes on top: nobody knows how long that takes.</summary>

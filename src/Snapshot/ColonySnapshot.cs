@@ -552,6 +552,27 @@ public sealed record PartRunSnap(string Name, double Run, double Want)
 /// <summary>Capacity is infinite for what has no limit (a slag heap).</summary>
 public sealed record StoreSnap(string Resource, string Name, double Level, double Capacity);
 
+/// <summary>
+/// An item people make, against its level for the whole colony. Level: in every store together; Keep: made up to this much (kg); Set: by the player, else the colony's own;
+/// ForSites: what the building sites still want of it, made on top.
+/// </summary>
+public sealed record StockSnap(string Resource, double Level, double Keep, bool Set, double Capacity, double ForSites)
+{
+    /// <summary>The player wants it made before the others.</summary>
+    public bool First { get; init; }
+    /// <summary>The level one press of + and of − sets, and the lowest there is.</summary>
+    public double Up { get; init; }
+    public double Down { get; init; }
+    public double Least { get; init; }
+    /// <summary>It is counted in pieces of this mass (0: weighed).</summary>
+    public double PieceKg { get; init; }
+    /// <summary>What the shops leave of it now when they make something for the shelf; ForBuilding: some of that is always kept for what is built of it.</summary>
+    public double KeptBackKg { get; init; }
+    public bool ForBuilding { get; init; }
+    /// <summary>The sites want more than there is.</summary>
+    public bool SitesShort => ForSites > Level + 1e-6;
+}
+
 /// <summary>A resource as the player reads it (data/resources.json): its name ("Clean water"), the word mid-sentence ("clean water"),
 /// what its store is called ("clean water tank"), and its hover in the Mars chain ("" when it is not in it).</summary>
 public sealed record ResourceLabel(string Id, string Name, string Word, string Store, string Tip, string Cell = "", int Order = 0)
@@ -758,6 +779,8 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 
 public sealed class ColonySnapshot
 {
+    /// <summary>The items with a stock level (spine.json store_targets keep), one level each for the whole colony.</summary>
+    public IReadOnlyList<StockSnap> Stocks { get; init; } = Array.Empty<StockSnap>();
     /// <summary>What happened to this colony, oldest first.</summary>
     public IReadOnlyList<LogSnap> Log { get; init; } = Array.Empty<LogSnap>();
     /// <summary>The upgrades every building of their kinds has (data/upgrades.json ids).</summary>

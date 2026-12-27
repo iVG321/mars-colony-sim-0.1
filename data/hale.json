@@ -9,6 +9,7 @@
   "unwell_level": { "value": 0.75, "unit": "1", "status": "lever", "note": "Warmth under this is worth a word (it was in the code before)" },
   "dead_say_sols": { "value": 1, "unit": "sol", "status": "lever", "note": "How long a death stands on the card in red. After that it is in the log and on the memorial, not in what needs you" },
   "goal_reach_sols": { "value": 20, "unit": "sol", "status": "lever", "note": "Claude's suggestion (Ivo, 26 Dec 2026: the tall turbine was next up on sol 24, with 0 of its 300 kg of building parts and about 40 sols of work): HALE-9 speaks of a goal built from Mars materials once the machines here, at the pace of the sol ahead, can have the rest of them ready within this. Till then it only stands in the list" },
+  "resting_pace_share": { "value": 0.5, "unit": "1", "status": "lever", "note": "Claude's suggestion (stock levels, 27 Dec 2026): a shop that rests because its item is at the stock level counts with this share of its own pace, as crew sleep and power runs short. 12 kg of building parts a sol from one workshop, against 12 to 14.5 measured" },
   "goals_ahead": { "value": 14, "unit": "goals", "status": "lever", "note": "Claude's suggestion: only this many of Earth's open goals, in their order, can be the one that counts now. A vault or a second deck is not next on sol 4, whatever its first step is" },
   "news_sols": { "value": 0.06, "unit": "sol", "status": "lever", "note": "Claude's suggestion: a goal just paid has the card this long (an hour and a half), then the next one does" },
   "chill_red_level": { "value": 0.35, "unit": "1", "status": "lever", "note": "Claude's suggestion: warmth under this is red whatever else is true. Over it, somebody who has a warmer home to go to is a warning: they go there by themselves at cold_leave_level (crew.json)" },
@@ -115,6 +116,6 @@
     "gallery": "A home cut into the ground. It will be here long after the warranty.",
     "fission": "Half a megawatt. A town's worth, for a place that is nearly a town.",
     "mars_year": "Once round the sun, all of us. I will allow a party.",
-    "steelworks": "Ten smelters in one building. Bring people. Bring ear plugs."
+    "steelworks": "Four smelters in one building. Bring people. Bring ear plugs."
   }, "unit": "", "status": "lever", "note": "What he says of each goal of data/earth.json, by its id. A goal without a line shows its measure only" }
 }

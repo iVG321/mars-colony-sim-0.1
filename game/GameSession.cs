@@ -126,6 +126,7 @@ public partial class GameSession : Node3D
             if (def is { Marked: true, Pile: { } heap }) node.AddChild(HeapLayer.Lone((float)heap.MaxRadiusM * 0.7f));   // a spot alone says little: its card shows it in use
         }
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
+        else if (kind == "drop_capsule") node = BuildingLayer.Lone(Models.Models.DropCapsule(open: true), spot);
         else if (_data.Vehicles.TryGetValue(kind, out var rover)) { node = _vehicles.Portrait(rover); node.Transform = new Transform3D(new Basis(Vector3.Up, 0.5f + Mathf.Pi), spot); }
         else if (kind.StartsWith("site_", StringComparison.Ordinal)) SiteLayer.Raise(node = new Node3D { Position = spot }, kind[5..]);
         else return false;
@@ -724,6 +725,16 @@ public partial class GameSession : Node3D
                         _hudDirty = true;
                     }
                 }
+                else if (id.StartsWith("keep:", StringComparison.Ordinal))
+                {
+                    // keep:+:ITEM, -, auto: how much of it the colony keeps in stock, from any card that makes it
+                    var p = id.Split(':', 3);
+                    if (Deck.StockStep(s, p[1], p[2]) is { } kg) { _live.Order(new KeepOrder(p[2], kg)); Said?.Invoke(Deck.StockToast(s, p[2], kg)); _hudDirty = true; }
+                }
+                else if (id.StartsWith("first:", StringComparison.Ordinal))
+                {
+                    if (Deck.FirstStep(s, id[6..]) is { } on) { _live.Order(new MakeFirstOrder(id[6..], on)); Said?.Invoke(Deck.FirstToast(s, id[6..], on)); _hudDirty = true; }
+                }
                 else if (id.StartsWith("seat:", StringComparison.Ordinal)) { _hud.SeatFor = _hud.SeatFor == id[5..] ? null : id[5..]; _hudDirty = true; }
                 else if (id.StartsWith("goto:", StringComparison.Ordinal)) GoTo(id[5..]);
                 else if (id.StartsWith("seatany:", StringComparison.Ordinal))
@@ -1265,7 +1276,7 @@ public partial class GameSession : Node3D
         _heaps.Draw(s);
         _ships.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), _world.Night, _fx);
         ShipComing(s, delta);
-        _ships.DrawDrops(s, now);
+        _ships.DrawDrops(s, _data, now, _yard.Standing);
         RouteCard(s);
         RouteBand(s, now);
         _vehicles.Draw(s, now, _frozen ? 0 : delta * Math.Min(pace, 3), PickedVehicle, _route, _routeCost, _band, _canDrive);
@@ -1507,6 +1518,7 @@ public partial class GameSession : Node3D
         }
         if (target.StartsWith("veh:", StringComparison.Ordinal))
             return s.Vehicles.FirstOrDefault(x => x.Id == target[4..]) is { } v ? VehicleLayer.WorldOf(v, _live.TimeNowS).Origin + new Vector3(0, 0.9f, 0) : null;
+        if (target.StartsWith("drop:", StringComparison.Ordinal)) return _ships.DropFoot(int.Parse(target[5..], Inv)) is { } dp ? new Vector3((float)dp.X, OnLand.At(dp.X, dp.Y) + 0.9f, (float)-dp.Y) : null;
         if (target.StartsWith(ScoutLayer.Ice, StringComparison.Ordinal)) return s.Scout is { } fog ? _scout.At(target, fog) : null;
         if (target.StartsWith("site:", StringComparison.Ordinal))
             return s.Sites.FirstOrDefault(x => x.Id == target[5..]) is { } site ? SiteLayer.WorldOf(site) : null;
@@ -1572,6 +1584,11 @@ public partial class GameSession : Node3D
             int i = int.Parse(_selected[5..], Inv);
             var sh = s.Earth?.Ships.FirstOrDefault(x => x.Index == i);
             return sh != null ? new Selection(null, null, false, false, null, false, sh) : default;
+        }
+        if (_selected.StartsWith("drop:", StringComparison.Ordinal))
+        {
+            int k = int.Parse(_selected[5..], Inv);
+            return _ships.DropFoot(k) != null && s.Earth is { } de && k < de.Drops.Count ? new Selection(null, null, false, false, null, false) { Capsule = de.Drops[k] } : default;
         }
         if (_selected.StartsWith(ScoutLayer.Ice, StringComparison.Ordinal))
             return s.Scout is { } fog && _scout.Spot(_selected, fog) is { } spot ? new Selection(null, null, false, false, null, false) { Ice = spot } : default;
@@ -2228,6 +2245,7 @@ public partial class GameSession : Node3D
         if (VehicleLayer.At(s, _live.TimeNowS, g.X, -g.Z) is { } veh) { Select($"veh:{veh.Id}"); return; }
         if (SiteLayer.At(s, g.X, -g.Z) is { } known) { Select($"site:{known.Id}"); return; }
         if (ShipLayer.At(s, g.X, -g.Z) is { } ship) { Select($"ship:{ship.Index}"); return; }
+        if (_ships.DropUnder(g.X, -g.Z) is var drop and >= 0) { Select($"drop:{drop}"); return; }
         var hit = BuildingAt(screen, s);
         bool more = Input.IsKeyPressed(Key.Shift);
         if (hit != null && _double) { PickAlike(s, hit, toggle: false, more); return; }   // all of its kind on the screen; Shift: with those picked
@@ -2302,6 +2320,14 @@ public partial class GameSession : Node3D
             if (s.Sites.FirstOrDefault(x => x.Id == _selected[5..]) is not { } known) return;
             _marker.Visible = true;
             _marker.Transform = new Transform3D(SiteLayer.Lie(known.X, known.Y) * Basis.FromScale(new Vector3(5.5f, 1, 5.5f)), SiteLayer.WorldOf(known) + new Vector3(0, 0.3f, 0));
+            return;
+        }
+        if (_selected.StartsWith("drop:", StringComparison.Ordinal))
+        {
+            _marks.Building(null);
+            if (_ships.DropFoot(int.Parse(_selected[5..], Inv)) is not { } foot) return;
+            _marker.Visible = true;
+            _marker.Transform = new Transform3D(Basis.FromScale(new Vector3(1.5f, 1, 1.5f)), new Vector3((float)foot.X, OnLand.At(foot.X, foot.Y) + 0.05f, (float)-foot.Y));
             return;
         }
         if (_selected.StartsWith("ship:", StringComparison.Ordinal))

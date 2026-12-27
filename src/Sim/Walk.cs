@@ -219,7 +219,8 @@ public sealed partial class Colony
                 int seat = SeatOf(i);
                 bool named = seat >= 0;
                 if (!named) seat = SitePostOf(i) >= 0 ? -1 : PostOf(i);
-                bool keep = seat >= 0 && PlaceOpenTo(i, seat, named);
+                // the night shift of a machine that runs alone keeps nobody there: they are up, and take its visits as they come due (PickPlant)
+                bool keep = seat >= 0 && !RunsAlone(m.BOperate[seat]) && PlaceOpenTo(i, seat, named);
                 int mine = SiteOf(i);   // a place on a building site: its crates and its work by turns, before anything else
                 // a wash or a workout when one is due: a post would never leave them the time else
                 if ((keep || mine >= 0 || ownO >= 0 && LookedAfter(ownO)) && GoUse(i, t)) { if (ownO >= 0) _oCrew[ownO]--; }
@@ -429,10 +430,15 @@ public sealed partial class Colony
         if (m.SiteOpStart[site + 1] > m.SiteOpStart[site])
         {
             // a plant's seat, in a band above the site's (a site wins a tie: building first; one to build first ranks right under life support)
-            int band = _dBand[m.WToolDemand[bestW]];
+            int band = _workLate[bestW] ? SiteBand(bestW) : _dBand[m.WToolDemand[bestW]];
             if (_workFirst[bestW]) band = Math.Min(band, m.BuildFirstBand);
             var op = PickOperate(site, ownO, band - 1, mask);
             if (op.Job != JobNone) return op;
+            if (!_workFirst[bestW] && PickMaker(site, ownO, mask) is var maker and >= 0)
+            {
+                if (maker != ownO) _oCrew[maker]++;
+                return (JobOperate, m.OBuilding[maker]);
+            }
         }
         if (bestJob == JobBuild) _wBuilders[bestW]++; else { _mHaulers[bestMat]++; _cMat[i] = bestMat; }
         return (bestJob, m.WBuilding[bestW]);

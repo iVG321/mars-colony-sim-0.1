@@ -252,10 +252,10 @@ public static partial class Deck
                     if (maker.Kind != null)
                         yield return at.Place($"{ld.Name}: nothing makes {Why.Res(s.Labels, maker.Res)} yet", string.Format(Inv, "it takes {0:0} kg; {1} waits on the pad", maker.Kg, AKit(data, maker.Kind)), Tone.Notice, maker.Kind, "goals") with { Of = "lead:" + kind, Far = true };
                     if (NoMaker(s, data, st, ld) != null) continue;   // its site would wait for good, and hold up what its kit cost
-                    double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => Math.Min(l.Value, at.Has(l.Key)));
+                    double all = ld.Cost.Local.Sum(l => l.Value), have = ld.Cost.Local.Sum(l => CountsKg(s, data, st, l.Key, l.Value, h.LeadReachSols));
                     if (have < h.LeadReadyShare * all) continue;
                 }
-                if (ld.Cost.KitKg <= 0) yield return at.Place($"{ld.Name} is open", "built from Mars materials, and a good part of them lies ready", Tone.Notice, kind, "goals");
+                if (ld.Cost.KitKg <= 0) yield return at.Place($"{ld.Name} is open", "built from Mars materials: a good part of them lies ready, or is soon made", Tone.Notice, kind, "goals");
                 else if (at.KitWaits(kind)) yield return at.Place($"{ld.Name} is open", $"its {ld.KitWord} waits on the pad", Tone.Notice, kind, "goals");
                 else if (at.Buyable(new[] { "kit:" + kind }) is { } d && purse.MayBuy(purse.Wants.FirstOrDefault(w => w.Line == d)?.For ?? "leads", d.Price)) yield return at.Buy($"{ld.Name} is open", $"the orbital depot sells its {ld.KitWord}", Tone.Notice, d, "goals");
             }
@@ -276,7 +276,7 @@ public static partial class Deck
     /// <summary>The reactors here carry this plant (hints.json lead_power_share). Homes and power sources ask elsewhere.</summary>
     static bool PowerFor(Look at, BuildingDef d)
     {
-        if (d.IsHome || d.IsPowerSource) return true;
+        if (d.IsHome || d.IsPowerSource || at.Data.Hints.LeadPowerAny.Contains(d.Id)) return true;
         double kw = d.Parts.Where(p => p.Type == PartType.Converter).Sum(p => p.In.Where(x => x.Resource == "power").Sum(x => x.PerSecond)) / 1000;
         double firm = at.S.Buildings.Where(b => b.Work == null && !b.Off && at.Data.Buildings.ContainsKey(b.Kind)).Sum(b => at.Data.Buildings[b.Kind].Parts
             .Where(p => p.Type == PartType.Generator && p.Law is not ("solar" or "wind")).Sum(p => p.Get("rated_kw", 0)));
@@ -288,7 +288,7 @@ public static partial class Deck
     static bool CanStart(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string kind)
         => CanRaise(s, data, st, kind) || data.Buildings.TryGetValue(kind, out var d) && d.Buildable && d.Cost.Local.Count > 0
             && !s.Buildings.Any(b => b.Kind == kind && b.Work is { Down: false }) && (d.Cost.KitKg <= 0 || KitsWaiting(s, data, st, kind) > 0) && NoMaker(s, data, st, d) == null
-            && d.Cost.Local.Sum(l => Math.Min(l.Value, st.TryGetValue(l.Key, out var x) ? x.Level : 0)) >= data.Hints.LeadReadyShare * d.Cost.Local.Sum(l => l.Value);
+            && d.Cost.Local.Sum(l => CountsKg(s, data, st, l.Key, l.Value)) >= data.Hints.LeadReadyShare * d.Cost.Local.Sum(l => l.Value);
 
     /// <summary>The steel is there and the parts bench sets the pace of a site: a bigger shop (hints.json parts_kinds).</summary>
     static Want? PartsNeed(Look at)
