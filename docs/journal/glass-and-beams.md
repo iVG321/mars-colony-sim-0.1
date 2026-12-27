@@ -1,6 +1,6 @@
 # Glass, beams and panels: the numbers (2026-12-27)
 
-A plan, nothing built. Ivo, 27 December: "we have panels, beams and windows as a requirement for the new habitats. Maybe the colony starts with a small
+Built, save format 39: see "What was built" at the end. Ivo, 27 December: "we have panels, beams and windows as a requirement for the new habitats. Maybe the colony starts with a small
 supply of glass panels so the first 50 sols is not hindered ... the glass chain is probably next after steel to start early." Domes: "a big job for later".
 Everything else here is Claude's suggestion. The amounts are levers unless a source is named. Read from `task/steel-and-small-finds` (smelter 1 kg/h).
 
@@ -159,17 +159,21 @@ What runs short first:
 A 20 m dome is about 80 t of glass (Claude's sum, 5 cm thick): 37 years of one small furnace. A dome therefore comes with a big glassworks, at least 5 kg/h
 (about one Mars year for one dome, round the clock). Nothing here has to change for it: same glass, same beams.
 
-## When it is built (step 2)
-After `task/steel-and-small-finds` and the stock levels job. Save format 39.
-- `resources.json`: beams, panels, glass; `parts` goes. Pictures come with the stock levels job.
-- **Old colonies.** Parts in racks and on sites become beams, kilo for kilo, through the mass ledger. A site keeps what was carried to it. The 120 kg of glass is set on the pad (`joined`), so Ivo's colony gets it too.
-- `spine.json`: `store_targets` for the three (beams 200, panels 100, glass 80; levers), `make_for_sites` in the order beams, panels, bricks, polymer, glass, steel.
-- Everything that names `parts`: hints, steps, goals, tech `made` rules, salvage, the evening report, the 200 start's stock.
-- Panels wait for polymer, so HALE-9 must say "no plastic" and not "no panels".
-- Depot: a crate of glass, 40 kg, two of them. 200 start: 400 kg of glass, 1,000 beams, 700 panels.
-- Cost: three more goods for the solver. Time a tick at 1,000 people before and after.
-- The furnace needs a model. The graphics freeze is about new looks for old things; a new building needs some body.
-- Balance change: both starts to sol 300, and the second deck timed from Ivo's save.
+## What was built
+Everything in the tables above, plus:
+- **Old colonies open** (formats 37 and 38). `was` / `was_till` in the data give a good or a bench its old name, `before` in a cost its old price: parts in racks, on sites and
+  in half-done fittings are beams, kilo for kilo. What a site no longer needs goes back to the stores. The 120 kg of glass is set down on the pad.
+- **Stock levels**: beams 60 kg, panels 20, glass 40 for a crew of four, growing with the head count. Sites leave 120 kg of spares for repairs.
+- **HALE-9** leads to the glass furnace once the tech map opens it: without one, no vault is ever offered, since nothing makes its glass. He names the missing polymer behind missing panels.
+- **The robotics kit fits the polymer plant.**
+- **Glass from Earth**: a 40 kg crate, two at the depot of a new colony, one more with each ship.
+- **Normal start: 20 solar tiles standing**, four more crated (Ivo, 27 December: "We need at least 10kw of solar then pre-deployed don't we"; eight more is Claude's number).
+- **Looks**: the furnace has a model; the vault got four glass domes. The gallery and the complex already had theirs.
+
+Traps:
+- The land is drawn round the starting buildings. The eight new tiles carry `joined: 3`, so an older colony's ground stays where it was. Leave that out and the ground moves under a save.
+- The depot saves its stock by place in the list. New lines go last.
+- An upgrade makes a changed copy of a building's parts: whatever a part gains (`was` this time) has to be copied in `Upgrades.cs`, or saves with that upgrade are refused.
 
 ## Sources
 Glass: [Edinburgh, glass from lunar simulant](https://www.pure.ed.ac.uk/ws/files/206118332/215._Bromiley.pdf), [Cupola windows, ESA](https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/Node-3_Cupola/Cupola),
