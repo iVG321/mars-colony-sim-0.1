@@ -31,6 +31,8 @@ public sealed record ManifestOrder(string Item, int Delta) : Order;
 /// <summary>Buy one drop capsule of a depot line (data/earth.json depot): Mission Support pays its price now, the depot's stock falls by
 /// one, the capsule lands on the cargo pad drop_sols later. Refused (nothing happens) if the account or the depot cannot.</summary>
 public sealed record DepotOrder(string Item) : Order;
+/// <summary>Take back the newest drop of a line that can still be taken back (earth.json take_back_h): its price and the depot's stock as before.</summary>
+public sealed record DepotBackOrder(string Item) : Order;
 /// <summary>Colonist's priority for one kind of work (Data.WorkKind.Names: build, haul, operate, repair, dig): 1 first, 2 normal, 3 last,
 /// 0 never. A standing choice, like a bump: they take the work of their best level first, by band within it.</summary>
 public sealed record PriorityOrder(int Colonist, string Work, int Level) : Order;

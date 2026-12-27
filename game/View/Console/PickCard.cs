@@ -147,6 +147,8 @@ public sealed partial class PickCard : Control
             float wide = i == count - 1 ? pw - cap2 - 3 - at : Share(i);
             // a plant with little to say does not stretch over the whole console: the rest is a blank plate
             if (i == count - 1 && card.Panels[0].Columns[0].Tiles != null && i > 0 && own[i] == 0 && G.LastMost * card.Panels[i].Columns.Count + 2 * G.Side is var most && wide > most + 60) wide = most;
+            // nor does a card's only panel: what its places, its tiles or its columns can use
+            if (count == 1) wide = Mathf.Min(wide, 2 * G.Side + (own[0] > 0 ? own[0] : card.Panels[0].Columns[0].Tiles is { } few ? ItemBoard.Wide(few.Count, room - 2 * G.Side) : Mathf.Max(G.LoneMost * card.Panels[0].Columns.Count, G.LastMost * Mathf.Ceil(card.Panels[0].Columns.Max(c => c.Rows.Count) / Mathf.Max(1, Panel.Inner(Size.Y - 6) / (Small ? 17 : 19))))));
             var well = new Rect2(at, 3, wide, Size.Y - 6);
             wells.Add(well);
             (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);

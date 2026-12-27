@@ -4,6 +4,9 @@
   "storm_battery_frac": { "value": 0.5, "unit": "1", "status": "lever", "note": "The storm hint fires when the forecast's battery through a storm ahead falls under this share, or cuts the homes at their floor (the plants resting at their steps is no trouble, 12-26)" },
   "spares_short_sols": { "value": 30, "unit": "sol", "status": "lever", "note": "The spares hint fires when the forecast's spares run out within this many sols at the present rate, or a repair waits for spares now" },
   "bunks_lead_sols": { "value": 40, "unit": "sol", "status": "lever", "note": "The bunks hint fires this many sols before a crew ship lands without free built bunks for its seats; it turns to a warning inside a quarter of it" },
+  "spare_say_h": { "value": 3, "unit": "h", "status": "lever", "note": "HALE-9 says there is money to spend once, for this long, and then keeps quiet about it (Ivo, 12-27)" },
+  "spare_again_times": { "value": 2, "unit": "x", "status": "lever", "note": "He says it again when there is this many times as much as when he last did" },
+  "cleared_forget_h": { "value": 12, "unit": "h", "status": "lever", "note": "A row the player cleared with a right click counts as new again once it has been gone for this long" },
   "spend_from_ms": { "value": 5, "unit": "MS", "status": "lever", "note": "The spend hint fires when Mission Support held reaches this and a depot drop is affordable" },
   "save_ahead_sols": { "value": 70, "unit": "sol", "status": "lever", "note": "A lead HALE-9 builds (lead_builds) whose kit a ship brings to the depot within this many sols is saved for: the spend hint holds its tongue and a row says how much is in the account. A locked lead whose kit waits for research (tech.json for_kits) shows only from then on, too" },
 
@@ -101,7 +104,7 @@
   "power_card_rows": { "value": 7, "unit": "rows", "status": "lever", "note": "The Power card: how many of the biggest makers and users it names; the rest on one line" },
   "power_card_least_kw": { "value": 0.05, "unit": "kW", "status": "lever", "note": "The least shortage worth a word on the Power card and the top strip" },
   "power_card_words": { "value": {
-    "now_short": "The base wants {wants} kW and makes {makes}.",
+    "bank_in": "Charging", "bank_out": "Giving out", "bank_full": "Full, nothing to add", "bank_still": "Nothing in or out", "bank_tip": "What goes through this one now. All the batteries fill and empty together", "bank_night": "Lasts the night?", "bank_yes": "yes, {pct}% at dawn", "bank_no": "till {until}", "bank_wait": "working it out", "now_short": "The base wants {wants} kW and makes {makes}.",
     "now_until": "The battery covered the rest until {until}. Now it keeps its {pct}% for what matters more, and {bands} rest until the sun is back. I have told them it builds character.",
     "now_floor": "The battery is at {pct}% and keeps that for what matters more, so {bands} rest. I have told them it builds character.",
     "now_dry": "The battery is flat. Life support gets what there is, and it is not enough. Please hurry.",

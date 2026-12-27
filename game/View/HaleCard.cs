@@ -30,6 +30,8 @@ public sealed partial class HaleCard : Control
     public event Action<string>? Picked;
     /// <summary>A talk's own button was pressed (after what it does).</summary>
     public event Action<HaleTalk>? Acted;
+    /// <summary>The right button on a row of his, on the card or in the list: the player has seen it.</summary>
+    public event Action<Need>? Cleared;
     /// <summary>It grew, shrank or opened: what stands beside it moves.</summary>
     public event Action? Moved;
 
@@ -82,7 +84,15 @@ public sealed partial class HaleCard : Control
         AddChild(_eye);
         _pane.AddChild(_list);
         _list.NeedPressed += id => { if (id.StartsWith("press:", StringComparison.Ordinal)) KeyPressed?.Invoke(id[6..]); else Picked?.Invoke(id); };
+        _list.Cleared += n => Cleared?.Invoke(n);
         GetViewport().SizeChanged += () => { _was = ""; Lay(); };
+    }
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } || Talk != null || Card.From is not { } from) return;
+        AcceptEvent();
+        Cleared?.Invoke(from);
     }
 
     void Go()

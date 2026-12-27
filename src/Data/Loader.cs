@@ -729,7 +729,7 @@ public static partial class Loader
         var h = new HintsDef
         {
             StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
-            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(), SaveAheadSols = Val("save_ahead_sols").GetDouble(), SaveOrder = List("save_order"), WashesPerSol = Val("washes_per_sol").GetDouble(),
+            BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(), SpareSayH = Val("spare_say_h").GetDouble(), SpareAgainTimes = Val("spare_again_times").GetDouble(), ClearedForgetH = Val("cleared_forget_h").GetDouble(), SaveAheadSols = Val("save_ahead_sols").GetDouble(), SaveOrder = List("save_order"), WashesPerSol = Val("washes_per_sol").GetDouble(),
             DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKinds = List("home_kinds"), PowerKinds = List("power_kinds"),
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),
             DoomWarningWithinSols = Val("doom_warning_within_sols").GetDouble(), DoomCriticalWithinSols = Val("doom_critical_within_sols").GetDouble(),
@@ -1053,13 +1053,15 @@ public static partial class Loader
         }
         if (founding.Count > ships.Count) throw new DataException("earth.json: more founding waves than ships");
         var depot = new List<DepotLine>();
-        double dropS = 0, descentS = 0, staySols = 1;
+        double dropS = 0, descentS = 0, staySols = 1, backS = 0;
         var capsule = new Dictionary<string, string>(StringComparer.Ordinal);
         if (r.TryGetProperty("depot", out var dp))
         {
             dropS = V(dp, "drop_sols") * sol;
             descentS = V(dp, "descent_min") * 60;
             staySols = V(dp, "stay_sols");
+            backS = V(dp, "take_back_h") * 3600;
+            if (backS > dropS - descentS) throw new DataException("earth.json depot: take_back_h ends after its capsule is on the way down");
             foreach (var w0 in dp.GetProperty("capsule").EnumerateObject()) capsule[w0.Name] = w0.Value.GetString()!;
             // what each ship of a window leaves at the depot, in the order of lands_sol
             var restock = new List<Dictionary<string, int>>();
@@ -1093,7 +1095,7 @@ public static partial class Loader
             PeriodS = V(w, "period_days") * day, CrewTransitS = V(w, "crew_transit_days") * day, OrbitSuppliesS = V(w, "orbit_supplies_sols") * sol, SeatCheckSols = V(w, "seat_check_sols"),
             LandingCheckSols = V(w, "landing_check_sols"), LandingRecheckS = V(w, "landing_recheck_sols") * sol, CheckCrewSols = V(w, "check_crew_sols"), CheckAheadS = V(w, "check_ahead_h") * 3600,
             NoLaunchWhileParked = V(w, "no_launch_while_parked") > 0, ZoneX = zone[0].GetDouble(), ZoneY = zone[1].GetDouble(), SpacingM = V(w, "landing_spacing_m"), RampFootM = V(w, "ramp_foot_m"), ShipDescentS = V(w, "ship_descent_min") * 60,
-            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, DepotDescentS = descentS, DropStaySols = staySols, Capsule = capsule,
+            Ships = ships, Founding = founding, Catalogue = cat, CatalogueOrder = order, Depot = depot, DepotDropS = dropS, TakeBackS = backS, DepotDescentS = descentS, DropStaySols = staySols, Capsule = capsule,
         };
     }
 

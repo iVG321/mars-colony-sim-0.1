@@ -4,12 +4,14 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The list on HALE-9's card (N): what needs the player, most urgent first. A row is its title and its detail, wrapped to as many lines as they take, so
-/// neither is ever cut; what else to do about it stands under it, step by step, and what follows from it on one line that opens (Deck: DeckFold.cs); its button, if HALE-9 has one, sits at the right end; a warning or worse has its row tinted. A short list runs over the
+/// neither is ever cut; only its button does anything but go and look, and a right click clears it (Heard.cs); what else to do about it stands under it, step by step, and what follows from it on one line that opens (Deck: DeckFold.cs); its button, if HALE-9 has one, sits at the right end; a warning or worse has its row tinted. A short list runs over the
 /// whole width, a long one in two columns; what still does not fit is "+N more". Buttons are reused, the rows drawn by hand.
 /// </summary>
 public sealed partial class NeedsList : Control
 {
     public event Action<string>? NeedPressed;
+    /// <summary>The right button on a row: the player has seen it. Null: rows here stay.</summary>
+    public event Action<Need>? Cleared;
     public bool Small { get; set; }
     /// <summary>Always one column over the whole width: for a list that is narrow already.</summary>
     public bool OneColumn { get; set; }
@@ -44,7 +46,14 @@ public sealed partial class NeedsList : Control
             {
                 if (idx >= _shown.Count) return;
                 if (_shown[idx].Item.Opens is { } whose) Toggle(whose);
-                else if (IdOf(_shown[idx].Need) is { } id) NeedPressed?.Invoke(id);   // a hint's id is "press:" + its press
+                else if (IdAt(b, _shown[idx].Need) is { } id) NeedPressed?.Invoke(id);   // a hint's id is "press:" + its press
+            };
+            b.GuiInput += e =>
+            {
+                if (e is InputEventMouse m) _mouseX = m.Position.X;
+                if (idx >= _shown.Count) return;
+                if (e is InputEventMouseMotion) Hover(b, _shown[idx]);
+                else if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && _shown[idx].Item.Opens == null && Cleared != null) { b.AcceptEvent(); Cleared(_shown[idx].Need); }
             };
             b.Draw += () => DrawRow(b, idx);
             _rows.Add(b);
@@ -67,10 +76,23 @@ public sealed partial class NeedsList : Control
     }
 
     static string? IdOf(Need n) => n.Press != null && n.Verb != null ? "press:" + n.Press : n.Who.Count > 0 ? "who:" + string.Join(",", n.Who.Select(w => w[5..])) : n.BuildingId;
+    /// <summary>Where a click on a row's words goes: to look at what it is about, never to do or buy anything.</summary>
+    static string? LookOf(Need n) => n.Press == null ? IdOf(n) : n.Who.Count > 0 ? "who:" + string.Join(",", n.Who.Select(w => w[5..])) : n.BuildingId;
+    bool OnKey(Button b, Need n) => VerbOf(n) is { } v && _mouseX >= b.Size.X - ChipW(v) - 8;
+    string? IdAt(Button b, Need n) => OnKey(b, n) ? IdOf(n) : LookOf(n);
+
+    void Hover(Button b, Row r)
+    {
+        bool on = r.Item.Opens != null || IdAt(b, r.Need) != null;
+        b.MouseDefaultCursorShape = on ? CursorShape.PointingHand : CursorShape.Arrow;
+        b.QueueRedraw();
+    }
+
     static string? VerbOf(Need n) => n.Press != null || n.Who.Count > 0 ? n.Verb : null;
 
     float ChipW(string? verb) => verb == null ? 0 : Mathf.Max(_chips, WordsW(verb));
     float WordsW(string verb) => MetalPaint.Width(MetalPaint.Bold, "▸ " + verb, FontSize - 1) + 18;
+    float _mouseX;     // on the row the mouse is on
     float _chips;      // the buttons stand under each other, all as wide as the widest (one far too long goes its own way)
 
     /// <summary>The needs as lines: each with its steps, and with what follows from it folded into one line, or all of it when it is open.</summary>
@@ -190,9 +212,9 @@ public sealed partial class NeedsList : Control
                 b.Position = new Vector2(col * (w + ColGap) + inset, y);
                 b.Size = new Vector2(w - inset, h);
                 b.Disabled = id == null;
-                b.MouseDefaultCursorShape = id != null ? CursorShape.PointingHand : CursorShape.Arrow;
+                Hover(b, r);
                 var n = r.Need;
-                b.TooltipText = r.Item.Opens != null ? "What follows from it. Click to see each one" : MetalPaint.Tip(n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title) + (VerbOf(n) is { } v ? $"\nClick: {v}" : "");
+                b.TooltipText = r.Item.Opens != null ? "What follows from it. Click to see each one" : MetalPaint.Tip(n.Detail.Length > 0 ? $"{n.Title}: {n.Detail}" : n.Title) + (LookOf(n) != null ? "\nClick: go and look" : "") + (Cleared != null ? "\nRight click: clear it until there is something new" : "");
                 b.QueueRedraw();
                 y += h + RowGap;
             }
@@ -209,7 +231,7 @@ public sealed partial class NeedsList : Control
         if (i >= _shown.Count) return;
         var row = _shown[i];
         var n = row.Need;
-        bool hover = b.IsHovered() && !b.Disabled, loud = n.Tone >= Tone.Warning;
+        bool over = b.IsHovered() && !b.Disabled, onKey = over && OnKey(b, n), hover = over && (row.Item.Opens != null || !onKey && LookOf(n) != null), loud = n.Tone >= Tone.Warning;
         var tone = MetalPaint.ToneInk(n.Tone, MetalPaint.InkDim);
         var r = new Rect2(Vector2.Zero, b.Size);
         if (row.Item.Opens == null) b.DrawRect(r, loud ? tone with { A = hover ? 0.20f : 0.12f } : new Color(1, 1, 1, hover ? 0.08f : 0.03f));
@@ -219,8 +241,8 @@ public sealed partial class NeedsList : Control
         {
             float w = ChipW(verb);
             var key = new Rect2(r.Size.X - w - 5, (r.Size.Y - 20) / 2, w, 20);
-            MetalPaint.Key(b, key, true, hover);
-            if (hover) b.DrawRect(key, MetalPaint.Teal, false, 1f);
+            MetalPaint.Key(b, key, true, onKey);
+            if (onKey) b.DrawRect(key, MetalPaint.Teal, false, 1f);
             MetalPaint.Text(b, MetalPaint.Bold, new Vector2(key.Position.X + Mathf.Round((w - WordsW(verb)) / 2) + 9, key.Position.Y + 14), "▸ " + verb, FontSize - 1, MetalPaint.Teal.Lightened(0.25f));
         }
         float top = (r.Size.Y - row.Lines * Line) / 2;

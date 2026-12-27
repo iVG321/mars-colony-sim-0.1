@@ -712,7 +712,11 @@ public sealed record DepotSnap(string Item, string Label, int Left, double Price
     public int NextCount { get; init; }
 }
 /// <summary>A drop capsule bought off the depot: its line, when it lands (or landed) and where, beside the cargo pad.</summary>
-public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y);
+public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y)
+{
+    /// <summary>Until when the order can still be taken back; -1: too late.</summary>
+    public double BackUntilSol { get; init; } = -1;
+}
 
 /// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
 public sealed class EarthSnap

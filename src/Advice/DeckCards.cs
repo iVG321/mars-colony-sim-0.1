@@ -67,7 +67,12 @@ public static partial class Deck
             }));
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
         if (data != null && UpgradeColumn(s, data, b) is { } ups && ups.Rows.Any(r => r.Left != "Slots")) cols.Add(ups);   // free slots alone: they stand beside the name
-        if (HoldRows(s, b, told) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
+        bool bank = data != null && !b.OwnGrid && b.Stores.Count == 1 && b.Stores[0].Resource == "power";   // a battery and nothing else
+        if (HoldRows(s, b, told) is { Count: > 0 } holds)
+        {
+            if (bank) holds.AddRange(BankRows(s, f, data!, b));
+            cols.Add(new DeckColumn("HOLDS", holds));
+        }
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
         if (CareRow(b) is { } cared) state.Add(cared);
@@ -87,7 +92,7 @@ public static partial class Deck
             if (cols.Count > 0) panels.Add(new DeckPanel(cols.ToList(), 1.2));
             cols.Clear();
         }
-        else if (FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
+        else if (!bank && FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
         else if (cols.Count > 1) { panels.Add(new DeckPanel(new[] { cols[0] })); cols.RemoveAt(0); }
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
         if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));

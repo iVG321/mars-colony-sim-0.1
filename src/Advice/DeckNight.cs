@@ -69,6 +69,21 @@ public static partial class Deck
         return makes >= wants ? (Said(w["tonight_spare"], W, M), Tone.Good) : (Said(w["tonight_holds"], W, M, ("pct", Pct(night.EndFrac))), Tone.Calm);
     }
 
+    /// <summary>A battery: what goes in or out of it now, and does the charge last the night (the Power tab's own answer, its sentence in the hover).</summary>
+    static IEnumerable<DeckRow> BankRows(ColonySnapshot s, ForecastSnapshot? f, GameData data, BuildingSnap bank)
+    {
+        var w = data.Hints.PowerCardWords;
+        if (s.BatteryCapacityJ <= 0) yield break;
+        // power runs into it as a use and out of it as a source: the flow of the building is the other way round from the store's
+        double inW = -bank.Flows.Where(x => x.Resource == "power").Sum(x => x.PerS), least = data.Hints.PowerCardLeastW;
+        yield return Math.Abs(inW) < least ? new DeckRow(w[s.BatteryFrac > 0.99 ? "bank_full" : "bank_still"], "") : new DeckRow(w[inW > 0 ? "bank_in" : "bank_out"], Kw1(Math.Abs(inW)), inW > 0 ? Tone.Good : Tone.Calm, w["bank_tip"]);
+        if (f?.Night is not { } night) { yield return new DeckRow(w["bank_night"], w["bank_wait"]); yield break; }
+        var hit = f.FloorHits.Where(x => x.Sols >= night.FromSols && x.Sols <= night.ToSols && x.Cut.Count > 0).OrderBy(x => x.Sols).FirstOrDefault();
+        var (line, tone) = NightLine(s, f, data, false, night.WantW, night.MadeW);
+        yield return hit != null ? new DeckRow(w["bank_night"], Said(w["bank_no"], ("until", ClockAt(s, f, hit.Sols))), tone, line)
+            : new DeckRow(w["bank_night"], Said(w["bank_yes"], ("pct", (night.EndFrac * 100).ToString("0", Inv))), Tone.Good, line);
+    }
+
     /// <summary>The kinds that went up within the last sol (the log's own entries), by name.</summary>
     static HashSet<string> NewKinds(ColonySnapshot s) => s.Log.Where(l => l.Kind == LogKind.Built && s.Sol - l.Sol <= 1).Select(l => l.What).ToHashSet(StringComparer.Ordinal);
 

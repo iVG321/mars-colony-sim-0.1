@@ -585,6 +585,7 @@ public partial class GameSession : Node3D
                 break;
             }
             case "alike": if (b != null) PickAlike(s, b, toggle: true); break;
+            case "cleared": Said?.Invoke("Cleared. HALE-9 brings it up again if there is something new"); _hudDirty = true; break;   // a row of his, with the right button
             case "undo": if (_route != null) UndoRoute(); else _undoAsked = true; break;
             case "cancelsites": Cancelling(!_cancelling); break;
             case "clean": CleanKey(s); break;
@@ -786,7 +787,14 @@ public partial class GameSession : Node3D
                         else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(s, e0, line)); }
                     }
                 }
-                else if (id.StartsWith("manifest:-depot:", StringComparison.Ordinal)) { }
+                else if (id.StartsWith("back:", StringComparison.Ordinal) || id.StartsWith("manifest:-depot:", StringComparison.Ordinal))
+                {
+                    // an order to the depot taken back while its capsule is still up there
+                    string item = id.StartsWith("back:", StringComparison.Ordinal) ? id[5..] : id["manifest:-depot:".Length..];
+                    var (words, late) = Deck.TakenBack(s, _data, item);
+                    if (!late) _live.Order(new DepotBackOrder(item));
+                    Said?.Invoke(words); _hudDirty = true;
+                }
                 else if (id.StartsWith("manifest:", StringComparison.Ordinal))
                 {
                     // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off

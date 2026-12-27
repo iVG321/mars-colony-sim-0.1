@@ -105,7 +105,7 @@ static class RowKeys
     const float KeyW = 24, NumW = 58, AutoW = 44, Space = 3;
     public const float Width = KeyW * 2 + NumW + AutoW + Space * 3;
 
-    static float WideOf(RowKey k) => k.Id.Length == 0 ? NumW : k.Label.Length > 1 ? AutoW : KeyW;
+    static float WideOf(RowKey k) => k.Id.Length == 0 ? NumW : k.Label.Length > 4 ? Mathf.Ceil(MetalPaint.Width(MetalPaint.Bold, k.Label, 13)) + 16 : k.Label.Length > 1 ? AutoW : KeyW;
     /// <summary>What these keys take: not every row has an Auto.</summary>
     public static float WidthOf(IReadOnlyList<RowKey> keys) => keys.Sum(WideOf) + Space * Math.Max(0, keys.Count - 1);
 
