@@ -27,6 +27,7 @@ public sealed partial class ItemBoard : Control
     bool _line;     // the stock has its own line over the lamps
 
     static readonly ItemLook L = ConsoleLook.Items;
+    static readonly CardLook G = ConsoleLook.Card;
 
     public ItemBoard()
     {
@@ -37,9 +38,18 @@ public sealed partial class ItemBoard : Control
         Resized += () => { _laid = ""; Lay(); };
     }
 
-    /// <summary>The width so many tiles want, and the least they can be read at.</summary>
-    public static float Want(int tiles) => tiles * (L.Wide + L.Gap) - L.Gap;
+    /// <summary>The width of so many tiles, each as wide as its share of the room: whole pixels, never under what it can be read at.</summary>
+    public static float Wide(int tiles, float room) => tiles * (Mathf.Floor(Mathf.Clamp((room + L.Gap) / tiles - L.Gap, L.LeastWide, L.MostWide)) + L.Gap) - L.Gap;
     public static float Least(int tiles) => tiles * (L.LeastWide + L.Gap) - L.Gap;
+
+    /// <summary>How high the row of keys is in a panel with this much room, and whether the stock has a line of its own over the lamps: only where the keys stay big enough.
+    /// The card's own two keys are in the same row (PickCard.cs).</summary>
+    public static (float High, bool Line) KeyRow(float inner)
+    {
+        float left = inner - G.First - L.Picture - 2 * L.Frame - L.LampHigh - 6;
+        bool line = left - L.StockHigh >= L.KeyLeast + 4;
+        return (Mathf.Floor(Mathf.Clamp(left - (line ? L.StockHigh : 0), L.KeyLeast, L.KeyMost)), line);
+    }
 
     public override string _GetTooltip(Vector2 at)
     {
@@ -80,7 +90,7 @@ public sealed partial class ItemBoard : Control
         k.TooltipText = MetalPaint.Tip(key.Tip);
         k.Art = (on, pad, down, ink) =>
         {
-            var mid = pad.GetCenter() + new Vector2(0, down);
+            var mid = pad.GetCenter().Round();     // the pad moves under the finger, its sign with it
             float half = Mathf.Round(Mathf.Min(pad.Size.X, pad.Size.Y) * 0.24f), thick = Mathf.Max(3, Mathf.Round(half * 0.5f));
             on.DrawRect(new Rect2(mid.X - half, mid.Y - thick / 2, 2 * half, thick), ink);
             if (plus) on.DrawRect(new Rect2(mid.X - thick / 2, mid.Y - half, thick, 2 * half), ink);
@@ -114,13 +124,10 @@ public sealed partial class ItemBoard : Control
             c.Less.Visible = c.Keep.Visible = c.More.Visible = level;
             if (!on) continue;
             c.At = new Rect2(i * (wide + L.Gap), 0, wide, Size.Y);
-            var well = new Rect2(c.At.Position + new Vector2(L.Pad + L.Frame, L.Pad + L.NameHigh + L.Frame), new Vector2(L.Picture, L.Picture));
+            var well = new Rect2(c.At.Position + new Vector2(L.Frame, G.First + L.Frame), new Vector2(L.Picture, L.Picture));
             (c.Pic.Position, c.Pic.Size) = (well.Position, well.Size);
-            // what is left under the picture: the keys first; the stock has a line of its own only where they stay big enough
-            float left = Size.Y - 2 * L.Pad - L.NameHigh - L.Picture - 2 * L.Frame - L.LampHigh - 6;
-            _line = left - L.StockHigh >= L.KeyLeast + 4;
-            float high = Mathf.Clamp(left - (_line ? L.StockHigh : 2), L.KeyLeast, L.KeyMost);
-            c.Strip = new Rect2(c.At.Position.X + L.Pad, Size.Y - L.Pad - high, wide - 2 * L.Pad, high);
+            (float high, _line) = KeyRow(Size.Y);
+            c.Strip = new Rect2(c.At.Position.X, Size.Y - high, wide, high);
             var inner = c.Strip.Grow(-L.Frame);
             float key = Mathf.Round(Mathf.Min(inner.Size.X * 0.29f, inner.Size.Y * 1.5f));
             (c.Less.Position, c.Less.Size) = (inner.Position, new Vector2(key, inner.Size.Y));
@@ -144,17 +151,17 @@ public sealed partial class ItemBoard : Control
         {
             var c = _cells[i];
             if (c.Tile is not { } t) continue;
-            if (i > 0) DrawLine(new Vector2(c.At.Position.X - L.Gap / 2, 2), new Vector2(c.At.Position.X - L.Gap / 2, Size.Y - 2), new Color(1, 1, 1, 0.09f), 1);
-            float x = c.At.Position.X + L.Pad, room = c.At.Size.X - 2 * L.Pad, fade = t.Dim ? 0.55f : 1;
+            if (i > 0) DrawRect(new Rect2(c.At.Position.X - (L.Gap + 1) / 2, 2, 1, Size.Y - 2), new Color(1, 1, 1, 0.09f));
+            float x = c.At.Position.X, room = c.At.Size.X, fade = t.Dim ? 0.55f : 1;
             Color Faded(Color ink) => ink with { A = ink.A * fade };
             int px = MetalPaint.FitSize(MetalPaint.Bold, t.Name, L.NamePx, 10, room);
-            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, L.Pad + L.NameHigh - 5), MetalPaint.Fit(MetalPaint.Bold, t.Name, px, room), px, Faded(MetalPaint.Ink));
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, G.Title), MetalPaint.Fit(MetalPaint.Bold, t.Name, px, room), px, Faded(MetalPaint.Ink));
             var pic = new Rect2(c.Pic.Position, c.Pic.Size);
             Metal(this, pic.Grow(L.Frame), i * 60);
             DrawRect(pic.Grow(1), new Color(0.03f, 0.03f, 0.03f));
 
             // beside the picture: what is happening, and under it what it is made of
-            float side = pic.End.X + L.Frame + 6, wide = c.At.End.X - L.Pad - side, top = pic.Position.Y - L.Frame, foot = pic.End.Y + L.Frame;
+            float side = pic.End.X + L.Frame + 6, wide = c.At.End.X - side, top = pic.Position.Y - L.Frame, foot = pic.End.Y + L.Frame;
             bool takes = t.In.Count > 0;
             int lines = takes ? 2 : 3, line = L.StatePx + 1;
             var ink = t.Dim ? MetalPaint.InkFaint : t.Tone == Tone.Calm ? MetalPaint.InkDim : MetalPaint.ToneInk(t.Tone, MetalPaint.InkDim).Lerp(Colors.White, 0.15f);

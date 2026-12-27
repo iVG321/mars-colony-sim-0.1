@@ -78,7 +78,7 @@ public static partial class Deck
         {
             // a plant: its tiles, who works there, and the rest under each other
             panels.Add(new DeckPanel(new[] { tiles }, 3));
-            if (b.Rounds != null && cols.FindIndex(c => c.Head == "VISITS") is var v and >= 0) { var (visits, night) = VisitsApart(s, b, cols[v]); cols[v] = visits; cols.Add(night); }
+            if (b.Rounds != null && data != null && cols.FindIndex(c => c.Head == "VISITS") is var v and >= 0) { var (visits, robot) = VisitsApart(s, b, data, cols[v]); cols[v] = visits; cols.Add(robot); }
             if (cols.FirstOrDefault(c => c.Seats != null) is { } who2) { panels.Add(new DeckPanel(new[] { who2 }, 1.2)); cols.Remove(who2); }
             double draws = -b.Flows.Where(x => x.Resource == "power" && x.PerS < 0).Sum(x => x.PerS);
             if (draws > 0) state.Insert(0, new DeckRow("Power", Flow("power", draws), Tone.Calm, "What it draws now"));
