@@ -76,16 +76,20 @@ public static class ConsoleLook
     public static readonly LampLook Lamp = new(LedF("lamp", "long"), LedF("lamp", "gap"), LedF("lamp", "high"), LedF("lamp", "up_high"), LedF("lamp", "up_gap"), LedF("lamp", "under_high"), LedF("lamp", "rim"),
         LedF("lamp", "bar_most"), LedF("lamp", "bar_least"), LedF("light", "edge"), LedF("light", "core"), LedF("light", "core_wide"), LedF("light", "unlit"), LedF("light", "spill"), LedF("light", "spill_px"),
         LedF("bulb", "up_s"), LedF("bulb", "down_s"), new Color(LedData.GetProperty("bulb").GetProperty("ember").GetString()!), LedF("bulb", "ember_share"));
+    static readonly JsonElement CardData = Root.GetProperty("card");
+    static float CardF(string key) => CardData.GetProperty(key).GetSingle();
+    /// <summary>The grid of the card: every panel keeps to it, so their edges line up.</summary>
+    public static readonly CardLook Card = new(CardF("side"), CardF("top"), CardF("foot"), CardF("title"), CardF("first"), CardF("head"), CardF("last_wide"), CardF("last_wide_small"), CardF("last_most"));
     static readonly JsonElement SeatData = Root.GetProperty("seats");
     static float SeatF(string key) => SeatData.GetProperty(key).GetSingle();
     static Color SeatInk(string key) => new(SeatData.GetProperty("inks").GetProperty(key).GetString()!);
     /// <summary>The Workers panel's keys (SeatBoard.cs).</summary>
-    public static readonly SeatLook Seats = new(SeatF("most_high"), SeatF("big_shape"), SeatF("small_shape"), SeatF("gap"), SeatF("between"), SeatF("frame"), SeatF("words_from"), SeatF("name_wide"), SeatF("least_wide"), SeatF("head_wide"),
+    public static readonly SeatLook Seats = new(SeatF("most_high"), SeatF("big_shape"), SeatF("small_shape"), SeatF("gap"), SeatF("between"), SeatF("frame"), SeatF("words_from"), SeatF("name_wide"), SeatF("lone_wide"), SeatF("least_wide"), SeatF("head_wide"),
         SeatInk("working"), SeatInk("coming"), SeatInk("break"), SeatInk("asleep"), SeatInk("asleep_tint"), SeatInk("moon"));
     static readonly JsonElement ItemData = Root.GetProperty("items");
     static float ItemF(string key) => ItemData.GetProperty(key).GetSingle();
     /// <summary>The tiles of what a plant makes (ItemBoard.cs).</summary>
-    public static readonly ItemLook Items = new(ItemF("picture"), ItemF("wide"), ItemF("most_wide"), ItemF("least_wide"), ItemF("gap"), ItemF("pad"), ItemF("frame"), ItemF("name_high"), ItemF("stock_high"), ItemF("lamp_high"),
+    public static readonly ItemLook Items = new(ItemF("picture"), ItemF("most_wide"), ItemF("least_wide"), ItemF("gap"), ItemF("frame"), ItemF("stock_high"), ItemF("lamp_high"),
         ItemF("key_least"), ItemF("key_most"), ItemF("takes"), (int)ItemF("name_px"), (int)ItemF("state_px"), (int)ItemF("stock_px"), (int)ItemF("keep_px"), new Color(ItemData.GetProperty("screen").GetString()!));
     public static readonly Color Backlight = new(Behind.GetProperty("ink").GetString()!);
     public static readonly float BacklightStrength = Behind.GetProperty("strength").GetSingle();
@@ -109,10 +113,17 @@ public static class ConsoleLook
         .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
 }
 
+/// <summary>The grid of the card (data/console.json "card").</summary>
+public sealed record CardLook(float Side, float Top, float Foot, float Title, float First, float Head, float LastWide, float LastWideSmall, float LastMost)
+{
+    /// <summary>What a sunk panel this high has room for between its margins.</summary>
+    public float Inner(float glass) => Mathf.Max(0, glass - Top - Foot);
+}
+
 /// <summary>The Workers panel's sizes and lamps (data/console.json "seats").</summary>
-public sealed record SeatLook(float MostHigh, float BigShape, float SmallShape, float Gap, float Between, float Frame, float WordsFrom, float NameWide, float LeastWide, float HeadWide,
+public sealed record SeatLook(float MostHigh, float BigShape, float SmallShape, float Gap, float Between, float Frame, float WordsFrom, float NameWide, float LoneWide, float LeastWide, float HeadWide,
     Color Working, Color Coming, Color Break, Color Asleep, Color AsleepTint, Color MoonInk);
 
 /// <summary>The sizes of a tile (data/console.json "items").</summary>
-public sealed record ItemLook(float Picture, float Wide, float MostWide, float LeastWide, float Gap, float Pad, float Frame, float NameHigh, float StockHigh, float LampHigh,
+public sealed record ItemLook(float Picture, float MostWide, float LeastWide, float Gap, float Frame, float StockHigh, float LampHigh,
     float KeyLeast, float KeyMost, float TakesPx, int NamePx, int StatePx, int StockPx, int KeepPx, Color Screen);

@@ -1,3 +1,4 @@
+using MarsColony.Data;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
@@ -7,9 +8,9 @@ public enum SeatIs : byte { Free, Closed, Working, Coming, Break, Asleep }
 
 /// <summary>
 /// One place: who has it (Who, -1 nobody), the words under it, its hover, and what a left and a right click send ("" nothing).
-/// Lent: somebody works here for now but nobody is kept, so the place can still be given. Moon: a night shift's.
+/// Picture: what sits there when it is no person (a robotics kit). Lent: somebody works here for now but nobody is kept, so the place can still be given. Moon: a night shift's.
 /// </summary>
-public sealed record Seat(SeatIs State, string Name, string Word, string Tip, string Click, string Right, int Who = -1, bool Lent = false, bool Moon = false);
+public sealed record Seat(SeatIs State, string Name, string Word, string Tip, string Click, string Right, int Who = -1, bool Lent = false, bool Moon = false, string Picture = "");
 
 /// <summary>Every place of a building: the day's, and the night shift's beside them. Auto: its key, null where there is none.</summary>
 public sealed record SeatPlan(string BuildingId, string Count, IReadOnlyList<Seat> Day, IReadOnlyList<Seat> Night, string NightCount, RowKey? Auto)
@@ -90,14 +91,25 @@ public static partial class Deck
         return new DeckColumn(b.Work is { Down: false } ? "BUILDERS" : "WORKERS", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, count, day, night, nightCount, key) };
     }
 
-    /// <summary>The night shift of a machine that runs alone, as a place of its own: its card has the room (DeckCards). The visits keep the rest of its rows.</summary>
-    static (DeckColumn Visits, DeckColumn Night) VisitsApart(ColonySnapshot s, BuildingSnap b, DeckColumn visits)
+    /// <summary>The Workers panel of a machine that runs alone: the robot in its seat and the night shift beside it, as every machine has them. The visits keep the rest of its rows.</summary>
+    static (DeckColumn Visits, DeckColumn Workers) VisitsApart(ColonySnapshot s, BuildingSnap b, GameData data, DeckColumn visits)
     {
         var row = RoundsNight(b);
         var night = s.Colonists.Where(c => c.Alive && c.PostId == b.Id && b.NightStaff > 0).Take(1).Select(c => Taken(s, b, c, false, true)).ToList();
         if (night.Count == 0) night.Add(new Seat(SeatIs.Free, b.NightStaff > 0 ? "Night" : "Night shift", b.NightStaff > 0 ? "nobody free" : "off", row.Keys![0].Tip, "night:" + b.Id, "", Moon: true));
         return (visits with { Rows = visits.Rows.Where(r => r.Left != row.Left).ToList() },
-            new DeckColumn("NIGHT", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, "", night, Array.Empty<Seat>(), "", null) });
+            new DeckColumn("WORKERS", Array.Empty<DeckRow>()) { Seats = new SeatPlan(b.Id, "", new[] { RobotSeat(b, data) }, night, "", null) });
+    }
+
+    /// <summary>The robot at its machine: its picture where a face would be. Nobody can be put in its place.</summary>
+    static Seat RobotSeat(BuildingSnap b, GameData data)
+    {
+        var r = b.Rounds!;
+        string kit = EarthKit(data)?.Cost.Local.Keys.FirstOrDefault(k => data.Resources.TryGetValue(k, out var d) && d.Picture.Length > 0) ?? "";
+        var (state, word) = b.Off ? (SeatIs.Break, "switched off") : r.Run <= 0 ? (SeatIs.Break, "stopped") : !r.Busy && !b.Parts.Any(p => p.Run > 0) ? (SeatIs.Break, "nothing to do")
+            : (r.SinceH > r.SlowH ? SeatIs.Coming : SeatIs.Working, string.Format(Inv, "at {0:0}%", r.Run * 100));
+        return new Seat(state, "Robot", word, string.Format(Inv, "A robotics kit works here, so nobody has to stand at it. It runs day and night at {0:0}% of full speed and wants a visit every {1:0} hours. After {2:0} without one it slows down, after {3:0} it stops",
+            r.Best * 100, r.EveryH, r.SlowH, r.StopH), "", "", Picture: kit.Length > 0 ? data.Resources[kit].Picture : "robot");
     }
 
     /// <summary>How long a site still takes so many people, in sols of their work. What no store has yet comes on top: nobody knows how long that takes.</summary>
