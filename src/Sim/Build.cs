@@ -227,7 +227,7 @@ public sealed partial class Colony
         {
             int w = queue[k], b = m.WBuilding[w];
             if (SiteHeld(b) || m.BRide[b] || _wStaff[w] >= 0 || StoppedOff(i, JobBuild, b)) continue;   // one with a number is its own people's (Staff.cs)
-            if (doBuild && CanProgress(w) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
+            if (doBuild && (_cAt[i] == b && _cPhase[i] == AtPlace ? CanProgress(w) : WorthBuilding(w)) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
             int pick = HaulPick(w, -1);
@@ -297,6 +297,18 @@ public sealed partial class Colony
         if (M.WDown[w]) return _bDone[b] < need;
         return _bDone[b] < WorkCap(w) - 1e-9;
     }
+
+    /// <summary>There is enough to do for somebody to walk over: site_chunk_h of work (or site_chunk_share of all of it, if that is less) that the materials there allow, its
+    /// levelling, or the last of it. Whoever is there already builds on whatever little there is; the rest help elsewhere till it is worth it (Ivo, 2026-12-27).</summary>
+    bool WorthBuilding(int w)
+    {
+        if (!CanProgress(w)) return false;
+        int b = M.WBuilding[w];
+        return M.WDown[w] || _bDone[b] < Math.Min(M.WNeedS[w], M.BLevelS[b]) || MatFrac(w) >= 1 || WorkCap(w) - _bDone[b] >= Math.Min(_chunkS, _chunkShare * M.WNeedS[w]);
+    }
+
+    /// <summary>The player wants this building's site first.</summary>
+    bool FirstSite(int b) => M.BWork[b] is var w and >= 0 && WorkQueue() != null && _workFirst[w];
 
     /// <summary>How far the work may go now (s): the levelling, which needs no materials, then as much of the rest as they let it.</summary>
     double WorkCap(int w)

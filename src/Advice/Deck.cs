@@ -96,6 +96,8 @@ public sealed record Need(string Title, string Detail, Tone Tone, string Cell, s
     /// <summary>A trouble with a clock: how many sols are left, and what kind it is (hale.json heads, ends and remarks: "water", "food", "battery"...).</summary>
     public double? Left { get; init; }
     public string Key { get; init; } = "";
+    /// <summary>Good to know, once: he does not go on about it (Heard.cs).</summary>
+    public bool Once { get; init; }
 }
 
 /// <summary>One top strip cell: a small-caps label, the amount and its unit, and its hover: a row a line.</summary>
@@ -302,7 +304,7 @@ public static partial class Deck
     public static IReadOnlyList<Need> Needs(ColonySnapshot s, ForecastSnapshot? f, GameData data) => Speak(s, f, data).Needs;
 
     /// <summary>Everything HALE-9 has to say now, from one look: the rows of what needs you, the goals as they stand, and the one card (DeckVoice.cs).</summary>
-    public static Voice Speak(ColonySnapshot s, ForecastSnapshot? f, GameData data, bool everyGoal = false)
+    public static Voice Speak(ColonySnapshot s, ForecastSnapshot? f, GameData data, bool everyGoal = false, Heard? heard = null)
     {
         var needs = new List<Need>();
         double hypoxia = data.Crew.Need("hypoxia_kpa"), co2Danger = data.Crew.Need("co2_danger_kpa");
@@ -478,7 +480,8 @@ public static partial class Deck
         var board = Board(at, purse, sorted, everyGoal);
         PutGoal(sorted, board, data);
         var rows = sorted.Take(MaxNeeds).Select(Said).ToList();
-        return new Voice(rows, CardOf(s, f, data, rows, board), board.Open.Where(g => !IsStep(g.Goal)).ToList());
+        var left = heard?.Left(rows, s, data) ?? rows;
+        return new Voice(left, CardOf(s, f, data, left, board), board.Open.Where(g => !IsStep(g.Goal)).ToList()) { All = rows, Bought = JustBought(s, data).ToList() };
 
         Need Said(Need n) => Unheard(n, s.Link is { Down: true }) is var u && u.Steps.Count + u.Under.Count == 0 ? u with { Detail = Sentence(u.Detail) }
             : u with { Detail = Sentence(u.Detail), Steps = u.Steps.Select(Said).ToList(), Under = u.Under.Select(Said).ToList() };
@@ -662,8 +665,8 @@ public static partial class Deck
         else if (c.PostId != null)
         {
             var post = s.Buildings.FirstOrDefault(b => b.Id == c.PostId);
-            if (post?.Work != null) rows.Add(new DeckRow($"Builds {post.Name}", SeatState(c, post), Tone.Calm, "The colony picked them for the number you set there. They carry for it and build on it by turns until it stands, and help elsewhere while it waits for material", c.PostId));
-            else rows.Add(new DeckRow($"Works at {post?.Name ?? c.PostId}", SeatState(c, post), Tone.Calm, "The colony picked them for the worker number you set there. They stay with it, but for meals, bed, a wash, danger and life support repairs", c.PostId));
+            if (post?.Work != null) rows.Add(new DeckRow($"Builds {post.Name}", SeatState(c, post), Tone.Calm, "In an open place there for now: they carry for it and build on it by turns. When they eat or sleep the next spare one steps in", c.PostId));
+            else rows.Add(new DeckRow($"Works at {post?.Name ?? c.PostId}", SeatState(c, post), Tone.Calm, c.ShiftH > 0 ? "On the night shift there. When the day's people have taken over they help elsewhere till bed" : "In an open place there for now. When they eat or sleep the next spare one steps in", c.PostId));
         }
         if (!c.HasOrder && c.LastOrder is { } last && s.Sol - last.Sol < 1)
         {

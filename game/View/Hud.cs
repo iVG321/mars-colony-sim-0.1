@@ -125,6 +125,7 @@ public sealed partial class Hud : CanvasLayer
         Hale.KeyPressed += id => { if (!id.StartsWith("talk:", StringComparison.Ordinal)) KeyPressed?.Invoke(id); else if (EveningCard.Is(Hale.Talk)) Evening.Done(); else if (FoundCard.Is(Hale.Talk)) Found.Done(); else Lesson.Press(id); };
         Hale.Acted += t => { if (EveningCard.Is(t)) Evening.Done(); else if (FoundCard.Is(t)) Found.Done(); };
         Hale.Picked += PickNeed;
+        Hale.Cleared += n => { _heard.Clear(n); KeyPressed?.Invoke("cleared"); };
         Hale.Moved += PlaceMore;
         root.AddChild(Tech);
         Tech.Faces = _faces;
@@ -179,16 +180,17 @@ public sealed partial class Hud : CanvasLayer
 
     /// <summary>What HALE-9 said last.</summary>
     public Voice? Voice { get; private set; }
+    readonly Heard _heard = new();
 
     /// <summary>Everything from one snapshot and the newest forecast: the strip, HALE-9, the body, the keys, the minimap and the More card.</summary>
     public void Refresh(ColonySnapshot s, ForecastSnapshot? f, Selection sel, string? overlay, RoofsAre roofs, Vector2[] cameraGround, double timeNowS,
         string? placing = null, string? placeWords = null, bool placeFits = false, IReadOnlySet<int>? jobsLit = null, bool tabOver = false, bool iceView = false)
     {
-        var voice = Deck.Speak(s, f, _data, Tab == "goals");
+        var voice = Deck.Speak(s, f, _data, Tab == "goals", _heard);
         Voice = voice;
         var needs = Needs = voice.Needs;
         var alarms = new Dictionary<string, Tone>(StringComparer.Ordinal);
-        foreach (var n in Deck.Flat(needs))   // what is folded under a cause still lights its own cell
+        foreach (var n in Deck.Flat(voice.All))   // what is folded under a cause still lights its own cell
         {
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
@@ -196,7 +198,8 @@ public sealed partial class Hud : CanvasLayer
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible, f != null);
         Found.Refresh(s, _data, FoundCard.Is(Hale.Talk) && Visible, Tech.Open);
-        Hale.Show(voice.Card, needs, Evening.Now ?? Found.Now ?? Lesson.Now, _data, DeckTopY);
+        int loud = needs.TakeWhile(n => n.Tone >= Tone.Warning).Count();
+        Hale.Show(voice.Card, voice.Bought.Count == 0 ? needs : needs.Take(loud).Concat(voice.Bought).Concat(needs.Skip(loud)).ToList(), Evening.Now ?? Found.Now ?? Lesson.Now, _data, DeckTopY);
         Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk) && !FoundCard.Is(Hale.Talk);
         _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
         Tech.Refresh(s, f, _data);
@@ -219,7 +222,7 @@ public sealed partial class Hud : CanvasLayer
             else if (sel.Colonist is { } c) body.ShowSelection(Deck.Colonist(s, c), null, cardKeys, "Right click a building, a site or the pad: they do that now.", _faces.Of(c));
             else if (sel.Group is { Count: > 0 } g) body.ShowSelection(Deck.Group(s, g), null, cardKeys, "Right click a building, a site or the pad: they all go.");
             else if (sel.Vehicle is { } veh) body.ShowSelection(Deck.Vehicle(s, veh, sel.Route, sel.RoutePoints), Thumb(veh.Model), cardKeys, sel.Drawing ? "Right click: one step back. Double click or the base: send it." : "Right click the ground: it drives there.");
-            else if (sel.Ship is { } ship) body.ShowSelection(Deck.Ship(s, ship), Thumb("lander"), cardKeys, "");
+            else if (sel.Ship is { } ship) body.ShowSelection(Deck.Ship(s, _data, ship), Thumb("lander"), cardKeys, "");
             else if (sel.Capsule is { } drop) body.ShowSelection(Deck.Capsule(s, _data, drop), Thumb("drop_capsule"), cardKeys, "");
             else if (sel.Ice is { } ice) body.ShowSelection(Deck.Ice(s, _data, ice), null, cardKeys, "");
             else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
@@ -239,7 +242,7 @@ public sealed partial class Hud : CanvasLayer
             : "The lander still selected. Click here for its card, Esc clears.";
         var chips = Tab == "build" && (sel.None || tabOver) ? BuildChips(s, f, voice.Card) : new List<BuildChip>();
         if (sel.None || tabOver) _deck.Body.ShowNothing(Tab == "log" ? Deck.Log(s, PhotoOf, PrintCount) : Deck.Colony(s, f, _data), Tab == "goals" ? Deck.Goals(s, _data, voice.Goals, voice.Card.GoalId) : Array.Empty<DeckColumn>(), chips,
-            Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f) : Array.Empty<DeckColumn>(),
+            Tab == "earth" ? ManifestChips(s) : Array.Empty<ManifestChip>(), Tab == "earth" ? Deck.Manifest(s, f, _data) : Array.Empty<DeckColumn>(),
             chips.FirstOrDefault(c => c.Kind == placing) is { } pc ? new PlacingNow(pc, placeWords ?? "", placeFits) : null,
             Tab == "jobs" ? JobRows(s, jobsLit) : Array.Empty<JobRow>(),
             Tab == "workers" ? Deck.WorkRows(s, _data) : Array.Empty<WorkRow>(), Tab == "workers" ? Deck.HandsLine(s) : ("", Tone.Calm), overHint, Tab == "power" ? Deck.PowerNow(s, f, _data) : null);

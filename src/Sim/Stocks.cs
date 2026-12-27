@@ -12,6 +12,8 @@ internal sealed class StockMap
     public readonly int[] OfNet;          // [net] which item a base's own store net holds, -1 none
     public readonly int[,] Net;           // [item, site] its net there, -1 where nothing holds it
     public readonly int[,][] Makers;      // [item, site] the operate seats that make it, the fastest first
+    /// <summary>What sites are built of that has no stock level but is dug or made here (regolith): its net, and the operate seats that make it, the fastest first.</summary>
+    public readonly SortedDictionary<int, int[]> Raw = new();
     /// <summary>What goes into them: a net of Made is made from the item Of, PerKg of it a kg; BatchKg: what has to lie there before crew go to that plant.</summary>
     public readonly (int Made, int Of, double PerKg, double BatchKg)[] Feeds;
 
@@ -39,6 +41,14 @@ internal sealed class StockMap
                         if (m.SiteOpList[k] is var o && MadeAt(m, o, n) is var rate and > 0) makers.Add((o, rate));
                 Makers[q, s] = makers.OrderByDescending(x => x.Rate).Select(x => x.O).ToArray();
             }
+        for (int k = 0; k < m.MatCount; k++)
+        {
+            if (m.MNet[k] is not (var n and >= 0) || m.MIsKit[k] || m.MAir[k] >= 0 || OfNet[n] >= 0 || Raw.ContainsKey(n)) continue;
+            int s = m.WSite[m.MWork[k]];
+            var makers = new List<(int O, double Rate)>();
+            for (int e = m.SiteOpStart[s]; e < m.SiteOpStart[s + 1]; e++) if (m.SiteOpList[e] is var o && MadeAt(m, o, n) is var rate and > 0) makers.Add((o, rate));
+            if (makers.Count > 0) Raw[n] = makers.OrderByDescending(x => x.Rate).Select(x => x.O).ToArray();
+        }
         var feeds = new Dictionary<(int, int), (double PerKg, double BatchKg)>();
         for (int c = 0; c < m.ConvCount; c++)
         {

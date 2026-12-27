@@ -382,7 +382,7 @@ public static partial class Deck
                 return One(at.Buyable(storming != null ? h.DepotPickStorm.Concat(h.DepotPick) : h.DepotPick) is { } d && purse.MayBuy("spare", d.Price)
                     ? at.Buy(e.Money(e.MsHeld) + " to spend",
                         string.Format(Inv, "{0} from the orbital depot lands {1}{2}; {3} left", d.Label, SolClock(s, s.Sol + e.DropSols),
-                            storming != null && h.DepotPickStorm.Contains(d.Item) ? $", before the {storming.Label.ToLowerInvariant()}" : "", d.Left), Tone.Good, d, "ms") : null);
+                            storming != null && h.DepotPickStorm.Contains(d.Item) ? $", before the {storming.Label.ToLowerInvariant()}" : "", d.Left), Tone.Good, d, "ms") with { Once = true } : null);
             },
         };
     }

@@ -230,6 +230,24 @@ public partial class GameSession : Node3D
     /// <summary>How long ago (s) the player last moved the view.</summary>
     public double ViewStillS => _rig?.StillS ?? double.MaxValue;
 
+    /// <summary>All that the camera sees stands and lies there: the picture may be shown.</summary>
+    public bool InView => _seenFrames > 1 && _world.Terrain.InView && _wear is { Settled: true } && _tyres.Settled;
+    int _seenFrames;
+
+    /// <summary>It is behind Main's curtain: the clock and the first shot wait, and the ground comes up as fast as it can.</summary>
+    public bool Covered
+    {
+        get => _covered;
+        set
+        {
+            if (value == _covered) return;
+            _world.Terrain.Covered = value;
+            if (value) { _covered = true; _uncovered = _speedIndex; if (_speedIndex > 0) _live.Speed = Ladder[0]; }
+            else { _covered = false; if (_speedIndex == _uncovered) _live.Speed = Ladder[_speedIndex]; }
+        }
+    }
+    bool _covered; int _uncovered;
+
     /// <summary>Under a menu: hears no keys or clicks, the camera holds still.</summary>
     public bool Frozen
     {
@@ -585,6 +603,7 @@ public partial class GameSession : Node3D
                 break;
             }
             case "alike": if (b != null) PickAlike(s, b, toggle: true); break;
+            case "cleared": Said?.Invoke("Cleared. HALE-9 brings it up again if there is something new"); _hudDirty = true; break;   // a row of his, with the right button
             case "undo": if (_route != null) UndoRoute(); else _undoAsked = true; break;
             case "cancelsites": Cancelling(!_cancelling); break;
             case "clean": CleanKey(s); break;
@@ -740,7 +759,7 @@ public partial class GameSession : Node3D
                 else if (id.StartsWith("seatany:", StringComparison.Ordinal))
                 {
                     _hud.SeatFor = null;
-                    Press("staff:+1:" + id[8..]);
+                    Press("staff:open:" + id[8..]);
                 }
                 else if (id.StartsWith("seatgive:", StringComparison.Ordinal))
                 {
@@ -753,9 +772,8 @@ public partial class GameSession : Node3D
                     var p = id.Split(':', 3);
                     int who = int.Parse(p[1], Inv);
                     _live.Order(new SeatOrder(who, ""));
-                    // a number set by the player goes down with them, else the colony would send somebody else at once
-                    if (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { Staff: > 0 } place) _live.Order(new StaffOrder(StaffAt(place), place.Staff - 1));
-                    Said?.Invoke($"{s.Colonists[who].Name}: a free hand again");
+                    // one step back: the place stays open, to anyone; another right click closes it
+                    Said?.Invoke($"{s.Colonists[who].Name}: a free hand again" + (s.Buildings.FirstOrDefault(x => x.Id == p[2]) is { } place ? $". The place at {place.Name} is anyone's" : ""));
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("night:", StringComparison.Ordinal))
@@ -771,9 +789,8 @@ public partial class GameSession : Node3D
                 else if (id.StartsWith("pick:", StringComparison.Ordinal)) { Select(id[5..]); }
                 else if (id.StartsWith("person:", StringComparison.Ordinal))
                 {
-                    // the Crew tab: a click picks them and the page stays, a second one sends the camera there
-                    string who = "crew:" + id[7..];
-                    if (_selected == who && TabOver) LookAt(who); else { Select(who); OpenTabOver(); }
+                    // the Crew tab: a click on a face is a click on a face anywhere, their card and the camera with them (ALL CREW on the card leads back)
+                    GoTo("crew:" + id[7..]);
                 }
                 else if (id.StartsWith("manifest:+depot:", StringComparison.Ordinal) || id.StartsWith("depot:", StringComparison.Ordinal))
                 {
@@ -788,7 +805,14 @@ public partial class GameSession : Node3D
                         else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(s, e0, line)); }
                     }
                 }
-                else if (id.StartsWith("manifest:-depot:", StringComparison.Ordinal)) { }
+                else if (id.StartsWith("back:", StringComparison.Ordinal) || id.StartsWith("manifest:-depot:", StringComparison.Ordinal))
+                {
+                    // an order to the depot taken back while its capsule is still up there
+                    string item = id.StartsWith("back:", StringComparison.Ordinal) ? id[5..] : id["manifest:-depot:".Length..];
+                    var (words, late) = Deck.TakenBack(s, _data, item);
+                    if (!late) _live.Order(new DepotBackOrder(item));
+                    Said?.Invoke(words); _hudDirty = true;
+                }
                 else if (id.StartsWith("manifest:", StringComparison.Ordinal))
                 {
                     // the Earth tab's catalogue: a click adds a line, a right click (or shift) takes one off
@@ -1214,7 +1238,7 @@ public partial class GameSession : Node3D
         if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
         if (_opening != null)
         {
-            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);   // does nothing once it has ended
+            _opening.Move(_covered ? 0 : delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);   // does nothing once it has ended
             _world.Apply(s);   // its sun climbs every frame, not once a tick
             // no fog, rings or names in the first shot; a key or click ends it between frames, so this still runs once after it
             _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;
@@ -1240,6 +1264,7 @@ public partial class GameSession : Node3D
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
         _tyres.Draw(s, now, _world.Fill, _rig.Focus, _rig.ViewDistance);
+        _seenFrames++;
         FrameTimes.Mark("tracks and ground");
         // the roofs are as the player set them (R), for this game only
         bool roofsOff = _roofsAre == RoofsAre.Off && _opening is not { RoofsOn: true };

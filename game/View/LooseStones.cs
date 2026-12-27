@@ -165,11 +165,12 @@ public sealed partial class LooseStones : Node3D
 
     Rect2 BoxOf(int size, (int I, int J) at) { float m = _q.Sizes[size].PatchM; return new Rect2(at.I * m, at.J * m, m, m); }
 
-    /// <summary>Each frame, the camera's place in map metres and how much nearer things must come for its lens. spare: false when the ground itself had work in this frame.</summary>
-    public void Follow(Vector3 eye, float lens, bool spare)
+    /// <summary>Each frame, the camera's place in map metres and how much nearer things must come for its lens. spare: false when the ground itself had work in this frame. covered: nobody sees the picture yet, so it may take its time over what is ready.</summary>
+    public void Follow(Vector3 eye, float lens, bool spare, bool covered = false)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (int n = 0, most = spare ? _q.Uploads : 1; n < most && (n == 0 || clock.ElapsedMilliseconds < 1) && _done.TryDequeue(out var r); n++) Lay(r);
+        double ms = covered ? GameSettings.CurtainWorkMs : 1;
+        for (int n = 0, most = covered ? int.MaxValue : spare ? _q.Uploads : 1; n < most && (n == 0 || clock.Elapsed.TotalMilliseconds < ms) && _done.TryDequeue(out var r); n++) Lay(r);
         if (lens != _lens) { _lens = lens; foreach (var m in Looks) m.SetShaderParameter("lens", lens); }
         var under = _under();
         bool all = true;
@@ -197,7 +198,7 @@ public sealed partial class LooseStones : Node3D
             }
             foreach (var (_, at) in due.OrderBy(d => d.Off))
             {
-                if (_inFlight >= _q.Workers) break;
+                if (_inFlight >= (covered ? GameSettings.CurtainPatches : _q.Workers)) break;
                 if (!held.TryGetValue(at, out var p)) held[at] = p = new Patch();
                 p.Asked = true;
                 int gen = p.Gen, size = k;

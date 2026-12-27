@@ -36,7 +36,7 @@ public sealed partial class Colony
     ulong _crewRng;
 
     // ---- numbers (from crew.json)
-    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _crowdShare, _bunkGridSeats, _standOutM, _standApartM;
+    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _crowdShare, _bunkGridSeats, _standOutM, _standApartM, _chunkS, _chunkShare;
 
     void InitWalk(CrewDef crew)
     {
@@ -48,6 +48,7 @@ public sealed partial class Colony
         _tendShare = crew.Need("tend_share");
         _loadS = crew.Need("crate_load_min") * 60; _crowdShare = crew.Need("site_crowd_share");
         _bunkGridSeats = crew.Need("bunk_grid_seats");
+        _chunkS = crew.Need("site_chunk_h") * 3600; _chunkShare = crew.Need("site_chunk_share");
         _standOutM = crew.Need("stand_out_m"); _standApartM = crew.Need("stand_apart_m");
         _cPhase = new byte[n]; _cAt = new int[n]; _cGoal = new int[n]; _cOut = new bool[n];
         _cX0 = new double[n]; _cY0 = new double[n]; _cT0 = new double[n]; _cX1 = new double[n]; _cY1 = new double[n]; _cT1 = new double[n];
@@ -81,7 +82,7 @@ public sealed partial class Colony
         _lockDone = (long[])o._lockDone.Clone();
         _cVia = (double[])o._cVia.Clone(); _cViaN = (byte[])o._cViaN.Clone();
         _crewRng = o._crewRng;
-        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _crowdShare = o._crowdShare; _bunkGridSeats = o._bunkGridSeats; _standOutM = o._standOutM; _standApartM = o._standApartM;
+        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _crowdShare = o._crowdShare; _bunkGridSeats = o._bunkGridSeats; _standOutM = o._standOutM; _standApartM = o._standApartM; _chunkS = o._chunkS; _chunkShare = o._chunkShare;
     }
 
     /// <summary>The apply phase's last step: every colonist whose think time has come thinks, at that time, in index order.</summary>
@@ -186,6 +187,7 @@ public sealed partial class Colony
             if (_cTask[i] >= 0) DropTask(i);
             _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1;
             ForgetStops(i);
+            LeavePost(i);
             if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; }
             if (_cPick[i] >= 0 && _cAt[i] == home && !_cOut[i] && _cPhase[i] == AtPlace) { _cPick[i] = -1; Leg(i, home, t); return; } // to bed
         }
@@ -219,20 +221,28 @@ public sealed partial class Colony
                 // on and however full it is (the others make room); only a worn or broken life support part takes them off it (PickLifeRepair)
                 int seat = SeatOf(i);
                 bool named = seat >= 0;
+                if (!named && PostOf(i) < 0 && _cSite[i] < 0) GapFor(i);   // an open place somebody just left
                 if (!named) seat = SitePostOf(i) >= 0 ? -1 : PostOf(i);
-                // the night shift of a machine that runs alone keeps nobody there: they are up, and take its visits as they come due (PickPlant)
-                bool keep = seat >= 0 && !RunsAlone(m.BOperate[seat]) && PlaceOpenTo(i, seat, named);
+                // the night shift of a machine that runs alone keeps nobody there: they are up, and take its visits as they come due (PickPlant). An open place
+                // is left while there is nothing to do in it; the player's own seat is not. Relieved by the other shift, both are free till bed
+                bool keep = seat >= 0 && m.BOperate[seat] is var so && !RunsAlone(so) && PlaceOpenTo(i, seat, named) && (named || PlaceCalls(so, true)) && !Relieved(i, so);
+                // what a site waits for is made before anybody takes an open place on another (PickMaker); a place the player gave comes first
+                int maker = !named && seat < 0 && _cSite[i] < 0 && _siteGap | SitePostOf(i) >= 0 && !(SitePostOf(i) is var sp and >= 0 && FirstSite(sp)) ? PickMaker(i, ownO, AllWork(i)) : -1;
+                if (maker >= 0) LeavePost(i);
+                else if (!named && seat < 0 && _cSite[i] < 0 && PostOf(i) < 0) SiteGapFor(i);
                 int mine = SiteOf(i);   // a place on a building site: its crates and its work by turns, before anything else
                 // a wash or a workout when one is due: a post would never leave them the time else
-                if ((keep || mine >= 0 || ownO >= 0 && LookedAfter(ownO)) && GoUse(i, t)) { if (ownO >= 0) _oCrew[ownO]--; }
+                if ((keep || mine >= 0 || ownO >= 0 && LookedAfter(ownO)) && GoUse(i, t)) { if (ownO >= 0) _oCrew[ownO]--; LeavePost(i); }
                 else
                 {
                     (byte Job, int For) pick = (JobNone, -1);
-                    if (keep || mine >= 0) pick = PickLifeRepair(i);
-                    if (pick.Job == JobNone && mine >= 0) { pick = SiteStep(i, mine); if (pick.Job == JobGo) _cSpot[i] = false; }
-                    if (pick.Job == JobNone) pick = keep ? (JobOperate, seat) : PickJobByPriority(i, ownO);
+                    if (keep || mine >= 0 || maker >= 0) pick = PickLifeRepair(i);
+                    if (pick.Job == JobNone && mine >= 0 && !(ownO >= 0 && MakesForSite(i, mine))) { pick = SiteStep(i, mine); if (pick.Job == JobGo) _cSpot[i] = false; }
+                    if (pick.Job == JobNone && maker >= 0) { pick = (JobOperate, m.OBuilding[maker]); if (maker != ownO) _oCrew[maker]++; }
+                    else if (pick.Job == JobNone && keep) { pick = (JobOperate, seat); if (seat != _cFor[i] || ownO < 0) _oCrew[m.BOperate[seat]]++; }
+                    else if (pick.Job == JobNone) pick = PickJobByPriority(i, ownO);
                     var (job, f) = pick;
-                    if (job == JobOperate && keep && f != _cFor[i]) _oCrew[m.BOperate[f]]++;
+                    if (PostOf(i) is var post and >= 0 && (f != post || job is JobNone or JobRepair or JobSpares)) LeavePost(i);
                     if (job != JobNone)
                     {
                         if (ownO >= 0 && !(job == JobOperate && f == _cFor[i])) _oCrew[ownO]--;
@@ -412,7 +422,14 @@ public sealed partial class Colony
             _cRide[i] = veh;
             return (JobDrive, Anchor(veh));
         }
-        if (bestJob == JobNone) return PickOperate(i, ownO, int.MaxValue, mask);
+        if (bestJob == JobNone)
+        {
+            // nothing to build now: what a site waits for is dug or made first, but for a plant in a band above it
+            if (PickMaker(i, ownO, mask) is not (var lack and >= 0)) return PickOperate(i, ownO, int.MaxValue, mask);
+            if (PickOperate(i, ownO, PlantBand(lack) - 1, mask) is { Job: not JobNone } above) return above;
+            if (lack != ownO) _oCrew[lack]++;
+            return (JobOperate, m.OBuilding[lack]);
+        }
         if (m.SiteOpStart[site + 1] > m.SiteOpStart[site])
         {
             // a plant's seat, in a band above the site's (a site wins a tie: building first; one to build first ranks right under life support)

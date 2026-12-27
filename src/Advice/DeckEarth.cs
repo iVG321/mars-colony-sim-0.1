@@ -86,7 +86,7 @@ public static partial class Deck
 
     /// <summary>The Earth tab's right side: the next window's manifest with Earth's word on its seats, and the fleet.</summary>
 
-    public static IReadOnlyList<DeckColumn> Manifest(ColonySnapshot s, ForecastSnapshot? f)
+    public static IReadOnlyList<DeckColumn> Manifest(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         if (s.Earth is not { } e) return Array.Empty<DeckColumn>();
         var man = new List<DeckRow>();
@@ -110,7 +110,7 @@ public static partial class Deck
             fleet.Add(ShipRow(sh));
         return new[]
         {
-            new DeckColumn(e.Money(e.MsHeld) + " TO SPEND", LinkLine(s).Concat(DepotRows(s, e)).Concat(man.Prepend(
+            new DeckColumn(e.Money(e.MsHeld) + " TO SPEND", LinkLine(s).Concat(DepotRows(s, e, data)).Concat(man.Prepend(
                 new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
                     "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
             new DeckColumn("THE FLEET", fleet),
@@ -118,11 +118,12 @@ public static partial class Deck
     }
 
     /// <summary>The depot column: the capsules on their way (when each lands), the ones just down, what the depot still holds, the last buy's words.</summary>
-    static List<DeckRow> DepotRows(ColonySnapshot s, EarthSnap e)
+    static List<DeckRow> DepotRows(ColonySnapshot s, EarthSnap e, GameData data)
     {
         var rows = new List<DeckRow>();
         foreach (var d in e.Drops.Where(x => !x.Down).OrderBy(x => x.LandSol))
-            rows.Add(new DeckRow($"Capsule: {d.Label}", "lands " + SolClock(s, d.LandSol), Tone.Good,
+            if (d.BackUntilSol >= 0 && !e.CutOff) rows.Add(new DeckRow($"{d.Label}, lands {SolClock(s, d.LandSol)}", "", Tone.Good) { Keys = new[] { new RowKey("back:" + d.Item, data.Earth.Capsule["back"], "Until " + SolClock(s, d.BackUntilSol)) } });
+            else rows.Add(new DeckRow($"Capsule: {d.Label}", "lands " + SolClock(s, d.LandSol), Tone.Good,
                 string.Format(Inv, "Dropped from the depot: it comes down beside the cargo pad {0}, in {1:0.0} sols, and its crates go on the pad", SolClock(s, d.LandSol), Math.Max(0, d.LandSol - s.Sol))));
         foreach (var d in e.Drops.Where(x => x.Down && s.Sol - x.LandSol < 1).OrderByDescending(x => x.LandSol))
             rows.Add(new DeckRow($"Capsule down: {d.Label}", SolClock(s, d.LandSol), Tone.Calm, "Its crates are on the cargo pad"));
@@ -150,7 +151,7 @@ public static partial class Deck
     public static string DepotTip(EarthSnap e, DepotSnap d) => string.Format(Inv,
         "{0}: {1}{2} a drop, on the cargo pad {3:0.0} sols after you buy it. The depot holds {4}{5}.{6}",
         d.Label, d.Kg > 0 ? string.Format(Inv, "{0:0} kg, ", d.Kg) : "", e.Money(d.Price), e.DropSols, d.Left,
-        d.NextSol >= 0 ? string.Format(Inv, "; {0} more with the ship of sol {1:0}", d.NextCount, d.NextSol) : "", d.Left > 0 ? "\nClick buys one now." : "");
+        d.NextSol >= 0 ? string.Format(Inv, "; {0} more with the ship of sol {1:0}", d.NextCount, d.NextSol) : "", d.Left > 0 ? "\nClick buys one now. Right click takes the last one back, while its capsule is still up there." : "");
 
     /// <summary>What a building of two halves takes, in one go: "Needs a solar cell pack from Earth ($2M) and 150 kg of regolith from your digger."
     /// Price: what that half costs now, or null when nobody sells it.</summary>
@@ -177,7 +178,22 @@ public static partial class Deck
 
     /// <summary>The toast after a buy.</summary>
     public static string DepotBought(ColonySnapshot s, EarthSnap e, DepotSnap d) => string.Format(Inv,
-        "Drop bought: {0} for {1}. Its capsule lands by the cargo pad {2}", d.Label, e.Money(d.Price), SolClock(s, s.Sol + e.DropSols));
+        "Drop bought: {0} for {1}. Its capsule lands by the cargo pad {2}. Changed your mind? HALE-9's list (N) takes it back", d.Label, e.Money(d.Price), SolClock(s, s.Sol + e.DropSols));
+
+    /// <summary>The orders that can still be taken back, a row each with its key, for HALE-9's list. Not among what needs the player: nothing does.</summary>
+    static IEnumerable<Need> JustBought(ColonySnapshot s, GameData data)
+    {
+        if (s.Earth is not { CutOff: false } e) yield break;
+        var w = data.Earth.Capsule;
+        foreach (var d in e.Drops.Where(x => x.BackUntilSol >= 0).GroupBy(x => x.Item).Select(g => g.Last()))
+            yield return new Need(Said(w["back_title"], ("item", d.Label)), Said(w["back_why"], ("when", LandsAt(s, d)), ("until", SolClock(s, d.BackUntilSol))), Tone.Good, "money", null)
+                { Verb = w["back"], Press = "back:" + d.Item, Of = "back:" + d.Item };
+    }
+
+    /// <summary>The words when an order is taken back, or why it is too late (Late).</summary>
+    public static (string Words, bool Late) TakenBack(ColonySnapshot s, GameData data, string item)
+        => s.Earth is { CutOff: false } e && e.Drops.Any(d => d.Item == item && d.BackUntilSol >= 0) && e.Depot.FirstOrDefault(d => d.Item == item) is { } line
+            ? (Said(data.Earth.Capsule["back_said"], ("item", line.Label), ("money", e.Money(line.Price))), false) : (data.Earth.Capsule["back_late"], true);
 
 
     static DeckRow ShipRow(ShipSnap sh)
@@ -201,7 +217,7 @@ public static partial class Deck
     }
 
     /// <summary>A ship's card: where it is, what it carries, and why a parked one waits.</summary>
-    public static DeckCard Ship(ColonySnapshot s, ShipSnap sh)
+    public static DeckCard Ship(ColonySnapshot s, GameData data, ShipSnap sh)
     {
         string why = sh.State switch
         {
@@ -219,7 +235,13 @@ public static partial class Deck
         };
         var aboard = new List<DeckRow>();
         if (sh.Seats > 0) aboard.Add(new DeckRow("Crew", sh.Seats.ToString(Inv), Tone.Calm, "Permanent colonists from the moment they step down"));
-        foreach (var c in sh.Cargo) aboard.Add(new DeckRow(c.Label, c.Kg > 0 ? string.Format(Inv, "{0} · {1:0} kg", c.Count, c.Kg) : c.Count.ToString(Inv)));
+        bool down = sh.State == ShipState.Down || sh.CargoDown;
+        foreach (var c in sh.Cargo)
+        {
+            string many = c.Kg > 0 ? string.Format(Inv, "{0} · {1:0} kg", c.Count, c.Kg) : c.Count.ToString(Inv);
+            aboard.Add(down && PlaceKey(s, data, c.Item) is { } key ? new DeckRow($"{c.Label}  {many}", "", Tone.Calm) { Keys = new[] { key } } : new DeckRow(c.Label, many));
+        }
+        if (down && sh.Cargo.Count > 0) aboard.Add(PadRow(s, data));
         var clock = new List<DeckRow>
         {
             new("Window", sh.Window == 0 ? "founding" : sh.Window.ToString(Inv)),
@@ -232,8 +254,16 @@ public static partial class Deck
             clock.Add(new DeckRow("Waits for", sh.Why, Tone.Warning, "Build crew quarters (bunks, a scrubber rack, an O₂ generator) and the ship lands the next hour"));
         }
         return new DeckCard(sh.Label, sh.Window == 0 ? "Founding fleet" : $"Window {sh.Window} fleet", status, tone, why, "Ship",
-            new[] { new DeckColumn("ABOARD", aboard), new DeckColumn("CLOCK", clock) });
+            new[] { new DeckColumn(down ? "BROUGHT" : "ABOARD", aboard), new DeckColumn("CLOCK", clock) });
     }
+
+    /// <summary>The key that takes a landed kit in hand; null: it is no kit, or none of them lies on the pad any more.</summary>
+    static RowKey? PlaceKey(ColonySnapshot s, GameData data, string item)
+        => item.StartsWith("kit:", StringComparison.Ordinal) && KitsWaiting(s, data, Stores(s), item[4..]) > 0 ? new RowKey("place:" + item[4..], data.Earth.Capsule["place"], data.Earth.Capsule["place_tip"]) : null;
+
+    /// <summary>Where the load is now: a click goes there.</summary>
+    static DeckRow PadRow(ColonySnapshot s, GameData data)
+        => s.Buildings.FirstOrDefault(b => b.Kind == "cargo_pad" && b.Work == null) is { } pad ? new DeckRow("Now", data.Earth.Capsule["where"], Tone.Calm, $"Go to the {Low(pad.Name)}", pad.Id) : new DeckRow("Now", data.Earth.Capsule["where"]);
 
     /// <summary>A landed drop capsule's card: what it brought, and when.</summary>
     public static DeckCard Capsule(ColonySnapshot s, GameData data, DropSnap d)
@@ -241,9 +271,12 @@ public static partial class Deck
         var w = data.Earth.Capsule;
         double kg = s.Earth?.Depot.FirstOrDefault(x => x.Item == d.Item)?.Kg ?? 0;
         string gone = string.Format(Inv, "sol {0}", SolDay(s, d.LandSol + data.Earth.DropStaySols));
-        var load = new DeckRow(d.Label, kg > 0 ? string.Format(Inv, "{0:#,0} kg", kg) : "", Tone.Calm, Said(w["why"], ("gone", gone)));
+        string mass = kg > 0 ? string.Format(Inv, "{0:#,0} kg", kg) : "";
+        var key = PlaceKey(s, data, d.Item);
+        var load = key != null ? new DeckRow($"{d.Label}  {mass}", "") { Keys = new[] { key } } : new DeckRow(d.Label, mass);
+        var now = key == null && d.Item.StartsWith("kit:", StringComparison.Ordinal) ? new DeckRow("Now", w["placed"]) : PadRow(s, data);
         return new DeckCard(w["title"], w["sub"], w["status"], Tone.Good, Said(w["why"], ("gone", gone)), "Capsule",
-            new[] { new DeckColumn("BROUGHT", new[] { load, new DeckRow("Now", w["where"]) }), new DeckColumn("CLOCK", new[] { new DeckRow("Landed", LandsAt(s, d)) }) });
+            new[] { new DeckColumn("BROUGHT", new[] { load, now }), new DeckColumn("CLOCK", new[] { new DeckRow("Landed", LandsAt(s, d)) }) });
     }
 
     /// <summary>What the ships on the way bring of a resource: one row each (the forecast's clocks land them).</summary>

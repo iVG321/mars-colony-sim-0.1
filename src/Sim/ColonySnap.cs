@@ -104,6 +104,7 @@ public sealed partial class Colony
         var kept = new int[m.BuildingCount];
         var keptNight = new int[m.BuildingCount];
         for (int i = 0; i < _alive.Length; i++) if (_alive[i] && (SeatOf(i) is var named and >= 0 ? named : PostOf(i)) is var kb and >= 0) (_cNight[i] ? keptNight : kept)[kb]++;
+        if (_postVersion < 0) NumbersFromPlan();
         if (m.WorkCount > 0) CountWork(); // the counts as they stand now (the step's own were taken before the colonists moved)
         CountOperators();
         if (m.JobCount > 0) CountJobs();
@@ -180,7 +181,7 @@ public sealed partial class Colony
                 OperateSeats = m.BOperate[b] >= 0 ? m.OSeats[m.BOperate[b]] : 0,
                 Operating = m.BOperate[b] >= 0 ? _oAt[m.BOperate[b]] : 0,
                 OperateComing = m.BOperate[b] >= 0 ? _oCrew[m.BOperate[b]] - _oAt[m.BOperate[b]] : 0,
-                Staff = m.BWork[b] is var sw and >= 0 ? SiteNumber(sw) : m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b]) ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
+                Staff = m.BWork[b] is var sw and >= 0 ? SiteNumber(sw) : m.BOperate[b] >= 0 && !RunsAlone(m.BOperate[b]) ? Math.Min(Plan.StaffOf(m.BId[b]), m.OSeats[m.BOperate[b]]) : -1, Staffed = kept[b], PlaceCalls = m.BWork[b] is var cw and >= 0 ? SiteCalls(cw) : m.BOperate[b] is not (var cs and >= 0) || !_posed || PlaceCalls(cs, true), NightStaff = m.BOperate[b] is var ns and >= 0 && _oNight[ns] > 0 ? _oNight[ns] : 0, NightStaffed = keptNight[b], Room = StoredSnap(b),
                 Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) && !RunsAlone(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
                 Rounds = m.BOperate[b] is var al and >= 0 && RunsAlone(al) ? new RoundsSnap(m.OAlone[al], SeatShare(al), SinceVisitS(al) / 3600, m.OVisitEveryS[al] / 3600, m.OVisitSlowS[al] / 3600, m.OVisitStopS[al] / 3600, PlantHasWork(al)) : null,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),

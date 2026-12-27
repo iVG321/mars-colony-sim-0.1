@@ -16,9 +16,10 @@ public static partial class Deck
     public static int WorkersNow(BuildingSnap b) => b.Work is { } w ? b.Staff >= 0 ? b.Staff : w.Seats : b.Staff >= 0 ? Math.Max(b.Staff, b.Staffed) : b.Operating + b.OperateComing;
 
     /// <summary>The number a press of a key asks for: -1 is auto. From auto it counts on from how many work there now.</summary>
-    public static int StaffStep(BuildingSnap b, string step) => b.Work is { } w ? step == "auto" && b.Staff >= 0 ? -1 : Math.Clamp(WorkersNow(b) + (step == "+1" ? 1 : step == "auto" ? 0 : -1), 0, w.Places) : step switch
+    public static int StaffStep(BuildingSnap b, string step) => b.Work is { } w ? step == "auto" && b.Staff >= 0 ? -1 : Math.Clamp(WorkersNow(b) + (step == "+1" ? 1 : step is "auto" or "open" ? 0 : -1), step == "open" ? 1 : 0, w.Places) : step switch
     {
-        "auto" => b.Staff >= 0 ? -1 : WorkersNow(b),
+        "auto" => b.Staff >= 0 ? -1 : Math.Max(1, WorkersNow(b)),
+        "open" => Math.Max(1, WorkersNow(b)),   // the place is open to anyone: as it is, and off auto
         "close" => Math.Clamp((b.Staff < 0 ? b.OperateSeats : WorkersNow(b)) - 1, 0, b.OperateSeats),   // one place shut: from auto, all the others stay open
         _ => Math.Clamp(Math.Min(WorkersNow(b), b.OperateSeats) + (step == "+1" ? 1 : -1), 0, b.OperateSeats),
     };
@@ -31,8 +32,8 @@ public static partial class Deck
         {
             new("staff:-1:" + b.Id, "−", "One fewer here", n > 0),
             new("", string.Format(Inv, "{0} of {1}", n, b.OperateSeats), "", !auto),
-            new("staff:+1:" + b.Id, "+", "One more here. The colony picks who: the free hand who lives nearest", n < b.OperateSeats),
-            new("staff:auto:" + b.Id, "Auto", auto ? "On auto: crew come and go by themselves, the most urgent work first. Click to keep the number as it is now" : "Back to auto: crew come and go by themselves", true, auto),
+            new("staff:+1:" + b.Id, "+", "One more place open here: whoever is spare fills it", n < b.OperateSeats),
+            new("staff:auto:" + b.Id, "Auto", auto ? "On auto: crew come and go by themselves, the most urgent work first. Click to keep so many places filled" : "Back to auto: crew come and go by themselves", true, auto),
         };
     }
 
@@ -60,10 +61,10 @@ public static partial class Deck
             if (line.StartsWith(b.Name, StringComparison.Ordinal)) line = Sentence(line[b.Name.Length..].TrimStart(' ', ':'));
             var (state, tone) = (line, Tone.Calm);
             if (b.Off) (state, tone) = ("Switched off", Tone.Notice);
-            else if (b.Staff > b.Staffed) (state, tone) = (string.Format(Inv, "{0} short: {1}", b.Staff - b.Staffed, free == 0 ? "no free hands left" : "nobody free does this work"), Tone.Warning);
+            else if (b.Staff > b.Staffed) (state, tone) = (string.Format(Inv, "{0} short: {1}", b.Staff - b.Staffed, !b.PlaceCalls ? "nothing to do there now" : free == 0 ? "no free hands now" : "nobody spare now"), b.PlaceCalls ? Tone.Warning : Tone.Calm);
             else if (b.Rounds is { Busy: true } alone && b.Parts.Any(p => p.Run > 0 || p.Held == HeldWhy.Crew)) (state, tone) = (RoundsWords(alone), alone.SinceH >= alone.StopH - 0.1 ? Tone.Warning : alone.SinceH > alone.SlowH ? Tone.Notice : Tone.Calm);
             else if (b.Care is { } care) (state, tone) = (string.Format(Inv, "Looked after {0:0}%, runs at {1:0}%", care.Level * 100, care.Run * 100), care.Level < 0.4 ? Tone.Warning : care.Level < 0.7 ? Tone.Notice : Tone.Calm);
-            rows.Add(new WorkRow(b.Id, name, b.Rounds != null ? Array.Empty<RowKey>() : StaffKeys(b), b.Rounds != null ? "robotics kit" : string.Format(Inv, "{0} at work", b.Operating) + (b.NightStaff > 0 ? string.Format(Inv, ", {0} on nights", b.NightStaffed) : ""), state, tone, b.Rounds is { } since ? Math.Clamp(1 - since.SinceH / since.StopH, 0, 1) : b.Care?.Level, line));
+            rows.Add(new WorkRow(b.Id, name, b.Rounds != null ? Array.Empty<RowKey>() : StaffKeys(b), b.Rounds != null ? "robotics kit" : string.Format(Inv, "{0} at work", b.Operating) + (b.NightStaff > 0 ? string.Format(Inv, ", {0} on nights", b.NightStaffed) : ""), state, tone, b.Rounds is { } since ? Math.Clamp(1 - since.SinceH / since.StopH, 0, 1) : b.Care?.Level, b.Staff > b.Staffed && b.PlaceCalls ? "Who is where" + WhereAll(s, b) : line));
         }
         return rows.OrderBy(r => r.Name, StringComparer.Ordinal).ToList();
     }
@@ -80,10 +81,10 @@ public static partial class Deck
     public static string StaffToast(ColonySnapshot s, BuildingSnap b, int count)
     {
         if (b.Work is { } w)
-            return count < 0 ? $"{b.Name}: on auto, whoever is free builds it" : count == 0 ? $"{b.Name}: nobody. It waits" : string.Format(Inv, "{0}: {1} build{2} it and nobody else, {3}", b.Name, count, count == 1 ? "s" : "", SitePace(w, count));
+            return count < 0 ? $"{b.Name}: on auto, whoever is free builds it" : count == 0 ? $"{b.Name}: nobody. It waits" : string.Format(Inv, "{0}: {1} place{2} open to whoever is spare, {3}", b.Name, count, count == 1 ? "" : "s", SitePace(w, count));
         if (count < 0) return $"{b.Name}: on auto, crew come and go by themselves";
         if (count == 0) return b.Care is { } c ? string.Format(Inv, "{0}: nobody. It slows to {1:0}% over the next sols", b.Name, c.Empty * 100) : $"{b.Name}: nobody. It stops";
         int left = FreeHands(s) - Math.Max(0, count - b.Staffed);
-        return left < 0 ? $"{b.Name}: {count} wanted, but nobody is free" : string.Format(Inv, "{0}: {1} stay{2} here, {3} free hand{4} left", b.Name, count, count == 1 ? "s" : "", left, left == 1 ? "" : "s");
+        return left < 0 ? $"{b.Name}: {count} wanted, but nobody is free" : string.Format(Inv, "{0}: {1} place{2} kept filled by whoever is spare, {3} free hand{4} left", b.Name, count, count == 1 ? "" : "s", left, left == 1 ? "" : "s");
     }
 }

@@ -74,6 +74,8 @@ public sealed record BuildingSnap(
     /// <summary>The worker number the player set (for its site while it is one), -1 on auto; and how many of the crew are kept for it (named by the player, or posted by the colony).</summary>
     public int Staff { get; init; } = -1;
     public int Staffed { get; init; }
+    /// <summary>An open place here has something to do for whoever stands in it: the machine can run, or the site has a load to bring or a stretch worth building.</summary>
+    public bool PlaceCalls { get; init; } = true;
     /// <summary>A plant's night shift: how many it wants (0: none), and how many keep it.</summary>
     public int NightStaff { get; init; }
     public int NightStaffed { get; init; }
@@ -586,6 +588,8 @@ public sealed record ResourceLabel(string Id, string Name, string Word, string S
     public string Pieces { get; init; } = "";
     /// <summary>The short everyday word for it where there is no room ("dirt"); "": Word.</summary>
     public string Plain { get; init; } = "";
+    /// <summary>What people do to get it here: "make", "dig".</summary>
+    public string Won { get; init; } = "make";
 }
 
 public sealed record AirSnap(string Site, double O2Kpa, double Co2Kpa, double N2Kpa, double VolumeM3);
@@ -708,7 +712,11 @@ public sealed record DepotSnap(string Item, string Label, int Left, double Price
     public int NextCount { get; init; }
 }
 /// <summary>A drop capsule bought off the depot: its line, when it lands (or landed) and where, beside the cargo pad.</summary>
-public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y);
+public sealed record DropSnap(string Item, string Label, double LandSol, bool Down, double X, double Y)
+{
+    /// <summary>Until when the order can still be taken back; -1: too late.</summary>
+    public double BackUntilSol { get; init; } = -1;
+}
 
 /// <summary>Earth: the Mission Support account, its goals, the fleet, the next window's manifest and Earth's word on its seats.</summary>
 public sealed class EarthSnap

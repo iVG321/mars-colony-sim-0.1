@@ -33,6 +33,11 @@ public static class GameSettings
     /// <summary>Never more frames a second than this, whatever vsync does (data/display.json).</summary>
     public static int FrameCapHz { get; private set; }
     static double _restAfterS;
+    /// <summary>The black before a colony shows: how long at most (s), how far off the stones must be there (m), and how much ground a frame may put up meanwhile (ms).</summary>
+    public static double CurtainMostS { get; private set; } = 8;
+    public static float CurtainFarM { get; private set; }
+    public static double CurtainWorkMs { get; private set; }
+    public static int CurtainPatches { get; private set; }
     static int _mostHz, _aRefresh;
     /// <summary>Holds the cap from here on. A lower one from the command line (Godot's --max-fps) stays.</summary>
     public static void HoldFrameCap(string dataDir)
@@ -41,6 +46,9 @@ public static class GameSettings
         FrameCapHz = doc.RootElement.GetProperty("frame_cap_hz").GetProperty("value").GetInt32();
         _restAfterS = doc.RootElement.GetProperty("vsync_off_at_rest_s").GetProperty("value").GetDouble();
         _aRefresh = doc.RootElement.GetProperty("vsync_off_frames_a_refresh").GetProperty("value").GetInt32();
+        double Num(string key) => doc.RootElement.GetProperty(key).GetProperty("value").GetDouble();
+        (CurtainMostS, CurtainFarM, CurtainWorkMs) = (Num("curtain_most_s"), (float)Num("curtain_far_m"), Num("curtain_work_ms"));
+        CurtainPatches = (int)Num("curtain_patches");
         _mostHz = Engine.MaxFps > 0 ? Math.Min(Engine.MaxFps, FrameCapHz) : FrameCapHz;
         Pace(double.MaxValue);
     }

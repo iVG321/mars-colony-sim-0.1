@@ -18,7 +18,7 @@ public sealed partial class Colony
     int[] _cHeldNet = Array.Empty<int>();  // per converter: the net a store reason names, -1 if none
 
     // ---- scratch
-    [NotSaved] int[] _oAt = Array.Empty<int>(), _oCrew = Array.Empty<int>(); // per operate seat, this tick: crew at it, crew at it or on the way
+    [NotSaved] int[] _oAt = Array.Empty<int>(), _oCrew = Array.Empty<int>(), _oRelief = Array.Empty<int>(); // _oRelief: with two shifts, those on duty there for handover_min. The others per operate seat, this tick: crew at it, crew at it or on the way
     [NotSaved] double[] _oSpeed = Array.Empty<double>(); // per operate seat: the crew at it by how fast they work (Rest.cs)
     [NotSaved] bool[] _oLab = Array.Empty<bool>(); // per operate seat: a lab bench, where mood counts too (People.cs)
     [NotSaved] double[] _cFree = Array.Empty<double>();                    // per converter: its want before the crew at its seat (0 = nothing to do)
@@ -27,7 +27,7 @@ public sealed partial class Colony
     {
         LeisureScratch(m);
         StaffScratch(m);
-        _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length]; _oSpeed = new double[m.OBuilding.Length];
+        _oAt = new int[m.OBuilding.Length]; _oCrew = new int[m.OBuilding.Length]; _oSpeed = new double[m.OBuilding.Length]; _oRelief = new int[m.OBuilding.Length];
         _cFree = new double[m.ConvCount];
         _oLab = new bool[m.OBuilding.Length];
         foreach (int c in m.LabBench) if (m.BOperate[m.CBuilding[c]] is var o && o >= 0) _oLab[o] = true;
@@ -39,7 +39,7 @@ public sealed partial class Colony
     {
         var m = M;
         if (m.OBuilding.Length == 0 && m.UBuilding.Length == 0) return;
-        Array.Clear(_oAt); Array.Clear(_oCrew); Array.Clear(_oSpeed); Array.Clear(_uAt); Array.Clear(_uCrew);
+        Array.Clear(_oAt); Array.Clear(_oCrew); Array.Clear(_oSpeed); Array.Clear(_oRelief); Array.Clear(_uAt); Array.Clear(_uCrew);
         for (int i = 0; i < _alive.Length; i++)
         {
             if (!_alive[i] || _cJob[i] is not (JobOperate or JobUse)) continue;
@@ -54,7 +54,7 @@ public sealed partial class Colony
             int o = f >= 0 ? m.BOperate[f] : -1;
             if (o < 0) continue;
             _oCrew[o]++;
-            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) { _oAt[o]++; _oSpeed[o] += (_oLab[o] ? SpiritSpeed(i) : WorkSpeed(i)) * PaceAt(f); }
+            if (_cPhase[i] == AtPlace && _cAt[i] == f && _cOut[i] == !m.BIndoor[f]) { if (_oNight[o] > 0 && _time - _cT1[i] >= _handoverS && !ShiftDone(i, _time)) _oRelief[o]++; _oAt[o]++; _oSpeed[o] += (_oLab[o] ? SpiritSpeed(i) : WorkSpeed(i)) * PaceAt(f); }
         }
     }
 
@@ -111,7 +111,7 @@ public sealed partial class Colony
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
             if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o, o == ownO) || StoppedOff(i, JobOperate, m.OBuilding[o])) continue;
-            if (_oStaff[o] >= 0) continue; // the player set its number: its people are posted to it (Staff.cs)
+            if (_oStaff[o] >= 0 || Relieved(i, o)) continue; // the player set its number: its people are posted to it (Staff.cs)
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band) || HeldCold(m.OBuilding[o], band)) continue;
             if (RunsAlone(o))
@@ -128,7 +128,8 @@ public sealed partial class Colony
         return best;
     }
 
-    [NotSaved] readonly List<(int Site, int Net, int[] Makers, bool Low)> _wanted = new();   // this tick: what is to be made before more building work, and the seats that make it, the fastest first
+    [NotSaved] readonly List<(int Site, int Net, int[] Makers, bool Low, bool Sites)> _wanted = new();   // this tick: what is to be made before more building work, and the seats that make it, the fastest first
+    [NotSaved] readonly SortedDictionary<int, double> _rawLack = new();   // scratch: what the sites still lack of something with no stock level, by net
     [NotSaved] readonly List<int> _makersOn = new();      // scratch: the seats somebody makes one of them at
     [NotSaved] int[] _siteCrew = Array.Empty<int>();   // this tick, with _wanted: who lives at each site
     [NotSaved] long _wantedTick = -1;
@@ -143,7 +144,7 @@ public sealed partial class Colony
         if (_wantedTick != _tick || !ReferenceEquals(_wantedModel, m)) FindWanted();
         _makersOn.Clear();
         int open = -1;
-        foreach (var (s, net, makers, low) in _wanted)
+        foreach (var (s, net, makers, low, _) in _wanted)
         {
             if (s != site) continue;
             int best = -1;
@@ -151,7 +152,7 @@ public sealed partial class Colony
             {
                 if (_oCrew[o] - (o == ownO ? 1 : 0) > 0) { if (!_makersOn.Contains(o)) _makersOn.Add(o); best = -1; break; }   // somebody is on it
                 if (RunsAlone(o) && PlantHasWork(o, true, net)) { best = -1; break; }      // or a robot
-                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || RunsAlone(o) || StoppedOff(i, JobOperate, m.OBuilding[o]) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
+                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || Relieved(i, o) || RunsAlone(o) || StoppedOff(i, JobOperate, m.OBuilding[o]) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
                 int b = m.OBuilding[o], band = PlantBand(o);
                 if (!HeldOutside(b, band) && !HeldCold(b, band)) best = o;
             }
@@ -166,7 +167,7 @@ public sealed partial class Colony
     {
         var m = M; var map = m.Stocks;
         _wantedTick = _tick; _wantedModel = m;
-        _wanted.Clear();
+        _wanted.Clear(); _rawLack.Clear();
         if (_siteCrew.Length != m.SiteId.Length) _siteCrew = new int[m.SiteId.Length]; else Array.Clear(_siteCrew);
         for (int i = 0; i < _alive.Length; i++) if (_alive[i]) _siteCrew[_home[i]]++;
         for (int w = 0; w < m.WorkCount; w++)
@@ -175,13 +176,20 @@ public sealed partial class Colony
             for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++)
             {
                 int n = m.MNet[k];
-                if (n < 0 || m.MIsKit[k] || m.MAir[k] >= 0 || map.OfNet[n] is not (var q and >= 0) || q >= map.First || map.Makers[q, m.WSite[w]].Length == 0) continue;
+                if (n < 0 || m.MIsKit[k] || m.MAir[k] >= 0) continue;
+                int q = map.OfNet[n];
+                var makers = q < 0 ? map.Raw.GetValueOrDefault(n) : q < map.First ? map.Makers[q, m.WSite[w]] : null;
+                if (makers is not { Length: > 0 }) continue;
                 double load = Math.Min(m.MCrate[k], MatRoom(k));
+                if (q < 0) _rawLack[n] = _rawLack.GetValueOrDefault(n) + MatRoom(k);
                 if (load <= KitEps || ForSiteKg(k) >= load - KitEps || _wanted.Exists(x => x.Net == n)) continue;
-                _wanted.Add((m.WSite[w], n, map.Makers[q, m.WSite[w]], true));
+                _wanted.Add((m.WSite[w], n, makers, true, true));
             }
         }
-        int Place(int net) => _firstRank.Length > 0 && _firstRank[map.OfNet[net]] is var r && r < int.MaxValue ? r - map.Res.Length : map.OfNet[net];   // the player's own first
+        // something with no stock level (regolith) is dug for the sites only: a load of it calls somebody, and whoever is at it stays till all they lack is there
+        foreach (var (n, kg) in _rawLack)
+            if (NetLevelNow(n) < kg - KitEps && !_wanted.Exists(x => x.Net == n)) _wanted.Add((m.NetSite[n], n, map.Raw[n], false, true));
+        int Place(int net) => map.OfNet[net] < 0 ? -1 : _firstRank.Length > 0 && _firstRank[map.OfNet[net]] is var r && r < int.MaxValue ? r - map.Res.Length : map.OfNet[net];   // the player's own first
         _wanted.Sort((a, b) => Place(a.Net) != Place(b.Net) ? Place(a.Net).CompareTo(Place(b.Net)) : a.Net.CompareTo(b.Net));   // the first in the data's list first
         for (int q = 0; q < map.First; q++)
             for (int s = 0; s < m.SiteId.Length; s++)
@@ -189,7 +197,7 @@ public sealed partial class Colony
                 if (map.Net[q, s] is not (var n and >= 0) || map.Makers[q, s].Length == 0) continue;
                 double level = NetLevelNow(n);
                 if (level >= _stockTo[n] - KitEps || _wanted.Exists(x => x.Net == n)) continue;
-                var low = (s, n, map.Makers[q, s], level < m.Spine.CallBelow * KeepKg(q, s));
+                var low = (s, n, map.Makers[q, s], level < m.Spine.CallBelow * KeepKg(q, s), false);
                 if (IsFirst(n)) _wanted.Insert(FirstPlace(n), low); else _wanted.Add(low);
             }
         int FirstPlace(int n) { int at = 0; while (at < _wanted.Count && IsFirst(_wanted[at].Net) && Place(_wanted[at].Net) < Place(n)) at++; return at; }   // before what sites wait for, too

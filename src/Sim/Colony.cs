@@ -405,6 +405,7 @@ public sealed partial class Colony
             if (o is FitOrder fo) FitOrderTaken(fo, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is DepotOrder dpo) DepotBuy(dpo);
+            if (o is DepotBackOrder dbo) DepotBack(dbo);
             if (o is VerdictOrder vo) VerdictTaken(vo);
             if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
             if (o is StopCleaningOrder) CleaningStopped();

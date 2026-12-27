@@ -39,6 +39,8 @@ public sealed class ResourceDef
     public double PieceKg { get; init; }
     /// <summary>The short everyday word for it ("dirt"); "": its name.</summary>
     public string Plain { get; init; } = "";
+    /// <summary>What people do to get it here: "make", "dig".</summary>
+    public string Won { get; init; } = "make";
     public string Pieces { get; init; } = "";
     /// <summary>data "joined": it came into the game after saves were out there; read as a part's (FORMAT.md, "joined").</summary>
     public int Joined { get; init; }
@@ -795,6 +797,10 @@ public sealed class HintsDef
     public double SparesShortSols { get; init; } = 30;
     public double BunksLeadSols { get; init; } = 40;
     public double SpendFromMs { get; init; } = 5;
+    /// <summary>Money to spend is said once, for this long (h), and again only at so many times as much. A cleared row is new again after so long away (h).</summary>
+    public double SpareSayH { get; init; } = 3;
+    public double SpareAgainTimes { get; init; } = 2;
+    public double ClearedForgetH { get; init; } = 12;
     /// <summary>By what is on the crew's minds (a MoodTerm, lower case): the kinds that ease it. People per spot, and the money left alone.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Comfort { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     public double ComfortPerSpot { get; init; } = 10;
@@ -1046,6 +1052,8 @@ public sealed class EarthDef
     /// <summary>The orbital supply depot: what it holds at the start (in data order), and how long a drop capsule takes from the buy to the pad (s).</summary>
     public IReadOnlyList<DepotLine> Depot { get; init; } = Array.Empty<DepotLine>();
     public double DepotDropS { get; init; }
+    /// <summary>How long after the buy a drop can be taken back (s).</summary>
+    public double TakeBackS { get; init; }
     /// <summary>For the view: how long before touchdown a drop capsule shows in the sky (s).</summary>
     public double DepotDescentS { get; init; }
     /// <summary>For the view: how long the empty capsule stands by the pad (sols), and the words on its card.</summary>

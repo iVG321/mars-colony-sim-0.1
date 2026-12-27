@@ -61,6 +61,23 @@ public sealed partial class Colony
         _dpNote = $"{item.Label} bought for {Money(line.Price)}: its capsule lands on the pad sol {(_time + _e.DepotDropS) / m.SolS:0.0}";
     }
 
+    /// <summary>Until when (s) drop k can be taken back: it was bought its whole way before it lands.</summary>
+    double BackUntilS(int k) => _drLandS[k] - _e.DepotDropS + _e.TakeBackS;
+
+    /// <summary>Its capsule never left the depot. Those bought after it land later, so nothing already falling changes its place in the list.</summary>
+    void DepotBack(DepotBackOrder o)
+    {
+        int k = Array.LastIndexOf(_drItem, o.Item), at = -1;
+        for (int l = 0; l < _e.Depot.Count; l++) if (_e.Depot[l].Item == o.Item) at = l;
+        if (k < 0 || at < 0 || _drDown[k] || _time > BackUntilS(k) || LinkDown) return;
+        PayIn(_e.Depot[at].Price);
+        DepotFit();
+        _dpLeft[at]++;
+        _drItem = Without(_drItem, k); _drLandS = Without(_drLandS, k); _drDown = Without(_drDown, k); _drX = Without(_drX, k); _drY = Without(_drY, k);
+        _dpNote = "";
+        static T[] Without<T>(T[] a, int k) => a.Where((_, i) => i != k).ToArray();
+    }
+
     /// <summary>Data grew since the save: the new lines start empty.</summary>
     void DepotFit() { if (_dpLeft.Length < _e.Depot.Count) _dpLeft = Grow(_dpLeft, _e.Depot.Count - _dpLeft.Length, 0); }
 
@@ -107,7 +124,7 @@ public sealed partial class Colony
         }
         var drops = new List<DropSnap>(_drItem.Length);
         for (int k = 0; k < _drItem.Length; k++)
-            drops.Add(new DropSnap(_drItem[k], e.Catalogue[_drItem[k]].Label, _drLandS[k] / M.SolS, _drDown[k], _drX[k], _drY[k]));
+            drops.Add(new DropSnap(_drItem[k], e.Catalogue[_drItem[k]].Label, _drLandS[k] / M.SolS, _drDown[k], _drX[k], _drY[k]) { BackUntilSol = !_drDown[k] && _time <= BackUntilS(k) ? BackUntilS(k) / M.SolS : -1 });
         return (lines, drops);
     }
 }

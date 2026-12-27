@@ -224,6 +224,10 @@ public sealed partial class TerrainLayer : Node3D
 
     /// <summary>True when every chunk near the camera has its near level (screenshots wait for it).</summary>
     public bool Settled { get; private set; }
+    /// <summary>All the camera sees is there, but for the far stones past CurtainFarM.</summary>
+    public bool InView { get; private set; }
+    /// <summary>Nobody sees the picture yet (Main's curtain): a frame puts up as much as it can, not one piece.</summary>
+    public bool Covered { get; set; }
 
     public override void _ExitTree() => _farStones?.Dispose();
 
@@ -231,10 +235,15 @@ public sealed partial class TerrainLayer : Node3D
     {
         if (_chunks.Length == 0 || GetViewport().GetCamera3D() is not { } camera) return;
         // one a frame: a near one takes the processor up to 5 ms
-        bool worked = true;
-        if (_fineNext.TryDequeue(out var f)) AddFine(f.C, f.Gen, f.Mesh);
-        else if (_done.TryDequeue(out var r)) Finish(r);
-        else worked = false;
+        bool worked;
+        ulong began = Time.GetTicksUsec();
+        do
+        {
+            worked = true;
+            if (_fineNext.TryDequeue(out var f)) AddFine(f.C, f.Gen, f.Mesh);
+            else if (_done.TryDequeue(out var r)) Finish(r);
+            else worked = false;
+        } while (worked && Covered && Time.GetTicksUsec() - began < GameSettings.CurtainWorkMs * 1000);
         foreach (var c in _chunks)
             if (c.Stale) { c.Stale = false; c.Shaping = true; c.Gen++; Start(c, near: c.Requested, ground: true); }
         var eye = ToLocal(camera.GlobalPosition);
@@ -255,12 +264,14 @@ public sealed partial class TerrainLayer : Node3D
             if (d < near + ViewStyle.TerrainChunkM * 0.75f) { if (!c.Requested) wanted.Add((d, c)); }
             else if (d > 2 * near && c.Lod0 != null) Drop(c);
         }
-        _stones.Follow(eye, _lens, spare: !worked);
+        _stones.Follow(eye, _lens, spare: !worked, Covered);
         _sheets.Follow(delta);
         var ahead = -camera.GlobalBasis.Z;   // where the middle of the picture meets the plain
         var looks = eye + ahead * Math.Min(4000, ahead.Y < -0.05f ? eye.Y / -ahead.Y : 0);
-        _farStones.Follow(delta, new Vector2(looks.X, looks.Z), UnderStones());
-        Settled = wanted.Count == 0 && _inFlight == 0 && _done.IsEmpty && _fineNext.Count == 0 && _stones.Settled && _farStones.Left == 0;
+        _farStones.Follow(delta, new Vector2(looks.X, looks.Z), UnderStones(), Covered);
+        bool close = wanted.Count == 0 && _inFlight == 0 && _done.IsEmpty && _fineNext.Count == 0 && _stones.Settled;
+        InView = close && _farStones.Come(new Vector2(eye.X, eye.Z), new Vector2(ahead.X, ahead.Z).Normalized(), GameSettings.CurtainFarM);
+        Settled = close && _farStones.Left == 0;
         foreach (var (_, c) in wanted.OrderBy(x => x.D))
         {
             if (_inFlight >= 4) break;

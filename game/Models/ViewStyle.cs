@@ -235,7 +235,7 @@ public static class ViewStyle
     public static readonly Color EmberSun = new(1f, 0.76f, 0.58f), NightFill = new(0.42f, 0.52f, 0.82f);
     public static readonly Color DuskFill = new(0.36f, 0.48f, 0.86f);
     public const float NightAmbientEnergy = 0.09f, DayAmbientEnergy = 0.62f, DuskAmbientBoost = 0.30f;   // world graphics: deeper shade by day (was 0.12, 0.5, 0.25)
-    public const float ShadowSplit1 = 0.05f, ShadowSplit2 = 0.12f, ShadowSplit3 = 0.3f;
+    public const float ShadowSplit1 = 0.08f, ShadowSplit2 = 0.2f, ShadowSplit3 = 0.45f;   // shares of the way from the nearest ground in the picture to where the shadows end
     public const float SsaoRadiusM = 1.8f, SsaoIntensity = 2.2f, TonemapWhite = 1.2f;
     public static readonly Vector2 SsaoFadeM = new(80f, 135f);   // how far out the corner shade fades (the zoom, in the free lens's metres)
     public const float ShadowLongestM = 1500f;

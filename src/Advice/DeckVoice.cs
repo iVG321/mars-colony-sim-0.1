@@ -5,7 +5,13 @@ namespace MarsColony.Advice;
 
 /// <summary>All of HALE-9 from one look at the colony: the rows of what needs you, his one card, and every open goal as it stands (the first of
 /// Now is what the card and the first row speak of, when nothing is wrong).</summary>
-public sealed record Voice(IReadOnlyList<Need> Needs, OneCard Card, IReadOnlyList<GoalNow> Goals);
+public sealed record Voice(IReadOnlyList<Need> Needs, OneCard Card, IReadOnlyList<GoalNow> Goals)
+{
+    /// <summary>The rows with those in them the player cleared or has heard: the alarms on the strip go on.</summary>
+    public IReadOnlyList<Need> All { get; init; } = Needs;
+    /// <summary>Orders that can still be taken back: rows of his list, nothing that needs the player.</summary>
+    public IReadOnlyList<Need> Bought { get; init; } = Array.Empty<Need>();
+}
 
 /// <summary>What the card is about: real trouble, a goal just paid, the current goal, some other thing to do, or nothing at all.</summary>
 public enum CardKind : byte { Trouble, News, Goal, Todo, Calm }
