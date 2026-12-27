@@ -286,16 +286,19 @@ public sealed partial class Hud : CanvasLayer
         if (s.Earth is not { } e) return chips;
         // the orbital depot first: a click buys one drop capsule now
         foreach (var d in e.Depot)
-            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, e.Money(d.Price), 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d) + Deck.PartFor(_data, d.Item), Depot: true, Left: d.Left));
+            chips.Add(new ManifestChip("depot:" + d.Item, d.Label, e.Money(d.Price), 0, !e.CutOff && d.Price <= e.MsHeld + 1e-9, Deck.DepotTip(e, d) + Deck.PartFor(_data, d.Item), Depot: true, Left: d.Left) { Group = Shelf(d.Item), Gone = Deck.DepotGone(s, d) });
         foreach (var c in e.Catalogue)
         {
             int n = e.Manifest.FirstOrDefault(l => l.Item == c.Item)?.Count ?? 0;
             string what = c.Seat ? "a crew seat: a colonist for good" : c.Kg > 0 ? $"{c.Kg:0} kg" : "";
             chips.Add(new ManifestChip(c.Item, c.Label, e.Money(c.Price), n, !e.CutOff && c.Price <= e.MsHeld + 1e-9,
-                $"{c.Label}: {what}, {e.Money(c.Price)}.\nClick adds one to the manifest; right click takes one off (the money comes back)." + Deck.PartFor(_data, c.Item)));
+                $"{c.Label}: {what}, {e.Money(c.Price)}.\nClick adds one to the manifest; right click takes one off (the money comes back)." + Deck.PartFor(_data, c.Item)) { Group = c.Seat ? "crew" : Shelf(c.Item) });
         }
         return chips;
     }
+
+    /// <summary>The group a line stands in: a kit's place in the build menu, else supplies.</summary>
+    string Shelf(string item) => item.StartsWith("kit:", StringComparison.Ordinal) && _data.Buildings.TryGetValue(item[4..], out var d) && d.Menu != null ? d.Menu : "supplies";
 
     /// <summary>The build menu's cards: every kind with a menu in its header, in the data's order (the ladder of each group), with what it takes
     /// against what is here and, where it cannot go up now, the reason and the way out. asks: HALE-9's card, whose button may name one of them.</summary>
@@ -358,15 +361,17 @@ public sealed partial class Hud : CanvasLayer
             else if (needsKit && kits == 0)
             {
                 state = BuildState.NoKit;
+                var coming = Deck.OnItsWay(s.Earth, "kit:" + def.Id);
                 var depot = s.Earth?.Depot.FirstOrDefault(d => d.Item == "kit:" + def.Id && d.Left > 0);
                 var line = s.Earth?.Catalogue.FirstOrDefault(c => c.Item == "kit:" + def.Id);
                 string word = def.KitWord;   // "kit", or the Earth half's own name
                 bool halves = cost.EarthPart != null && cost.Local.Count > 0;
-                badge = depot != null ? $"{(cost.EarthPart != null ? "Earth part" : "Buy a kit")}, {s.Earth!.Money(depot.Price)}" : cost.EarthPart != null ? "No Earth part here" : lying > 0 ? "Kits spoken for" : "No kit here";
+                badge = coming != null ? $"Lands {Deck.LandsAt(s, coming)}" : depot != null ? $"{(cost.EarthPart != null ? "Earth part" : "Buy a kit")}, {s.Earth!.Money(depot.Price)}" : cost.EarthPart != null ? "No Earth part here" : lying > 0 ? "Kits spoken for" : "No kit here";
                 says = halves ? Deck.BothHalves(_data, def, depot?.Price ?? line?.Price, s.Earth) + (depot != null ? $" The orbital depot has the {word} (Earth tab)." : line != null ? $" Earth can send the {word} on the next launch (Earth tab)." : $" Earth does not sell the {word} now.")
                     : depot != null ? $"No {word} here. The orbital depot sells one for {s.Earth!.Money(depot.Price)} (Earth tab)."
                     : line != null ? $"No {word} here. Earth can send one on the next launch for {s.Earth!.Money(line.Price)} (Earth tab)." : $"No {word} here, and Earth does not sell one now.";
                 if (lying > 0 && !halves) says = $"The sites laid out already take every {word} on the pad. " + (says.IndexOf(". ", StringComparison.Ordinal) is > 0 and var cutAt ? says[(cutAt + 2)..] : "");
+                if (coming != null) says = $"One is bought. Its capsule lands {Deck.LandsAt(s, coming)}, by the cargo pad." + (halves ? " " + says : "");
             }
             else if (missing.Count > 0)
             {
