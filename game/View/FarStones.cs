@@ -72,24 +72,26 @@ public sealed class FarStones : IDisposable
     }
 
     /// <summary>Each frame: at most one finished chunk goes to the card, none in a frame that ran late. look: where the camera looks, map metres.</summary>
-    public void Follow(double delta, Vector2 look, LooseStones.Under under)
+    /// <param name="covered">Nobody sees it yet: all that is ready goes up, and is there at once.</param>
+    public void Follow(double delta, Vector2 look, LooseStones.Under under, bool covered = false)
     {
         if (_left == 0 && _waited < 0) return;
         _look = look; Volatile.Write(ref _under, under);
         if (_failed && _done.IsEmpty) _left = 0;
         bool late = delta > _q.LateS && _waited < 30;
-        if (!late && _done.TryDequeue(out var r))
+        bool took = false;
+        for (int n = 0; (n == 0 ? !late || covered : covered && n < 16) && _done.TryDequeue(out var r); n++)
         {
-            _waited = 0;
+            took = true;
             _card.TextureUpdate(_part, 0, r.Data);
             int ci = r.Chunk % _chunksX, cj = r.Chunk / _chunksX;
             for (int k = 0; k < _levels; k++)
                 _card.TextureCopy(_part, _picture, Vector3.Zero, new Vector3(ci * (_side >> k), cj * (_side >> k), 0), new Vector3(_side >> k, _side >> k, 1), (uint)k, (uint)k, 0, 0);
-            _in[r.Chunk] = 0; _left--;
+            _in[r.Chunk] = covered ? 0.999f : 0; _left--;
             _room.Release();
             if (_left == 0) GD.Print($"far stones: the whole plain {(Time.GetTicksMsec() - _began) / 1000f:0.0} s after opening, {_workMs / 1000:0.0} s of work");
         }
-        else _waited++;
+        _waited = took ? 0 : _waited + 1;
         bool more = false;
         for (int k = 0; k < _in.Length; k++)
             if (_in[k] >= 0 && _in[k] < 1)
@@ -99,6 +101,21 @@ public sealed class FarStones : IDisposable
             }
         if (more) _readyShown.Update(_ready);
         else if (_left == 0) _waited = -1;
+    }
+
+    /// <summary>Is every chunk there that the camera sees within this far? ahead: which way it looks, map metres.</summary>
+    public bool Come(Vector2 eye, Vector2 ahead, float reach)
+    {
+        if (_left == 0) return true;
+        float chunk = ViewStyle.TerrainChunkM;
+        for (int k = 0; k < _in.Length; k++)
+        {
+            if (_in[k] >= 0) continue;
+            var to = new Vector2(k % _chunksX + 0.5f, k / _chunksX + 0.5f) * chunk - eye;
+            // half the picture is about 45 degrees to a side; the chunk's own size on top
+            if (to.Length() < reach && to.Dot(ahead) > 0.7f * to.Length() - chunk) return false;
+        }
+        return true;
     }
 
     public void Dispose()

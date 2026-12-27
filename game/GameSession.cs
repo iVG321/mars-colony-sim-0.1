@@ -230,6 +230,24 @@ public partial class GameSession : Node3D
     /// <summary>How long ago (s) the player last moved the view.</summary>
     public double ViewStillS => _rig?.StillS ?? double.MaxValue;
 
+    /// <summary>All that the camera sees stands and lies there: the picture may be shown.</summary>
+    public bool InView => _seenFrames > 1 && _world.Terrain.InView && _wear is { Settled: true } && _tyres.Settled;
+    int _seenFrames;
+
+    /// <summary>It is behind Main's curtain: the clock and the first shot wait, and the ground comes up as fast as it can.</summary>
+    public bool Covered
+    {
+        get => _covered;
+        set
+        {
+            if (value == _covered) return;
+            _world.Terrain.Covered = value;
+            if (value) { _covered = true; _uncovered = _speedIndex; if (_speedIndex > 0) _live.Speed = Ladder[0]; }
+            else { _covered = false; if (_speedIndex == _uncovered) _live.Speed = Ladder[_speedIndex]; }
+        }
+    }
+    bool _covered; int _uncovered;
+
     /// <summary>Under a menu: hears no keys or clicks, the camera holds still.</summary>
     public bool Frozen
     {
@@ -1220,7 +1238,7 @@ public partial class GameSession : Node3D
         if (_backdrop && _menuDistance > 0) _rig.Glide(MenuFocus, _menuDistance, MenuYawDeg + MenuSwingDeg * Mathf.Sin((float)_clock * 0.035f), MenuPitchDeg);
         if (_opening != null)
         {
-            _opening.Move(delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);   // does nothing once it has ended
+            _opening.Move(_covered ? 0 : delta, (float)s.SunElevationDeg, (float)s.SunAzimuthDeg);   // does nothing once it has ended
             _world.Apply(s);   // its sun climbs every frame, not once a tick
             // no fog, rings or names in the first shot; a key or click ends it between frames, so this still runs once after it
             _scout.Visible = _siteMarks.Visible = _labels.Visible = !_opening.Playing;
@@ -1246,6 +1264,7 @@ public partial class GameSession : Node3D
         _wear.Feet(s.Feet);
         (_base ??= new BaseSheet(_world.Terrain, _tyres.DarkOf)).Apply(s, _buildings);
         _tyres.Draw(s, now, _world.Fill, _rig.Focus, _rig.ViewDistance);
+        _seenFrames++;
         FrameTimes.Mark("tracks and ground");
         // the roofs are as the player set them (R), for this game only
         bool roofsOff = _roofsAre == RoofsAre.Off && _opening is not { RoofsOn: true };

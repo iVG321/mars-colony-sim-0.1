@@ -69,7 +69,7 @@ public partial class Main : Node3D
         _menu.LoadPressed += slot => Curtain("Loading", () => LoadSlot(slot));
         _menu.SavePressed += SaveSlot;
         _menu.ResumePressed += Resume;
-        _menu.QuitToMenuPressed += ShowStart;
+        _menu.QuitToMenuPressed += () => Curtain("", ShowStart);
         _menu.QuitPressed += () => GetTree().Quit();
 
         string screen = _args.TryGetValue("screen", out var scr) ? scr : "";
@@ -80,7 +80,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("load", out var slot)) LoadSlot(slot);
         else if (direct) StartNew(_args.ContainsKey("tight"), _args.TryGetValue("crew", out var c) ? int.Parse(c, Inv) : 0, _args,
             _args.TryGetValue("speed", out var sp) ? Math.Clamp(int.Parse(sp, Inv), 0, 4) : _shot != null ? 0 : 1);
-        else ShowStart();
+        else Curtain("", ShowStart, down: false);
 
         if (screen.StartsWith("pause", StringComparison.Ordinal) && _inGame)
         {
@@ -130,13 +130,14 @@ public partial class Main : Node3D
         _menu.Close();
     }
 
-    /// <summary>The picture goes dark, the work that stops the frames for a moment is done behind it, and it comes up again.</summary>
-    async void Curtain(string word, Action work)
+    /// <summary>The picture goes dark, the work that stops the frames for a moment is done behind it, and it comes up again once the ground and the stones in view
+    /// are there, or after data/display.json's curtain_most_s. down: false when nothing shows yet (the game has just started).</summary>
+    async void Curtain(string word, Action work, bool down = true)
     {
         if (_curtain != null) return;
         _curtain = new CanvasLayer { Layer = 90 };
         AddChild(_curtain);
-        var black = new ColorRect { Color = Colors.Black, Modulate = Colors.Transparent };
+        var black = new ColorRect { Color = Colors.Black, Modulate = down ? Colors.Transparent : Colors.White };
         black.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _curtain.AddChild(black);
         var label = new Label { Text = word, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -145,11 +146,23 @@ public partial class Main : Node3D
         label.AddThemeFontSizeOverride("font_size", 20);
         label.AddThemeColorOverride("font_color", new Color(0.75f, 0.71f, 0.66f));
         black.AddChild(label);
-        var down = CreateTween();
-        down.TweenProperty(black, "modulate:a", 1f, 0.3);
-        await ToSignal(down, Tween.SignalName.Finished);
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // dark on the screen before the long frame
+        if (down)
+        {
+            var falls = CreateTween();
+            falls.TweenProperty(black, "modulate:a", 1f, 0.3);
+            await ToSignal(falls, Tween.SignalName.Finished);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);   // dark on the screen before the long frame
+        }
+        ulong began = Time.GetTicksMsec();
         work();
+        ulong shown = Time.GetTicksMsec();
+        if (_session is { } next)
+        {
+            next.Covered = true;
+            while (!next.InView && Time.GetTicksMsec() - shown < GameSettings.CurtainMostS * 1000) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            GD.Print($"curtain: made in {(shown - began) / 1000f:0.00} s, the ground in view after {(Time.GetTicksMsec() - shown) / 1000f:0.00} s{(next.InView ? "" : ", not all of it")}");
+            if (IsInstanceValid(next)) next.Covered = false;
+        }
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var up = CreateTween();
         up.TweenProperty(black, "modulate:a", 0f, 0.4);
@@ -171,7 +184,7 @@ public partial class Main : Node3D
         next.MenuWanted += OpenPause;
         // (deferred: the session that asks is the one being replaced)
         next.RestartWanted += () => Callable.From(() => StartNew(_lastTight, _lastCrew, new Dictionary<string, string>(StringComparer.Ordinal), speed: 1)).CallDeferred();
-        next.MainMenuWanted += () => Callable.From(ShowStart).CallDeferred();
+        next.MainMenuWanted += () => Callable.From(() => Curtain("", ShowStart)).CallDeferred();
         next.Said += text => { GD.Print("toast: " + text); _menu.Toast(text, Math.Max(3, text.Length / 22.0)); };
     }
 
