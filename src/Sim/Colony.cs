@@ -218,7 +218,7 @@ public sealed partial class Colony
     bool DrainHolds(int c, int net)
     {
         var m = M;
-        if (m.NetLooseNet != null && m.NetLooseNet[net] is var low and >= 0 && _netLevel[low] < m.NetLooseKg![net]) return false;   // that one runs low: this one is not kept back from it
+        if (m.NetLooseNet != null && m.NetLooseNet[net] is var low and >= 0 && _netLevel[low] < Mark(low, m.NetLooseKg![net])) return false;   // that one runs low: this one is not kept back from it
         if (!m.NetDrainVentsOnly[net]) return true;
         for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] < 0) return false;
         return m.COutCount[c] > 0;
@@ -240,6 +240,7 @@ public sealed partial class Colony
         _siteDO2 = new double[m.SiteId.Length]; _siteDWater = new double[m.SiteId.Length]; _siteDFood = new double[m.SiteId.Length];
         HeatScratch(m);
         IndustryScratch(m);
+        StockScratch(m);
         HomesScratch(m);
         _bumpVersion = -1;
     }
@@ -503,6 +504,7 @@ public sealed partial class Colony
 
         // converter wants, from store targets (old keep lines) and room
         Array.Clear(_fillRate); Array.Clear(_drainRate);
+        PoseStocks();
         for (int c = 0; c < m.ConvCount; c++)
         {
             if (Stopped(m.CBuilding[c])) continue;
@@ -514,7 +516,7 @@ public sealed partial class Colony
             for (int k = 0; k < m.CInCount[c]; k++)
             {
                 int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (n >= 0 && !double.IsNaN(m.NetDrainKg[n]) && DrainHolds(c, n)) _drainRate[n] += m.CInRate[i];
+                if (n >= 0 && !double.IsNaN(KeptBack(c, n)) && DrainHolds(c, n)) _drainRate[n] += m.CInRate[i];
             }
         }
         if (_groundRate.Length > 0)
@@ -538,9 +540,11 @@ public sealed partial class Colony
                 int o = m.COutStart[c] + k, n = m.COutNet[o];
                 if (n < 0) continue;
                 if (m.NetStoreStart[n + 1] == m.NetStoreStart[n]) { want = 0; held = HeldNoStore; heldNet = n; break; } // nowhere to put it: it does not run
-                if (m.NetWaitNet != null && m.NetWaitNet[n] is var wn and >= 0 && _netLevel[wn] < m.NetWaitKg![n]) { want = 0; held = HeldWaits; heldNet = wn; break; } // that one first (spares before parts)
+                if (_firstRank.Length > 0 && FirstAt(c, n) is var fn and >= 0) { want = 0; held = HeldWaits; heldNet = fn; break; } // the player wants that one made first
+                if (m.NetWaitNet != null && !IsFirst(n) && m.NetWaitNet[n] is var wn and >= 0 && _netLevel[wn] < Mark(wn, m.NetWaitKg![n])) { want = 0; held = HeldWaits; heldNet = wn; break; } // that one first (spares before parts)
                 double room = double.PositiveInfinity, full = double.PositiveInfinity;
                 if (!double.IsNaN(m.NetFillKg[n])) room = m.NetFillKg[n] - _netLevel[n];
+                if (_stockTo.Length > 0 && !m.CPastLevel[c] && _stockTo[n] is var level && !double.IsNaN(level)) room = level - _netLevel[n];
                 if (m.NetFillBand != null && m.NetFillBand[n * m.Bands + _cBand[c]] is var fb && !double.IsNaN(fb)) room = Math.Min(room, fb - _netLevel[n]);
                 if (m.NetFinite[n]) { full = m.NetCap[n] - _netLevel[n]; finiteOut = true; }
                 double r = Math.Min(room, full);
@@ -559,9 +563,10 @@ public sealed partial class Colony
                     if (have < want) { want = have; held = HeldTarget; heldNet = n; }
                     continue;
                 }
-                if (double.IsNaN(m.NetDrainKg[n]) || !DrainHolds(c, n)) continue;
-                double w = Math.Max(0, _netLevel[n] - m.NetDrainKg[n]) / (_drainRate[n] * dt);
-                if (w < want) { want = w; held = m.NetLooseNet != null && m.NetLooseNet[n] >= 0 ? HeldKept : HeldTarget; heldNet = n; }
+                double back = KeptBack(c, n);
+                if (double.IsNaN(back) || !DrainHolds(c, n)) continue;
+                double w = Math.Max(0, _netLevel[n] - back) / (_drainRate[n] * dt);
+                if (w < want) { want = w; held = m.Stocks.OfNet[n] >= 0 ? HeldKept : HeldTarget; heldNet = n; }
             }
             if (m.CGround[c] is var gp and >= 0 && want > 0)
             {

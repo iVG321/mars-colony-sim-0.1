@@ -1,0 +1,19 @@
+{
+  "_about": "Ivo's item pictures (27 Dec 2026), cut into game/art/items/NAME.png by cut.py. Each sheet: objects on a flat dark ground, a grid of rows, the names left to right; \"\" skips one. A later sheet's picture replaces an earlier one's. A new sheet: put it here, add it to the list, run python3 tools/items/cut.py. data/resources.json \"picture\" says which item shows which.",
+  "px": 192,
+  "sheets": [
+    { "file": "sheet-1.png", "rows": [
+      ["regolith", "ice", "water_clean", "water_dirty"],
+      ["o2_bottled", "n2_bottled", "steel", "slag"],
+      ["scrap", "bricks", "", "parts"],
+      ["spares", "", "compost", "food"]
+    ] },
+    { "file": "sheet-2.png", "rows": [["polymer", "patch_kit", "robotics"]] },
+    { "file": "sheet-3.png", "rows": [
+      ["rich_dirt", "rock_samples", "glass", "beams"],
+      ["panel", "chips_simple", "chips_good", "gadgets"],
+      ["research", "money", "power", "bandwidth"],
+      ["clothes", "coffee", "beer", "plates"]
+    ] }
+  ]
+}

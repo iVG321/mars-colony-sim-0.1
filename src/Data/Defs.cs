@@ -13,6 +13,8 @@ public sealed class ResourceDef
     public required ResourceKind Kind { get; init; }
     /// <summary>kg/mol, gases only.</summary>
     public double MolarMass { get; init; }
+    /// <summary>The name of its picture, game/art/items/NAME.png; its id when data gives none. The view draws a plain crate where there is no such file.</summary>
+    public string Picture { get; init; } = "";
     /// <summary>A building's kit (made by the loader, one per kind with a kit in its header).</summary>
     public bool IsKit { get; init; }
     /// <summary>Its store as the words say it ("steel rack", "clean water tank"); "&lt;name&gt; store" when data gives none.</summary>
@@ -249,9 +251,26 @@ public sealed class BuildingDef
     public bool IsPowerSource => !IsHome && Parts.Any(p => p.Type == PartType.Generator || (p.Type == PartType.Store && p.Resource == "power"));
 }
 
+/// <summary>How much of something people make the colony keeps (spine.json store_targets keep): the level until the player sets their own.</summary>
+public sealed record KeepRule(double Kg, double PerPersonKg, double MostKg, double StepKg, double LeastKg, double PieceKg)
+{
+    /// <summary>The level for so many people, in whole steps.</summary>
+    public double For(int people) => Math.Max(LeastKg, Math.Clamp(Math.Round(PerPersonKg * people / StepKg) * StepKg, Kg, MostKg));
+
+    /// <summary>One press of + or − from here: a step, five from ten steps up, always onto a round number.</summary>
+    public double Step(double from, bool up)
+    {
+        double big = 10 * StepKg, by = (up ? from >= big - 1e-9 : from > big + 1e-9) ? 5 * StepKg : StepKg;
+        double to = up ? (Math.Floor(from / by + 1e-6) + 1) * by : (Math.Ceiling(from / by - 1e-6) - 1) * by;
+        return Math.Max(LeastKg, to);
+    }
+}
+
 public sealed class StoreTarget
 {
-    public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg, DrainToFrac, FillToKg;
+    public double? FillToKpa, DrainToKpa, FillToFrac, DrainToKg, DrainToFrac;
+    /// <summary>A level for the whole colony that the player can set; null: not one of those.</summary>
+    public KeepRule? Keep;
     /// <summary>The drain target holds back only converters that vent (a relief valve); one that carries the resource on into another net runs at any level.</summary>
     public bool DrainVentsOnly;
     /// <summary>Reserve floor per band index (share of the net's capacity a band may not draw it under), or null: the battery's kind of floor, for a store.</summary>
@@ -335,10 +354,14 @@ public sealed class Spine
     public required IReadOnlyDictionary<string, string> FamilyBand { get; init; }
     public required IReadOnlyDictionary<string, string> BandOf { get; init; }
     public required IReadOnlyDictionary<string, StoreTarget> StoreTargets { get; init; }
-    /// <summary>What one person makes, while a site waits for it, before others start on more building work (make_for_sites).</summary>
-    public IReadOnlyList<string> MakeForSites { get; init; } = Array.Empty<string>();
+    /// <summary>What one person makes, while a site waits for it or its stock is low, before others start on more building work (make_first).</summary>
+    public IReadOnlyList<string> MakeFirst { get; init; } = Array.Empty<string>();
+    /// <summary>Under this share of its level a stock counts as low.</summary>
+    public double CallBelow { get; init; } = 1;
+    /// <summary>A mark on an item's stock (waits_for and the like) never stands above this share of the level the player keeps of it.</summary>
+    public double WaitsNear { get; init; } = 1;
     /// <summary>At most one such maker for every so many people at a site, at least one.</summary>
-    public double MakeForCrewEach { get; init; } = 1;
+    public double MakeCrewEach { get; init; } = 1;
 
     public int BandIndex(string band)
     {
@@ -694,6 +717,7 @@ public sealed class HaleDef
     public int GoalsAhead { get; init; } = 14;
     /// <summary>A goal's building is spoken of once what is made here for it can be ready within so many sols.</summary>
     public double GoalReachSols { get; init; }
+    public double RestingPaceShare { get; init; }
     /// <summary>How long a goal just paid has the card.</summary>
     public double NewsSols { get; init; } = 0.06;
     public IReadOnlyDictionary<string, string> Card { get; init; } = None;
@@ -832,6 +856,7 @@ public sealed class HintsDef
     public double LabFromSol { get; init; }
     /// <summary>A lead built from Mars materials is offered once this share of them lies ready.</summary>
     public double LeadReadyShare { get; init; }
+    public double LeadReachSols { get; init; }
     public double HomeSavingSols { get; init; }
     /// <summary>A home nobody needs is offered to be closed up only while no crew ship that needs its bunks lands within the first many sols; the second
     /// many before such a ship, HALE-9 asks to open it again.</summary>

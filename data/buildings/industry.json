@@ -132,7 +132,7 @@
         "in": { "power_kw": 3.0, "steel_kg_h": 5.625 }, "out": { "spares_kg_h": 5.0, "scrap_kg_h": 0.625 } },
       { "part": "converter", "name": "Parts bench", "law": "fixed",
         "in": { "power_kw": 1.5, "steel_kg_h": 1.0 }, "out": { "parts_kg_h": 1.0 } },
-      { "part": "converter", "name": "Scrap crucible", "law": "fixed", "min_load": 0.4,
+      { "part": "converter", "name": "Scrap crucible", "law": "fixed", "past_level": 1, "min_load": 0.4,
         "in": { "power_kw": 1.0, "scrap_kg_h": 1.0 }, "out": { "steel_kg_h": 0.6, "vent_dross_kg_h": 0.4 } },
       { "part": "converter", "name": "Patch bench", "law": "fixed",
         "in": { "power_kw": 0.2, "polymer_kg_h": 0.5 }, "out": { "patch_kit_kg_h": 0.5 },
@@ -166,7 +166,7 @@
       { "part": "converter", "name": "Parts line", "law": "fixed",
         "in": { "power_kw": 3.0, "steel_kg_h": 1.9, "polymer_kg_h": 0.1 }, "out": { "parts_kg_h": 2.0 },
         "note": "Welded frames and panels with their seals, gaskets and liners: 5% polymer by mass (placeholder), so the T2 shop's parts wait on the polymer plant" },
-      { "part": "converter", "name": "Scrap furnace", "law": "fixed", "min_load": 0.4,
+      { "part": "converter", "name": "Scrap furnace", "law": "fixed", "past_level": 1, "min_load": 0.4,
         "in": { "power_kw": 2.0, "scrap_kg_h": 2.0 }, "out": { "steel_kg_h": 1.2, "vent_dross_kg_h": 0.8 } },
       { "part": "store", "resource": "parts", "capacity_kg": 1000, "note": "Parts racks" },
       { "part": "work_seat", "serves": "operate", "seats": 4, "note": "Spares line, parts line, the scrap furnace and somebody on the crane" },
@@ -358,6 +358,7 @@
       {
         "part": "converter",
         "name": "Scrap furnace",
+        "past_level": 1,
         "law": "fixed",
         "min_load": 0.2,
         "in": {

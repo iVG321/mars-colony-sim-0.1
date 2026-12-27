@@ -133,6 +133,18 @@ public static class Program
                     manifest.Add((double.Parse(a[0], Inv), new StaffOrder(a[1], int.Parse(a[2], Inv))));
                     break;
                 }
+                case "--keep": // sol,item,kg: the player's stock level for it at that sol (-1: the colony's own)
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new KeepOrder(a[1], double.Parse(a[2], Inv))));
+                    break;
+                }
+                case "--make-first": // sol,item: the player wants it made before the others from that sol
+                {
+                    var a = args[++i].Split(',');
+                    manifest.Add((double.Parse(a[0], Inv), new MakeFirstOrder(a[1], true)));
+                    break;
+                }
                 case "--night": // sol,building id or kind[,off]: a night shift there from that sol, or none
                 {
                     var a = args[++i].Split(',');

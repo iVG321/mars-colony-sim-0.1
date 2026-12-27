@@ -28,8 +28,10 @@ public static partial class Deck
         string Noted(string line) => note.Length == 0 ? line : (line.EndsWith('.') || line.Length == 0 ? line : line + ".") + " " + note;
         if (b.Work != null) { var site = Site(s, b, data, f); return site with { Why = Noted(site.Why) }; }
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
+        var tiles = TileColumn(s, data, b, cuts);
         string why = Why.Starved(b, s, data) ?? Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
+        if (PlantBrief(tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, cuts) != null) (why, lone) = (brief, false);
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
         if (b.Lock != null && cuts.Count == 0 && why == "Running") why = "Running. The crew climb into the suits from indoors, so the dust stays out and the air stays in.";
@@ -40,6 +42,8 @@ public static partial class Deck
         if (s.Tech is { Job: null } && tone == Tone.Good && b.OperateSeats > 0 && b.Parts.Any(p => p.Operated && p.Out.Count == 0) && b.Parts.All(p => !p.Operated || p.Out.Count == 0))
             (status, tone, why) = ("Idle", Tone.Notice, "No job set. Pick research or an experiment on the tech map (K).");
 
+        // one bench of several without feed is that tile's business, the shop itself runs
+        if (status == "Running short" && PlantBrief(tiles) != null && tiles!.Tiles!.Any(t => t.Tone == Tone.Good) && !cuts.Any(c => c.Resource == "power" && c.Reason != CutWhy.InputShort)) (status, tone) = ("Running", Tone.Good);
         if (DishCard(s, b, data) is { } dc && b is { Off: false } && !b.Wear.Any(w => w.Broken)) (status, tone, why) = dc;
         // a turbine in a dust storm, or with one on its way: the player learns here what it is good for
         if (tone == Tone.Good && data != null && StormNow(s) is { MoreWind: true } && kind != null && kind.Parts.Any(p => p.Type == PartType.Generator && p.Law == "wind"))
@@ -48,6 +52,7 @@ public static partial class Deck
         bool marked = data != null && data.Buildings.TryGetValue(b.Kind, out var spot) && spot.Marked;
         if (marked) (status, tone, why) = ("Marked", Tone.Good, "");
 
+        var told = tiles?.Tiles!.Select(t => t.Key[(t.Key.LastIndexOf(':') + 1)..]).ToHashSet() ?? new HashSet<string>();
         var cols = new List<DeckColumn>();
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
         if (WorkersAt(s, b) is { } who) cols.Add(who);
@@ -62,14 +67,27 @@ public static partial class Deck
             }));
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
         if (data != null && UpgradeColumn(s, data, b) is { } ups && ups.Rows.Any(r => r.Left != "Slots")) cols.Add(ups);   // free slots alone: they stand beside the name
-        if (HoldRows(s, b) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
+        if (HoldRows(s, b, told) is { Count: > 0 } holds) cols.Add(new DeckColumn("HOLDS", holds));
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
         if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next
         var panels = new List<DeckPanel>();
-        if (FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
+        if (tiles != null)
+        {
+            // a plant: its tiles, who works there, and the rest under each other
+            panels.Add(new DeckPanel(new[] { tiles }, 3));
+            if (b.Rounds != null && cols.FindIndex(c => c.Head == "VISITS") is var v and >= 0) { var (visits, night) = VisitsApart(s, b, cols[v]); cols[v] = visits; cols.Add(night); }
+            if (cols.FirstOrDefault(c => c.Seats != null) is { } who2) { panels.Add(new DeckPanel(new[] { who2 }, 1.2)); cols.Remove(who2); }
+            double draws = -b.Flows.Where(x => x.Resource == "power" && x.PerS < 0).Sum(x => x.PerS);
+            if (draws > 0) state.Insert(0, new DeckRow("Power", Flow("power", draws), Tone.Calm, "What it draws now"));
+            state.RemoveAll(r => r.Left == "Machines on");   // the tiles say which
+            if (state.Count > 0) { cols.Insert(0, new DeckColumn("CONDITION", state)); condition = null; }
+            if (cols.Count > 0) panels.Add(new DeckPanel(cols.ToList(), 1.2));
+            cols.Clear();
+        }
+        else if (FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
         else if (cols.Count > 1) { panels.Add(new DeckPanel(new[] { cols[0] })); cols.RemoveAt(0); }
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
         if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));
@@ -137,23 +155,24 @@ public static partial class Deck
     {
         string gets = double.IsNaN(b.FlareShare) ? "" : string.Format(Inv, b.FlareShare < 0.1 ? "{0:0.#}% gets in" : "{0:0}% gets in", b.FlareShare * 100);
         if (b.WorkInFlare is { } on)
-            return new DeckRow("In a flare", on ? "work goes on" : "work stops", on ? Tone.Good : Tone.Notice, gets.Length == 0 ? on ? "Life support work goes on outside, whatever the Sun does" : "It is worked outside: at the warning the crew come in"
+            return new DeckRow("Flare", on ? "work goes on" : "work stops", on ? Tone.Good : Tone.Notice, gets.Length == 0 ? on ? "Life support work goes on outside, whatever the Sun does" : "It is worked outside: at the warning the crew come in"
                 : on ? $"{Cap(gets)}: the crew inside stay and work" : $"{Cap(gets)}: at the warning the crew leave for the best cover"
                     + (data != null && data.Upgrades.Values.Any(u => u.Covers != null && u.Fits.Contains(b.Kind)) ? ". Bags of regolith over its walls would let them work on" : ""));
-        return gets.Length == 0 ? null : new DeckRow("In a flare", gets, b.FlareShare <= data?.Events.Flares?.WorkShare ? Tone.Good : Tone.Calm, "The share of a solar flare's dose that comes through its walls and roof. Only mass stops it: bags of regolith, or soil over it");
+        return gets.Length == 0 ? null : new DeckRow("Flare", gets, b.FlareShare <= data?.Events.Flares?.WorkShare ? Tone.Good : Tone.Calm, "The share of a solar flare's dose that comes through its walls and roof. Only mass stops it: bags of regolith, or soil over it");
     }
 
     /// <summary>What it holds, the fullest first. Empty shelves are counted in one line: a cargo pad has one for every kit Earth sells.</summary>
     static string Kg1(double kg) => kg is >= 0.05 and < 9.95 ? string.Format(Inv, "{0:0.0} kg", kg) : Mass(kg);
 
-    static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b)
+    /// <param name="told">What the card says in a line of its own (its stock level): not again here.</param>
+    static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b, IReadOnlySet<string> told)
     {
         string Amount(StoreSnap st) => st.Resource == "power" ? string.Format(Inv, "{0:0} of {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
             : double.IsPositiveInfinity(st.Capacity) ? Mass(st.Level) + ", no limit"
             : st.Capacity >= 10000 ? $"{Mass(st.Level)} of {Mass(st.Capacity)}" : string.Format(Inv, "{0:0} of {1:0} kg", st.Level, st.Capacity);
         var rows = new List<DeckRow>();
         bool pad = b.Stores.Count > 8;
-        foreach (var st in b.Stores.Where(x => !pad || x.Level >= 0.5).OrderByDescending(x => pad ? x.Level : 0))
+        foreach (var st in b.Stores.Where(x => (!pad || x.Level >= 0.5) && !told.Contains(x.Resource)).OrderByDescending(x => pad ? x.Level : 0))
         {
             rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 || double.IsPositiveInfinity(st.Capacity) ? null : Math.Clamp(st.Level / st.Capacity, 0, 1), Meter = st.Resource == "power" ? Meter.Level : Meter.Progress });
             // its own tank is one of several on the same pipe: the colony's total is the number that matters

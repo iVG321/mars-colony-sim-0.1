@@ -137,6 +137,8 @@ internal sealed class Model
     public readonly double[]? NetLooseKg;
     /// <summary>[resource] Nobody is sent to a plant for this feed until so much of it lies there to work on (s at the machine's full rate; spine batch_h): it only trickles in.</summary>
     public readonly double[] ResBatchS;
+    /// <summary>The items with a stock level, who makes them and of what (Stocks.cs).</summary>
+    internal readonly StockMap Stocks;
     public readonly int[]? NetWaitNet;             // [net] a net whose makers wait while this other one is low (spine waits_for), -1 none; null if none
     public readonly double[]? NetWaitKg;           // [net] how low (kg)
     public readonly double[]? NetFillBand;          // [net * Bands + band]: a band's own fill target (kg, spine fill_to_frac_by_band), NaN where it keeps NetFillKg; null if none has one
@@ -156,6 +158,8 @@ internal sealed class Model
     public readonly int[] CBuilding;
     public readonly string[] CName;
     public readonly double[] CMinLoad;
+    /// <summary>It runs on over the stock level of what it makes (part "past_level": the scrap crucible, or the lathe's swarf would fill its bin and stop it).</summary>
+    public readonly bool[] CPastLevel;
     /// <summary>Per converter: its place by age, 0 the oldest (Ages).</summary>
     public readonly int[] CAge;
     public readonly int[] CGround; public readonly double[] CGroundRate; // per converter: the ground patch its intake digs (-1 none), kg/s dug at full run
@@ -415,7 +419,7 @@ internal sealed class Model
         var sB = new List<int>(); var sR = new List<int>(); var sN = new List<int>(); var sCap = new List<double>();
         var sArr = new Dictionary<int, double>(); var sCh = new List<double>(); var sDis = new List<double>(); var sVol = new List<double>(); var sLeak = new List<double>(); var sAir = new List<bool>();
         var netEff = new double[N]; var netEffSet = new bool[N];
-        var cB = new List<int>(); var cName = new List<string>(); var cMin = new List<double>();
+        var cB = new List<int>(); var cName = new List<string>(); var cMin = new List<double>(); var cPast = new List<bool>();
         var cGround = new List<int>(); var cGroundRate = new List<double>();
         var cInS = new List<int>(); var cInC = new List<int>(); var inRes = new List<int>(); var inNet = new List<int>(); var inRate = new List<double>();
         var cOutS = new List<int>(); var cOutC = new List<int>(); var outNet = new List<int>(); var outVent = new List<int>(); var outRate = new List<double>();
@@ -624,7 +628,7 @@ internal sealed class Model
                             }
                             cGround.Add(-1); cGroundRate.Add(0);
                             cPool.Add(def.Special?.Kind == "melt_pool" ? plB.Count - 1 : -1); cKeeps.Add(part.Get("keeps", 0) > 0);
-                            cMin.Add(part.Get("min_load", Spine.MinLoadDefault));
+                            cMin.Add(part.Get("min_load", Spine.MinLoadDefault)); cPast.Add(part.Get("past_level", 0) != 0);
                             var (ins, outs) = Rates.ConverterFlows(data, part);
                             // a pipe: warming it draws more the longer it is, and what comes out of it comes out at the site
                             bool toSite = part.Get("to_site", 0) > 0;
@@ -860,7 +864,7 @@ internal sealed class Model
         SBuilding = sB.ToArray(); SRes = sR.ToArray(); SNet = sN.ToArray(); SCap = sCap.ToArray(); SChargeW = sCh.ToArray();
         SArrives = new double[sN.Count]; foreach (var (si, share) in sArr) SArrives[si] = share;
         SDischargeW = sDis.ToArray(); SVolume = sVol.ToArray(); SLeakPerS = sLeak.ToArray(); SAir = sAir.ToArray();
-        CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray();
+        CBuilding = cB.ToArray(); CName = cName.ToArray(); CMinLoad = cMin.ToArray(); CPastLevel = cPast.ToArray();
         CAge = Ages();
         CGround = cGround.ToArray(); CGroundRate = cGroundRate.ToArray();
         // the finite ground: the scenario's patches, then the map's deposits: icy regolith counts in soil (its water / its water fraction), dug by
@@ -950,7 +954,6 @@ internal sealed class Model
             else
             {
                 if (t.FillToFrac is { } f) NetFillKg[n] = f * NetCap[n];
-                if (t.FillToKg is { } fk) NetFillKg[n] = Math.Min(fk, NetCap[n]);
                 if (t.DrainToKg is { } d) NetDrainKg[n] = d;
                 if (t.DrainToFrac is { } df) NetDrainKg[n] = df * NetCap[n];
                 NetDrainVentsOnly[n] = t.DrainVentsOnly;
@@ -1204,6 +1207,7 @@ internal sealed class Model
         }
         (SiteTendStart, SiteTendList) = PerSite(S, TBuilding.Length, t => BSite[TBuilding[t]]);
         (SiteOpStart, SiteOpList) = PerSite(S, OBuilding.Length, o => BSite[OBuilding[o]]);
+        Stocks = new StockMap(this);
 
         // maintenance jobs: a repair per wear part, a cleaning per panel that gathers dust
         SiteHomeVolume = new int[S];

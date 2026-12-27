@@ -134,27 +134,27 @@ public static partial class Deck
                     if (!x.Piped && x.NeedKg - x.HaveKg - x.CarriedKg is var kg and > 1e-3) need[x.Resource] = need.TryGetValue(x.Resource, out var o) ? (o.Kg + kg, o.Site) : (kg, at.Data.Buildings[b.Kind].Name.ToLowerInvariant());
         var lacks = new List<Lack>();
         foreach (var (res, (all, site)) in need)
-            if (all - at.Has(res) is var kg and > 0 && ComesKgS(at, res, 3) is { KgS: > 0 } c) lacks.Add(new Lack(res, kg, kg / (c.KgS * at.S.SolS), site, c.Root));
+            if (all - at.Has(res) is var kg and > 0 && ComesKgS(at.S, at.Stock, res, 3) is { KgS: > 0 } c) lacks.Add(new Lack(res, kg, kg / (c.KgS * at.S.SolS), site, c.Root));
         return lacks.OrderByDescending(l => l.Sols).ThenBy(l => l.Good, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>How fast a good can come (kg/s): what its makers make, held back by an input with less than a sol in store that comes slower than they would take it; and the good that sets the pace.</summary>
-    static (double KgS, string Root) ComesKgS(Look at, string res, int deep)
+    static (double KgS, string Root) ComesKgS(ColonySnapshot s, Dictionary<string, StoreSnap> st, string res, int deep)
     {
         double makes = 0; var takes = new Dictionary<string, double>(StringComparer.Ordinal);
-        foreach (var b in at.S.Buildings)
+        foreach (var b in s.Buildings)
             if (b.Work == null && !b.Off)
                 foreach (var p in b.Parts)
                 {
                     double kgS = p.Out.Sum(o => o.Item1 == res ? o.Item2 : 0);
                     if (kgS <= 0) continue;
                     makes += kgS;
-                    foreach (var (input, rate) in p.In) if (at.Stock.ContainsKey(input) && at.Has(input) < rate * at.S.SolS) takes[input] = takes.GetValueOrDefault(input) + rate;
+                    foreach (var (input, rate) in p.In) if (st.TryGetValue(input, out var x) && x.Level < rate * s.SolS) takes[input] = takes.GetValueOrDefault(input) + rate;
                 }
         var pace = (KgS: makes, Root: res);
         if (makes > 0 && deep > 0)
             foreach (var (input, rate) in takes)
-                if (ComesKgS(at, input, deep - 1) is { KgS: > 0 } c && makes * c.KgS / rate < pace.KgS) pace = (makes * c.KgS / rate, c.Root);
+                if (ComesKgS(s, st, input, deep - 1) is { KgS: > 0 } c && makes * c.KgS / rate < pace.KgS) pace = (makes * c.KgS / rate, c.Root);
         return pace;
     }
 

@@ -725,6 +725,16 @@ public partial class GameSession : Node3D
                         _hudDirty = true;
                     }
                 }
+                else if (id.StartsWith("keep:", StringComparison.Ordinal))
+                {
+                    // keep:+:ITEM, -, auto: how much of it the colony keeps in stock, from any card that makes it
+                    var p = id.Split(':', 3);
+                    if (Deck.StockStep(s, p[1], p[2]) is { } kg) { _live.Order(new KeepOrder(p[2], kg)); Said?.Invoke(Deck.StockToast(s, p[2], kg)); _hudDirty = true; }
+                }
+                else if (id.StartsWith("first:", StringComparison.Ordinal))
+                {
+                    if (Deck.FirstStep(s, id[6..]) is { } on) { _live.Order(new MakeFirstOrder(id[6..], on)); Said?.Invoke(Deck.FirstToast(s, id[6..], on)); _hudDirty = true; }
+                }
                 else if (id.StartsWith("seat:", StringComparison.Ordinal)) { _hud.SeatFor = _hud.SeatFor == id[5..] ? null : id[5..]; _hudDirty = true; }
                 else if (id.StartsWith("goto:", StringComparison.Ordinal)) GoTo(id[5..]);
                 else if (id.StartsWith("seatany:", StringComparison.Ordinal))

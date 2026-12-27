@@ -82,6 +82,11 @@ public static class ConsoleLook
     /// <summary>The Workers panel's keys (SeatBoard.cs).</summary>
     public static readonly SeatLook Seats = new(SeatF("most_high"), SeatF("big_shape"), SeatF("small_shape"), SeatF("gap"), SeatF("between"), SeatF("frame"), SeatF("words_from"), SeatF("name_wide"), SeatF("least_wide"), SeatF("head_wide"),
         SeatInk("working"), SeatInk("coming"), SeatInk("break"), SeatInk("asleep"), SeatInk("asleep_tint"), SeatInk("moon"));
+    static readonly JsonElement ItemData = Root.GetProperty("items");
+    static float ItemF(string key) => ItemData.GetProperty(key).GetSingle();
+    /// <summary>The tiles of what a plant makes (ItemBoard.cs).</summary>
+    public static readonly ItemLook Items = new(ItemF("picture"), ItemF("wide"), ItemF("most_wide"), ItemF("least_wide"), ItemF("gap"), ItemF("pad"), ItemF("frame"), ItemF("name_high"), ItemF("stock_high"), ItemF("lamp_high"),
+        ItemF("key_least"), ItemF("key_most"), ItemF("takes"), (int)ItemF("name_px"), (int)ItemF("state_px"), (int)ItemF("stock_px"), (int)ItemF("keep_px"), new Color(ItemData.GetProperty("screen").GetString()!));
     public static readonly Color Backlight = new(Behind.GetProperty("ink").GetString()!);
     public static readonly float BacklightStrength = Behind.GetProperty("strength").GetSingle();
 
@@ -107,3 +112,7 @@ public static class ConsoleLook
 /// <summary>The Workers panel's sizes and lamps (data/console.json "seats").</summary>
 public sealed record SeatLook(float MostHigh, float BigShape, float SmallShape, float Gap, float Between, float Frame, float WordsFrom, float NameWide, float LeastWide, float HeadWide,
     Color Working, Color Coming, Color Break, Color Asleep, Color AsleepTint, Color MoonInk);
+
+/// <summary>The sizes of a tile (data/console.json "items").</summary>
+public sealed record ItemLook(float Picture, float Wide, float MostWide, float LeastWide, float Gap, float Pad, float Frame, float NameHigh, float StockHigh, float LampHigh,
+    float KeyLeast, float KeyMost, float TakesPx, int NamePx, int StatePx, int StockPx, int KeepPx, Color Screen);

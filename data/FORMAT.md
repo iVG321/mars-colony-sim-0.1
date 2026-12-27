@@ -7,6 +7,9 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
 under that much of the other one (parts wait for spares). `drain_unless` { `resource`, `kg` }: `drain_to_kg` does not hold while the site has under that much of the other one (steel kept for
 building goes to the lathe when spares run low). `batch_h`: a feed that only trickles in; crew are sent to a plant for it once that many hours of work lie there. See the file's own notes.
+A store target's `keep` { `kg`, `per_person_kg`, `most_kg`, `step_kg`, `least_kg`, `piece_kg` } is the item's stock level for the whole colony while the player has set none: the most of `kg` and so
+much a person, up to `most_kg`; `step_kg` is one press of + or −, under `least_kg` it cannot be set, `piece_kg` shows it in pieces. Its makers go up to the level, and past it only for what sites lack.
+`make_first`: the items somebody is sent to make before other building work, the first in the list first: one maker for every `crew_each` people, when a site has none or the stock is under `call_below` of its level. `waits_near`: the amount another maker waits for (`waits_for`) never stands above this share of that item's level, so a low level holds nobody up.
 
 ## clock.json
 
@@ -78,7 +81,7 @@ light shield and under 5 rem a year there (NTRS 20220004670, 20210000387); a twe
 plants keep 8 to 12 m from rooms and 10 to 25 m from homes. A building that already stood too close in a save stays where it is.
 
 A placed building is a **site**: it stands in the layout as under way, with a store for its kit and one for each Mars material, and work seats. Each store is filled in the construction band from where that resource is kept at the site (the pad for a kit; for a material a standing building that stores it, outdoors first), one cart load a trip and never a walk for less than a load (or what is still missing); the work goes only as far as the scarcest of them lets it. Crew carry the kit from the pad (`crew.json` `carry_kg` a trip, `crate_load_min` to load), then work the seats; tools draw `power_kw` in the construction band. Taking a building apart is `spine.json` `construction.teardown_share` of the build work when its kit is kept (back on the pad), or `salvage.json` when it is stripped (see Salvage below). A room is emptied and pumped out first; the base, an airlock and a room that is the only way to another stay. In a scenario, a building with a kits store (the cargo pad) may carry `"kits": { "<kind>": count }`: that many kits of each kind, crated on it at sol 0.
-- A **part** names one of the 12 parts and carries only numbers and a law name. A part may give its own `band` (default: the building's family band) and, for a converter, its own `min_load`.
+- A **part** names one of the 12 parts and carries only numbers and a law name. A part may give its own `band` (default: the building's family band) and, for a converter, its own `min_load`; `past_level` 1: it runs on over its product's stock level (scrap melted back).
 - No behaviour flags. If a building seems to need a rule, it is a solver rule in `spine.json` or a new law, and Ivo decides which.
 
 ## Ground: `data/ground.json` and a site's `ground`
@@ -224,6 +227,7 @@ no news by itself. Every list needs more lines than `week_sols`, and no line may
   vented (laws.json `mars_air_*`, `air_intake_k`, `co2_sublimation_heat`).
 - In `resources.json`, `piece_kg` and `pieces`: something that comes in whole pieces is told by the piece everywhere ("2 robotics kits", not 200 kg).
 - In `earth.json` `catalogue`, `not_sold`: true flies only with the ships that name it; it has no line in the shop.
+- In `resources.json`, `picture`: its picture, `game/art/items/NAME.png`, cut from the sheets in `tools/items` by `cut.py`. No such file: a plain crate is drawn.
 - In `resources.json`, `plain`: the short everyday word on a small key ("dirt" for regolith: "Place now, dirt comes later").
 - In `resources.json`, `from` says who makes a Mars material ("your digger"): the build card's "150 kg of regolith from your digger".
 - In `resources.json`, the `unit` of a `points` store is how an amount is written, `#` for the number: `"$#M"` makes 12 "$12M" everywhere the player reads it.

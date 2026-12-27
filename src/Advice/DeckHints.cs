@@ -135,7 +135,7 @@ public static partial class Deck
                 {
                     if (placed.GetValueOrDefault(kind) == 0 && KitWaits(kind)) { offer = kind; break; }
                 }
-                else if (fd.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value)) { offer = kind; break; }
+                else if (fd.Cost.Local.All(l => CountsKg(s, data, st, l.Key, l.Value) >= l.Value)) { offer = kind; break; }
                 else shortOf = Say("short", kind, string.Join(", ", fd.Cost.Local.Select(l =>
                     string.Format(Inv, "{0:0} kg of {1} ({2:0} now)", l.Value, Why.Res(s.Labels, l.Key), st.TryGetValue(l.Key, out var x) ? x.Level : 0))));
             }

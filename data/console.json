@@ -137,6 +137,12 @@
     "_inks": "The lamp under a face: at work, on the way, at a meal or a wash, asleep; asleep_tint: what a sleeper's picture is dimmed with; moon: the night shift's sign."
   },
 
+  "items": {
+    "_about": "The tiles of what a plant makes (ItemBoard.cs), in the interface's own pixels. picture: the item's picture (Ivo, 27 Dec 2026: 'Around 40 pixels should be fine'); wide, most_wide, least_wide: a tile as it wants to be, at most, and as narrow as it may get; gap: from tile to tile; pad: round what is in one; frame: the metal round a key; name_high, stock_high, lamp_high: the lines of its name, its stock and its lamps (a low console has no line for the stock: its amount stands beside the lamps); key_least, key_most: how high the strip of keys is; takes: the small pictures of what goes in; _px: letters; screen: behind a picture, light enough for black slag.",
+    "picture": 40, "wide": 146, "most_wide": 176, "least_wide": 101, "gap": 13, "pad": 0, "frame": 3, "name_high": 17, "stock_high": 14, "lamp_high": 10, "key_least": 22, "key_most": 44, "takes": 20,
+    "name_px": 13, "state_px": 11, "stock_px": 13, "keep_px": 13, "screen": "343A40"
+  },
+
   "backlight": {
     "_about": "The faint warm light behind every dark display, as in an old car stereo: brightest along its bottom edge. One colour, one strength (0 none).",
     "ink": "FF8C2C",
