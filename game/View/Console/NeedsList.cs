@@ -147,7 +147,7 @@ public sealed partial class NeedsList : Control
     (List<Row> Rows, int Cols) Lay(IReadOnlyList<Need> needs, float width, float height)
     {
         var lines = Lines(needs);
-        _chips = Mathf.Ceil(lines.Select(l => VerbOf(l.Need) is { } v ? WordsW(v) : 0).Where(w => w <= width * 0.3f).DefaultIfEmpty(0).Max());
+        _chips = Mathf.Ceil(lines.Select(l => VerbOf(l.Need) is { } v ? WordsW(v) : 0).Where(w => w <= width * 0.36f).DefaultIfEmpty(0).Max());
         var one = lines.Select(n => Flow(n, width)).ToList();
         return OneColumn || Fits(one, 1, height) ? (one, 1) : (lines.Select(n => Flow(n, (width - ColGap) / 2)).ToList(), 2);
     }

@@ -263,7 +263,7 @@ public sealed partial class RubberKey : Button
         if (Under != null)
         {
             // two lines, in the middle, cut to the pad if they must be
-            float most = well.Size.X - (Even ? 8 : 12), first = mid - 1 - Lift, second = mid + UnderPx + 3.5f - Lift;
+            float most = well.Size.X - (Even ? 8 : 12), first = mid - 1 - Lift, second = mid + (UnderPx > 0 ? UnderPx + 3 : FontPx) + 0.5f - Lift;
             int px2 = UnderPx > 0 ? UnderPx : Even ? FontPx : FontPx - 1;
             // two lines of one size stand as far from the pad's top as from its foot; under a letter in the corner they keep clear of it
             if (UnderPx == 0 && _letter.Length == 0) { first = mid + (FontPx * CapHigh - FontPx - 1.5f) / 2 - Lift; second = first + FontPx + 1.5f; }
