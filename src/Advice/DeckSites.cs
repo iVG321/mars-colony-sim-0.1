@@ -79,7 +79,7 @@ public static partial class Deck
         var rows = s.Sites.OrderBy(x => x.State == SiteState.Home).ThenBy(x => SiteFar(s, x)).Select(x => new DeckRow(x.Label, x.State == SiteState.Home ? "done" : string.Format(Inv, "{0:0.0} km", SiteFar(s, x) / 1000),
             x.State == SiteState.Home ? Tone.Calm : x.State == SiteState.Open ? Tone.Notice : Tone.Good, $"{x.Label}: {SiteStatus(x)}. {x.Words} Brings {SiteBrings(s, x)}. Click to go there", "site:" + x.Id)
             { Bar = x.State == SiteState.Home ? 1 : x.WorkS > 0 ? x.DoneS / x.WorkS : 0 }).ToList();
-        return new DeckColumn($"PLACES TO GO: {s.Sites.Count(x => x.State == SiteState.Home)} OF {s.Sites.Count}", rows);
+        return new DeckColumn($"PLACES TO GO: {s.Sites.Count(x => x.State == SiteState.Home)} OF {s.Sites.Count}", rows) { Key = "sites" };
     }
 
     /// <summary>HALE-9's offer: the nearest open site a rover could work today. Not while a storm is on its way or somebody's life hangs on the crew's time.</summary>

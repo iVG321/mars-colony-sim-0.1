@@ -30,8 +30,8 @@ public static partial class Deck
         var (line, tone) = NightLine(s, f, data, now, wants, makes);
         var sides = new[]
         {
-            new DeckColumn(Said(w["made"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(makes))), Makers(s, f, data, night)),
-            new DeckColumn(Said(w["used"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(wants))), Users(s, data, draws, now)),
+            new DeckColumn(Said(w["made"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(makes))), Makers(s, f, data, night)) { Key = "made" },
+            new DeckColumn(Said(w["used"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(wants))), Users(s, data, draws, now)) { Key = "used" },
         };
         return new PowerCard(line, tone, sides, Helps(s, f, data, now), Power(s, f, data));
     }

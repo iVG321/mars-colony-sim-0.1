@@ -27,6 +27,8 @@ public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, s
 /// <summary>One column of the console's centre card: a small-caps head and its lines.</summary>
 public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows)
 {
+    /// <summary>What the panel remembers its lamps by from one second to the next: the head, unless a number stands in that, for then it is another one each time.</summary>
+    public string Key { get; init; } = Head;
     /// <summary>The places of a building or a site, each a key: they stand where the rows would. Null: none.</summary>
     public SeatPlan? Seats { get; init; }
     /// <summary>What a plant makes, a tile an item: they stand where the rows would. Null: none.</summary>

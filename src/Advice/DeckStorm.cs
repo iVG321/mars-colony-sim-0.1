@@ -125,7 +125,7 @@ public static partial class Deck
         int broken = s.Buildings.Count(b => b.Work == null && !b.Indoor && b.Wear.Any(w => w.Broken));
         rows.Add(Row("Outside repairs", broken == 0, $"{broken} open", "Mending goes on near the base in a storm, but a machine that stands now is one less when it counts"));
         if (f is { StormSeen: true }) rows.Add(Row("Forecast", f.StormDeaths == 0 && !f.StormFloorBands.Any(b => BandTone(b) >= Tone.Warning), string.Format(Inv, "battery to {0:0}%", f.StormMinBatteryFrac * 100), StormOutlook(s, f)));
-        return new DeckColumn($"READY FOR THE STORM? SOL {SolDay(s, st.StartSol)}", rows);
+        return new DeckColumn($"READY FOR THE STORM? SOL {SolDay(s, st.StartSol)}", rows) { Key = "storm" };
     }
 
     static DeckColumn StormReport(StormReportSnap r)

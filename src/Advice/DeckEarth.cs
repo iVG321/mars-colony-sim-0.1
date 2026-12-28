@@ -112,7 +112,7 @@ public static partial class Deck
         {
             new DeckColumn(e.Money(e.MsHeld) + " TO SPEND", LinkLine(s).Concat(DepotRows(s, e, data)).Concat(man.Prepend(
                 new DeckRow("Next ship", string.Format(Inv, "leaves sol {0:0}", e.LaunchSol), Tone.Calm,
-                    "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()),
+                    "The next launch window: lines on it fly then and land months later on the split fleet"))).ToList()) { Key = "spend" },
             new DeckColumn("THE FLEET", fleet),
         };
     }
