@@ -78,7 +78,8 @@ public static partial class Deck
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
         if (data != null && UpgradeColumn(s, data, b) is { } ups && ups.Rows.Any(r => r.Left != "Slots")) cols.Add(ups);   // free slots alone: they stand beside the name
         bool bank = data != null && !b.OwnGrid && b.Stores.Count == 1 && b.Stores[0].Resource == "power";   // a battery and nothing else
-        if (HoldRows(s, b, told) is { Count: > 0 } holds)
+        if (marked) cols.Add(SpotColumn(s, b));
+        else if (HoldRows(s, b, told) is { Count: > 0 } holds)
         {
             if (bank) holds.AddRange(BankRows(s, f, data!, b));
             cols.Add(new DeckColumn("HOLDS", holds));
@@ -175,6 +176,20 @@ public static partial class Deck
 
     /// <summary>What it holds, the fullest first. Empty shelves are counted in one line: a cargo pad has one for every kit Earth sells.</summary>
     static string Kg1(double kg) => kg is >= 0.05 and < 9.95 ? string.Format(Inv, "{0:0.0} kg", kg) : Mass(kg);
+
+    /// <summary>What lies on a marked spot, beside what the whole colony has of it: "Slag, 795 kg here, 853 kg in the colony". What it has none of is one line.</summary>
+    static DeckColumn SpotColumn(ColonySnapshot s, BuildingSnap b)
+    {
+        var rows = new List<DeckRow>();
+        foreach (var st in b.Stores.Where(x => x.Level >= 0.5).OrderByDescending(x => x.Level))
+        {
+            double all = s.Stores.Where(x => x.Resource == st.Resource).Sum(x => x.Level);
+            rows.Add(new DeckRow(st.Name, Mass(all), Tone.Calm, $"{st.Name}: {Mass(st.Level)} here, {Mass(all)} in the colony" + (double.IsPositiveInfinity(st.Capacity) ? "" : $". Room for {Mass(st.Capacity)} here")) { Mid = Mass(st.Level) });
+        }
+        if (b.Stores.Where(x => x.Level < 0.5).Select(x => Low(x.Name)).ToList() is { Count: > 0 } none)
+            rows.Add(new DeckRow(rows.Count == 0 ? "Nothing here yet" : "Room for more", "", Tone.Calm, "It takes " + And(none) + " too"));
+        return new DeckColumn("HOLDS", rows) { Mid = "here", Note = "in the colony" };
+    }
 
     /// <param name="told">What the card says in a line of its own (its stock level): not again here.</param>
     static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b, IReadOnlySet<string> told)
