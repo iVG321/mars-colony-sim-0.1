@@ -917,6 +917,8 @@ public sealed class HintsDef
     /// <summary>The Power card (DeckNight.cs): lines a side shows before the small ones are added up, the least shortage worth a word (W), its words.</summary>
     public int PowerCardRows { get; init; } = 7;
     public double PowerCardLeastW { get; init; } = 50;
+    /// <summary>Less than this share left at dawn: the battery lasts the night only just.</summary>
+    public double PowerCardJustFrac { get; init; }
     public IReadOnlyDictionary<string, string> PowerCardWords { get; init; } = new Dictionary<string, string>();
     public double AirSpareShare { get; init; }
     /// <summary>How far ahead (sols) a crew ship's heads are counted against the air machines.</summary>
