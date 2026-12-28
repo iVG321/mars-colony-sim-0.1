@@ -48,7 +48,7 @@ static class Timeline
                     }
                 }
                 var convs = new JsonArray(); var stores = new JsonObject(); JsonObject? gen = null;
-                double seats = 0, bunks = 0, volume = 0, ua = 0, heater = 0, placeKw = 0, kwh = 0, chargeKw = 0; string? seatOf = null;
+                double seats = 0, bunks = 0, volume = 0, ua = 0, heater = 0, placeKw = 0, kwh = 0, chargeKw = 0, capKwhK = 0; string? seatOf = null;
                 string family = Path.GetFileNameWithoutExtension(file);
                 foreach (var p in def.Parts)
                     switch (p.Type)
@@ -77,14 +77,14 @@ static class Timeline
                         case PartType.WorkSeat when p.Serves == "operate": seats = p.Need("seats"); seatOf = p.Of; break;
                         case PartType.Place when p.Serves == "sleep": bunks += p.Need("seats"); placeKw += p.Get("power_kw", 0); break;
                         case PartType.AirVolume: volume += p.Need("volume_m3"); break;
-                        case PartType.Heat when !p.Num.ContainsKey("thermal_ratio") && p.Serves == null: ua = Rates.WallUA(d, def, p); heater = p.Need("heater_kw"); break;
+                        case PartType.Heat when !p.Num.ContainsKey("thermal_ratio") && p.Serves == null: ua = Rates.WallUA(d, def, p); heater = p.Need("heater_kw"); capKwhK = p.Need("heat_capacity_mj_k") / 3.6; break;
                         case PartType.Heat when gen != null && p.Num.ContainsKey("thermal_ratio"): gen["heat_ratio"] = p.Need("thermal_ratio") - 1; break;
                     }
                 var k1 = new JsonObject
                 {
                     ["name"] = def.Name, ["family"] = family, ["blurb"] = h["blurb"]?.DeepClone(), ["node"] = def.Unlock, ["upgrades"] = h["upgrades"]?.DeepClone(),
                     ["cost"] = cost, ["kit_kg"] = kit, ["crew_hours"] = crewHours, ["crew"] = people, ["tools_kw"] = tools, ["conv"] = convs, ["store"] = stores,
-                    ["seats"] = seats, ["bunks"] = bunks, ["volume_m3"] = volume, ["ua_w_k"] = Round(ua), ["heater_kw"] = heater, ["place_kw"] = placeKw, ["kwh"] = kwh, ["charge_kw"] = chargeKw,
+                    ["seats"] = seats, ["bunks"] = bunks, ["volume_m3"] = volume, ["ua_w_k"] = Round(ua), ["heater_kw"] = heater, ["cap_kwh_k"] = Round(capKwhK), ["place_kw"] = placeKw, ["kwh"] = kwh, ["charge_kw"] = chargeKw,
                 };
                 if (gen != null) k1["gen"] = gen;
                 if (seatOf != null) k1["seat_of"] = seatOf;
@@ -103,7 +103,7 @@ static class Timeline
             ["air_n2_kg_m3"] = Round(Rates.RoomAirKgM3(d, "n2")),
             ["kinds"] = kinds, ["tech"] = tech, ["goals"] = earth["goals"]?.DeepClone(), ["windows"] = earth["windows"]?.DeepClone(), ["founding"] = earth["founding"]?.DeepClone(),
             ["catalogue"] = earth["catalogue"]?.DeepClone(), ["depot"] = new JsonObject { ["drop_sols"] = earth["depot"]?["drop_sols"]?.DeepClone(), ["stock"] = earth["depot"]?["stock"]?.DeepClone() },
-            ["spine"] = new JsonObject { ["floor"] = spine["battery"]?["reserve_floor"]?.DeepClone(), ["bands"] = spine["band_names"]?.DeepClone(), ["targets"] = spine["store_targets"]?.DeepClone() },
+            ["spine"] = new JsonObject { ["floor"] = spine["battery"]?["reserve_floor"]?.DeepClone(), ["charge_first"] = spine["battery"]?["charge_first"]?.DeepClone(), ["resume_over"] = spine["battery"]?["resume_over"]?.DeepClone(), ["heat"] = spine["heat"]?.DeepClone(), ["bands"] = spine["band_names"]?.DeepClone(), ["targets"] = spine["store_targets"]?.DeepClone() },
             ["crew"] = crew, ["storm"] = (events["dust_storms"] as JsonArray)?[0]?.DeepClone(), ["fits"] = upgrades["upgrades"]?.DeepClone(),
             ["names"] = new JsonObject(d.Resources.Values.Where(r => !r.IsKit).Select(r => KeyValuePair.Create(r.Id, (JsonNode?)r.Name))),
             ["start"] = Raw("scenarios", "start_4crew.json"), ["plan"] = JsonNode.Parse(File.ReadAllText(planPath)),

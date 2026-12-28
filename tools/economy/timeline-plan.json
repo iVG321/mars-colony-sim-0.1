@@ -1,9 +1,9 @@
 {
   "about": "What the timeline builds, in what order. steps to sol 40 follow Ivo's own colony (his save of 28 Dec 2026, sol 36): the dates each thing stood are 'real' (sols). at: he did not start it before this sol. off: machines he had switched off, from sol to sol (read off his saves, so the ends are rough). From 'guess' on it is Claude's guess of what comes next.",
   "trust": [
-    "Up to about sol 45 it follows your own colony, in your order, with your waiting. The first 22 things land 0.7 sols off your real dates on average. Part of that fit is built in, because your start dates are in there.",
+    "The page runs today's game: battery first under 40%, water kept per person, empty rooms cool at night, 50 kg of glass and 100 kg of spares at landing, the better polymer plant. You played your colony on the rules before that, so the diamonds are your old dates. Run on those old rules, the first 22 things land 0.7 sols off them on average. Part of that fit is built in, because your order and start dates are in there up to about sol 45.",
     "After sol 46 the order is my guess (grey names), so read that half as a shape, not as dates.",
-    "I doubled two machines in the real game from your saves to see if the page agrees. Polymer plant: the game made 1.58 times as much, the page says 1.56. Smelter: the game made hardly more over eight sols, because power held it back, while the page says 1.3 times. So it is too kind to the smelter.",
+    "I doubled two machines in the real game from your saves (old rules) to see if the page agrees. Polymer plant: the game made 1.58 times as much, the page says 1.55. Smelter: the game made hardly more over eight sols, because power held it back, while the page says 1.3 times. So it is too kind to the smelter.",
     "Left out: walking, wear and repairs, spares used up, rock samples, airlock queues, mood and deaths. It can't tell you if a sol is fun.",
     "Reactor heat is a rough sum: 27 kW thrown away by the Kilopower, 70% of it arriving. Change both under Colony, storm, crew."
   ],

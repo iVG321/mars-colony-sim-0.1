@@ -36,6 +36,7 @@ function simulate(D, plan, L, days) {
   stock.water_clean += stock.water_dirty || 0;
   const kwhCap = () => open.reduce((a, b) => a + b.k.kwh, 0);
   battery = kwhCap();
+  const H = D.spine.heat, first = D.spine.charge_first; let charging = false;   // both missing in data from before 28 Dec: the old rules
   const steps = plan.steps.map((s, i) => ({ ...s, i, id: s.id || i, n: s.n || 1, st: 'wait', prog: 0, got: {}, why: '', spans: [] }));
   const lab = plan.lab.map((s, i) => ({ ...s, i, prog: 0, st: 'wait' }));
   for (const k in K) if (!K[k].makes) K[k].makes = K[k].conv.filter(c => c.law === 'fixed' && Object.keys(c.out).length && !/relief|crucible|conveyor|scrap f|feed|valve/i.test(c.name)), K[k].shows = K[k].conv.some(c => c.law !== 'receiver' && Object.keys(c.out).length);
@@ -139,7 +140,7 @@ function simulate(D, plan, L, days) {
       let cv = null, goal = '';
       const wants = c => { const r = Object.keys(c.out).find(x => x !== 'o2_bottled' && x !== 'slag' && x !== 'scrap') || Object.keys(c.out)[0]; if (!r) return null;
         const lim = targets[r]?.keep ? Math.max(keepOf(r), (missing[r] || 0)) : (cap[r] || 0) * 0.98; if ((stock[r] || 0) >= Math.min(lim, cap[r] ?? 1e9) - KG && !missing[r]) return null;
-        for (const i in c.in) if (i !== 'power') { const back = i === 'steel' ? L.steel_back_kg : i === 'water_clean' ? (cap.water_clean || 0) * waterFloor(b) : 0; if ((stock[i] || 0) - back < c.in[i] * dtH) { b.why = label(i); return null; } }
+        for (const i in c.in) if (i !== 'power') { const back = i === 'steel' ? L.steel_back_kg : i === 'water_clean' ? waterKept(b.k.family === 'food' ? 'food' : 'industry') : 0; if ((stock[i] || 0) - back < c.in[i] * dtH) { b.why = label(i); return null; } }
         return r; };
       b.why = '';
       const list = b.k.makes;
@@ -148,10 +149,11 @@ function simulate(D, plan, L, days) {
       if (!cv) continue;
       plants.push({ b, cv, goal, seats: b.k.seats, robot: (fits[b.kind] || []).some(f => f.startsWith('robotics')), gear: (fits[b.kind] || []).includes('hard_drive') ? [1.4, 1.8] : [1, 1] });
     }
-    function waterFloor(b) { return targets.water_clean?.reserve_floor?.[b.k.family === 'food' ? 'food' : 'industry'] ?? 0; }
-    // makers of what a site lacks go first, then whoever is kept at the lab bench, then the sites, then the other plants share
+    // clean water a band leaves for the crew: so much a head (a share of the tanks before 28 Dec)
+    function waterKept(band) { const w = targets.water_clean; return w?.keep_per_person_kg ? (w.keep_per_person_kg[band] ?? 0) * crew : (cap.water_clean || 0) * (w?.reserve_floor?.[band] ?? 0); }
+    // one person makes what a site lacks first (Walk.cs PickMaker), then whoever is kept at the lab bench, then the sites, then the other plants share
     for (const p of plants) p.hands = 0;
-    for (const p of plants) if (!p.robot && missing[p.goal]) { const x = Math.min(p.seats, left); p.hands = x; left -= x; atPlant += x; }
+    for (const p of plants) if (!p.robot && missing[p.goal]) { const x = Math.min(1, p.seats, left); p.hands = x; left -= x; atPlant += x; }
     const job = has('science_lab') && open.some(b => b.kind === 'science_lab' && !(b.opens > sol)) ? nextJob() : null;
     function nextJob() { const j = lab.find(x => x.st !== 'done' && ready(x)); return j && sol >= (j.at || 0) ? j : null; }
     function ready(j) { if (j.job.startsWith('exp:')) { const x = T1.experiments[j.job.slice(4)]; if (!x) return false; if (x.core) return steps.some(s => s.do === 'survey' && s.st === 'done') || !steps.some(s => s.do === 'survey'); if ((x.requires || []).includes('comms')) return has('comms_mast'); return treeOk(j.job); } return !!T1.nodes[j.job]?.research && treeOk('node:' + j.job); }
@@ -163,10 +165,10 @@ function simulate(D, plan, L, days) {
       s.why = ''; const x = Math.min(4, left), speed = Math.min(x, s.men) + Math.max(0, x - s.men) * L.helpers;
       s.prog = Math.min(most * s.hours, s.prog + speed * dtH * stormSlow); s.work = true; left -= x; building += x;
     }
-    const open2 = plants.filter(p => !p.robot && p.hands === 0), inBand = p => p.cv.band === 'food' || p.cv.band === 'life_support', seatsWanted = open2.reduce((a, p) => a + (inBand(p) ? 0 : p.seats), 0);
-    for (const p of open2) if (inBand(p)) { p.hands = Math.min(p.seats, left); left -= p.hands; atPlant += p.hands; }   // water and food before industry, as the bands go
+    const open2 = plants.filter(p => !p.robot && p.hands < p.seats), inBand = p => p.cv.band === 'food' || p.cv.band === 'life_support', seatsWanted = open2.reduce((a, p) => a + (inBand(p) ? 0 : p.seats - p.hands), 0);
+    for (const p of open2) if (inBand(p)) { const x = Math.min(p.seats - p.hands, left); p.hands += x; left -= x; atPlant += x; }   // water and food before industry, as the bands go
     const share = seatsWanted > 0 ? Math.min(1, left / seatsWanted) : 0;
-    for (const p of open2) if (!inBand(p)) { p.hands = p.seats * share; atPlant += p.hands; }
+    for (const p of open2) if (!inBand(p)) { const x = (p.seats - p.hands) * share; p.hands += x; atPlant += x; }
     // ---- power: every load in its band, then the bands from the top
     const load = { life_support: 0, homes: 0, food: 0, industry: 0, research: 0 }, out = sky(D.outside_k, sol, h);
     let heat = 0, inside = 0, rooms = 0;
@@ -187,8 +189,15 @@ function simulate(D, plan, L, days) {
         own += run * w; load.life_support += run * w;
       }
       const lamps = k.place_kw * (hour > 6 && hour < 23 ? 0.6 : 0.1); own += lamps; load.homes += lamps;
-      if (k.ua_w_k) { let need = Math.max(0, k.ua_w_k * (293.15 - out) / 1000 - own * 0.7 - (k.bunks ? Math.min(k.bunks, crew) * 0.06 : 0)); if (b.opens > sol) need = Math.max(need, k.heater_kw); need = Math.min(need, k.heater_kw || need); heat += need; rooms++; }
+      if (k.ua_w_k) { const gains = own * 0.7 + (k.bunks ? Math.min(k.bunks, crew) * 0.06 : 0); let need = Math.max(0, H && k.cap_kwh_k ? roomNeeds(b, k, gains) : k.ua_w_k * (293.15 - out) / 1000 - gains); if (b.opens > sol) need = Math.max(need, k.heater_kw); need = Math.min(need, k.heater_kw || need); heat += need; rooms++; if (H && k.cap_kwh_k) b.temp += (need + gains - k.ua_w_k * (b.temp - out) / 1000) * dtH / k.cap_kwh_k; if (b.temp > 297) b.temp = 297; }
       inside += own;
+    }
+    // a room nobody sleeps in cools by itself at night, never so low that its heater can't have it warm by the morning (HeatWear.cs NightFloorK)
+    function roomNeeds(b, k, gains) {
+      b.temp ??= H.comfort_floor_k; let hold = H.comfort_floor_k; const left = ((C.sleep_to_h - hour) % 24 + 24) % 24, night = left > 0 && left <= ((C.sleep_to_h - C.sleep_from_h) % 24 + 24) % 24;
+      if (offAt(b.kind, sol) && !k.bunks) hold = H.off_floor_k;
+      else if (night && !k.bunks) { const ends = out + H.empty_night_heater_share * k.heater_kw * 1000 / k.ua_w_k; if (ends > H.empty_night_ready_k) hold = Math.min(H.comfort_floor_k, Math.max(H.empty_night_k, ends - (ends - H.empty_night_ready_k) * Math.exp(left / 24 * D.sol_h * k.ua_w_k / 1000 / k.cap_kwh_k))); }
+      return k.ua_w_k * (b.temp - out) / 1000 - gains + k.cap_kwh_k * (hold - b.temp) / dtH;
     }
     const piped = Math.min(heat, pipe), electric = heat - piped; load.life_support += electric;
     const loads = [];
@@ -198,7 +207,7 @@ function simulate(D, plan, L, days) {
       for (const c of b.k.conv) {
         const r = Object.keys(c.out).find(x => ['o2_bottled', 'n2_bottled', 'water_clean', 'food', 'compost'].includes(x)); if (!r || c.in.water_dirty) continue;
         if ((stock[r] || 0) > (cap[r] || 0) * (r === 'o2_bottled' ? .8 : .97)) continue;
-        if (Object.keys(c.in).some(i => i !== 'power' && (stock[i] || 0) < c.in[i] * dtH)) { b.why = label(Object.keys(c.in).find(i => i !== 'power')); continue; }
+        if (Object.keys(c.in).some(i => i !== 'power' && (stock[i] || 0) - (i === 'water_clean' && targets.water_clean?.keep_per_person_kg ? waterKept(c.band) : 0) < c.in[i] * dtH)) { b.why = label(Object.keys(c.in).find(i => i !== 'power')); continue; }
         const band = r === 'o2_bottled' && stock[r] > 10 * C.o2_kg_d * crew ? 'research' : c.band;
         const lit = c.law === 'crop' && !c.in.power ? Math.min(1, sun / 300) : 1;
         loads.push({ band, kw: (c.in.power || 0) * lit, act: g => { b.run = g * lit; for (const i in c.in) if (i !== 'power') stock[i] -= c.in[i] * g * lit * dtH; for (const o in c.out) add(o, c.out[o] * g * lit * dtH); } });
@@ -214,9 +223,12 @@ function simulate(D, plan, L, days) {
       if (job.prog >= x.lab_hours) { job.st = 'done'; job.end = sol; done[job.job] = true; if (x.points) money += x.points; say(sol, 'lab', 'Lab: ' + (T1.tree[job.job.startsWith('exp:') ? job.job : 'node:' + job.job]?.label || x.label || x.name), 'lab:' + job.job); }
     }
     let fresh = makes, short = 0, used = 0, machines = 0;
+    // under its mark the battery charges before these bands get any fresh power, and they come back a little over it (Solver.cs Charge)
+    if (first) charging = soc < first.under || (charging && soc < first.under + D.spine.resume_over);
+    const held = charging ? Math.min(open.reduce((a, b) => a + b.k.charge_kw, 0), Math.max(0, kwh - battery) / dtH / 0.9) : 0;
     for (const band of bandOrder) {
       const mine = loads.filter(l => l.band === band), want = load[band] + mine.reduce((a, l) => a + l.kw, 0); if (want <= 0) { continue; }
-      const f = Math.min(fresh, want); fresh -= f; let got = f;
+      const f = Math.min(charging && first.bands.includes(band) ? Math.max(0, fresh - held) : fresh, want); fresh -= f; let got = f;
       if (got < want && soc > (floor[band] || 0) + (band === 'industry' || band === 'research' ? .02 : 0)) { const x = Math.min(want - got, (battery - (floor[band] || 0) * kwh) / dtH, kwh / 5); if (x > 0) { battery -= x * dtH; got += x; } }
       const g = got / want; short += want - got; used += got; for (const l of mine) { l.act(g); machines += l.kw * g; }
     }
