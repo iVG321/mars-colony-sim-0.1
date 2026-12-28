@@ -40,8 +40,24 @@ The second deck is not late for polymer (all of it there by sol 30). The bot doe
 
 ## Weak spots
 
-- **The tight start dies of the battery rule.** That base wants 25 kW and makes 10. The battery never gets to half, so industry never runs: no reactor, no spares, and the scrubber breaks. With `charge_first.under` at 0 and all else the same nobody is dead at sol 210 and the 40 kW reactor stands at sol 126. A way out to decide on: the shop may make spares while there are fewer than three repairs' worth, whatever the battery says.
-- "Beams first" stays on till the beams are at their level. With no power for the bench the spares wait behind it.
+- **The tight start dies of the battery rule.** That base wants 25 kW and makes 10. The battery never gets to half, so industry never runs: no reactor, no spares, and the scrubber breaks. With `charge_first.under` at 0 and all else the same nobody is dead at sol 210 and the 40 kW reactor stands at sol 126. The spares line below was the first way out; it is not enough.
+- "Beams first" stays on till the beams are at their level. The lathe no longer waits behind a bench the battery keeps dark, once spares are low.
 - 200 people hold less than 100 kg of clean water each in the mid-game tanks (15.5 t): industry and labs there wait for more tanks.
 - Cool rooms save little battery: their heaters are barely bigger than what the walls lose at night.
 - The polymer works (tier 2, 42%) uses more power a kilo than the small plant now. Its numbers were left alone.
+
+## After: the spares line
+
+While fewer than three repairs' worth of spares are left (120 kg), the shop's spares line gets its power right after life support and the homes, before the battery charges (`low_first` in spine.json, spares). Nothing else in the shop moves up. Under half a battery it runs on what is being made and draws nothing out. The card says why. If the player wants beams first but the battery keeps the beam bench dark, the lathe goes ahead.
+
+It works, but the tight start still dies: the smelter waits for the battery too, so there is no steel to cut spares from. To sol 300, tight start:
+
+| | dead | first |
+|---|---|---|
+| main | 0 | |
+| the battery rule, no spares line | 12 | sol 169 |
+| with the spares line | 12 | sol 169 |
+| tried only: the shop's scrap crucible goes first too | 12 | sol 206 |
+| tried only: crucible and smelter go first too | 12 | sol 244 |
+
+More steel only buys time. What that base lacks is power. The normal start: 0 dead at sol 300. Ivo's slot 2, 30 sols on: 0 dead, spares never under 160 kg, so the rule had nothing to do.
