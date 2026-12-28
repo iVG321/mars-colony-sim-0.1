@@ -24,6 +24,16 @@
 - Stop works on everything they do, their own picks too, and they leave that job alone till they have slept. While anybody cleans, Clean panels is Stop cleaning.
 - An ice spot is its tag, with people picked too: right click the tag to send them there. The ground round it is plain ground, and the edge is a thin line at any zoom.
 - Placing a building no longer stutters.
+- The storage yard is free now: mark the spot and the goods get stacked there. If you were still building one, you get the beams back.
+- Priorities have names: Critical, Essential, High, Normal, Low. A card says how far down the battery that building runs. Industry stops at 66%, research at 75%.
+- A machine that saves the battery says how slow it goes. "Resting" means it stands still.
+- FREE HANDS, next to the goals, counts who has nothing to do in work hours. Click it to go to them.
+- HALE-9 no longer asks for the grow module right after the smelter. Brick press, first beams and glass furnace come first.
+- Mark beams first and the workshop uses the steel it keeps back.
+- The robotics kit also fits the brick press.
+- Nobody walks into a room that is still warming up.
+- The strips on a colonist's card go green, yellow, red, and flash when it gets serious.
+- Shadows no longer vanish near the top of the screen.
 
 ## v0.2.1 (26 December 2026)
 
