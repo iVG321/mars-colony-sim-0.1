@@ -566,7 +566,7 @@ public static partial class Deck
                 string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
                     (mt.IsKit ? "The site's store for what Earth sends, carried crate by crate from the cargo pad"
-                              : $"The site's store for its {Low(mt.Name)}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
+                              : $"The site's store for its {Low(mt.Name)}, {(data == null || data.Buildings.Values.Any(d => Makes(d, mt.Resource)) ? "made on Mars" : "sent from Earth")} and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
                     string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
                 if (mt.HaveKg < mt.NeedKg - 1e-6)
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
