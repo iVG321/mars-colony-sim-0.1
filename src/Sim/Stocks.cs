@@ -166,14 +166,15 @@ public sealed partial class Colony
     bool SitesShort(int n) => _stockLack[n] > _netLevel[n] + KitEps;
 
     /// <summary>How much of its input on net n converter c leaves there (kg): what a drain target keeps, or of an item people make what the building sites wait for;
-    /// nothing, if sites wait for what c makes. NaN: it takes what there is.</summary>
+    /// nothing, if sites wait for what c makes, or c makes an item under the mark sites leave in store (spares under sites_leave_kg: a colony that cannot mend its
+    /// scrubber needs no buildings). NaN: it takes what there is.</summary>
     double KeptBack(int c, int n)
     {
         var m = M;
         if (m.Stocks.OfNet[n] < 0) return m.NetDrainKg[n];
         if (_stockLack[n] <= KitEps) return double.NaN;
         for (int x = m.COutStart[c]; x < m.COutStart[c] + m.COutCount[c]; x++)
-            if (m.COutNet[x] is var o and >= 0 && m.Stocks.OfNet[o] >= 0 && SitesShort(o)) return double.NaN;
+            if (m.COutNet[x] is var o and >= 0 && m.Stocks.OfNet[o] >= 0 && (SitesShort(o) || m.ResSitesLeaveKg[m.NetRes[o]] is var low and > 0 && _netLevel[o] < Mark(o, low))) return double.NaN;
         return _stockLack[n];
     }
 

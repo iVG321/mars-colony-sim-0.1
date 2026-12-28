@@ -5,7 +5,7 @@ Sixteen finds from Ivo's play (20, 22 to 27, 29 to 34, 41 to 43). The save forma
 ## Rules (22, 23, 27, 29, 32, 41, 43)
 
 - Nobody walks into a room that is still opening, or stays in one. Its builders go home till the hatches open.
-- No steel is kept back any more (43; 23 had only loosened the rule). The shops left the first 60 kg on the rack for building; now the stock levels alone decide what is made. What a building site waits for still goes to the site first, and nobody walks over for less than two hours of work. The beams tile says why it stands still: "Low steel: smelter off".
+- No steel is kept back any more (43; 23 had only loosened the rule). The shops left the first 60 kg on the rack for building; now the stock levels alone decide what is made. What a building site waits for still goes to the site first (but under 120 kg of spares, three repairs, the lathe takes it for spares, as before), and nobody walks over for less than two hours of work. The beams tile says why it stands still: "Low steel: smelter off".
 - Whoever only fills an open place leaves a machine that has stood an hour without power, and nobody is called to it till it could have run for half an hour (`dark_leave_h`, `dark_back_h`). Named places, orders, life support and machines on a grid of their own stay as they were.
 - The robotics kit fits the brick press too, Earth's and the Mars-made one.
 - Priorities have names: Critical, Essential, High, Normal, Low (`band_names` in spine.json). Battery steps are now 0, 33, 50, 66 and 75%. The card says how far down the battery a building runs.
@@ -70,6 +70,6 @@ Brightness (0 to 255) of what is lit on a clear night, same spot and hour, the s
 - A colony loaded and still paused can say on the Power tab that something rests at a full battery. It is gone with the first tick.
 - Any number of storage yards can be marked, and each holds as much as before: store room is free now.
 - The offer "Who gets a robot?" shows three machines at most, and the brick press comes first in it.
-- With the 60 kg rule went its other half: under 120 kg of spares the lathe used to take even the steel a building site waits for. Now the site comes first there too. A colony short of both spares and steel, with a big site waiting, could wait long for a repair part. The four long runs had 80 kg (tight start, day one) or 127 kg and more at each look, every 30 sols, and nobody died.
+- The review kept the other half of the 60 kg rule: under 120 kg of spares (spine `sites_leave_kg`) the lathe takes even the steel a building site waits for, so a big site cannot starve the repairs. It also stopped builders being sent into a shut room that still has work on it.
 - By day the lamps in a storm are as they were: there they still turn the haze up a little.
 - A press that ran out of power in a storm starts about an hour later in the morning.
