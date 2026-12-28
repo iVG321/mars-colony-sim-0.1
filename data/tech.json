@@ -193,7 +193,7 @@
       "line": "Food for a town, out of one building.", "note": "Dinner for hundreds. Nobody tells the potatoes." },
     "node:im2": { "label": "Water works", "at": [0, 5], "after": ["node:im3"],
       "line": "One plant that makes and cleans water for hundreds of people.", "note": "One plant, enough water for a town." },
-    "node:poly": { "label": "Polymer", "at": [1, 5], "after": ["node:n2"],
+    "node:poly": { "label": "Polymer works", "at": [1, 5], "after": ["node:n2"],
       "line": "Plastic from thin air and water. More of it than you would think.", "note": "Plastic from air and water. We made a spoon." },
     "exp:E-9": { "label": "Rock scans", "at": [2, 5], "after": ["node:wind"],
       "line": "Cut a rock, scan it slice by slice, send it home. Earth never gets enough of these.", "found": "Rocks. Very old rocks. Earth is delighted and wants more.", "note": "Very old rock. Earth cried a little." },
