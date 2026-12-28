@@ -410,6 +410,12 @@ public static partial class Loader
             Marked = h.TryGetProperty("marked", out var mk) && mk.ValueKind == JsonValueKind.True,
             Pile = !h.TryGetProperty("pile", out var pl) ? null : new PileDef(Str(pl, "resource"), pl.GetProperty("at")[0].GetDouble(), pl.GetProperty("at")[1].GetDouble(),
                 pl.GetProperty("max_r_m").GetDouble(), pl.GetProperty("density_kg_m3").GetDouble()),
+            Stacks = !h.TryGetProperty("stacks", out var stk) ? Array.Empty<StackDef>() : stk.EnumerateArray().Select(e =>
+            {
+                var (at, n, step) = (e.GetProperty("at"), e.GetProperty("count"), e.GetProperty("step_m"));
+                return new StackDef(Str(e, "resource"), at[0].GetDouble(), at[1].GetDouble(), e.GetProperty("piece_kg").GetDouble(), n[0].GetInt32(), n[1].GetInt32(), n[2].GetInt32(),
+                    step[0].GetDouble(), step[1].GetDouble(), step[2].GetDouble());
+            }).ToList(),
             CardNote = h.TryGetProperty("card_note", out var cn) ? cn.GetString() ?? "" : "",
             WorkSide = !h.TryGetProperty("work_side", out var ws) ? (0, 0) : ws.GetString() switch
             {

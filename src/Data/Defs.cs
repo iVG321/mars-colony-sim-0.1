@@ -125,6 +125,9 @@ public sealed record WaitsDef(string Say, IReadOnlyList<string> Until, bool Work
 /// <summary>Header pile: the resource heaped, where (m from the middle, before turning; x east, y north), the widest it is drawn and its loose density.</summary>
 public sealed record PileDef(string Resource, double X, double Y, double MaxRadiusM, double DensityKgM3);
 
+/// <summary>Header stacks: a resource laid out in pieces of so many kilos, how many across (east), deep (north) and high, and how far apart (m), round a spot (m from the middle, before turning).</summary>
+public sealed record StackDef(string Resource, double X, double Y, double PieceKg, int Across, int Deep, int High, double StepX, double StepY, double StepZ);
+
 /// <summary>Header: what building it takes. KitKg: the Earth kit's mass (it arrives in Crates crates on the cargo pad, one carry each);
 /// Local: Mars materials by resource (kg), carried from the store that holds them (steel from the steel rack, bricks from the stack);
 /// CrewHours of work at the site by up to Crew colonists at once, each drawing PowerKw of tools while they work.</summary>
@@ -187,6 +190,7 @@ public sealed class BuildingDef
     public bool Marked { get; init; }
     /// <summary>Header pile: where the heap of what it stores is drawn, growing with the amount; null for none.</summary>
     public PileDef? Pile { get; init; }
+    public IReadOnlyList<StackDef> Stacks { get; init; } = Array.Empty<StackDef>();
     /// <summary>Header card_note: a line its card always says, standing or going up ("stands on its own"), or empty.</summary>
     public string CardNote { get; init; } = "";
     /// <summary>Header: the ground kind (data/ground.json) its whole footprint must stand on (an ice drill on icy ground), or null for anywhere.</summary>
@@ -235,7 +239,7 @@ public sealed class BuildingDef
     internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special, BuildCost? cost = null) => new()
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = cost ?? Cost, Menu = Menu, Unlock = Unlock,
-        Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
+        Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, Stacks = Stacks, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 

@@ -14,12 +14,15 @@ public static partial class Deck
     static string PriorityWords(ColonySnapshot s, BuildingSnap b, bool step = true)
     {
         string band = b.BumpedBand ?? b.Work?.Band ?? s.Bands[0];
-        double floor = Math.Max(0, Array.IndexOf(s.Bands, band)) is var i ? s.BandFloors[i] : 0;
         string mark = b.Bump < 0 ? " ▴" : b.Bump > 0 ? " ▾" : "";
         if (b.Band == s.Bands[0] && band != b.Band) return $"Priority: {Why.Band(s, b.Band)}, its extras {Why.Band(s, band)}{mark}";   // a hab: its life support never moves
         return $"Priority: {Why.Band(s, band)}{mark}"
-            + (band == s.Bands[0] ? ", always first" : step && floor > 0 && !b.OwnGrid ? string.Format(Inv, ", runs until the battery's at {0:0}%", floor * 100) : "");
+            + (band == s.Bands[0] ? ", always first" : step && StepAt(s, b) is > 0 and var floor ? string.Format(Inv, ", runs until the battery's at {0:0}%", floor * 100) : "");
     }
+
+    /// <summary>The share of the battery it leaves alone, by its priority; 0 when it leaves nothing: life support, or a field building with a battery of its own.</summary>
+    static double StepAt(ColonySnapshot s, BuildingSnap b)
+        => b.OwnGrid || b.Band == s.Bands[0] ? 0 : s.BandFloors[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Work?.Band ?? b.Band))];
 
     /// <summary>A flow as a player reads it: "3.2 kW", or what a day of it comes to: "12 kg".</summary>
     static string Flow(string res, double perS)
@@ -86,6 +89,7 @@ public static partial class Deck
         }
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
+        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Stops at battery", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over"));
         if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next
@@ -120,7 +124,7 @@ public static partial class Deck
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
             : Why.Crop(b, cuts) is { } crop ? (crop.Status, crop.Tone)
-            : Why.RestsAll(cuts) ? (Why.RestWord(b, cuts) is var slow && slow != "Resting" ? slow + ": saving the battery" : slow, Tone.Calm)
+            : Why.RestsAll(cuts) ? (Why.RestWord(b, cuts), Tone.Calm)
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && !Why.Makes(b) ? "Stopped" : "Running short", Tone.Warning)
             : b.Parts.Count > 0 && !Why.Makes(b) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
 
@@ -187,7 +191,7 @@ public static partial class Deck
             rows.Add(new DeckRow(st.Name, Mass(all), Tone.Calm, $"{st.Name}: {Mass(st.Level)} here, {Mass(all)} in the colony" + (double.IsPositiveInfinity(st.Capacity) ? "" : $". Room for {Mass(st.Capacity)} here")) { Mid = Mass(st.Level) });
         }
         if (b.Stores.Where(x => x.Level < 0.5).Select(x => Low(x.Name)).ToList() is { Count: > 0 } none)
-            rows.Add(new DeckRow(rows.Count == 0 ? "Nothing here yet" : "Room for more", "", Tone.Calm, "It takes " + And(none) + " too"));
+            rows.Add(new DeckRow(rows.Count == 0 ? "Nothing here yet" : "Room for more", "", Tone.Calm, "It takes " + And(none) + (rows.Count == 0 ? "" : " too")));
         return new DeckColumn("HOLDS", rows) { Mid = "here", Note = "in the colony" };
     }
 

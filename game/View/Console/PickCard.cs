@@ -196,9 +196,16 @@ public sealed partial class PickCard : Control
         Note(end, y);
         // why, as many lines as stand over the keys
         string why = card.Why.StartsWith(card.Status, StringComparison.OrdinalIgnoreCase) ? Cap(card.Why[card.Status.Length..].TrimStart(' ', '.', ':', ',')) : card.Why;
-        int most = (int)((floor - y) / (fs + 2));
+        int most = Math.Min((int)((floor - y) / (fs + 2)), 3);
         if (why.Length > 0 && most > 0)
-            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, why, fs - 1, room, Math.Min(most, 3))) { y += fs + 2; MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, fs - 1, card.StatusTone >= Tone.Warning ? ink : MetalPaint.InkDim); }
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Face, why, fs - 1, room, most)) { y += fs + 2; most--; MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y), line, fs - 1, card.StatusTone >= Tone.Warning ? ink : MetalPaint.InkDim); }
+        // a note there was no room for up there: under the why, where a line is left
+        foreach (var note in notes)
+        {
+            if (most-- <= 0) break;
+            string says = MetalPaint.Width(MetalPaint.Face, note, fs - 1) <= room ? note : note.Split(',')[0];
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y += fs + 2), MetalPaint.Fit(MetalPaint.Face, says, fs - 1, room), fs - 1, MetalPaint.InkDim);
+        }
     }
 
     void Picture(DeckCard card, float pic)

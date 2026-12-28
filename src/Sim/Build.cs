@@ -143,6 +143,23 @@ public sealed partial class Colony
         }
     }
 
+    /// <summary>A spot that is only marked now (a storage yard, a slag heap) and was a building site in an older save: what was carried there goes back to its stores, and the spot is there.</summary>
+    void MarkHalfBuilt()
+    {
+        var m = M;
+        List<LayoutEntry>? layout = null;
+        for (int i = 0; i < _lId.Length; i++)
+        {
+            if (_lState[i] != LayoutEntry.UnderWay || !m.Data.Buildings[_lKind[i]].Marked) continue;
+            if (Array.IndexOf(m.BId, _lId[i]) is var b and >= 0 && m.BWork[b] >= 0) ReturnKit(b);
+            layout ??= Entries();
+            layout[i] = layout[i] with { State = LayoutEntry.Standing, LevelS = 0 };
+        }
+        if (layout == null) return;
+        Relayout(layout);
+        Preview();
+    }
+
     /// <summary>A building coming down gives up what it holds: mass to the other stores on its nets (outside if they are full), charge as loss.</summary>
     void EmptyStores(int b)
     {

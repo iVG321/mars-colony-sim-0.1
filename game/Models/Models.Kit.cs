@@ -57,13 +57,12 @@ public static partial class Models
                 "science_lab" => LabRoom,
                 "metal_shop" => MetalShop,
                 "supply_works" => SupplyWorks,
-                "storage_yard" => StorageYard,
                 "steelworks" => SteelworksLook,    // the big plants (Models.Heavy.cs)
                 "gas_plant" => GasPlantLook,
                 "ice_pipeline" => PumpHouse,
                 "hamster_wheel" => HamsterWheel,
                 "polymer_plant" => PolymerPlant,
-                "slag_heap" => SlagHeap,
+                "slag_heap" or "storage_yard" => MarkedSpot,
                 "ice_drill" => IceDrill,           // the water chain (Models.Water.cs)
                 "ice_melter" => IceMelter,
                 "water_recycler" => WaterRecyclerBox,

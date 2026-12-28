@@ -124,6 +124,7 @@ public partial class GameSession : Node3D
             node = open ? BuildingLayer.Open(def, _data, spot) : BuildingLayer.Lone(def, _data, spot, fitted.Length > 1 ? 1 : share);
             UpgradeLayer.Lone(node, kind, fitted[1..], _data, share, open);
             if (def is { Marked: true, Pile: { } heap }) node.AddChild(HeapLayer.Lone((float)heap.MaxRadiusM * 0.7f));   // a spot alone says little: its card shows it in use
+            if (def.Stacks.Count > 0) node.AddChild(HeapLayer.LoneStacks(def.Stacks));
         }
         else if (kind == "lander") node = BuildingLayer.Lone(Models.Models.Lander(), spot);
         else if (kind == "drop_capsule") node = BuildingLayer.Lone(Models.Models.DropCapsule(open: true), spot);
