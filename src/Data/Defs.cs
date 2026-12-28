@@ -910,6 +910,8 @@ public sealed class HintsDef
     public double HomeSavingSols { get; init; }
     /// <summary>A home nobody needs is offered to be closed up only while no crew ship that needs its bunks lands within the first many sols; the second
     /// many before such a ship, HALE-9 asks to open it again.</summary>
+    /// <summary>What is short of a Mars material counts as ready now while the rest is made within so many sols.</summary>
+    public double ReadyWithinSols { get; init; }
     public double CloseHomeSols { get; init; }
     /// <summary>Not a word about closing up a home for so many sols after one of its kind was built.</summary>
     public double CloseHomeNewSols { get; init; }

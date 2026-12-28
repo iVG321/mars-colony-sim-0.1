@@ -108,6 +108,14 @@ public static partial class Deck
     static double MadeInSols(ColonySnapshot s, ForecastSnapshot? f, GameData data, Dictionary<string, StoreSnap> st, BuildingDef d)
         => f == null ? 0 : d.Cost.Local.Max(l => l.Value - (st.GetValueOrDefault(l.Key)?.Level ?? 0) is > 0 and var lack ? Math.Max(PaceKg(f, l.Key), RestingKg(s, data, st, l.Key)) is > LeastPaceKg and var sol ? lack / sol : double.PositiveInfinity : 0);
 
+    /// <summary>For the build menu: in how many sols the Mars materials this building is still short of are made ("in 3 sols"), and is that too far off for "Ready now" (hints.json
+    /// ready_within_sols). Null: no forecast yet, or it lacks nothing.</summary>
+    public static (string In, bool Far)? ShortFor(ColonySnapshot s, ForecastSnapshot? f, GameData data, BuildingDef d)
+    {
+        if (f == null || d.Cost.Local.Count == 0 || MadeInSols(s, f, data, Stores(s), d) is not (> 0 and var sols)) return null;
+        return double.IsPositiveInfinity(sols) ? ("not made now", true) : (string.Format(Inv, "in {0:0} {1}", Math.Ceiling(sols), sols <= 1 ? "sol" : "sols"), sols > data.Hints.ReadyWithinSols);
+    }
+
     /// <summary>What a shop that rests would make of an item in a sol if it were wanted: its stock level is reached (within one step) and no site waits for it, so the pace of the sol ahead
     /// says nothing. hale.json resting_pace_share of the plants' own pace. 0: it does not rest.</summary>
     static double RestingKg(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, string res)
