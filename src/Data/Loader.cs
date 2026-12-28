@@ -679,7 +679,7 @@ public static partial class Loader
         {
             BusySols = Val("busy_sols").GetDouble(), WorkHPerSol = Val("work_h_per_sol").GetDouble(), BedsMarginSols = Val("beds_margin_sols").GetDouble(), BedsPowerSols = Val("beds_power_sols").GetDouble(),
             GoalReachSols = Val("goal_reach_sols").GetDouble(), RestingPaceShare = Val("resting_pace_share").GetDouble(), RowAheadSols = Val("row_ahead_sols").GetDouble(), UnwellLevel = Val("unwell_level").GetDouble(), ChillRedLevel = Val("chill_red_level").GetDouble(), DeadSaySols = Val("dead_say_sols").GetDouble(), NewsSols = Val("news_sols").GetDouble(), GoalsAhead = (int)Val("goals_ahead").GetDouble(),
-            Card = Words("card", "goal", "going", "wait", "sky", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "beds_wait", "takes", "then", "goal_is", "to_spend", "smaller_one", "smaller_many", "more_one", "more_many", "close", "today", "built", "whole", "go", "nothing", "left", "by", "battery", "lands", "power_first", "storm_wind"),
+            Card = Words("card", "goal", "going", "wait", "sky", "warning", "critical", "news", "calm", "notice", "crew_on_it", "first", "first_made", "beds_wait", "takes", "then", "goal_is", "to_spend", "smaller_one", "smaller_many", "more_one", "more_many", "close", "today", "built", "whole", "go", "nothing", "left", "by", "battery", "lands", "power_first", "storm_wind", "low_first"),
             Calm = Val("calm").EnumerateArray().Select(x => x.GetString()!).ToList(),
             Heads = Words("heads"), Ends = Words("ends"), Remarks = Words("remarks"), Goals = Words("goals"),
             People = Words("people", new[] { "cold", "hot", "breath", "thirst", "hunger", "tired" }.SelectMany(k => new[] { k + "_one", k + "_two", k + "_many" })
@@ -1125,8 +1125,12 @@ public static partial class Loader
             var sf = t.Value.TryGetProperty("spare_fill", out var sfe) && sfe.ValueKind == JsonValueKind.Object ? sfe : (JsonElement?)null;
             int spareBand = sf is { } s0 ? Array.IndexOf(bands, Str(s0, "band")) : -1;
             if (sf != null && spareBand < 0) throw new DataException($"spine.json store_targets.{t.Name}.spare_fill: no such band");
+            var lf = t.Value.TryGetProperty("low_first", out var lfe) && lfe.ValueKind == JsonValueKind.Object ? lfe : (JsonElement?)null;
+            int lowBand = lf is { } l0 ? Array.IndexOf(bands, Str(l0, "band")) : -1;
+            if (lf != null && lowBand <= 0) throw new DataException($"spine.json store_targets.{t.Name}.low_first: band is no band under the top one");
             targets[t.Name] = new StoreTarget
             {
+                LowBand = lowBand, LowRepairs = lf is { } l1 ? Num(l1, "under_repairs", 0) : 0,
                 SpareBand = spareBand, SpareOverSols = sf is { } s1 ? Num(s1, "over_sols", 0) : 0, SpareAgainSols = sf is { } s2 ? Num(s2, "again_under_sols", 0) : 0,
                 BatchH = Num(t.Value, "batch_h", 0), SideLine = t.Value.TryGetProperty("side_line", out var sl) && sl.ValueKind == JsonValueKind.True, SitesLeaveKg = Num(t.Value, "sites_leave_kg", 0),
                 WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,

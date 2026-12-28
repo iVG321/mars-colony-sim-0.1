@@ -108,6 +108,8 @@ public sealed record BuildingSnap(
     public int UseSpots { get; init; }
     public int Using { get; init; }
     public PlaceHold UseHeld { get; init; }
+    /// <summary>What it makes now though the battery is low, because less than so many repairs' worth of it is left (spine store_targets low_first). Null: nothing.</summary>
+    public (string Resource, double Repairs)? LowFirst { get; init; }
     public int BedsTaken { get; init; }
     /// <summary>A home switched off with nobody in it: no heat, no bunks, no repairs till it is switched on.</summary>
     public bool ShutDown { get; init; }

@@ -139,6 +139,7 @@ its card shows what is left in its main product's terms, and the forecast names 
 - **before** in a `build_cost` (or an upgrade's): `{ "round": 3, "parts_kg": 300 }`, what it cost till that round. A site or a fitting under way in an older save
   counts what it has by the old price, then goes on at today's; what it no longer needs goes back to the stores.
 - **sites_leave_kg** on a stock target (spine.json `store_targets`): building sites never take the last of it (spares kept for repairs).
+- **low_first** there (`under_repairs`, `band`): with less than that in store, its maker asks for power in that higher band.
 - On a solar **generator**, `dust_loss_per_sol` takes output; under `wear.clean_below` a cleaning job (`clean_h`, no spares) is posted.
 - **sensor** with `"law": "hatch"` on a room: a hole in its hull (events.json `hull_strikes`) empties it of people and shuts its hatches, and only
   rooms with one can be holed. A shut room's air is on nets of its own till it is patched and refilled; its machines stay on the site's. The

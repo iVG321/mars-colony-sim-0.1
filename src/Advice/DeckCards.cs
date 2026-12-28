@@ -62,6 +62,10 @@ public static partial class Deck
         if (tone == Tone.Good && data != null && StormNow(s) is { MoreWind: true } && kind != null && kind.Parts.Any(p => p.Type == PartType.Generator && p.Law == "wind"))
             why = (why.EndsWith('.') ? why : why + ".") + " " + data.Hale.Card["storm_wind"];
 
+        // it runs though the battery is low: why
+        if (b.LowFirst is { } nearly && data != null)
+            why = (why.EndsWith('.') ? why : why + ".") + " " + Said(data.Hale.Card["low_first"], ("what", Why.Res(s.Labels, nearly.Resource)), ("n", nearly.Repairs.ToString("0.#", Inv)));
+
         bool marked = data != null && data.Buildings.TryGetValue(b.Kind, out var spot) && spot.Marked;
         if (marked) (status, tone, why) = ("Marked", Tone.Good, "");
 
