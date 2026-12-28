@@ -764,13 +764,15 @@ public sealed class HaleDef
 }
 
 /// <summary>One thing HALE-9 suggests in a new colony (data/steps.json): a building to place (Count of them; CountGoal: as many as that goal of Earth's asks for),
-/// or something to do: "check" (its Stops), "clean", "survey" or "test" (the experiment Exp).</summary>
+/// or something to do: "check" (its Stops), "clean", "survey", "robot", "make" (the first of Make) or "test" (the experiment Exp).</summary>
 public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb)
 {
     /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
     public string? After { get; init; }
     /// <summary>Not offered while an ice core is on its way through the lab: the drill comes first.</summary>
     public bool AfterCore { get; init; }
+    /// <summary>Do "make": the item the workshop makes the first of.</summary>
+    public string? Make { get; init; }
     /// <summary>Beds with a date, or null.</summary>
     public StepDue? Due { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>

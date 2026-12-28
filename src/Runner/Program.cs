@@ -223,6 +223,7 @@ public static class Program
             else if (press.StartsWith("check:", StringComparison.Ordinal)) { var trip = Deck.CheckTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var (who, at) in trip) host.Order(new CrewOrder(who.Index, at.Id)); }
             else if (press == "clean:") { var trips = Deck.CleanTrips(s).Trips; if (trips.Count == 0) continue; foreach (var (who, panel) in trips) host.Order(new CrewOrder(who.Index, panel.Id)); }
             else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
+            else if (press.StartsWith("first:", StringComparison.Ordinal)) { if (Deck.FirstStep(s, press[6..]) is not true) continue; host.Order(new MakeFirstOrder(press[6..], true)); }
             else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(LabOrder.Read(press[4..]));
             else if (press.StartsWith("survey:", StringComparison.Ordinal))
             {

@@ -570,6 +570,8 @@ public sealed record StockSnap(string Resource, double Level, double Keep, bool 
 {
     /// <summary>The player wants it made before the others.</summary>
     public bool First { get; init; }
+    /// <summary>Some of it was made here since the landing.</summary>
+    public bool EverMade { get; init; }
     /// <summary>The level one press of + and of − sets, and the lowest there is.</summary>
     public double Up { get; init; }
     public double Down { get; init; }

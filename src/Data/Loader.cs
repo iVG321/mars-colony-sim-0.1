@@ -703,11 +703,12 @@ public static partial class Loader
             var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
             {
                 Due = e.TryGetProperty("due", out var due) ? new StepDue(Num(due, "push_sols_before", 0), Num(due, "late_sols_before", 0), Str(due, "push"), Str(due, "late_title"), Str(due, "late"), Str(due, "late_going")) : null,
-                After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
+                Make = Opt(e, "make"), After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
-            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test or robot");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot" or "make")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test, robot or make");
+            if (s.Do == "make" && !buildings.Values.Any(b => b.Parts.Any(p => p.Out.Any(o => o.Resource == s.Make)))) throw new DataException($"steps.json {s.Id}: no building makes '{s.Make}'");
             if (s.Due != null && (s.Place == null || !buildings[s.Place].IsHome || s.Due.LateSols > s.Due.PushSols)) throw new DataException($"steps.json {s.Id}: due is for a home, and late comes after push");
             if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");
             if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");

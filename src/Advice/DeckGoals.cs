@@ -49,6 +49,9 @@ public static partial class Deck
         // a step waits for its material (dirt for the smelter) or is going up: Earth's buildings wait for it, or their builders would come off the digger and the site
         bool piling = open.Any(g => g.Step is GoalStep.Wait or GoalStep.Going && data.Steps.Steps.Any(d => d.Place != null && StepMark + d.Id == g.Goal.Id))
             || steps > 0 && CorePending(s) is { } core && CoreAt(s, data, core).Goes;   // or the lab has the first ice core: the drill is next
+        // while the opening list has something to build, nobody is sent to grow food for a goal: the store is full, and food that runs short has a row of its own (hints.json stock_kinds)
+        bool opening = open.Any(g => data.Steps.Steps.Any(d => d.Due == null && StepMark + d.Id == g.Goal.Id));
+        bool Feeds(string? press) => press?.Split(':')[^1] is { } k && data.Hints.StockKinds.TryGetValue("food", out var kinds) && kinds.Contains(k);
         foreach (var g in e.Goals)
         {
             // the goal that counts and the one after it are settled: the rest is only for the Goals tab, and judging it all costs
@@ -57,6 +60,7 @@ public static partial class Deck
             if (g.State != GoalState.Open || data.Earth.Goals.FirstOrDefault(x => x.Id == g.Id) is not { } def) continue;
             var judged = Judge(at, purse, g, def, rows);
             if (judged.Step == GoalStep.Do && (open.Count - steps >= data.Hale.GoalsAhead || piling && judged.Row?.Press?.StartsWith("place:", StringComparison.Ordinal) == true)) judged = judged with { Step = GoalStep.Later, Row = null };
+            if (judged.Step == GoalStep.Do && opening && Feeds(judged.Row?.Press)) judged = judged with { Step = GoalStep.Later, Row = null };
             open.Add(judged);
             if (judged.Step == GoalStep.Do) toDo++;
             going |= judged.Step == GoalStep.Going;
@@ -134,7 +138,7 @@ public static partial class Deck
         // beds nobody sleeps in cost heat every night: they wait for their ship
         if (kitHome && !due && !(e.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0).MinBy(x => x.LandSol) is { } ship && e.BunksFree < ship.Seats && BedsDue(s, f, data, at.Stock, ship)))
             return Is(GoalStep.Later, card["beds_wait"]);
-        if (def.IsHome && !due && SinksBattery(s, f, data, kind) || h.UnlockLeads.Contains(kind) && !LeadDue(at, kind) || !IsStep(g) && !PowerFor(at, def)) return Is(GoalStep.Later);
+        if (def.IsHome && !due && SinksBattery(s, f, data, kind) || !IsStep(g) && h.UnlockLeads.Contains(kind) && !LeadDue(at, kind) || !IsStep(g) && !PowerFor(at, def)) return Is(GoalStep.Later);
         if (at.ShortNights && !def.IsHome && !def.IsPowerSource && def.DrawsPower) return Is(GoalStep.Later);
         var put = at.Place("", "", Tone.Notice, kind, "goals");
         if (Unlock(at, put) is { } step) return Pressable(step) ? Do(step, StepWords(at, step, kind)) : Is(GoalStep.Later);

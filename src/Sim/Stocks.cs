@@ -203,7 +203,7 @@ public sealed partial class Colony
             bool loose = m.NetLooseNet != null && m.NetLooseNet[n] is var low and >= 0 && NetLevelNow(low) < Mark(low, m.NetLooseKg![n]);
             list.Add(new StockSnap(id, NetLevelNow(n), keep, !double.IsNaN(Plan.KeepOf(id)), m.NetCap[n], lack)
             {
-                First = Plan.MakeFirst.Contains(id), Up = Math.Min(map.Rule[q].Step(keep, true), m.NetCap[n]), Down = map.Rule[q].Step(keep, false), Least = map.Rule[q].LeastKg, PieceKg = map.Rule[q].PieceKg,
+                First = Plan.MakeFirst.Contains(id), EverMade = WasMade(id), Up = Math.Min(map.Rule[q].Step(keep, true), m.NetCap[n]), Down = map.Rule[q].Step(keep, false), Least = map.Rule[q].LeastKg, PieceKg = map.Rule[q].PieceKg,
                 KeptBackKg = loose ? 0 : (double.IsNaN(kept) ? 0 : Math.Min(kept, keep)) + lack, ForBuilding = !loose && !double.IsNaN(kept),
             });
         }
