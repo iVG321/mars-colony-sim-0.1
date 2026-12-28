@@ -387,6 +387,16 @@ public static partial class Why
         return $"waiting: too far to walk, a driver takes the kit out by rover in the morning ({done})";
     }
 
+    /// <summary>A bigger room whose work is done and that still takes in its air: how much of it is in, and all of it (kg). Null: it is not that far, or it takes none.</summary>
+    public static (double Have, double Need)? AirIn(BuildingSnap b)
+    {
+        if (b.Work is not { Down: false } w || w.Built < 1 - 1e-6) return null;
+        double have = 0, need = 0; bool lacks = false;
+        foreach (var x in w.Materials)
+            if (x.Piped) { have += x.HaveKg; need += x.NeedKg; lacks |= x.HaveKg < x.NeedKg - 1e-6; }
+        return lacks ? (have, need) : null;
+    }
+
     static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
     {
         var w = b.Work!;
@@ -394,6 +404,10 @@ public static partial class Why
         string done = w.Levelling ? $"levelling, {pct} done" : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
         var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
+        // its work is done and only its air is missing: that holds it up, whatever goes on outside
+        if (AirIn(b) is { } air)
+            return string.Format(Inv, "filling with air, {0:0} of {1:0} kg ({2})", Math.Floor(air.Have), air.Need, string.Join(", ", w.Materials.Where(x => x.Piped && x.HaveKg < x.NeedKg - 1e-6)
+                .Select(x => string.Format(Inv, "{0:0} kg {1} still to come", Math.Ceiling(x.NeedKg - x.HaveKg), x.Resource == "n2_bottled" ? "buffer gas" : "oxygen"))));
         if (w.Crew > 0)
         {
             if (tools != null) return $"waiting: power ({done})";
@@ -410,8 +424,7 @@ public static partial class Why
         foreach (var mt in w.Materials)
             if (mt.NeedKg > 0 && !mt.Piped && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
         bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - 1e-6;
-        if (!w.Down && w.Built >= 1 - 1e-6 && w.Materials.Where(x => x.Piped && x.HaveKg < x.NeedKg - 1e-6).ToList() is { Count: > 0 } air)
-            return $"waiting: built, its bigger room is filling with air ({string.Join(", ", air.Select(x => string.Format(Inv, "{0:0} of {1:0} kg {2}", x.HaveKg, x.NeedKg, x.Resource == "n2_bottled" ? "buffer gas" : "oxygen")))})";
+
         if (kitWall)
         {
             string what = wall!.Word;

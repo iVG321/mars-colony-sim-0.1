@@ -54,6 +54,9 @@ public sealed class HatchDials
         public int Holds;
         public double OpenFor = -1;   // seconds since its hatches opened; under 0 while they are shut
         public bool Seen;
+        /// <summary>A bigger room going up over one that stands: its site goes when it opens, and the building there takes over.</summary>
+        public string? Grows;
+        public double X, Y;
     }
 
     readonly record struct Drawn(Vector2 Centre, Vector2 Foot, float R, Dial[] Of);
@@ -79,6 +82,7 @@ public sealed class HatchDials
             if (Deck.DialOf(s, b, _data) is { } now)
             {
                 if (!_dials.TryGetValue(b.Id, out var d)) _dials[b.Id] = d = new Dial();
+                (d.Grows, d.X, d.Y) = (b.Work != null ? b.Kind : null, b.X, b.Y);
                 d.At = new Vector3((float)b.X, (float)b.Z + heightOf(b.Kind) + 0.4f, (float)-b.Y);
                 if (d.Slices.Length != now.Slices.Count || d.OpenFor >= 0)
                 {
@@ -94,6 +98,12 @@ public sealed class HatchDials
                 (opened ??= new()).Add(b.Id);
             }
         }
+        foreach (var d in _dials.Values)
+            if (!d.Seen && d.OpenFor < 0 && d.Grows is { } kind && s.Buildings.FirstOrDefault(b => b.Work == null && b.Kind == kind && Math.Abs(b.X - d.X) < 0.01 && Math.Abs(b.Y - d.Y) < 0.01) is { } open)
+            {
+                (d.OpenFor, d.Seen, d.Grows) = (0, true, null);
+                (opened ??= new()).Add(open.Id);
+            }
         foreach (string gone in _dials.Where(d => !d.Value.Seen).Select(d => d.Key).ToList()) _dials.Remove(gone);   // shut again, or taken down
         return opened ?? (IReadOnlyList<string>)Array.Empty<string>();
     }

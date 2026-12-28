@@ -37,6 +37,12 @@ public static partial class Deck
             string head = string.Format(Inv, "{0}: {1:0} of {2:0} kg. ", name, Math.Floor(have), need);
             rows.Add(((head + WhoMakes(s, f, data, res, need - have)).TrimEnd(), false));
         }
+        // a bigger room takes air as well, and opens only with it in
+        if (NewAirM3(data, to) * s.RoomN2KgM3 is > 0.5 and var gas)
+        {
+            double spare = Math.Max(0, GasToSpare(s, data)); bool enough = spare >= gas;
+            rows.Add((string.Format(Inv, "Air for the bigger room: {0:0} kg of buffer gas. The tanks can spare {1:0}{2}", gas, Math.Floor(spare), enough ? "" : ". It is built without the rest, and opens only with it"), enough));
+        }
         return rows;
     }
 

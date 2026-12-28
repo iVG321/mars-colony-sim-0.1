@@ -545,7 +545,7 @@ public static partial class Deck
         string why = Why.Site(b, s);
         bool waiting = why.StartsWith("waiting", StringComparison.Ordinal);
         if (waiting && data != null && SiteMade(s, f, data, w) is { } made) why = "waiting: " + made.Words;
-        var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
+        var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : Why.AirIn(b) != null ? ("filling with air", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
             foreach (var mt in w.Materials)
