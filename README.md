@@ -20,6 +20,9 @@ instead of guessing from runs. Its numbers come from the sim's own rate function
 the crew body), so it cannot drift from the game. The tool is `tools/economy` (a dev tool that only reads; nothing in the game depends on it;
 its view settings are in `tools/economy/economy.json`).
 
+Double-click `timeline-view.bat` for the colony timeline (`.economy/timeline.html`): sols 0 to 100 of what gets built, opens and runs, every value changeable on the page.
+Nothing changed there is written to `data/`. The build order is `tools/economy/timeline-plan.json`, the quick estimate `tools/economy/timeline.js`.
+
 - Crew slider 4 to 1000: the steady-state colony at that size (how many of each building, how busy), solved from the flows: crew needs,
   then the machines that meet them, then what those machines need. The start's buildings and pad kits are free.
 - **Get it**: Cheapest (Earth or Mars, whichever costs less all in, Earth's ships capped at the fleet's cargo a window), Mars first,

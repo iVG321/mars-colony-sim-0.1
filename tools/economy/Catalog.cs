@@ -186,7 +186,8 @@ public sealed class Catalog
             if (b.Special is { Kind: "airlock" } sp) { u.Airlock = true; u.LockPumpKw = sp.Need("pump_kw"); u.LockCycleMin = sp.Need("cycle_min"); u.LockPorts = sp.Need("suitports"); }
             u.Ms = d.Earth.Catalogue.TryGetValue("kit:" + b.Id, out var item) ? item.Price : null;
             u.MsEstimate = u.Ms ?? b.Cost.KitKg * msPerKitKg;
-            u.Orderable = u.Ms != null || (b.Cost.KitKg <= 0 && b.Cost.Local.Count > 0);
+            // the next step of a standing building is built over it, never beside it, and a fitting job never stands: neither is bought in numbers here
+            u.Orderable = b.Upgrades == null && b.Fit == null && (u.Ms != null || (b.Cost.KitKg <= 0 && b.Cost.Local.Count > 0));
             double ring = Math.Max(b.Clearance.All, b.Clearance.Same);   // a field of them keeps its own-kind ring
             var row = b.Clearance.Row;   // panels in rows: their own two gaps
             u.AreaM2 = (b.FootprintW + (row?.SideM ?? ring)) * (b.FootprintD + (row?.EndM ?? ring));

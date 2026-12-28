@@ -42,6 +42,13 @@ public sealed class Bom
     {
         this.c = c; this.p = p; Crew = crew; MarsFirst = marsFirst; AsLanded = asLanded;
         foreach (var u in c.Units.Values) if (u.Given > 0) { Count[u.Kind] = u.Given; why[u.Kind] = "at the start"; }
+        Settle();
+        for (int pass = 0; pass < 6 && Trim(); pass++) Settle();
+        Tally();
+    }
+
+    void Settle()
+    {
         for (int round = 0; round < 400; round++)
         {
             var before = Count.ToDictionary(x => x.Key, x => x.Value);
@@ -50,7 +57,22 @@ public sealed class Bom
             if (round > 20 && before.Count == Count.Count && before.All(x => Count.GetValueOrDefault(x.Key) == x.Value)
                 && duty.All(x => Math.Abs(x.Value - dutyBefore.GetValueOrDefault(x.Key)) < 1e-10)) break;
         }
-        Tally();
+    }
+
+    /// <summary>The early rounds buy for flows that settle lower: send back what was bought and stands idle, beyond the start's own.</summary>
+    bool Trim()
+    {
+        bool any = false;
+        foreach (var u in c.Units.Values)
+        {
+            int k = N(u.Kind);
+            if (k <= u.Given || u.Bunks > 0 || u.Airlock || u.StorageKwh > 0 || u.FirmKw > 0 || !u.Convs.Any(cv => cv.Role is "make" or "drain")) continue;
+            double most = u.Convs.Where(cv => cv.Role is "make" or "drain").Max(cv => Duty(cv) / cv.MaxDuty);
+            int keep = Math.Max(u.Given, (int)Math.Ceiling(k * most - 1e-6));
+            if (most * k < 1e-4) keep = u.Given;
+            if (keep < k) { Count[u.Kind] = keep; any = true; }
+        }
+        return any;
     }
 
     IEnumerable<(Unit U, Conv C)> All() => c.Units.Values.SelectMany(u => u.Convs.Select(cv => (u, cv)));
@@ -100,6 +122,13 @@ public sealed class Bom
         ? (FreeKit(u) ? row.Price - row.Earth : row.Price) : double.PositiveInfinity;
     bool FreeKit(Unit u) => N(u.Kind) < u.Given + u.GivenKits;
 
+    /// <summary>Few enough seats that this crew can fill them: four people can't run a hall for six.</summary>
+    bool Staffed(Unit u) => u.OperateSeats <= Crew;
+    /// <summary>What covering this need with a kind costs a sol: whole buildings, however idle, and the running of what is needed. A price per kg
+    /// alone picks the biggest plant there is for the smallest colony.</summary>
+    double Bill(Unit u, double need, double each, double running) =>
+        need * running + (FreeKit(u) ? 0 : Math.Ceiling(need / each - 1e-9) * p.Capex(u) / c.HorizonSols);
+
     void Add(Unit u, int more, string forWhat)
     {
         if (AsLanded) return;
@@ -118,7 +147,7 @@ public sealed class Bom
         int bunks = c.Units.Values.Sum(u => u.Bunks * N(u.Kind));
         if (bunks < Crew)
         {
-            var home = c.Units.Values.Where(u => u.Bunks > 0 && (u.Orderable || FreeKit(u))).OrderBy(u => p.Rows.First(r => r.Kind == u.Kind && r.Res == "bunks").Price).FirstOrDefault();
+            var home = c.Units.Values.Where(u => u.Bunks > 0 && (u.Orderable || FreeKit(u))).OrderBy(u => Bill(u, Crew - bunks, u.Bunks, p.Rows.First(r => r.Kind == u.Kind && r.Res == "bunks").Power)).FirstOrDefault();
             if (home != null) Add(home, (int)Math.Ceiling((Crew - bunks) / (double)home.Bunks), "bunks");
             else Short["bunks"] = Crew - bunks;
         }
@@ -133,7 +162,7 @@ public sealed class Bom
             if (excess > 1e-9)
             {
                 // more drains: the cheapest kind that has one (crew quarters carry a CO2 scrubber rack)
-                var more = All().Where(x => Drains(x.C) && (x.U.Orderable || FreeKit(x.U))).OrderBy(x => x.U.MsEstimate).FirstOrDefault();
+                var more = All().Where(x => Drains(x.C) && Staffed(x.U) && (x.U.Orderable || FreeKit(x.U))).OrderBy(x => Bill(x.U, excess, x.C.In[r] * x.C.MaxDuty, Running(x.U, x.C, x.C.Role == "drain" ? "removed:" + r : x.C.Main!))).FirstOrDefault();
                 if (more.U != null) { Add(more.U, Math.Max(1, (int)Math.Ceiling(excess / (more.C.In[r] * more.C.MaxDuty) - 1e-9)), "taking away " + Word(r)); continue; }
             }
             Short.Remove("drain:" + r);
@@ -158,8 +187,9 @@ public sealed class Bom
             if (need <= 1e-7) continue;
             // more: Earth (while its ships have room), or the cheapest new building that can run
             double earth = c.EarthSells.TryGetValue(r, out var e) ? e.MsPerKg : double.PositiveInfinity;
-            var fresh = makers.Where(x => (x.U.Orderable || FreeKit(x.U)) && FreshDuty(x.U, x.C, avail) > 1e-9).OrderBy(x => AllIn(x.U, x.C, r)).FirstOrDefault();
-            bool earthFirst = double.IsFinite(earth) && (fresh.U == null || (!MarsFirst && earth < AllIn(fresh.U, fresh.C, r)));
+            var fresh = makers.Where(x => (x.U.Orderable || FreeKit(x.U)) && Staffed(x.U) && FreshDuty(x.U, x.C, avail) > 1e-9)
+                .OrderBy(x => Bill(x.U, need, x.C.Out[r] * FreshDuty(x.U, x.C, avail), Running(x.U, x.C, r))).FirstOrDefault();
+            bool earthFirst = double.IsFinite(earth) && (fresh.U == null || (!MarsFirst && earth * need < Bill(fresh.U, need, fresh.C.Out[r] * FreshDuty(fresh.U, fresh.C, avail), Running(fresh.U, fresh.C, r))));
             if (AsLanded && double.IsFinite(earth)) { Import[r] = need; continue; }
             if (earthFirst && cargo > 1e-9)
             {
@@ -204,7 +234,7 @@ public sealed class Bom
         if (FirmKw < LoadKw - 1e-9)
         {
             var src = c.Units.Values.Where(u => u.FirmKw > 0 && (u.Orderable || FreeKit(u)))
-                .OrderBy(u => p.Rows.First(r => r.Kind == u.Kind && r.Res == "power") is var row && FreeKit(u) ? row.Price - row.Earth : row.Price).FirstOrDefault();
+                .OrderBy(u => Bill(u, LoadKw - FirmKw, u.FirmKw, 0) + Math.Ceiling((LoadKw - FirmKw) / u.FirmKw) * u.BattKwhPerUnit * p.BatteryMsPerKwh / c.HorizonSols).FirstOrDefault();
             if (src != null) Add(src, Math.Max(1, (int)Math.Ceiling((LoadKw - FirmKw) / src.FirmKw - 1e-9)), "power");
         }
         // airlocks: enough suitports for the cycles, the cheapest port first (a Mars-made hall once there are parts and bricks)

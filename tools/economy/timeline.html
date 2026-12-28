@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Colony timeline</title>
+<meta name="claude:search" content="An interactive timeline of a small Mars colony's first hundred sols: what gets built, researched and run, and when it opens. Tap any building to change its cost, rate or power and the whole picture moves at once, with the old line kept faintly behind. A balance calculator and Gantt chart in one, on a pale pink ground.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fffaf8,#271e1a);--ink:light-dark(#1a1817,#f6ebe6);--soft:light-dark(#6b5a54,#b9a69e);--line:light-dark(#ecd0c7,#43342d);--teal:light-dark(#0d7680,#4fc0c9);--claret:light-dark(#990f3d,#ff7fa3);--was:light-dark(#b9a49c,#75625a);--storm:light-dark(#f3b9a2,#5a3323);--quiet:light-dark(#f8ddd4,#33251f);
+--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#d9cbc5,#55463f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+header,main{padding-inline:max(16px,2.5vw);max-width:1500px;margin:auto}
+header{padding-top:20px}
+h1{font-weight:800;font-size:clamp(26px,4vw,40px);line-height:1.08;margin:0;max-width:26ch;text-wrap:balance}
+h2{font-size:18px;font-weight:800;margin:0 0 2px}
+p{margin:4px 0;max-width:72ch}.soft{color:var(--soft);font-size:14px}
+button,select{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#10201f)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--claret);outline-offset:1px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 24px;margin:14px 0 4px}
+.keys div{border-top:2px solid var(--ink);padding:6px 0}.keys b{display:block;font-size:26px;line-height:1.1;font-weight:800}.keys i{font-style:normal;color:var(--claret);font-size:14px;font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding-bottom:48px;align-items:start}
+.lane{background:var(--card);border-radius:8px;padding:12px 0 8px;margin-bottom:12px}
+.lane>h2,.lane>p{padding-inline:12px}
+.scroll{overflow-x:auto;overscroll-behavior-x:contain}
+svg{display:block;font:13px "Libre Franklin",system-ui,sans-serif}svg text{fill:var(--ink)}
+.row{cursor:pointer}.row:hover .hit,.row.on .hit{fill:var(--quiet)}.row:focus-visible{outline:none}.row:focus-visible .hit{stroke:var(--claret);stroke-width:2}
+.leg{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;padding-inline:12px}.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--k);vertical-align:-1px}
+.small{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 8px;padding-inline:12px}.small b{font-size:14px}.small em{font-style:normal;color:var(--soft);font-size:13px;float:right}
+aside{position:sticky;top:12px;background:var(--card);border-radius:8px;max-height:calc(100vh - 24px);overflow:auto;padding:14px}
+aside h2{font-size:21px;line-height:1.15}aside h3{font-size:14px;margin:16px 0 4px;color:var(--soft);font-weight:600}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 40px 78px 40px;gap:4px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}
+.f label{font-size:14px;line-height:1.25}.f small{display:block;color:var(--soft);font-size:13px}.f.ch small{color:var(--claret);font-weight:600}
+.f button{padding:0;font-size:20px}.f input{width:100%;min-height:44px;font:600 16px "Libre Franklin",sans-serif;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.f.ch input{border-color:var(--claret);border-width:2px}
+.new{background:var(--storm);border-radius:6px;padding:8px 10px;font-size:14px;margin:8px 0}
+textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+#x{display:none;float:right}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0 0;top:auto;max-height:56vh;border-radius:14px 14px 0 0;box-shadow:0 -6px 30px #0005;z-index:5;transform:translateY(101%);visibility:hidden}aside.up{transform:none;visibility:visible}#x{display:block}main{padding-bottom:58vh}}
+@media(prefers-reduced-motion:no-preference){aside{transition:transform .18s}}
+</style></head><body>
+<header>
+<h1 id="say">Colony timeline</h1>
+<div class="keys" id="keys"></div>
+<div class="bar">
+<button id="pipe" aria-pressed="false">Reactor heat (not in the game yet)</button>
+<button id="colony">Colony, storm, crew</button><button id="undo" disabled>Undo</button><button id="reset" disabled>Reset all</button><button id="copy">Copy my changes</button><button id="zoom" aria-pressed="false">Zoom in</button>
+</div>
+</header>
+<main><div id="board">
+<section class="lane"><h2>What you build</h2><p class="soft">Tap a row to change its values. Solid is building, dashed is waiting, the thin line after it is how hard it runs. The diamond is the sol it stood in your colony.</p><div class="bar" id="first" style="padding-inline:12px;margin:8px 0"></div><div class="scroll"><svg id="g"></svg></div></section>
+<section class="lane"><h2>What opens, and the quiet stretches</h2><p class="soft">Each dot is something new: a building you may now place, a find, a first. Shaded: more than two sols with nothing new. Tap a sol to read it.</p><div class="scroll"><svg id="u"></svg></div></section>
+<section class="lane"><h2>Research</h2><div class="scroll"><svg id="r"></svg></div></section>
+<section class="lane"><h2>Power, average of each sol (kW)</h2><div class="leg" id="pl"></div><div class="scroll"><svg id="p"></svg></div></section>
+<section class="lane"><h2>Battery at its lowest each sol (%)</h2><p class="soft">Machines stop drawing on it under the upper line, homes under the lower one.</p><div class="scroll"><svg id="b"></svg></div></section>
+<section class="lane"><h2>People's hands, hours of real work a sol</h2><div class="leg" id="hl"></div><div class="scroll"><svg id="h"></svg></div></section>
+<section class="lane"><h2>In stock (kg)</h2><div class="small" id="s"></div></section>
+<section class="lane"><h2>How far to trust it</h2><div style="padding-inline:12px" id="trust"></div></section>
+</div>
+<aside id="side" aria-live="polite"></aside></main>
+<script>
+/*MODEL*/
+</script>
+<script>{
+const RAW = /*DATA*/null;
+const $ = i => document.getElementById(i), esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const DAYS = 100, GAME = structuredClone(RAW); GAME.L = { ...LEVERS }; GAME.plan.steps.forEach((s, i) => s.id = 's' + i);
+const KEY = 'colony-timeline-1';
+let st = { e: {}, order: null, added: [], gone: [] }, past = [], pick = null, wide = false, was, now, cur = null, frame = 0;
+try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o), put = (o, p, v) => { const k = p.split('.'), l = k.pop(); const a = k.reduce((a, x) => a[x] ??= {}, o); a[l] = v; };
+const num = x => x == null ? '' : +(+x).toPrecision(4) + '', sol = x => x == null ? 'not by sol ' + DAYS : 'sol ' + Math.floor(x);
+const name = r => r === 'power' ? 'Power' : GAME.names[r] || r;
+function world(s) {
+  const d = structuredClone(GAME);
+  for (const a of s.added) d.plan.steps.push({ ...a });
+  for (const p in s.e) { const m = p.match(/^step\.([^.]+)\.(.+)$/); if (m) { const x = d.plan.steps.find(q => q.id === m[1]); if (x) x[m[2]] = s.e[p]; } else put(d, p, s.e[p]); }
+  if (s.order) d.plan.steps.sort((a, b) => at(s.order, a.id) - at(s.order, b.id));
+  d.plan.steps = d.plan.steps.filter(x => !s.gone.includes(x.id));
+  return d;
+}
+const startKinds = [...new Set(GAME.start.sites[0].buildings.map(b => b.kind))].filter(k => { const d = GAME.kinds[k]; return d && (d.conv.length || d.gen || d.kwh || d.ua_w_k); });
+const at = (o, id) => { const i = o.indexOf(id); return i < 0 ? 1e6 : i; };
+const run = s => { const d = world(s); return { ...simulate(d, d.plan, d.L, DAYS), d }; };
+const changed = () => Object.keys(st.e).length + st.added.length + st.gone.length + (st.order ? 1 : 0) > 0;
+function change(f) { past.push(JSON.stringify(st)); if (past.length > 60) past.shift(); f(); go(); }
+function go() { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { now = run(st); was = was || run({ e: {}, added: [], gone: [], order: null }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} draw(); }); }
+const setTo = (p, v) => { const g = p.startsWith('step.') ? stepGame(p) : get(GAME, p); if (v === g || Number.isNaN(v)) delete st.e[p]; else st.e[p] = v; };
+const stepGame = p => { const [, id, f] = p.split('.'); return [...GAME.plan.steps, ...st.added].find(x => x.id === id)?.[f] ?? (f === 'n' ? 1 : 0); };
+
+// ---- drawing
+const W = () => Math.max(300, document.querySelector('.scroll').clientWidth) * (wide ? 3 : 1), PAD = 10;
+const X = w => s => PAD + s / DAYS * (w - 2 * PAD);
+const day = (r, k, how) => { const a = r.series[k], n = r.N, o = []; for (let d = 0; d < DAYS; d++) { let v = how === 'min' ? 1e9 : 0; for (let i = 0; i < n; i++) { const q = a ? a[d * n + i] : 0; v = how === 'min' ? Math.min(v, q) : how === 'end' ? q : v + q / n; } o.push(v); } return o; };
+function axis(w, h, top = 0) { const x = X(w), S = now.d.storm, L = now.d.L, a = L.storm_sol, z = a + S.ramp_sols + S.hold_sols + S.decay_sols, step = w > 900 ? 5 : w > 520 ? 10 : 20; let o = `<rect x="${x(a)}" y="0" width="${x(z) - x(a)}" height="${h}" fill="var(--storm)" opacity=".45"/>`;
+  for (let i = 0; i <= DAYS; i += step) o += `<line x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${h - 16}" stroke="var(--line)"/><text x="${Math.min(w - 12, Math.max(12, x(i)))}" y="${h - 3}" text-anchor="middle" style="fill:var(--soft)">${i}</text>`;
+  return o + `<line x1="${x(L.landing_sol)}" x2="${x(L.landing_sol)}" y1="0" y2="${h - 16}" stroke="var(--claret)" stroke-width="2" stroke-dasharray="2 3"/>`; }
+const svg = (id, w, h, html) => { const e = $(id); e.setAttribute('width', w); e.setAttribute('height', h); e.setAttribute('viewBox', `0 0 ${w} ${h}`); e.innerHTML = html; };
+const title = s => s.do === 'fit' ? GAME.fits[s.fit].label + ' on the ' + GAME.kinds[s.kind].name.toLowerCase() : s.do === 'buy' ? 'Buy: ' + GAME.catalogue[s.item].label : s.do === 'survey' ? 'Find ice' : (s.n > 1 ? s.n + ' x ' : '') + GAME.kinds[s.kind].name;
+const ends = s => s.built ?? s.end;
+function draw() {
+  const w = W(), x = X(w), ch = changed();
+  // builds
+  const R = 28, top = 22, H = top + now.steps.length * R + 22; let o = axis(w, H) + `<text x="${x(now.d.L.storm_sol)}" y="15">Storm</text><text x="${x(now.d.L.landing_sol) + 5}" y="15">Ship lands</text>`;
+  now.steps.forEach((s, i) => {
+    const y = top + i * R, m = y + R / 2, old = was.steps.find(q => q.id === s.id), e = s.open ?? DAYS; let g = `<rect class="hit" x="0" y="${y}" width="${w}" height="${R}" fill="transparent"/>`;
+    if (ch && old) { const a = old.from ?? DAYS, z = ends(old) ?? DAYS; g += `<rect x="${x(a)}" y="${m - 9}" width="${Math.max(2, x(z) - x(a))}" height="18" rx="4" fill="none" stroke="var(--was)" stroke-width="1.5"/>`; }
+    for (const [a, z, why, k] of s.spans) { if (why === 'your start date' || (k === 'wait' && a < (s.at || 0)) || (k === 'wait' && why === 'its turn')) continue;
+      g += why ? `<line x1="${x(a)}" x2="${Math.max(x(z), x(a) + 1)}" y1="${m}" y2="${m}" stroke="var(--c2)" stroke-width="2" stroke-dasharray="3 3"/>` : k !== 'wait' ? `<rect x="${x(a)}" y="${m - 6}" width="${Math.max(3, x(z) - x(a))}" height="12" rx="3" fill="${k === 'air' ? 'var(--c1)' : s.do === 'survey' || k === 'drop' ? 'var(--c4)' : 'var(--teal)'}"/>` : ''; }
+    if (s.open != null && s.do !== 'survey' && s.do !== 'buy') { const rr = s.do === 'fit' ? null : now.series['r_' + s.kind]; if (rr) { const n = now.N; for (let d = Math.ceil(e); d < DAYS; d++) { let q = 0; for (let j = 0; j < n; j++) q += rr[d * n + j] / n; if (q > .01) g += `<rect x="${x(d)}" y="${m + 7 - q * 5}" width="${x(1) - x(0) + .3}" height="${Math.max(1, q * 5)}" fill="var(--c3)"/>`; } } }
+    if (s.real != null) g += `<path d="M${x(s.real)} ${m - 6}l5 6l-5 6l-5 -6z" fill="var(--card)" stroke="var(--ink)" stroke-width="1.5"/>`;
+    const last = Math.max(s.open ?? 0, s.real != null ? s.real + 1 : 0), lab = title(s), stuck = s.open == null ? ', ' + (s.why || 'not done') : '', len = (lab + stuck).length * 6.9;
+    const right = x(last || DAYS) + 8 + len < w && s.open != null, first = s.spans.find(q => !(q[2] === 'your start date' || q[2] === 'its turn'))?.[0] ?? DAYS, lx = right ? x(last) + 8 : Math.max(4 + len, Math.min(x(Math.min(first, old && ch ? old.from ?? DAYS : DAYS, s.from ?? DAYS)) - 8, w - 4));
+    g += `<text x="${lx}" y="${m + 4}" text-anchor="${right ? 'start' : 'end'}" style="paint-order:stroke;stroke:var(--card);stroke-width:4px${s.guess ? ';fill:var(--soft)' : ''}">${esc(lab)}<tspan style="fill:var(--claret)">${esc(stuck)}</tspan></text>`;
+    o += `<g class="row${pick === s.id ? ' on' : ''}" tabindex="0" role="button" data-id="${s.id}" aria-label="${esc(lab)}, ${s.open != null ? 'opens ' + sol(s.open) : 'not open'}">${g}</g>`;
+  });
+  svg('g', w, H, o);
+  // unlocks
+  const by = {}; for (const e of now.ev) (by[Math.floor(e.sol)] ??= []).push(e); const most = Math.max(...Object.values(by).map(a => a.length)), UH = Math.min(most, 14) * 9 + 46; o = axis(w, UH);
+  let ql = -99; for (const [a, z] of now.quiet) { o += `<rect x="${x(a)}" y="0" width="${x(z) - x(a)}" height="${UH - 16}" fill="var(--c2)" opacity=".22"/>`; if (z - a > 4 && x(z) - x(a) > 24) o += `<text x="${(x(a) + x(z)) / 2}" y="16" text-anchor="middle" font-weight="600">${Math.round(z - a)}</text>`; }
+  const col = { unlock: 'var(--c1)', open: 'var(--teal)', lab: 'var(--c3)', fit: 'var(--teal)' };
+  for (const d in by) { by[d].slice(0, 14).forEach((e, i) => o += `<circle cx="${x(+d + .5)}" cy="${UH - 24 - i * 9}" r="4" fill="${col[e.type] || 'var(--claret)'}"/>`); o += `<rect class="row" data-sol="${d}" x="${x(+d)}" y="0" width="${x(1) - x(0)}" height="${UH}" fill="transparent"><title>${esc('Sol ' + d + ': ' + by[d].map(e => (e.type === 'unlock' ? 'can build ' : '') + e.text).join(', '))}</title></rect>`; }
+  svg('u', w, UH, o);
+  // research
+  const RL = w > 900 ? 4 : 6; o = axis(w, RL * 28 + 24); const jobs = now.lab.filter(j => j.from != null);
+  jobs.forEach((j, i) => { const y = 4 + i % RL * 28, nx = jobs[i + RL], t = jobName(j.job), room = Math.floor(((nx ? x(nx.from) : w) - x(j.end ?? DAYS) - 6) / 7);
+    o += `<g class="row${pick === 'lab:' + j.job ? ' on' : ''}" tabindex="0" role="button" data-id="lab:${j.job}" aria-label="${esc(t)}"><rect class="hit" x="${x(j.from)}" y="${y}" width="${Math.max(24, (nx ? x(nx.from) : w) - x(j.from))}" height="26" fill="transparent"/><rect x="${x(j.from)}" y="${y + 6}" width="${Math.max(4, x(j.end ?? DAYS) - x(j.from))}" height="14" rx="3" fill="var(--c3)"/><text x="${x(j.end ?? DAYS) + 4}" y="${y + 18}">${esc(room < 2 ? '' : t.length > room ? t.slice(0, room - 1) + '…' : t)}</text><title>${esc(t + ', ' + sol(j.end))}</title></g>`; });
+  svg('r', w, RL * 28 + 24, o);
+  // power, battery, hands
+  const line = (a, y) => a.map((v, i) => (i ? 'L' : 'M') + x(i + .5).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
+  const stack = (id, parts, h, over, legend) => { const cols = parts.map(q => day(now, q[0])), tot = cols[0].map((_, i) => cols.reduce((a, c) => a + c[i], 0)), oldT = ch ? parts.map(q => day(was, q[0])).reduce((a, c) => a.map((v, i) => v + c[i])) : null, ov = over && day(now, over[0]), max = Math.max(...tot, ...(ov || [0]), ...(oldT || [0]), 1) * 1.08, y = v => h - 18 - v / max * (h - 26);
+    let q = axis(w, h, 0), base = tot.map(() => 0); const st2 = max > 40 ? 20 : max > 15 ? 5 : 2; for (let v = st2; v < max; v += st2) q += `<text x="2" y="${y(v) + 4}" style="fill:var(--soft)">${v}</text><line x1="22" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`;
+    parts.forEach((p, k) => { const up = base.map((b, i) => b + cols[k][i]); q += `<path d="${line(up, y)}${base.map((b, i) => [b, i]).reverse().map(([b, i]) => 'L' + x(i + .5).toFixed(1) + ' ' + y(b).toFixed(1)).join('')}Z" fill="${p[2]}" stroke="var(--card)" stroke-width="1"/>`; base = up; });
+    if (oldT) q += `<path d="${line(oldT, y)}" fill="none" stroke="var(--was)" stroke-width="2" stroke-dasharray="5 3"/>`; if (ov) q += `<path d="${line(ov, y)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+    svg(id, w, h, q); $(legend).innerHTML = [...parts, ...(over ? [over] : [])].map(p => `<span style="--k:${p[2]}">${p[1]}</span>`).join('') + (ch ? '<span style="--k:var(--was)">used before your changes</span>' : ''); };
+  stack('p', [['heat', 'Room heaters', 'var(--c2)'], ['living', 'Air, water, lights', 'var(--c1)'], ['machines', 'Machines, lab, tools', 'var(--c3)']], 190, ['makes', 'Made', 'var(--ink)'], 'pl');
+  for (const k of ['p_build', 'p_plant', 'p_lab', 'p_free']) for (const r of [now, was]) if (!r['_' + k]) { r['_' + k] = 1; r.series[k] = r.series[k].map(v => v * r.d.sol_h); }
+  stack('h', [['p_build', 'Building', 'var(--c1)'], ['p_plant', 'At machines', 'var(--c2)'], ['p_lab', 'In the lab', 'var(--c3)'], ['p_free', 'Nothing to do', 'var(--c4)']], 150, null, 'hl');
+  { const h = 120, y = v => h - 18 - v * (h - 26), f = now.d.spine.floor; o = axis(w, h); for (const v of [f.industry, f.homes]) o += `<line x1="${PAD}" x2="${w - PAD}" y1="${y(v)}" y2="${y(v)}" stroke="var(--claret)" stroke-dasharray="4 3"/><text x="${PAD}" y="${y(v) - 3}">${Math.round(v * 100)}</text>`; if (ch) o += `<path d="${line(day(was, 'battery', 'min'), y)}" fill="none" stroke="var(--was)" stroke-width="2" stroke-dasharray="5 3"/>`; svg('b', w, h, o + `<path d="${line(day(now, 'battery', 'min'), y)}" fill="none" stroke="var(--c1)" stroke-width="2"/>`); }
+  // stocks
+  const list = [['s_steel', 'Steel'], ['s_beams', 'Beams'], ['s_bricks', 'Bricks'], ['s_polymer', 'Polymer'], ['s_panels', 'Panels'], ['s_glass', 'Glass'], ['s_n2_bottled', 'Buffer gas'], ['s_water_clean', 'Clean water'], ['money', "Money ($M)"]];
+  $('s').innerHTML = list.map(([k, t]) => { const a = day(now, k, 'end'), b = day(was, k, 'end'), m = Math.max(...a, ...b, 1), w2 = 220, h = 60, xx = i => i / (DAYS - 1) * w2, y = v => h - 2 - v / m * (h - 8), l = q => q.map((v, i) => (i ? 'L' : 'M') + xx(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(''); return `<div><b>${t}</b><em>most ${Math.round(m)}</em><svg viewBox="0 0 ${w2} ${h}" width="100%" height="${h}" preserveAspectRatio="none"><line x1="0" x2="${w2}" y1="${h - 1}" y2="${h - 1}" stroke="var(--line)"/>${ch ? `<path d="${l(b)}" fill="none" stroke="var(--was)" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>` : ''}<path d="${l(a)}" fill="none" stroke="var(--c1)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`; }).join('');
+  $('first').innerHTML = '<span class="soft" style="align-self:center">There from sol 0:</span>' + startKinds.map(k => `<button data-kind="${k}" aria-pressed="${pick === 'kind:' + k}">${esc(GAME.kinds[k].name)}</button>`).join('');
+  head(ch); side();
+  $('undo').disabled = !past.length; $('reset').disabled = !ch; $('pipe').setAttribute('aria-pressed', !!st.e['L.heat_pipe']); $('zoom').setAttribute('aria-pressed', wide);
+}
+const jobName = j => { const id = j.startsWith('exp:') ? j : 'node:' + j; return GAME.tech.tree[id]?.label || GAME.tech.nodes[j]?.label || j; };
+function head(ch) {
+  const opens = (r, k) => r.steps.find(s => s.kind === k && s.do === 'build')?.open, longest = r => r.quiet.reduce((a, q) => q[1] - q[0] > a[1] - a[0] ? q : a, [0, 0]), low = r => day(r, 'battery', 'min').filter(v => v < r.d.spine.floor.homes).length, quietAll = r => r.quiet.reduce((a, q) => a + q[1] - q[0], 0), heat = r => day(r, 'heat').reduce((a, v) => a + v, 0) / DAYS;
+  const q = longest(now), d = opens(now, 'base_t2');
+  $('say').textContent = `Second deck opens ${sol(d)}. Longest quiet stretch: sols ${Math.floor(q[0])} to ${Math.floor(q[1])}.`;
+  const item = (t, f, u = '') => { const a = f(now), b = f(was), s = v => v == null ? 'not by ' + DAYS : (Math.abs(v) < 10 && v % 1 ? v.toFixed(1) : Math.round(v)) + u; return `<div>${t}<b>${s(a)}</b><i>${ch && s(a) !== s(b) ? 'was ' + s(b) : '&nbsp;'}</i></div>`; };
+  const fl = v => v == null ? v : Math.floor(v), first = k => r => r.ev.find(e => e.type === 'first' && e.id === k)?.sol;
+  $('keys').innerHTML = item('First steel, sol', r => fl(first('steel')(r))) + item('Second deck, sol', r => fl(opens(r, 'base_t2'))) + item('Glass furnace, sol', r => fl(opens(r, 'glass_furnace'))) + item('Quiet sols of ' + DAYS, quietAll) + item('Room heaters, kW', heat) + item('Nights battery under a third', low);
+}
+
+// ---- one node's values
+let F = [];
+const field = (p, label, unit = '', o = {}) => { const g = p.startsWith('step.') ? stepGame(p) : get(GAME, p) ?? o.def ?? 0, v = p in st.e ? st.e[p] : g, i = F.push({ p, g, ...o }) - 1; return `<div class="f${p in st.e ? ' ch' : ''}"><label for="f${i}">${esc(label)}<small>${o.mine ? 'plan' : 'game'}: ${num(g)}${unit ? ' ' + unit : ''}</small></label><button data-d="-1" data-i="${i}" aria-label="Less">−</button><input id="f${i}" data-i="${i}" inputmode="decimal" value="${num(v)}"><button data-d="1" data-i="${i}" aria-label="More">+</button></div>`; };
+function side() {
+  const a = $('side'), active = document.activeElement?.id, keep = a.scrollTop; F = []; let h = `<button id="x">Close</button>`;
+  const s = now.steps.find(q => q.id === pick);
+  if (pick === 'copy') h += copyBox();
+  else if (pick?.startsWith('sol:')) { const d = +pick.slice(4), e = now.ev.filter(q => Math.floor(q.sol) === d); h += `<h2>Sol ${d}</h2>` + e.map(q => `<p>${q.type === 'unlock' ? 'You may now build: ' : q.type === 'open' ? 'Opens: ' : ''}${esc(q.text)}</p>`).join(''); }
+  else if (pick === 'colony') h += `<h2>Colony, storm, crew</h2><h3>Reactor heat to the rooms</h3><p class="new">Not in the game yet. Waste heat goes to the main hab and every room joined to it, electric heaters fill the rest.</p>` + field('L.heat_pipe', 'Switched on (0 or 1)', '', { step: 1, min: 0, max: 1 }) + field('L.heat_arrives', 'Share of the heat that arrives', '', { max: 1 }) + field('kinds.kilopower.gen.heat_ratio', 'Heat per kW of power, Kilopower', 'kW')
+    + `<h3>What you land with (kg)</h3>` + (() => { const B = GAME.start.sites[0].buildings; return B.map((b, i) => Object.keys(b.start || {}).filter(k => k.endsWith('_kg')).map(k => field(`start.sites.0.buildings.${i}.start.${k}`, name(k.slice(0, -3)) + (b.kind === 'cargo_pad' ? ', on the pad' : ', in the hab'))).join('')).join(''); })()
+    + `<h3>The world</h3>` + field('L.storm_sol', 'First storm starts', 'sol') + field('storm.hold_sols', 'Storm at full strength', 'sols') + field('storm.peak_insolation', 'Sunlight left in it') + field('L.landing_sol', 'Ship lands', 'sol') + field('L.landing_people', 'People on it', '', { step: 1 })
+    + `<h3>Battery: who stops when (share left)</h3>` + ['homes', 'food', 'industry', 'research'].map(b => field('spine.floor.' + b, GAME.spine.bands[b])).join('')
+    + `<h3>Stock you keep (kg)</h3>` + Object.keys(GAME.plan.keep).map(k => field('plan.keep.' + k, name(k), '', { mine: 1 })).join('')
+    + `<h3>The estimate's own guesses</h3><p class="soft">Not in the game's data. Fitted to your colony.</p>` + field('L.pace', 'Share of the day hands are on a job') + field('L.lab_people', 'People kept at the lab bench') + field('L.sites', 'Sites worked on at once', '', { step: 1 }) + field('L.survey_sols', 'Finding ice takes', 'sols') + field('L.gas_loss_kg', 'Buffer gas lost a sol', 'kg');
+  else if (pick?.startsWith('lab:')) { const j = pick.slice(4), i = GAME.plan.lab.findIndex(q => q.job === j), r = now.lab[i], ex = j.startsWith('exp:'), b = ex ? 'tech.experiments.' + j.slice(4) : `tech.nodes.${j}.research`; const opens = ex ? [] : Object.keys(GAME.kinds).filter(k => GAME.kinds[k].node === j).map(k => GAME.kinds[k].name);
+    h += `<h2>${esc(jobName(j))}</h2><p>Done ${sol(r.end)}${was.lab[i].end !== r.end ? ', was ' + sol(was.lab[i].end) : ''}.</p>${opens.length ? `<p class="soft">Goes with: ${esc(opens.join(', '))}</p>` : ''}` + field(b + '.lab_hours', 'Hours at the bench', 'h') + (ex ? field(b + '.water_lost_kg', 'Water used up', 'kg') + field(b + '.points', 'Pays', '$M') : '') + field(`plan.lab.${i}.at`, 'Not before sol', '', { def: 0, mine: 1 }) + reset(); }
+  else if (pick?.startsWith('kind:')) h += `<h2>${esc(GAME.kinds[pick.slice(5)].name)}</h2><p>There from the landing.</p>` + kindFields(pick.slice(5)) + reset();
+  else if (s) {
+    h += `<h2>${esc(title(s))}</h2><p>${s.open != null ? 'Opens ' + sol(s.open) : 'Not open by sol ' + DAYS + ': ' + esc(s.why)}${(() => { const o = was.steps.find(q => q.id === s.id); return o && (o.open | 0) !== (s.open | 0) ? ', was ' + sol(o.open) : ''; })()}.${s.real != null ? ' In your colony: sol ' + Math.floor(s.real) + '.' : s.guess ? ' My guess for what comes next.' : ''}</p>`;
+    const w = {}; for (const q of s.spans) if (q[2] && q[2] !== 'your start date') w[q[2]] = (w[q[2]] || 0) + q[1] - q[0]; const why = Object.entries(w).filter(q => q[1] > .2).sort((a, b) => b[1] - a[1]).slice(0, 4); if (why.length) h += `<p class="soft">Waited for ${why.map(q => esc(q[0]) + ' (' + q[1].toFixed(1) + ' sols)').join(', ')}</p>`;
+    h += `<div class="bar"><button data-mv="-1">Build earlier</button><button data-mv="1">Build later</button><button data-rm="1">Take out</button></div>` + field(`step.${s.id}.at`, 'Not before sol', '', { mine: 1, step: 1 }) + (s.do === 'build' ? field(`step.${s.id}.n`, 'How many', '', { mine: 1, step: 1, min: 1 }) : '');
+    if (s.do === 'fit') { const b = 'fits.' + s.fit + '.build_cost.'; h += '<h3>Costs</h3>' + Object.keys(GAME.fits[s.fit].build_cost).filter(k => k.endsWith('_kg')).map(k => field(b + k, name(k.slice(0, -3)), 'kg')).join('') + field(b + 'crew_hours', 'Work', 'h'); }
+    if (s.do === 'survey') h += field('L.survey_sols', 'Takes', 'sols');
+    if (s.do === 'buy') h += field(`depot.stock.${s.item}.price`, 'Price', '$M') + field(`catalogue.${s.item}.kg`, 'How much', 'kg') + field('depot.drop_sols', 'On its way', 'sols');
+    if (s.do === 'build') h += kindFields(s.kind);
+    h += reset();
+  } else h += `<h2>Tap anything</h2><p>Every row, research box and dot opens here with its own numbers: the game's value beside yours. Nothing you change touches the game.</p><h3>Add a building to the plan</h3><div class="bar"><select id="add" aria-label="Building to add">${Object.keys(GAME.kinds).filter(k => GAME.kinds[k].crew_hours > 0).sort((a, b) => GAME.kinds[a].name.localeCompare(GAME.kinds[b].name)).map(k => `<option value="${k}">${esc(GAME.kinds[k].name)}</option>`).join('')}</select><button id="plus">Add it</button></div>`;
+  a.innerHTML = h; a.classList.toggle('up', !!pick); a.scrollTop = keep; if (active && $(active) && a.contains($(active))) $(active).focus({ preventScroll: true });
+}
+const reset = () => `<div class="bar"><button data-reset="1">Reset this one</button></div>`;
+function kindFields(k) {
+  const d = GAME.kinds[k], b = 'kinds.' + k + '.'; let h = '<h3>To build it</h3>';
+  for (const r in d.cost) h += field(b + 'cost.' + r, name(r), 'kg'); h += field(b + 'crew_hours', 'Work', 'h') + field(b + 'crew', 'Its own crew', '', { step: 1, min: 1 }) + (d.price != null ? field(b + 'price', 'Kit from Earth', '$M') : '');
+  d.conv.forEach((c, i) => { const io = [...Object.keys(c.in).map(r => ['in', r]), ...Object.keys(c.out).map(r => ['out', r])]; if (!io.length) return; h += `<h3>${esc(c.name)}</h3>` + io.map(([w, r]) => field(`${b}conv.${i}.${w}.${r}`, (w === 'in' ? 'Uses ' : 'Makes ') + name(r).toLowerCase(), r === 'power' ? 'kW' : 'kg an hour')).join(''); });
+  let m = ''; if (d.seats) m += field(b + 'seats', 'People to run it flat out', '', { step: 1, min: 1 });
+  if (d.gen) m += d.gen.law === 'fission' ? field(b + 'gen.kw', 'Makes power', 'kW') + field(b + 'gen.heat_ratio', 'Heat thrown away per kW', 'kW') : field(b + 'gen.times', "Output, times the game's", '', { def: 1 });
+  if (d.kwh) m += field(b + 'kwh', 'Battery', 'kWh'); if (d.bunks) m += field(b + 'bunks', 'Beds', '', { step: 1 }); if (d.volume_m3) m += field(b + 'volume_m3', 'Room to fill with air', 'm³'); if (d.ua_w_k) m += field(b + 'ua_w_k', 'Heat lost per degree', 'W');
+  return h + (m ? '<h3>Itself</h3>' + m : '');
+}
+function paths() { const p = new Set(F.map(f => f.p)); return Object.keys(st.e).filter(k => p.has(k)); }
+function nice(p) { const q = p.split('.'); if (q[0] === 'kinds') { const k = GAME.kinds[q[1]]; return k.name + (q[2] === 'conv' ? `, ${k.conv[q[3]].name}: ${q[4] === 'in' ? 'uses' : 'makes'} ${name(q[5]).toLowerCase()}` : ': ' + (q[2] === 'cost' ? 'costs ' + name(q[3]).toLowerCase() : q.slice(2).join(' ').replace(/_/g, ' '))); } if (q[0] === 'step') { const s = [...GAME.plan.steps, ...st.added].find(x => x.id === q[1]); return 'Plan, ' + (s ? title({ ...s, n: 1 }) : q[1]) + ': ' + (q[2] === 'at' ? 'not before sol' : 'how many'); } if (q[0] === 'start') return 'Land with ' + name(q[5].slice(0, -3)).toLowerCase(); return q.join(' ').replace(/_/g, ' '); }
+function copyText() { const l = Object.keys(st.e).map(p => `${nice(p)}: ${num(p.startsWith('step.') ? stepGame(p) : get(GAME, p) ?? 0)} -> ${num(st.e[p])}   [${p}]`); if (st.added.length) l.push('Added: ' + st.added.map(title).join(', ')); if (st.gone.length) l.push('Taken out: ' + st.gone.map(i => { const s = [...GAME.plan.steps, ...st.added].find(x => x.id === i); return s ? title(s) : i; }).join(', ')); if (st.order) l.push('Order changed'); return (l.join('\n') || 'Nothing changed yet') + '\n\n' + JSON.stringify(st); }
+const copyBox = () => `<h2>My changes</h2><p class="soft">Send me the whole text to talk about it, or paste it here on your other device and press Load.</p><textarea id="txt">${esc(copyText())}</textarea><div class="bar"><button id="cp">Copy</button><button id="ld">Load</button></div><p id="msg" class="soft"></p>`;
+
+// ---- hands on
+$('board').addEventListener('click', e => { const k = e.target.closest('[data-kind]'); if (k) { pick = 'kind:' + k.dataset.kind; draw(); $('side').scrollTop = 0; return; } const r = e.target.closest('.row'); if (r) { pick = r.dataset.id || 'sol:' + r.dataset.sol; draw(); $('side').scrollTop = 0; } });
+$('board').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('.row'); if (r) { e.preventDefault(); pick = r.dataset.id; draw(); $('side').querySelector('input,button')?.focus(); } } });
+const clampF = (f, v) => Math.min(f.max ?? 1e9, Math.max(f.min ?? 0, v));
+$('side').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'x') { pick = null; return draw(); }
+  if (b.dataset.i) { const f = F[b.dataset.i], v = f.p in st.e ? st.e[f.p] : f.g, s = f.step || (v ? Math.pow(10, Math.floor(Math.log10(Math.abs(v)))) * (Math.abs(v) / Math.pow(10, Math.floor(Math.log10(Math.abs(v)))) < 2 ? .1 : .5) : 1); return change(() => setTo(f.p, +clampF(f, v + s * b.dataset.d).toPrecision(5))); }
+  if (b.dataset.mv) return change(() => { const o = now.steps.map(s => s.id), i = o.indexOf(pick), j = Math.max(0, Math.min(o.length - 1, i + +b.dataset.mv)); o.splice(i, 1); o.splice(j, 0, pick); st.order = o; });
+  if (b.dataset.rm) return change(() => { st.gone.push(pick); pick = null; });
+  if (b.dataset.reset) return change(() => { for (const p of paths()) delete st.e[p]; });
+  if (b.id === 'plus') { const kind = $('add').value, id = 'a' + Date.now(); return change(() => { st.added.push({ do: 'build', kind, n: 1, id }); pick = id; }); }
+  if (b.id === 'cp') navigator.clipboard?.writeText($('txt').value).then(() => $('msg').textContent = 'Copied.', () => { $('txt').select(); $('msg').textContent = 'Could not copy by itself: the text is marked, copy it by hand.'; });
+  if (b.id === 'ld') { try { const t = $('txt').value, n = JSON.parse(t.slice(t.lastIndexOf('\n') + 1)); if (!n.e) throw 0; change(() => { st = { e: {}, order: null, added: [], gone: [], ...n }; pick = null; }); } catch { $('msg').textContent = 'That text has no changes I can read. Paste all of it, the last line too.'; } }
+});
+$('side').addEventListener('change', e => { const i = e.target.dataset?.i; if (i == null) return; const v = parseFloat(e.target.value.replace(',', '.')); if (Number.isNaN(v)) return side(); change(() => setTo(F[i].p, clampF(F[i], v))); });
+$('pipe').onclick = () => change(() => setTo('L.heat_pipe', st.e['L.heat_pipe'] ? 0 : 1));
+$('colony').onclick = () => { pick = 'colony'; draw(); }; $('copy').onclick = () => { pick = 'copy'; draw(); };
+$('undo').onclick = () => { if (past.length) { st = JSON.parse(past.pop()); go(); } }; $('reset').onclick = () => change(() => st = { e: {}, order: null, added: [], gone: [] });
+$('zoom').onclick = () => { wide = !wide; draw(); };
+$('trust').innerHTML = GAME.plan.trust.map(t => `<p>${esc(t)}</p>`).join('');
+let seen = 0; const ro = new ResizeObserver(() => { const w = document.querySelector('.scroll').clientWidth; if (w !== seen && now) { seen = w; draw(); } }); ro.observe($('board'));
+go();
+}</script></body></html>
