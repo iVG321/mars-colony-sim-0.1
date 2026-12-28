@@ -269,7 +269,7 @@
       "build_cost": { "beams_kg": 40, "bricks_kg": 150, "crew_hours": 16, "crew": 2, "power_kw": 1.0 },
       "build_note": "Mars-made, no Earth kit: 40 kg of beams for the frame, the hood and the casting table, 150 kg of bricks for the tank and the annealing oven. Placeholders",
       "menu": "industry",
-      "blurb": "Melts slag into window glass: 0.5 kg an hour on 2.5 kW, with one at work. That is a window a week. Homes made on Mars need glass, and Earth sent only three windows' worth.",
+      "blurb": "Melts slag into window glass: 0.5 kg an hour on 2.5 kW, with one at work. That is a window a week. Homes made on Mars need glass, and Earth sent glass for one window.",
       "waits": { "say": "Does nothing until you have slag. The smelter leaves it.", "until": ["slag"] },
       "unlock": "steel",
       "model": "glass_furnace",
