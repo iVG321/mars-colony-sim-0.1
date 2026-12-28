@@ -209,7 +209,7 @@ public partial class GameSession : Node3D
 
     public LiveColony Live => _live;
 
-    /// <summary>Saves the colony (LiveColony.Save) and, once that file is there, the boot prints beside it.</summary>
+    /// <summary>Saves the colony (LiveColony.Save) and, once that file is there, the boot prints and the pace log beside it.</summary>
     public Task<SaveCost> Save(string path)
     {
         var save = _live.Save(path);
@@ -222,9 +222,28 @@ public partial class GameSession : Node3D
     {
         var prints = _crew.Prints.Copy();
         ulong seed = _host.WorldSeed;
-        _printsKept = Task.WhenAll(_printsKept, save.ContinueWith(t => { if (t.IsCompletedSuccessfully && ColonyHost.ReadInfo(path) is { CanLoad: true } info) PrintLayer.Write(path, seed, info.Sol, prints); }, TaskScheduler.Default));
+        var pace = _paceLog.Copy(seed);
+        _printsKept = Task.WhenAll(_printsKept, save.ContinueWith(t => { if (t.IsCompletedSuccessfully && ColonyHost.ReadInfo(path) is { CanLoad: true } info) { PrintLayer.Write(path, seed, info.Sol, prints); pace(path, info.Sol); } }, TaskScheduler.Default));
     }
     Task _printsKept = Task.CompletedTask;
+
+    PaceLog _paceLog = null!;
+    double _paceAtS = double.NaN, _handsStillS;
+    Vector2 _mouseWas; int _speedWas; long _ordersWas;
+
+    /// <summary>The frame's share of the pace log. Not counted: a menu, the curtain, the first shot, a window that is not in front, and a pause with nobody there.</summary>
+    void LogPace(double sol, double nowS, double delta)
+    {
+        double gameH = double.IsNaN(_paceAtS) ? 0 : Math.Max(0, nowS - _paceAtS) / _host.SolS * 24;
+        _paceAtS = nowS;
+        long orders = _live.OrdersGiven;
+        var mouse = GetViewport().GetMousePosition();
+        _handsStillS = mouse != _mouseWas || _speedIndex != _speedWas || orders != _ordersWas || ViewStillS < _handsStillS ? 0 : _handsStillS + delta;
+        if (orders != _ordersWas) _paceLog.Ordered(sol, (int)(orders - _ordersWas));
+        (_mouseWas, _speedWas, _ordersWas) = (mouse, _speedIndex, orders);
+        if (_backdrop || _frozen || _covered || _opening != null || !DisplayServer.WindowIsFocused() || _speedIndex == 0 && _handsStillS > _data.Clock.AwayAfterS) return;
+        _paceLog.Ran(sol, _speedIndex, delta, gameH);
+    }
     const int PrintsWaitMs = 2000;   // leaving the game waits this long for a file being written
     public int SpeedIndex => _speedIndex;
 
@@ -347,6 +366,7 @@ public partial class GameSession : Node3D
         CrewLayer.ChildHeight = (float)_data.People.Num("child_height"); CrewLayer.SolS = s.SolS;
         AddChild(_crew);
         if (_loadedFrom != null) _crew.Prints.Read(_loadedFrom, host.WorldSeed, s.Sol);
+        _paceLog = _loadedFrom != null ? PaceLog.Read(_loadedFrom, host.WorldSeed, s.Sol, Ladder.Length) : new PaceLog(Ladder.Length);
         _crates = new CrateLayer();
         _crates.Setup(_data);
         AddChild(_crates);
@@ -1204,6 +1224,7 @@ public partial class GameSession : Node3D
         // the legs' drawn stride changes once, half way through the ease: following the pace through it would jump every walker's legs at each step of it
         if (pace > 0) CrewLayer.SetSpeed(_live.Speed * (_live.Night > (1 + _data.Clock.NightTimes) / 2 ? _data.Clock.NightTimes : 1));
         _hud.Pace(pace, _live.Night, _live.NightHeld);
+        LogPace(s.Sol, now, delta);
         if (!ReferenceEquals(s, _shown))
         {
             _shown = s;

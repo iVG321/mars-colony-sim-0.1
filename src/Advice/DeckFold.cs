@@ -19,7 +19,7 @@ public static partial class Deck
 
     static bool RepairWaits(ColonySnapshot s) => s.Buildings.Any(b => b.Wear.Any(Unmended));
 
-    /// <summary>Every row, step and folded row, each press once: what the hint bot can press, and what lights the strip.</summary>
+    /// <summary>Every row, step and folded row, each press once: what the quick bot can press, and what lights the strip.</summary>
     public static IEnumerable<Need> Flat(IReadOnlyList<Need> needs)
     {
         foreach (var n in needs)

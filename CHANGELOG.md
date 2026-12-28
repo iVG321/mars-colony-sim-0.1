@@ -35,6 +35,7 @@
 - Nobody walks into a room that is still warming up.
 - The strips on a colonist's card go green, yellow, red, and flash when it gets serious.
 - Shadows no longer vanish near the top of the screen.
+- The game notes how fast you play, sol by sol, in a small file beside each save. Saves themselves are unchanged.
 
 ## v0.2.1 (26 December 2026)
 

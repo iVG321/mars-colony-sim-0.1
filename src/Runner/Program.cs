@@ -18,8 +18,6 @@ public static class Program
     internal static bool Drive, Workers;
     internal static double DriveCheckSol = double.NaN;
     internal static double PaceMs;
-    /// <summary>--save-for: depot lines the hint player saves up for, in order. Until each is bought it buys nothing else off the depot.</summary>
-    internal static readonly List<string> SaveFor = new();
     internal static string? SaveTo, SaveMoments;
     internal static ulong? MapSeed;
 
@@ -38,9 +36,10 @@ public static class Program
         string scenario = Path.Combine(dataDir, "scenarios", "start_4crew.json");
         double sols = 100; int crew = 0; int benchTicks = 0; int printEvery = 10; double horizon = 30; double reportHour = 3;
         double? checkSavesAt = null; int solverCases = 0; bool saveBench = false; double? flowsFrom = null;
-        var places = new List<Order>(); bool traceSites = false, buildRun = false, followHints = false;
+        var places = new List<Order>(); bool traceSites = false, buildRun = false, play = false; int? wild = null;
         var manifest = new List<(double Sol, Order Order)>();
         var needsAt = new List<double>();
+        int doorPort = 0; string? doorLoad = null; string doorDir = "door";
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -52,13 +51,15 @@ public static class Program
                 case "--bench": benchTicks = int.Parse(args[++i], Inv); break;
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;
                 case "--horizon": horizon = double.Parse(args[++i], Inv); break;
-                case "--presses": PlayerBot.Presses = int.Parse(args[++i], Inv); break;   // how often a sol the hint follower looks and presses, instead of its own pace
                 case "--hour": reportHour = double.Parse(args[++i], Inv); break;
                 case "--check-saves": checkSavesAt = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? double.Parse(args[++i], Inv) : 20; break;
                 case "--save-bench": saveBench = true; break;
                 case "--flows": flowsFrom = double.Parse(args[++i], Inv); break; // from that sol on: every building's flows, averaged a sol (the economy view's check)
                 case "--check-solver": solverCases = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? int.Parse(args[++i], Inv) : 30000; break; // [N]: the solver's rules on N random problems, from --seed on (1 when not given)
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
+                case "--door": doorPort = int.Parse(args[++i], Inv); break; // PORT: the text door, a player who reads and types (Door.cs); --door-load SAVE starts from a save, --door-dir DIR takes its notes
+                case "--door-load": doorLoad = args[++i]; break;
+                case "--door-dir": doorDir = args[++i]; break;
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
                 case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's own forecast (spine.json forecast)
@@ -70,10 +71,9 @@ public static class Program
                 case "--dig": Dig = true; break; // a player who places a dig site on the first found icy regolith and a soil oven, then watches the hauls (HaulBot.cs)
                 case "--outpost": Outpost = true; break; // a player who opens the ice outpost: well, hauls, worn track, driverless hauler (OutpostBot.cs; scenario dev_outpost)
                 case "--scout": Scouts = int.Parse(args[++i], Inv); break; // N colonists survey the orbital hints on foot by day (ScoutBot.cs)
-                case "--save-for": SaveFor.AddRange(args[++i].Split(',')); followHints = true; break; // item[,item...]: the hint player saves for these depot lines and buys each the moment the account holds its price
                 case "--evenings": Evenings = true; break; // HALE-9's evening report of every sol, and at the end which line came back within a week
-                case "--follow-hints": followHints = true; break; // a player who presses HALE-9's hint buttons, at Ivo's pace in the opening (PlayerBot.cs)
-                case "--beginner": followHints = PlayerBot.Beginner = true; break; // the same, slow and clumsy: four looks a sol, now and then the wrong button
+                case "--play": play = true; break; // the quick bot takes HALE-9's advice (QuickBot.cs)
+                case "--wild": wild = int.Parse(args[++i], Inv); break; // SEED: the quick bot presses anything, puts buildings anywhere; people may die, the game may not break
                 case "--place-auto": // kind[,kind...]: sites placed at the start where Spots.Find puts them (a free dock, else rings round the base)
                     foreach (var k in args[++i].Split(',')) places.Add(new PlaceOrder(k, double.NaN, double.NaN, 0));
                     break;
@@ -172,77 +172,14 @@ public static class Program
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
+        if (doorPort > 0) return Door.Run(doorLoad != null ? ColonyHost.LoadSave(dataDir, doorLoad) : ColonyHost.Load(dataDir, scenario, crew, MapSeed), doorPort, doorDir);
         if (solverCases > 0) return ColonyHost.CheckSolver(MapSeed ?? 1, solverCases, Console.WriteLine) ? 0 : 1;
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder or FitOrder or DismantleOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());
         if (saveBench) return SaveChecks.Bench(dataDir, scenario, crew);
-        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, followHints, needsAt);
+        return benchTicks > 0 ? Bench(dataDir, scenario, crew, benchTicks, places) : Run(dataDir, scenario, crew, sols, printEvery, horizon, reportHour, places, traceSites, manifest, flowsFrom, play, wild, needsAt);
     }
 
-
-    /// <summary>The hint-following player: the most pressing hint with a button, pressed the way the view would (a "place:" hint's
-    /// building where Spots.Find puts it, a "depot:" hint's drop bought). A forecast 10 sols ahead, enough to see a warned storm through.</summary>
-    static void FollowHint(ColonyHost host, HashSet<string> failed)
-    {
-        var s = host.Snapshot();
-        while (SaveFor.Count > 0 && s.Earth?.Depot.FirstOrDefault(d => d.Item == SaveFor[0]) is not { Left: > 0 }) SaveFor.RemoveAt(0);
-        if (SaveFor.Count > 0 && s.Earth is { } e && e.Depot.First(d => d.Item == SaveFor[0]) is var want && e.MsHeld >= want.Price)
-        {
-            host.Order(new DepotOrder(want.Item));
-            host.ApplyOrders();
-            Console.WriteLine($"  bot sol {s.Sol:0.00}: saved up, buys {want.Label} for {want.Price:0} MS");
-            SaveFor.RemoveAt(0);
-            return;
-        }
-        var f = host.Forecast(10);
-        foreach (var h in PlayerBot.Order(Deck.Flat(Deck.Needs(s, f, host.Data)).ToList(), h => h.Press != null))   // every row the player sees, its button and all
-        {
-            if (h.Press is not { } press || failed.Contains(press)) continue;
-            if (SaveFor.Count > 0 && press.StartsWith("depot:", StringComparison.Ordinal)) continue;
-            if (press.StartsWith("place:", StringComparison.Ordinal))
-            {
-                string kind = press[6..];
-                if (Spots.Find(host.Data, s, kind, host.World) is not { } sp) { failed.Add(press); Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} -> {h.Verb}: no spot found"); continue; }
-                host.Order(new PlaceOrder(kind, sp.X, sp.Y, sp.Rot));
-            }
-            else if (press.StartsWith("depot:", StringComparison.Ordinal)) host.Order(new DepotOrder(press[6..]));
-            else if (press.StartsWith("switch:", StringComparison.Ordinal)) host.Order(new SwitchOrder(press[7..], s.Buildings.First(b => b.Id == press[7..]).Off));
-            else if (press.StartsWith("room:", StringComparison.Ordinal))
-            {
-                var room = s.Buildings.First(b => b.Id == press[5..]);
-                host.Order(new StoreRoomOrder(room.Id, room.Room?.Stage is RoomStage.InUse or RoomStage.Opening));
-            }
-            else if (press.StartsWith("site:", StringComparison.Ordinal))
-            {
-                var site = s.Sites.First(x => x.Id == press[5..]);
-                if (Deck.SiteVehicle(s, host.Data, site) is not { } go) continue;
-                host.Order(new VehicleGoOrder(go.Vehicle.Id, site.X, site.Y));
-            }
-            else if (press.StartsWith("crewto:", StringComparison.Ordinal)) { var up = s.Buildings.First(b => b.Id == press[7..]); foreach (var c in Deck.Hands(s, up)) host.Order(new CrewOrder(c.Index, up.Id)); }
-            else if (press.StartsWith("core:", StringComparison.Ordinal)) { var trip = Deck.CoreTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var c in trip) host.Order(new GoOrder(c.Colonist, c.X, c.Y)); }
-            else if (press.StartsWith("check:", StringComparison.Ordinal)) { var trip = Deck.CheckTrip(s, host.Data, press); if (trip.Count == 0) continue; foreach (var (who, at) in trip) host.Order(new CrewOrder(who.Index, at.Id)); }
-            else if (press == "clean:") { var trips = Deck.CleanTrips(s).Trips; if (trips.Count == 0) continue; foreach (var (who, panel) in trips) host.Order(new CrewOrder(who.Index, panel.Id)); }
-            else if (press == "callin:") foreach (var c in Deck.OutOnOrders(s)) host.Order(new StopOrder(c.Index));
-            else if (press.StartsWith("first:", StringComparison.Ordinal)) { if (Deck.FirstStep(s, press[6..]) is not true) continue; host.Order(new MakeFirstOrder(press[6..], true)); }
-            else if (press.StartsWith("lab:", StringComparison.Ordinal)) host.Order(LabOrder.Read(press[4..]));
-            else if (press.StartsWith("survey:", StringComparison.Ordinal))
-            {
-                // the route tool with the suggested loop, sent as the player would after a look at the route card
-                string vid = press[7..];
-                if (ColonyHost.SurveyLoop(host.Data, host.World, s, vid) is not { } loop) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: {ColonyHost.NoSurveyWords(host.Data, host.World, s, vid)}"); continue; }
-                var cost = host.RouteCost(vid, loop);
-                if (!cost.Through || !cost.BeforeDark) { Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Verb}: route card says no ({(cost.Through ? "not back before dark" : "blocked")})"); continue; }
-                host.Order(new VehicleRouteOrder(vid, VehicleRouteOrder.Encode(loop)));
-            }
-            else if (press.StartsWith("fit:", StringComparison.Ordinal) && press.Split(':') is { Length: 3 } fit) host.Order(new FitOrder(fit[1], fit[2], true));
-            else if (press == "robots:") { if (Deck.RobotOffer(s, host.Data) is not { } robots) continue; var first = robots.Choices[0]; var p3 = first.Press.Split(':'); host.Order(new FitOrder(p3[1], p3[2], true)); Console.WriteLine($"  bot sol {s.Sol:0.00}: the kit goes to the {first.Head}"); }
-            else if (press.StartsWith("dismantle:", StringComparison.Ordinal)) { PrintDismantle(s, host.Data, s.Buildings.First(b => b.Id == press[10..])); host.Order(new DismantleOrder(press[10..], Strip: true)); }
-            else continue;
-            host.ApplyOrders();
-            Console.WriteLine($"  bot sol {s.Sol:0.00}: {h.Title} ({h.Tone}) -> {h.Verb}");
-            return;
-        }
-    }
 
     /// <summary>The card before a building is taken apart, as the player reads it (without the forecast).</summary>
     static void PrintDismantle(ColonySnapshot s, GameData data, BuildingSnap b)
@@ -327,11 +264,9 @@ public static class Program
     }
 
     static int Run(string dataDir, string scenario, int crew, double sols, int printEvery, double horizon, double reportHour, List<Order> places, bool traceSites,
-        List<(double Sol, Order Order)> manifest, double? flowsFrom = null, bool followHints = false, List<double>? needsAt = null)
+        List<(double Sol, Order Order)> manifest, double? flowsFrom = null, bool play = false, int? wild = null, List<double>? needsAt = null)
     {
-        var failed = new HashSet<string>(StringComparer.Ordinal);
         needsAt = needsAt?.OrderBy(x => x).ToList() ?? new List<double>();
-        int lastBotSlot = -1;
         var stormCheck = new StormCheck();   // HALE-9's storm check: the worst inside every storm (StormCheck.cs)
         var flareCheck = new FlareCheck();   // what each solar flare cost
         var hullCheck = new HullCheck();     // and each hull puncture
@@ -358,6 +293,8 @@ public static class Program
             host.Order(o);
             host.ApplyOrders();
         }
+        var bot = play || wild != null ? new QuickBot(host, wild) : null;
+        bool glance = bot != null && flowsFrom == null && SaveMoments == null && scoutBot == null && driveBot == null && haulBot == null && outpostBot == null;
         long total = (long)Math.Ceiling(sols * host.SolS / host.TickS);
         Console.WriteLine($"{host.Scenario.Name}: {host.CrewCount} colonists, {host.BuildingCount} buildings, {sols} sols, tick {host.TickS} s");
         int nextReportSol = (int)(host.TimeS / host.SolS), evening = int.MinValue; EveningMarks? marks = null;
@@ -398,10 +335,12 @@ public static class Program
                 host.Order(due);
             }
             long stepT0 = Stopwatch.GetTimestamp();
-            host.Step(); // the scenario's script is a standing order in the plan
+            try { host.Step(); } // the scenario's script is a standing order in the plan
+            catch (Exception e) when (bot != null) { Console.WriteLine($"FAILED: sol {host.TimeS / host.SolS:0.00}, the game crashed. {bot.Last}\n{e}"); return 1; }
             double stepMs = Stopwatch.GetElapsedTime(stepT0).TotalMilliseconds;
             if (driveBot != null && t > 0) { if (paceLeft > 0) { worstPaced = Math.Max(worstPaced, stepMs); pacedTicks++; } else worstUnpaced = Math.Max(worstUnpaced, stepMs); }
             if (paceLeft > 0) { paceLeft--; double rest = PaceMs - Stopwatch.GetElapsedTime(stepT0).TotalMilliseconds; if (rest > 0) Thread.Sleep(TimeSpan.FromMilliseconds(rest)); }
+            if (glance && t % 10 != 0 && t != total - 1) continue;   // the quick bot looks up every ten minutes; a picture of the colony after every tick took longer than the colony
             var tickSnap = host.Snapshot();
             var snapHour = tickSnap.LocalHour;
             if (SaveMoments != null && tickSnap.Log.Count > 0 && !ReferenceEquals(tickSnap.Log[^1], lastLine))
@@ -433,7 +372,6 @@ public static class Program
                 if (Math.Floor(tickSnap.Sol) != haulSol) { haulSol = Math.Floor(tickSnap.Sol); haulBot.Sol(tickSnap); }
             }
             if (!double.IsNaN(DriveCheckSol) && host.TimeS / host.SolS >= DriveCheckSol) { DriveCheckSol = double.NaN; driveOk = DriveBot.Check(host); }
-            int botSlot = (int)Math.Floor(host.TimeS / host.SolS * PlayerBot.Pace(host.TimeS / host.SolS));
             while (needsAt.Count > 0 && host.TimeS / host.SolS >= needsAt[0])
             {
                 needsAt.RemoveAt(0);
@@ -441,12 +379,10 @@ public static class Program
                 PrintNeeds(host);
                 forecastMs += Stopwatch.GetElapsedTime(nT0).TotalMilliseconds;
             }
-            if (followHints && botSlot != lastBotSlot)
+            if (bot != null)
             {
-                lastBotSlot = botSlot;
                 long botT0 = Stopwatch.GetTimestamp();
-                FollowHint(host, failed);
-                PlayerBot.Hands(host);
+                try { bot.Tick(tickSnap); } catch (Exception e) { Console.WriteLine($"FAILED: sol {tickSnap.Sol:0.00}, the game crashed. {bot.Last}\n{e}"); return 1; }
                 forecastMs += Stopwatch.GetElapsedTime(botT0).TotalMilliseconds;
             }
             if (flowsFrom is { } ff && host.TimeS / host.SolS >= ff)
@@ -492,12 +428,14 @@ public static class Program
                 if (Math.Abs(shown) > 1e-6) Console.WriteLine(string.Format(Inv, "  {0,-80} {1,10:0.000}", k.Replace("\t", "  "), shown));
             }
         }
+        bot?.Total();
         double simMs = sw.Elapsed.TotalMilliseconds - forecastMs;
         Console.WriteLine(string.Format(Inv, "ran {0} ticks: {1:0.000} ms/tick for the colony; forecasts and reports took {2:0.0} s", total, simMs / total, forecastMs / 1000));
         Report(host, horizon, whyAll: true);
         var end = host.Snapshot();
         if (SaveTo != null) { host.Save(SaveTo); Console.WriteLine($"saved to {SaveTo}"); }
-        Console.WriteLine(end.Crew.Dead == 0 ? "DONE: 0 deaths, ledgers balanced every tick, no negative stock" : $"FAILED: {end.Crew.Dead} deaths");
+        bool dead = end.Crew.Dead > 0 && wild == null;   // the wild one is meant to get people killed: that it can is no bug
+        Console.WriteLine(!dead ? $"DONE: {end.Crew.Dead} deaths, ledgers balanced every tick, no negative stock" : $"FAILED: {end.Crew.Dead} deaths");
         if (host.OddAmounts > 0) Console.WriteLine($"FAILED: the solver was handed {host.OddAmounts} numbers that are no amounts");
         if (driveBot != null)
         {
@@ -508,7 +446,7 @@ public static class Program
         outpostBot?.Total(end.Sol);
         if (outpostBot != null) Console.WriteLine($"outpost bot: saves {(outpostBot.SavesOk ? "load back equal" : "FAILED")}");
         if (haulBot != null) Console.WriteLine($"haul bot: {haulBot.Hauls} loads tipped; mid-haul saves {(haulBot.SavesOk ? "load back equal" : "FAILED")}");
-        return end.Crew.Dead == 0 && host.OddAmounts == 0 && driveOk && (haulBot?.SavesOk ?? true) && (outpostBot?.SavesOk ?? true) ? 0 : 1;
+        return !dead && (bot?.SavesOk ?? true) && host.OddAmounts == 0 && driveOk && (haulBot?.SavesOk ?? true) && (outpostBot?.SavesOk ?? true) ? 0 : 1;
     }
 
     static void Report(ColonyHost host, double horizon, bool whyAll)
