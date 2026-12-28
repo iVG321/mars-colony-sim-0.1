@@ -45,6 +45,8 @@
 - Somebody you gave a place at a machine helps elsewhere while it has nothing to do. The place stays theirs, and they come back as soon as there is work.
 - Empty rooms cool down by themselves at night and are warm again when the crew get up. Nothing complains about it.
 - A workshop or lab you switch off is only kept free of frost, at 5 °C.
+- Rooms of one base may stand wall to wall. Only the 3 m before an airlock's outer door stay clear.
+- While you place a room, a hatch it does not fit on is grey. Point at it to see what is in the way.
 
 ## v0.2.1 (26 December 2026)
 

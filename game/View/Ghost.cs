@@ -44,6 +44,10 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
     readonly MeshInstance3D _portFill = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.35f, 1f, 0.45f, 0.28f)) };
+    readonly MeshInstance3D _shutPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.72f, 0.74f, 0.77f, 0.8f)) };
+    readonly MeshInstance3D _onShut = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.72f, 0.74f, 0.77f, 0.5f)) };
+    (int Count, (double, double) First, (double, double) Last, float Half, Land? Land) _shutKey;
+    ((double X, double Y)? At, float Half) _onShutKey;
     readonly MeshInstance3D _onPort = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.5f, 1f, 0.55f, 0.75f)) };
     readonly MeshInstance3D _ownPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.8f, 1f, 0.82f, 0.7f)) };
     (string, double, double, double) _ownKey;
@@ -110,6 +114,8 @@ public sealed partial class Ghost : Node3D
         AddChild(_ports);
         AddChild(_portFill);
         AddChild(_onPort);
+        AddChild(_shutPorts);
+        AddChild(_onShut);
         AddChild(_arrows);
         AddChild(_ownPorts);
         AddChild(_label);
@@ -333,7 +339,7 @@ public sealed partial class Ghost : Node3D
     {
         Visible = true;
         if (_shown != null) _shown.Visible = false;
-        _foot.Visible = _ring.Visible = _blocker.Visible = _ownPorts.Visible = _ports.Visible = _portFill.Visible = _onPort.Visible = _arrows.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
+        _foot.Visible = _ring.Visible = _blocker.Visible = _ownPorts.Visible = _shutPorts.Visible = _onShut.Visible = _ports.Visible = _portFill.Visible = _onPort.Visible = _arrows.Visible = _hits.Visible = _soil.Visible = _kept.Visible = _perimeter.Visible = false;
         foreach (var parts in _streetOf.Values) foreach (var (node, _) in parts) node.Visible = false;
         foreach (var kind in pieces.GroupBy(p => p.Kind))
         {
@@ -376,8 +382,7 @@ public sealed partial class Ghost : Node3D
         }
         _arrows.Multimesh.VisibleInstanceCount = n;
         _arrows.Visible = _ports.Visible = _portFill.Visible = at.Count > 0;
-        // in steps, so a turn of the wheel does not make the squares again every frame
-        float half = Mathf.Clamp(0.9f * Mathf.Pow(1.25f, Mathf.Round(Mathf.Log(Mathf.Max(viewM, 1) / 50f) / Mathf.Log(1.25f))), 0.9f, 2.8f);
+        float half = SquareHalf(viewM);
         if (at.Count > 0)
         {
             var key = (at.Count, at[0], at[^1], half, OnLand.Now);
@@ -386,6 +391,19 @@ public sealed partial class Ghost : Node3D
         }
         _onPort.Visible = on != null;
         if (on is { } o && _onKey != (on, half)) { _onKey = (on, half); _onPort.Mesh = Squares(new[] { o }, half, true); }
+    }
+
+    /// <summary>Half a hatch square's side, bigger from far off: in steps, so a turn of the wheel does not make the squares again every frame.</summary>
+    static float SquareHalf(float viewM) => Mathf.Clamp(0.9f * Mathf.Pow(1.25f, Mathf.Round(Mathf.Log(Mathf.Max(viewM, 1) / 50f) / Mathf.Log(1.25f))), 0.9f, 2.8f);
+
+    /// <summary>The free hatches it does not fit on, grey; the one the pointer is on is filled, and the ghost's words say why.</summary>
+    public void ShutHatches(IReadOnlyList<(double X, double Y)> at, (double X, double Y)? on, float viewM)
+    {
+        float half = SquareHalf(viewM) * 0.8f;
+        _shutPorts.Visible = at.Count > 0;
+        if (at.Count > 0 && (at.Count, at[0], at[^1], half, OnLand.Now) is var key && key != _shutKey) { _shutKey = key; _shutPorts.Mesh = Squares(at, half, false); }
+        _onShut.Visible = on != null;
+        if (on is { } o && _onShutKey != (on, half)) { _onShutKey = (on, half); _onShut.Mesh = Squares(new[] { o }, half, true); }
     }
 
     /// <summary>Squares on the ground, half a side each way: their frames, or filled.</summary>

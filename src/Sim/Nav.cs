@@ -98,11 +98,13 @@ internal sealed class NavMap
     }
 
     /// <summary>Where two rooms meet: their footprints touch (within the dock gap) along a shared stretch at least a body wide. The door is
-    /// the middle of that stretch, on the line between them.</summary>
+    /// the middle of that stretch, on the line between them. Rooms may stand wall to wall without a way through: their hatches have to meet too.</summary>
     (double X, double Y)? Door(int a, int b)
+        => AngledDoor(a, b) is { } hatch ? hatch : WallDoor(a, b) is { } door && Placement.Hatch(_m.BDef[a], _m.BX[a], _m.BY[a], _m.BRot[a], _m.BDef[b], _m.BX[b], _m.BY[b], _m.BRot[b]) != null ? door : null;
+
+    (double X, double Y)? WallDoor(int a, int b)
     {
         var m = _m;
-        if (AngledDoor(a, b) is { } hatch) return hatch;
         if (!m.BBox[a].Square || !m.BBox[b].Square) return TurnedDoor(m.BBox[a], m.BBox[b]);
         double gx = Math.Abs(m.BX[a] - m.BX[b]) - m.BHalfX[a] - m.BHalfX[b];
         double gy = Math.Abs(m.BY[a] - m.BY[b]) - m.BHalfY[a] - m.BHalfY[b];

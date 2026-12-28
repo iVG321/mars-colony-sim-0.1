@@ -438,6 +438,19 @@ public static partial class Why
         return "";
     }
 
+    /// <summary>Why a hatch cannot take the room in the player's hand.</summary>
+    public static string ShutHatch(PlaceCheck c, GameData data)
+    {
+        string name = c.BlockerKind != null && data.Buildings.TryGetValue(c.BlockerKind, out var d) ? d.Name : "something";
+        return "not on this hatch: " + (c.Problem switch
+        {
+            PlaceProblem.Overlap => $"the {Deck.Low(name)} is in the way",
+            PlaceProblem.Clearance => string.Format(Inv, "it would stand too close to the {0} (needs {1:0.#} m)", Deck.Low(name), c.NeedM),
+            PlaceProblem.LockDoor => string.Format(Inv, "it would stand before an airlock's outer door ({0:0} m there stay clear)", c.NeedM),
+            _ => Placement(c, data),
+        });
+    }
+
     /// <summary>The placement rule's answer as words: "too close to Wind turbine: move it 3 m off (needs 12 m)".</summary>
     public static string Placement(PlaceCheck c, GameData data)
     {
@@ -449,6 +462,7 @@ public static partial class Why
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}: move it {2:0.#} m off (needs {1:0.#} m)", name, c.NeedM, Math.Max(0.5, Math.Ceiling((c.NeedM - Math.Max(0, c.GapM)) * 2) / 2)),
             PlaceProblem.Yard => string.Format(Inv, "its open end faces {0}: vehicles need {1:0} m clear there to drive out. Turn it (R) or move it", name, c.NeedM),
             PlaceProblem.InYard => string.Format(Inv, "in the way of {0}: vehicles need {1:0} m clear at its open end", name, c.NeedM),
+            PlaceProblem.LockDoor => string.Format(Inv, "in front of an airlock's outer door: {0:0} m there stay clear", c.NeedM),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
             PlaceProblem.NotOver => c.BlockerId != null ? "it is being upgraded already" : $"goes on top of a {(c.BlockerKind is { } uk && data.Buildings.TryGetValue(uk, out var ud) ? ud.Name : "building")}: point at one that stands",

@@ -96,7 +96,7 @@ public sealed class SpecialDef
 
 /// <summary>Header: the ring (m) no other footprint may enter. All: against anything; Rooms: against any pressurised room it does not dock to
 /// (the strip people and a rover pass along its wall); Homes: against a building people sleep in; Same: against another of the same kind
-/// (a rotor's wake). The gap two buildings need is the larger of their rings.</summary>
+/// (a rotor's wake). The gap two buildings need is the larger of their rings; two pressurised rooms need none (they are joined to one base, and only may not overlap).</summary>
 public sealed record Clearance(double All, double Homes, double Same)
 {
     public double Rooms { get; init; }
@@ -107,7 +107,7 @@ public sealed record Clearance(double All, double Homes, double Same)
     public double NearM { get; init; }
     /// <summary>What two buildings keep between them.</summary>
     public static double Between(BuildingDef a, BuildingDef b, bool sameKind)
-        => a.Clearance.NearKinds.Contains(b.Id) ? a.Clearance.NearM : b.Clearance.NearKinds.Contains(a.Id) ? b.Clearance.NearM
+        => a.Pressurised && b.Pressurised ? 0 : a.Clearance.NearKinds.Contains(b.Id) ? a.Clearance.NearM : b.Clearance.NearKinds.Contains(a.Id) ? b.Clearance.NearM
             : Math.Max(a.Clearance.Against(b, sameKind), b.Clearance.Against(a, sameKind));
     public double Largest => Math.Max(Math.Max(All, Rooms), Math.Max(Homes, Same));
     public double Against(BuildingDef other, bool sameKind)

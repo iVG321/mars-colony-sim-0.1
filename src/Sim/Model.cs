@@ -1162,6 +1162,7 @@ internal sealed class Model
             {
                 if (b == lb || !BIndoor[b] || BAirlock[b] >= 0 || BSite[b] != ASite[a]) continue;
                 double g = BBox[b].GapTo(BBox[lb]).Gap;
+                if (g < 1 && Placement.Hatch(BDef[lb], BX[lb], BY[lb], BRot[lb], BDef[b], BX[b], BY[b], BRot[b]) != null) g -= 1;   // the one it docks on, not one that stands beside it
                 if (g < best) { best = g; room = b; }
             }
             var at0 = BBox[lb];

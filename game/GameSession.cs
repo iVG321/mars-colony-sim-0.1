@@ -1041,15 +1041,18 @@ public partial class GameSession : Node3D
         if (def.Upgrades != null && ColonyHost.SnapToUpgrade(_data, s, def.Id, x, y, 12) is { } over) (x, y, rot) = over;   // an upgrade goes onto the building it improves
         // a room can only stand on a free hatch: near one it jumps there and turns to fit, away from all it is carried
         bool room = def.Pressurised && def.Docks.Count > 0 && def.Upgrades == null, carried = false;
+        (double X, double Y, PlaceCheck Why)? shut = null;   // a hatch that cannot take it, under the pointer
         if (room)
         {
             var key = (def.Id, s.LayoutVersion);
             if (_hatchKey != key) { _hatchKey = key; FindHatches(s, def.Id); }
-            if (NearestHatch(x, y, rot, def, _ghostPinned == null ? _mouse : null) is { } h) { (x, y, rot, _hatch) = (h.X, h.Y, h.Rot, (h.PortX, h.PortY)); def = _data.Buildings[h.Kind]; }
-            else { _hatch = null; carried = _hatches.Count > 0; }
+            shut = NearestShut(_ghostPinned == null ? _mouse : null, x, y);
+            if (shut == null && NearestHatch(x, y, rot, def, _ghostPinned == null ? _mouse : null) is { } h) { (x, y, rot, _hatch) = (h.X, h.Y, h.Rot, (h.PortX, h.PortY)); def = _data.Buildings[h.Kind]; }
+            else { _hatch = null; carried = _hatches.Count > 0 || shut != null; }
             _ghost.Hatches(_hatchSpots, _hatch, x, y, _rig.ViewDistance);
+            _ghost.ShutHatches(_shutSpots, shut is { } on ? (on.X, on.Y) : null, _rig.ViewDistance);
         }
-        else if (_hatchKey != default) { _hatchKey = default; _hatch = null; _hatches.Clear(); _hatchSpots.Clear(); _ghost.Hatches(_hatchSpots, null, 0, 0, 0); }
+        else if (_hatchKey != default) { _hatchKey = default; _hatch = null; _hatches.Clear(); _hatchSpots.Clear(); _shutHatches.Clear(); _shutSpots.Clear(); _ghost.Hatches(_hatchSpots, null, 0, 0, 0); _ghost.ShutHatches(_shutSpots, null, 0); }
         // near another building it falls in line with that one, unless the player has turned it by hand or holds Ctrl
         bool loose = _ghostPinned != null || Input.IsKeyPressed(Key.Ctrl);
         var beside = loose || _turnedByHand || room || def.Upgrades != null || def.Digs != null ? null : ColonyHost.LineUp(_data, s, def.Id, x, y, rot, _host.World.Turns);
@@ -1061,7 +1064,7 @@ public partial class GameSession : Node3D
         _ghostRot = rot; _ghostKind = def.Id;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
-        string words = carried ? "bring it to a green square and it snaps on"
+        string words = shut is { } grey ? Why.ShutHatch(grey.Why, _data) : carried ? "bring it to a green square and it snaps on"
             : room && _hatches.Count == 0 ? "no free hatch with room beside it: it has to join the base"
             : Why.Placement(_placeCheck, _data);
         if (_placeCheck.Ok)
@@ -1076,6 +1079,7 @@ public partial class GameSession : Node3D
         // how many are left, by the pointer; with none of its kits a click places nothing, only a drag does, on purpose
         var kits = KitsNow(s, def);
         (_kitWords, _kitsNone) = kits is { } k ? (k.Words, k.Left == 0) : ("", false);
+        if (shut != null) (_kitWords, _kitsNone) = (words, true);   // by the pointer: it is on that hatch
         bool none = !carried && kits is { Limit: true, Left: 0 } && _placeCheck.Ok;
         _noKit = none;
         if (none) words = $"no {kits!.Value.Word} left: drag to plan {(def.Pressurised ? "one" : "a row")} without";
@@ -1119,33 +1123,41 @@ public partial class GameSession : Node3D
     (string, double, double, double, int) _viewSpot;
     string _viewWords = "";
     const double RowReachM = 25, HatchReachM = 12;
-    const float HatchReachPx = 110;   // at the 1080 lines the console is drawn for
+    const float ShutReachPx = 45, HatchReachPx = 110;   // at the 1080 lines the console is drawn for
     (string, int) _hatchKey;
     readonly record struct Fitting(string Kind, double X, double Y, double Rot, double PortX, double PortY, int Bend);
     readonly List<Fitting> _hatches = new();                   // every way the room being placed fits, every turn, a passage's bends too
     readonly List<(double X, double Y)> _hatchSpots = new();   // the hatches themselves, each once
+    readonly Dictionary<(double X, double Y), PlaceCheck> _shutHatches = new();   // the free ones it does not fit on, and what is in the way
+    readonly List<(double X, double Y)> _shutSpots = new();
     (double X, double Y)? _hatch;                              // the one the room is on now
 
     /// <summary>Every free hatch the kind fits on and how it stands there; counted again only when the layout or the kind changes.</summary>
     void FindHatches(ColonySnapshot s, string kind)
     {
-        _hatches.Clear(); _hatchSpots.Clear();
+        _hatches.Clear(); _hatchSpots.Clear(); _shutHatches.Clear(); _shutSpots.Clear();
         var seen = new HashSet<(double, double)>();
         Find(kind);
         if (_data.Buildings[kind].Bend is { } bent) Find(bent);
+        foreach (var port in seen) _shutHatches.Remove(port);
+        _shutSpots.AddRange(_shutHatches.Keys);
 
         void Find(string k)
         {
             var d = _data.Buildings[k];
             foreach (double rot in ColonyHost.HatchTurns(_data, s, k))
-                foreach (var f in ColonyHost.FreeDocks(_data, s, k, rot))
+                foreach (var f in ColonyHost.DockChecks(_data, s, k, rot))
                 {
-                    if (!ColonyHost.CheckPlace(_data, s, k, f.X, f.Y, rot, _host.World).Ok) continue;   // too steep at the base's level
                     var port = (Math.Round(f.PortX, 2), Math.Round(f.PortY, 2));
+                    var check = f.Check.Ok ? ColonyHost.CheckPlace(_data, s, k, f.X, f.Y, rot, _host.World) : f.Check;   // or too steep at the base's level
+                    if (!check.Ok) { if (!_shutHatches.TryGetValue(port, out var was) || Hard(check) < Hard(was)) _shutHatches[port] = check; continue; }
                     _hatches.Add(new(k, f.X, f.Y, rot, port.Item1, port.Item2, d.BendOf == null ? 0 : Way(d, f.X, f.Y, rot, f.PortX, f.PortY)));
                     if (seen.Add(port)) _hatchSpots.Add(port);
                 }
         }
+
+        // the reason said is the way round that came nearest to fitting
+        static double Hard(PlaceCheck c) => c.Problem == PlaceProblem.Overlap ? 1000 : c.NeedM - c.GapM;
 
         // which way a bent piece turns whoever walks in at that port: its far hatch looks to the left or the right of the way in
         static int Way(BuildingDef d, double x, double y, double rot, double portX, double portY)
@@ -1179,6 +1191,20 @@ public partial class GameSession : Node3D
         if (best is not { } hit) return null;
         // that hatch, bent and turned as asked where it fits so
         return _hatches.Where(h => h.PortX == hit.PortX && h.PortY == hit.PortY).OrderBy(h => h.Bend == _bend ? 0 : h.Bend == 0 ? 1 : 2).ThenBy(h => (h.Rot - rot + 360) % 360).First();
+    }
+
+    /// <summary>The grey hatch right under the pointer, nearer to it than any green one. Null: none.</summary>
+    (double X, double Y, PlaceCheck Why)? NearestShut(Vector2? mouse, double x, double y)
+    {
+        if (_shutSpots.Count == 0) return null;
+        var cam = _rig.Camera;
+        Vector2 On((double X, double Y) p) => cam.UnprojectPosition(new Vector3((float)p.X, OnLand.At(p.X, p.Y), (float)-p.Y));
+        var at = mouse ?? On((x, y));
+        float reach = ShutReachPx * GetViewport().GetVisibleRect().Size.Y / 1080;
+        float Px((double X, double Y) p) => cam.IsPositionBehind(new Vector3((float)p.X, 0, (float)-p.Y)) ? float.MaxValue : at.DistanceTo(On(p));
+        var best = _shutSpots.MinBy(Px);
+        float px = Px(best);
+        return px > reach || _hatchSpots.Any(h => Px(h) <= px) ? null : (best.X, best.Y, _shutHatches[best]);
     }
 
     static double Dist(double dx, double dy) => Math.Sqrt(dx * dx + dy * dy);

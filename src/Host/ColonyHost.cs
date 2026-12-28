@@ -89,6 +89,10 @@ public sealed class ColonyHost
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, ColonySnapshot s, string kind, double rot)
         => Placement.FreeDocks(data, kind, rot, Stand(s));
 
+    /// <summary>The same spots and those that fail, each with its check: the hatches to mark green, and grey with the reason.</summary>
+    public static List<(double X, double Y, double PortX, double PortY, PlaceCheck Check)> DockChecks(GameData data, ColonySnapshot s, string kind, double rot)
+        => Placement.DockChecks(data, kind, rot, Stand(s));
+
     /// <summary>The home whose view from its windows a building here would shut in: its name, the share open now and then. Null when it leaves every home open enough.</summary>
     public static (string Home, double Now, double Then)? ViewTaken(GameData data, ColonySnapshot s, string kind, double x, double y, double rot)
     {
