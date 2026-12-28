@@ -410,6 +410,12 @@ public static partial class Loader
             Marked = h.TryGetProperty("marked", out var mk) && mk.ValueKind == JsonValueKind.True,
             Pile = !h.TryGetProperty("pile", out var pl) ? null : new PileDef(Str(pl, "resource"), pl.GetProperty("at")[0].GetDouble(), pl.GetProperty("at")[1].GetDouble(),
                 pl.GetProperty("max_r_m").GetDouble(), pl.GetProperty("density_kg_m3").GetDouble()),
+            Stacks = !h.TryGetProperty("stacks", out var stk) ? Array.Empty<StackDef>() : stk.EnumerateArray().Select(e =>
+            {
+                var (at, n, step) = (e.GetProperty("at"), e.GetProperty("count"), e.GetProperty("step_m"));
+                return new StackDef(Str(e, "resource"), at[0].GetDouble(), at[1].GetDouble(), e.GetProperty("piece_kg").GetDouble(), n[0].GetInt32(), n[1].GetInt32(), n[2].GetInt32(),
+                    step[0].GetDouble(), step[1].GetDouble(), step[2].GetDouble());
+            }).ToList(),
             CardNote = h.TryGetProperty("card_note", out var cn) ? cn.GetString() ?? "" : "",
             WorkSide = !h.TryGetProperty("work_side", out var ws) ? (0, 0) : ws.GetString() switch
             {
@@ -697,11 +703,12 @@ public static partial class Loader
             var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
             {
                 Due = e.TryGetProperty("due", out var due) ? new StepDue(Num(due, "push_sols_before", 0), Num(due, "late_sols_before", 0), Str(due, "push"), Str(due, "late_title"), Str(due, "late"), Str(due, "late_going")) : null,
-                After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
+                Make = Opt(e, "make"), After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
-            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test or robot");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot" or "make")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test, robot or make");
+            if (s.Do == "make" && !buildings.Values.Any(b => b.Parts.Any(p => p.Out.Any(o => o.Resource == s.Make)))) throw new DataException($"steps.json {s.Id}: no building makes '{s.Make}'");
             if (s.Due != null && (s.Place == null || !buildings[s.Place].IsHome || s.Due.LateSols > s.Due.PushSols)) throw new DataException($"steps.json {s.Id}: due is for a home, and late comes after push");
             if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");
             if (s.Do == "test" && !tech.Experiments.Any(x => x.Id == s.Exp)) throw new DataException($"steps.json {s.Id}: '{s.Exp}' is no experiment of tech.json");
@@ -1105,6 +1112,8 @@ public static partial class Loader
         var r = doc.RootElement;
         var bands = r.GetProperty("bands").EnumerateArray().Select(b => b.GetString()!).ToArray();
         if (bands.Length == 0 || bands[0] != "life_support") throw new DataException("spine.json: life_support must be the first band (the one hard-coded rule)");
+        var names = Strings(r.GetProperty("band_names").GetProperty("value"));
+        var bandNames = bands.Select(b => names.TryGetValue(b, out var word) ? word : throw new DataException($"spine.json band_names: no name for {b}")).ToArray();
         var floors = new double[bands.Length];
         var rf = r.GetProperty("battery").GetProperty("reserve_floor");
         for (int i = 0; i < bands.Length; i++) floors[i] = rf.TryGetProperty(bands[i], out var f) ? f.GetDouble() : 0;
@@ -1113,14 +1122,13 @@ public static partial class Loader
         {
             if (t.Value.ValueKind != JsonValueKind.Object) continue;
             var wf = t.Value.TryGetProperty("waits_for", out var wfe) && wfe.ValueKind == JsonValueKind.Object ? wfe : (JsonElement?)null;
-            var du = t.Value.TryGetProperty("drain_unless", out var due) && due.ValueKind == JsonValueKind.Object ? due : (JsonElement?)null;
             var sf = t.Value.TryGetProperty("spare_fill", out var sfe) && sfe.ValueKind == JsonValueKind.Object ? sfe : (JsonElement?)null;
             int spareBand = sf is { } s0 ? Array.IndexOf(bands, Str(s0, "band")) : -1;
             if (sf != null && spareBand < 0) throw new DataException($"spine.json store_targets.{t.Name}.spare_fill: no such band");
             targets[t.Name] = new StoreTarget
             {
                 SpareBand = spareBand, SpareOverSols = sf is { } s1 ? Num(s1, "over_sols", 0) : 0, SpareAgainSols = sf is { } s2 ? Num(s2, "again_under_sols", 0) : 0,
-                DrainUnless = du is { } d0 ? Str(d0, "resource") : null, DrainUnlessKg = du is { } d1 ? Num(d1, "kg", 0) : 0, BatchH = Num(t.Value, "batch_h", 0), SitesLeaveKg = Num(t.Value, "sites_leave_kg", 0),
+                BatchH = Num(t.Value, "batch_h", 0), SideLine = t.Value.TryGetProperty("side_line", out var sl) && sl.ValueKind == JsonValueKind.True, SitesLeaveKg = Num(t.Value, "sites_leave_kg", 0),
                 WaitsFor = wf is { } w0 ? Str(w0, "resource") : null, WaitsForKg = wf is { } w1 ? Num(w1, "kg", 0) : 0,
                 FillToKpa = Opt(t.Value, "fill_to_kpa"), DrainToKpa = Opt(t.Value, "drain_to_kpa"),
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
@@ -1155,9 +1163,9 @@ public static partial class Loader
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),
-            Bands = bands,
+            Bands = bands, BandNames = bandNames,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
-            ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1),
+            ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1), DarkLeaveS = Math.Max(60, V(r.GetProperty("battery"), "dark_leave_h") * 3600), DarkBackS = Math.Max(60, V(r.GetProperty("battery"), "dark_back_h") * 3600),
             BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),

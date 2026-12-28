@@ -64,6 +64,7 @@ public static partial class Deck
             "clean" => !s.Buildings.Any(b => b.Cleaning != null),
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
             "robot" => EarthKit(data) is not { } kit || SetsFree(s, data, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
+            "make" => s.Stocks.Any(x => x.Resource == d.Make && x.EverMade),
             _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending,
         };
     }
@@ -122,6 +123,13 @@ public static partial class Deck
                 yield return press != null ? Do(verb!, press, why) : Is(step, null, why);
             }
             else if (d.Do == "robot") yield return Do(d.Verb ?? d.Label, "robots:", RobotWhy(s, data, d));
+            else if (d.Do == "make")
+            {
+                // the shop that makes it stands: one press puts it before everything else it makes
+                var shop = s.Buildings.FirstOrDefault(b => b.Work == null && data.Buildings.TryGetValue(b.Kind, out var bd) && Makes(bd, d.Make!));
+                var item = s.Stocks.FirstOrDefault(x => x.Resource == d.Make);
+                yield return shop == null || item == null ? Is(GoalStep.Later) : item.First ? Is(shop.Off ? GoalStep.Wait : GoalStep.Going, shop.Id) : Do(d.Verb ?? d.Label, "first:" + d.Make);
+            }
             else if (d.Do == "test" && s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is { } x)
             {
                 if (x.Why == LabWhy.Running) yield return Is(GoalStep.Going, s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id);
@@ -173,7 +181,7 @@ public static partial class Deck
             double have = (s.Stores.FirstOrDefault(x => x.Resource == l.Key)?.Level ?? 0) + (site?.Materials.Where(m => m.Resource == l.Key).Sum(m => m.HaveKg + m.CarriedKg) ?? 0);
             if (have >= l.Value - 1e-6) continue;
             var makers = s.Buildings.Where(b => b.Work == null && b.OperateSeats > 0 && data.Buildings.TryGetValue(b.Kind, out var m) && Makes(m, l.Key)).ToList();
-            if (makers.Count > 0 && makers.All(b => b.Rounds == null) && !s.Colonists.Any(c => c.Alive && c.SeatId != null && makers.Any(b => b.Id == c.SeatId))) return makers[0].Kind;
+            if (makers.Count > 0 && makers.All(b => b.Rounds == null && !b.NoPower) && !s.Colonists.Any(c => c.Alive && c.SeatId != null && makers.Any(b => b.Id == c.SeatId))) return makers[0].Kind;
         }
         return null;
     }

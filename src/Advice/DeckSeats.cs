@@ -166,7 +166,7 @@ public static partial class Deck
     {
         if (b.Off) return ("switched off", "");
         if (b.NightStaff > 0 && s.Colonists.Any(c => c.Alive && c.PostId == b.Id && c.ShiftH > 0 && c.JobFor == b.Id && c.Job == CrewJob.Operate)) return ("nights now", "\nThe night shift is at it: the day's people take over again after breakfast");
-        if (!b.PlaceCalls) return b.Work != null ? ("it waits", "\nNothing to carry or build there now: they help elsewhere till there is") : ("nothing to do", "\nIt has nothing to do now: they help elsewhere till it has");
+        if (!b.PlaceCalls) return b.Work != null ? ("it waits", "\nNothing to carry or build there now: they help elsewhere till there is") : b.NoPower ? ("no power now", "\nThere is no power for it now: they help elsewhere till it can run again") : ("nothing to do", "\nIt has nothing to do now: they help elsewhere till it has");
         if (s.Colonists.All(c => !c.Alive || c.Child || c.Doing == CrewDoing.Sleeping)) return ("all asleep", "");
         return b.Staff < 0 ? ("nobody now", "") : ("nobody free", "\nNobody is free" + WhereAll(s, b));
     }

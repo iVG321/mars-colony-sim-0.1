@@ -17,6 +17,9 @@ public sealed partial class LedBoard : Control
         public int Lit;
         public Color Ink, InkTo;
         public float[] Warm = Array.Empty<float>();
+        /// <summary>A strip of a colonist's card: its own lines tint its dark lamps. Flash: its lit ones go up and down.</summary>
+        public LedLines? Need;
+        public bool Flash;
         internal bool Seen;
     }
 
@@ -41,10 +44,11 @@ public sealed partial class LedBoard : Control
     }
 
     /// <summary>This bar stands there and shows that. Returns its colour, for the number beside it.</summary>
-    public Led.Hue Put(string key, Rect2 at, LedKind kind, double share, Meter run, Tone tone)
+    public Led.Hue Put(string key, Rect2 at, LedKind kind, double share, Meter run, Tone tone, LedLines? need = null)
     {
         int n = Led.Lights(kind, kind == LedKind.Up ? at.Size.Y : at.Size.X);
-        var now = _memory.Read(key, share, run, tone, n);
+        if (need != null && kind == LedKind.Up) n = Math.Min(n, ConsoleLook.LedStrip.Lamps);
+        var now = _memory.Read(key, share, run, tone, n, need);
         var ink = Led.Ink(now.Hue);
         if (!_bars.TryGetValue(key, out var b))
         {
@@ -58,8 +62,8 @@ public sealed partial class LedBoard : Control
             Array.Fill(b.Warm, 1, 0, now.Lit);
             _changed = true;
         }
-        if (b.At != at || b.Lit != now.Lit || b.InkTo != ink || b.Kind != kind) _changed = true;
-        (b.At, b.Kind, b.Lit, b.InkTo, b.Seen) = (at, kind, now.Lit, ink, true);
+        if (b.At != at || b.Lit != now.Lit || b.InkTo != ink || b.Kind != kind || b.Flash != now.Flash) _changed = true;
+        (b.At, b.Kind, b.Lit, b.InkTo, b.Need, b.Flash, b.Seen) = (at, kind, now.Lit, ink, need, now.Flash, true);
         return now.Hue;
     }
 
@@ -79,16 +83,19 @@ public sealed partial class LedBoard : Control
         // the seconds in the data are until it looks done: three times the pace it starts at
         float up = 1 - Mathf.Exp(-3 * dt / Mathf.Max(0.01f, l.UpS)), down = 1 - Mathf.Exp(-3 * dt / Mathf.Max(0.01f, l.DownS));
         bool moving = false;
+        var strip = ConsoleLook.LedStrip;
+        bool between = Time.GetTicksMsec() / 1000.0 % strip.FlashS > strip.LitS;   // every strip that flashes does it together
         foreach (var b in _bars.Values)
         {
             for (int i = 0; i < b.Warm.Length; i++)
             {
-                float to = i < b.Lit ? 1 : 0, at = b.Warm[i];
+                float to = i >= b.Lit ? 0 : b.Flash && between ? strip.Dim : 1, at = b.Warm[i];
                 if (at == to) continue;
                 at += (to - at) * (to > at ? up : down);
                 b.Warm[i] = Mathf.Abs(to - at) < 0.012f ? to : at;
                 moving = true;
             }
+            moving |= b.Flash && b.Lit > 0;
             if (b.Ink == b.InkTo) continue;
             b.Ink = b.Ink.Lerp(b.InkTo, up);
             if (Mathf.Abs(b.Ink.R - b.InkTo.R) + Mathf.Abs(b.Ink.G - b.InkTo.G) + Mathf.Abs(b.Ink.B - b.InkTo.B) < 0.02f) b.Ink = b.InkTo;
@@ -128,13 +135,15 @@ public sealed partial class LedBoard : Control
                 : new Rect2(b.At.Position.X + rim + i * step, b.At.Position.Y + (b.At.Size.Y - high) / 2, wide, high);
             // a bulb that is not hot yet, or not any more, burns redder
             var ink = b.Ink.Lerp(l.Ember, l.EmberShare * (1 - warm) * Mathf.Min(1, burn * 8));
+            // a dark lamp of a strip with lines of its own hints at the colour of its stretch
+            if (b.Need is { } need) ink = Led.Ink(Led.HueOf((i + 0.5) / n, need)).Lerp(ink, Mathf.Min(1, burn * 8));
             if (spill)
             {
                 float reach = b.Kind == LedKind.Under ? l.SpillPx * 0.6f : l.SpillPx;
                 DrawTextureRectRegion(tex, at.Grow(reach), LampPaint.Spill, ink with { A = l.Spill * burn });
                 continue;
             }
-            LampPaint.Lit(this, at, ink, burn);
+            LampPaint.Lit(this, at, ink, burn, b.Need != null ? ConsoleLook.LedStrip.Unlit : l.Unlit);
         }
     }
 }
@@ -146,10 +155,11 @@ static class LampPaint
     public static readonly Rect2 Body = new(1, 1, W, H), Core = new(1, H + 3, W, H), Spill = new(W + 3, 1, W, H * 2 + 2);
 
     /// <summary>One lamp burning so bright (0 dark, 1 full), without the light it throws.</summary>
-    public static void Lit(CanvasItem on, Rect2 at, Color ink, float burn)
+    public static void Lit(CanvasItem on, Rect2 at, Color ink, float burn, float? dark = null)
     {
         var l = ConsoleLook.Lamp;
-        on.DrawTextureRectRegion(Sheet, at, Body, ink with { A = l.Unlit + (1 - l.Unlit) * burn });
+        float unlit = dark ?? l.Unlit;
+        on.DrawTextureRectRegion(Sheet, at, Body, ink with { A = unlit + (1 - unlit) * burn });
         if (burn > 0.01f) on.DrawTextureRectRegion(Sheet, at, Core, ink.Lerp(Colors.White, 0.72f) with { A = l.Core * burn });
     }
 

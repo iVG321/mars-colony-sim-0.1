@@ -277,7 +277,7 @@ public sealed partial class Colony
                 else if (_cGoal[i] == home && nOut > 0 && !_outsideHold && !BadDay(i) && Next01() < _choreShare)
                 {
                     if (nTend > 0 && Next01() < _tendShare && Does(i, WorkKind.Operate)
-                        && m.TBuilding[m.SiteTendList[t0 + (int)(Next01() * nTend) % nTend]] is var b && !StoppedOff(i, JobTend, b))
+                        && m.TBuilding[m.SiteTendList[t0 + (int)(Next01() * nTend) % nTend]] is var b && !StoppedOff(i, JobTend, b) && !Holed(b))
                     {
                         // a turn at a work seat: tend the grow module's racks
                         _cGoal[i] = b; _cJob[i] = JobTend; _cFor[i] = b;
@@ -306,6 +306,13 @@ public sealed partial class Colony
             if (_cTask[i] >= 0) DropTask(i);
             else if (_cJob[i] == JobOperate && _cFor[i] >= 0 && m.BOperate[_cFor[i]] >= 0) _oCrew[m.BOperate[_cFor[i]]]--;
             _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; _cGoal[i] = _cAt[i]; _cStay[i] = t + _rethinkS;
+        }
+        // a room that is shut or still filling with air takes nobody in and keeps nobody: its hatches open once it is warm and has air (its builders walked in at -45 °C)
+        if (_cGoal[i] is var into && m.BIndoor[into] && _cJob[i] != JobPatch && Holed(into) && (_cCarry[i] <= 0 || _cTask[i] >= 0) && into != home)
+        {
+            if (_cTask[i] >= 0) DropTask(i);
+            else if (_cJob[i] == JobOperate && _cFor[i] >= 0 && m.BOperate[_cFor[i]] >= 0) _oCrew[m.BOperate[_cFor[i]]]--;
+            _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; _cByYou[i] = -1; _cPick[i] = -1; _cGoal[i] = home; _cStay[i] = t;
         }
         // how to get there: a leg, or the airlock first
         int goal = _cGoal[i];
@@ -393,7 +400,7 @@ public sealed partial class Colony
             case JobRepair: return _cTask[i] >= 0 && !night && JobOpen(_cTask[i]) && SparesIn(_cTask[i]);
             case JobEat: case JobRest: return !night;
             case JobUse: return !night && m.BUse[f] is var u && u >= 0 && PlaceOpen(u);
-            case JobGo: return true;
+            case JobGo: return _cByYou[i] >= 0 || SiteOf(i) == f;   // on their own they only wait at the site they have a place on: once it stands that is over
             case JobPatch: return PatchOf(i) >= 0;
             case JobShelter: return _flPhase != FlareNone;
             case JobDrive: return _cRide[i] >= 0 && (_vDriver[_cRide[i]] == i || IsMate(_cRide[i], i)) && _vTrip[_cRide[i]] != TripNone && !night && !_tripsHold;

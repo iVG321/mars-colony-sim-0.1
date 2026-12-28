@@ -66,8 +66,13 @@ public static class ConsoleLook
 
     // the meters' lights (LedMeter.cs) and the light behind the dark displays (SunkDisplay.cs)
     static readonly JsonElement LedData = Root.GetProperty("led"), Behind = Root.GetProperty("backlight");
-    static (double Low, double Bad, double Slack) LedLines(string run) => (LedData.GetProperty(run).GetProperty("amber").GetDouble(), LedData.GetProperty(run).GetProperty("red").GetDouble(), LedData.GetProperty("slack").GetDouble());
-    public static readonly (double Low, double Bad, double Slack) LedLevel = LedLines("level"), LedLoad = LedLines("load");
+    static LedLines LedLinesOf(string run, bool highIsBad) => new(LedData.GetProperty(run).GetProperty("amber").GetDouble(), LedData.GetProperty(run).GetProperty("red").GetDouble(), 0, highIsBad);
+    public static readonly LedLines LedLevel = LedLinesOf("level", false), LedLoad = LedLinesOf("load", true);
+    /// <summary>The strips of a colonist's card: the lines of each need, and what the strips have in common.</summary>
+    public static readonly IReadOnlyDictionary<string, LedLines> LedNeeds = LedData.GetProperty("needs").EnumerateObject().ToDictionary(p => p.Name, p => new LedLines(p.Value.GetProperty("amber").GetDouble(), p.Value.GetProperty("red").GetDouble(),
+        p.Value.TryGetProperty("flash", out var f) ? f.GetDouble() : 0, p.Value.TryGetProperty("high_is_bad", out var up) && up.GetBoolean()));
+    public static readonly (int Lamps, float Unlit, float FlashS, float LitS, float Dim) LedStrip = ((int)LedF("strip", "lamps"), LedF("strip", "unlit"), LedF("strip", "flash_s"), LedF("strip", "flash_lit_s"), LedF("strip", "flash_dim"));
+    public static readonly double LedSlack = LedData.GetProperty("slack").GetDouble();
     public static readonly Color[] LedInks = new[] { "calm", "good", "low", "bad" }.Select(k => new Color(LedData.GetProperty("inks").GetProperty(k).GetString()!)).ToArray();
     /// <summary>One lamp of a bar, the bulb in it and how that warms and cools (data/console.json "led": lamp, light, bulb).</summary>
     public sealed record LampLook(float Long, float Gap, float High, float UpHigh, float UpGap, float UnderHigh, float Rim, float BarMost, float BarLeast,

@@ -118,7 +118,7 @@ public static partial class Why
             return $"{b.Name} {(ice.First ? "waiting: its first pool is still melting" : "off: the pool froze")}, it needs power beside it";
         if (b.OwnGrid && main.Resource == "power" && main.Reason is (CutWhy.BatteryFloor or CutWhy.Short or CutWhy.StoreRate))
             return $"{who} {state}: its battery is down to its reserve, it goes with the power beside it";
-        if (Rests(main)) return share <= 1e-9 ? $"{who} {Rest(main)}" : $"{who} {state}: {Rest(main)}";
+        if (Rests(main)) return $"{who} {Rest(b, main)}";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 
@@ -127,7 +127,7 @@ public static partial class Why
     /// With more than one recipe, each that is not running says why.</summary>
     public static string Plant(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
-        if (RestsAll(cuts) && !Makes(b)) return $"{b.Name} {Rest(cuts!.First(Rests))}";
+        if (RestsAll(cuts) && !Makes(b)) return $"{b.Name} {Rest(b, cuts!.First(Rests))}";
         var states = b.Parts.Where(p => p.Operated).Select(p => (Part: p, State: PartState(b, p, cuts))).ToList();
         var running = states.Where(x => x.State == null).ToList();
         if (states.Count == 1)
@@ -148,37 +148,37 @@ public static partial class Why
     }
 
     /// <summary>A plant nobody works at because there is nothing to work with: "Waiting for steel, the smelter makes it." The crew are not sent to an empty bin, so
-    /// "waiting for crew" would send the player after the wrong thing. Stock the shops leave on the rack for building (StockSnap.KeptBackKg, and spine batch_h
-    /// of work over it) is no feed either, and speaks first: it is the recipe nearest to starting. Null while any recipe of it has what it takes.</summary>
+    /// "waiting for crew" would send the player after the wrong thing. Stock the shops leave for a building site, or too little of it for the walk (spine batch_h),
+    /// is no feed either, and speaks first: it is the recipe nearest to starting. Null while any recipe of it has what it takes.</summary>
     public static string? Starved(BuildingSnap b, ColonySnapshot s, GameData? data)
     {
         if (b.OperateSeats <= 0 || b.Operating > 0 || b.OperateComing > 0 || b.Care != null || b.Off || b.WornOut || b.Work != null || b.FlareStopped) return null;
         string? first = null;
-        (string Res, double Level, double Need, double Keep)? kept = null;
+        (string Res, double Level, double Need, double ForSites)? kept = null;
         double Here(string res) => s.Stores.Where(x => x.Resource == res).Sum(x => x.Level);
         foreach (var p in b.Parts)
         {
             if (!p.Operated || p.Held is not (HeldWhy.Crew or HeldWhy.Kept)) continue;
             string? empty = null;
-            bool waits = false;
+            bool waits = false, side = false;
             foreach (var (res, perS) in p.In)
             {
                 if (res == "power" || !s.Stores.Any(x => x.Resource == res)) continue;
                 double level = Here(res);
-                if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && s.Stocks.FirstOrDefault(x => x.Resource == res) is { KeptBackKg: > 0 } left
-                    && !p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.SitesShort)))   // for a site the shops take all there is
+                if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && s.Stocks.FirstOrDefault(x => x.Resource == res) is { } left && level >= perS * StarvedS)
                 {
-                    double keep = left.KeptBackKg;
-                    double need = keep + perS * t.BatchH * 3600;
-                    if (level < need) { waits = true; if (kept == null || need < kept.Value.Need) kept = (res, level, need, keep); continue; }
+                    double sites = p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.SitesShort)) ? 0 : left.ForSites;   // for a site the shops take all there is
+                    double need = sites + perS * t.BatchH * 3600;
+                    if (level < need) { waits = true; if (kept == null || need < kept.Value.Need) kept = (res, level, need, sites); continue; }
                 }
-                if (level < perS * StarvedS) empty ??= res;
+                if (level < perS * StarvedS) { if (data?.Spine.StoreTargets.GetValueOrDefault(res)?.SideLine == true) side = true; else empty ??= res; }
             }
+            if (side && empty == null && !waits) continue;   // nothing to work off (scrap) is no shortage
             if (empty == null && !waits) return null;
             first ??= empty;
         }
         if (kept is { } k)
-            return string.Format(Inv, "Waiting for {0}: {1:0} kg here, it takes {2:0} kg. The first {3:0} kg is kept for building.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), k.Keep);
+            return string.Format(Inv, k.ForSites > 0.5 ? "The {0} goes to the building sites first: they want {3:0} kg, {1:0} kg is here." : "Waiting for more {0}: {1:0} kg here, work starts at {2:0} kg.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), Math.Ceiling(k.ForSites - 1e-6));
         if (first == null) return null;
         string what = Res(b.Labels, first);
         bool Gives(BuildingSnap x) => x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == first));
@@ -224,9 +224,9 @@ public static partial class Why
             string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;
             if (res == "power")
             {
-                if (Rests(main)) return Rest(main);
+                if (Rests(main)) return Rest(b, main);
                 var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
-                return why == CutWhy.BatteryFloor ? $"waiting: power (the battery is low, so {Band(main.Band)} waits)" : "waiting: power";
+                return why == CutWhy.BatteryFloor ? "waiting: power (the battery is low, what is left is kept for life support)" : "waiting: power";
             }
             var cause = main.Reason is CutWhy.InputShort or CutWhy.MinLoad ? main.Cause : main.Reason;
             if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(L, res)} (what is left is kept for life support)";
@@ -243,9 +243,10 @@ public static partial class Why
                     if (alone.SinceH <= alone.SlowH && p.Run >= alone.Best * 0.999) return null;
                     if (alone.SinceH <= alone.SlowH) break;
                     return p.Want <= 1e-9 ? string.Format(Inv, "stopped: nobody has come by for {0:0} hours", Math.Floor(alone.SinceH)) : string.Format(Inv, "at {0:0}%: nobody has come by for {1:0} hours", p.Run * 100, Math.Floor(alone.SinceH));
-                case HeldWhy.Kept: return p.Want <= 1e-9 ? $"waiting: {Res(L, res)} (what is here is kept for building)" : $"working off the {Res(L, res)} as it comes in";
+                case HeldWhy.Kept: return p.Want <= 1e-9 ? $"waiting: {Res(L, res)} (what is here is for a building site)" : $"working off the {Res(L, res)} as it comes in";
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
+                    if (b.NoPower && p.Want <= 1e-9) return "resting till there is power for it: its people help elsewhere";
                     return p.Want <= 1e-9 ? $"waiting: crew (nobody is working here)"
                         : string.Format(Inv, "at {0:0}%: {1} of {2} workers here", p.Run * 100, b.Operating, b.OperateSeats);
                 case HeldWhy.Full: return p.Want <= 1e-9 ? $"off: {StoreName(L, res)} full" : string.Format(Inv, "at {0:0}%: {1} nearly full", p.Run * 100, StoreName(L, res));
@@ -485,13 +486,30 @@ public static partial class Why
     /// <summary>Every cut on it is such a rest, or what that rest does to its other inputs.</summary>
     public static bool RestsAll(IReadOnlyList<CutSnap>? cuts) => cuts is { Count: > 0 } && cuts.All(c => c.Spare || Rests(c)) && cuts.Any(Rests);
 
-    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; with some sun, "on sunlight alone, battery under 75%".</summary>
-    public static string Rest(CutSnap c) => (c.GotPerS > 1e-9 ? "on sunlight alone, " : "resting, ")
-        + string.Format(Inv, double.IsNaN(c.BackAt) ? "battery under {0:0}%" : "until the battery is at {1:0}%", c.StepAt * 100, c.BackAt * 100);
+    /// <summary>The share of its power a machine at its step still works with, on what the sun, the wind and the reactors have over; 0 when it stands still (a trickle too small to start it is nothing).</summary>
+    public static double RestShare(BuildingSnap b, IEnumerable<CutSnap> cuts)
+    {
+        double got = 0, asked = 0;
+        foreach (var c in cuts)
+            if (c.Resource == "power" && Rests(c)) { asked += c.AskedPerS; if (b.Parts.FirstOrDefault(p => p.Name == c.Part) is not { Run: <= 1e-9 }) got += c.GotPerS; }
+        return asked > 0 ? got / asked : 0;
+    }
+
+    /// <summary>"Resting" for one that stands still, "Slow, 36%" for one that goes on with less. One with another machine still running is slow too.</summary>
+    public static string RestWord(BuildingSnap b, IEnumerable<CutSnap> cuts) => RestShare(b, cuts) is >= 0.005 and var share ? string.Format(Inv, "Slow, {0:0}%", share * 100) : Makes(b) ? "Slow" : "Resting";
+
+    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; still running, "slow, 36%: saving the battery (under 75%)".</summary>
+    public static string Rest(BuildingSnap b, CutSnap c)
+    {
+        bool back = !double.IsNaN(c.BackAt);   // the battery is over the step again, but not far enough yet
+        string pct = string.Format(Inv, "{0:0}%", (back ? c.BackAt : c.StepAt) * 100);
+        return RestShare(b, new[] { c }) is >= 0.005 and var share ? string.Format(Inv, "slow, {0:0}%: saving the battery ({1})", share * 100, back ? "until it is at " + pct : "under " + pct)
+            : back ? $"resting until the battery is at {pct}" : $"resting, battery under {pct}";
+    }
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {
-        CutWhy.BatteryFloor => resource == "power" ? $"the battery is low, so {Band(band)} waits" : $"the {Res(L, resource)} left is kept for life support",
+        CutWhy.BatteryFloor => resource == "power" ? "the battery is low, what is left is kept for life support" : $"the {Res(L, resource)} left is kept for life support",
         CutWhy.Short => $"not enough {Res(L, resource)}",
         CutWhy.StoreRate => "battery can't discharge any faster",
         CutWhy.MinLoad => $"{Reason(L, cause, CutWhy.None, band, resource, null)} (too little to start it)",
@@ -499,7 +517,8 @@ public static partial class Why
         _ => "cut",
     };
 
-    internal static string Band(string band) => band.Replace('_', ' ');
+    /// <summary>A band as the player reads it (data/spine.json band_names): "High".</summary>
+    internal static string Band(ColonySnapshot s, string band) => Array.IndexOf(s.Bands, band) is >= 0 and var i ? s.BandNames[i] : band.Replace('_', ' ');
 
     /// <summary>A resource mid-sentence (data/resources.json "name", first letter lowered): "clean water", "cabin O2", "buffer gas".</summary>
     /// <summary>So much of it: "60 kg steel", or by the piece for what comes in pieces: "2 robotics kits".</summary>

@@ -125,6 +125,9 @@ public sealed record WaitsDef(string Say, IReadOnlyList<string> Until, bool Work
 /// <summary>Header pile: the resource heaped, where (m from the middle, before turning; x east, y north), the widest it is drawn and its loose density.</summary>
 public sealed record PileDef(string Resource, double X, double Y, double MaxRadiusM, double DensityKgM3);
 
+/// <summary>Header stacks: a resource laid out in pieces of so many kilos, how many across (east), deep (north) and high, and how far apart (m), round a spot (m from the middle, before turning).</summary>
+public sealed record StackDef(string Resource, double X, double Y, double PieceKg, int Across, int Deep, int High, double StepX, double StepY, double StepZ);
+
 /// <summary>Header: what building it takes. KitKg: the Earth kit's mass (it arrives in Crates crates on the cargo pad, one carry each);
 /// Local: Mars materials by resource (kg), carried from the store that holds them (steel from the steel rack, bricks from the stack);
 /// CrewHours of work at the site by up to Crew colonists at once, each drawing PowerKw of tools while they work.</summary>
@@ -187,6 +190,7 @@ public sealed class BuildingDef
     public bool Marked { get; init; }
     /// <summary>Header pile: where the heap of what it stores is drawn, growing with the amount; null for none.</summary>
     public PileDef? Pile { get; init; }
+    public IReadOnlyList<StackDef> Stacks { get; init; } = Array.Empty<StackDef>();
     /// <summary>Header card_note: a line its card always says, standing or going up ("stands on its own"), or empty.</summary>
     public string CardNote { get; init; } = "";
     /// <summary>Header: the ground kind (data/ground.json) its whole footprint must stand on (an ice drill on icy ground), or null for anywhere.</summary>
@@ -235,7 +239,7 @@ public sealed class BuildingDef
     internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special, BuildCost? cost = null) => new()
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = cost ?? Cost, Menu = Menu, Unlock = Unlock,
-        Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
+        Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, Stacks = Stacks, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 
@@ -303,11 +307,10 @@ public sealed class StoreTarget
     public double WaitsForKg;
     /// <summary>Building sites and upgrades leave this much of it in store (kg): the spares the next repairs need.</summary>
     public double SitesLeaveKg;
-    /// <summary>drain_to_kg does not hold while the site has under UnlessKg of that one (steel kept for building goes to the lathe when spares run low). Null: it always holds.</summary>
-    public string? DrainUnless;
-    public double DrainUnlessKg;
-    /// <summary>How many hours' work of it must lie there (over drain_to_kg, where it has one) before crew are sent to a plant for it.</summary>
+    /// <summary>How many hours' work of it must lie there before crew are sent to a plant for it.</summary>
     public double BatchH;
+    /// <summary>It is worked off as it comes and nobody waits for it: a machine with none of it is no shortage.</summary>
+    public bool SideLine;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>
@@ -361,6 +364,8 @@ public sealed class Spine
     /// <summary>How far a forecast of so many people looks (whole sols).</summary>
     public double ForecastSols(int crew) => Math.Clamp(Math.Floor(ForecastCrewSols / Math.Max(1, crew)), ForecastMinSols, ForecastMaxSols);
     public required string[] Bands { get; init; }
+    /// <summary>What the player reads for each band, by band index (spine band_names).</summary>
+    public required string[] BandNames { get; init; }
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>
     public required double[] ReserveFloor { get; init; }
@@ -369,6 +374,9 @@ public sealed class Spine
     public double AloneFloor { get; init; }
     /// <summary>A machine that went dark at its step starts again once there is power for this share of what it wants (battery.start_share).</summary>
     public double StartShare { get; init; }
+    /// <summary>A machine so long without power is left by its open places' people, and they come back once it could have run so long (battery.dark_leave_h, dark_back_h; s).</summary>
+    public double DarkLeaveS { get; init; }
+    public double DarkBackS { get; init; }
     /// <summary>Share of its capacity a battery built during play holds when it stands up (spine battery.arrival_charge).</summary>
     public double BatteryArrivalCharge { get; init; }
     public required double MinLoadDefault { get; init; }
@@ -756,13 +764,15 @@ public sealed class HaleDef
 }
 
 /// <summary>One thing HALE-9 suggests in a new colony (data/steps.json): a building to place (Count of them; CountGoal: as many as that goal of Earth's asks for),
-/// or something to do: "check" (its Stops), "clean", "survey" or "test" (the experiment Exp).</summary>
+/// or something to do: "check" (its Stops), "clean", "survey", "robot", "make" (the first of Make) or "test" (the experiment Exp).</summary>
 public sealed record StepDef(string Id, string Label, string Why, string? Place, int Count, string? CountGoal, string? Do, string? Exp, string? Verb)
 {
     /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
     public string? After { get; init; }
     /// <summary>Not offered while an ice core is on its way through the lab: the drill comes first.</summary>
     public bool AfterCore { get; init; }
+    /// <summary>Do "make": the item the workshop makes the first of.</summary>
+    public string? Make { get; init; }
     /// <summary>Beds with a date, or null.</summary>
     public StepDue? Due { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>

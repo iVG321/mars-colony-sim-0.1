@@ -271,10 +271,9 @@ public partial class GameSession
     /// <summary>What the tools for the whole base could do now, for the pad.</summary>
     BaseTools Tools(ColonySnapshot s)
     {
-        int sites = 0, idle = 0;
+        int sites = 0;
         foreach (var b in s.Buildings) if (Waits(b)) sites++;
-        foreach (var c in s.Colonists) if (Deck.Idle(c)) idle++;
-        return new BaseTools(_steps.Count > 0 ? _steps[^1] is { Placed: true } p ? $"{p.Name} laid out" : $"{_steps[^1].Name} called off" : null, sites, idle, _cancelling, _goHere);
+        return new BaseTools(_steps.Count > 0 ? _steps[^1] is { Placed: true } p ? $"{p.Name} laid out" : $"{_steps[^1].Name} called off" : null, sites, Deck.IdleCount(s), _cancelling, _goHere);
     }
 
     /// <summary>The key on the pad: sends the cleaners out, or calls them all off while any are at it.</summary>
@@ -319,7 +318,7 @@ public partial class GameSession
     void IdleCrew(ColonySnapshot s)
     {
         var idle = s.Colonists.Where(Deck.Idle).Select(c => c.Index).ToList();
-        if (idle.Count == 0) { Said?.Invoke("Nobody is idle now"); return; }
+        if (idle.Count == 0) { Said?.Invoke("Nobody is free now"); return; }
         if (idle.Count == 1) Select($"crew:{idle[0]}"); else { Select($"crew:{idle[0]}"); _selected = null; _group = idle; }
         _moreOpen = false;
         if (!idle.Any(i => ScreenOf($"crew:{i}") != null)) LookAt($"crew:{idle[0]}");

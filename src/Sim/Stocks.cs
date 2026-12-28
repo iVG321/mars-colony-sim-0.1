@@ -165,18 +165,17 @@ public sealed partial class Colony
     /// <summary>Sites want more of what net n holds than there is.</summary>
     bool SitesShort(int n) => _stockLack[n] > _netLevel[n] + KitEps;
 
-    /// <summary>How much of its input on net n converter c leaves there (kg): what is kept for building (spine drain_to_kg, never over the level) and what sites
-    /// wait for; nothing, if sites wait for what it makes. NaN: it takes what there is.</summary>
+    /// <summary>How much of its input on net n converter c leaves there (kg): what a drain target keeps, or of an item people make what the building sites wait for;
+    /// nothing, if sites wait for what c makes, or c makes an item under the mark sites leave in store (spares under sites_leave_kg: a colony that cannot mend its
+    /// scrubber needs no buildings). NaN: it takes what there is.</summary>
     double KeptBack(int c, int n)
     {
         var m = M;
-        double keep = m.NetDrainKg[n];
-        int q = m.Stocks.OfNet[n];
-        if (q < 0) return keep;
-        if (double.IsNaN(keep) && _stockLack[n] <= KitEps) return keep;
+        if (m.Stocks.OfNet[n] < 0) return m.NetDrainKg[n];
+        if (_stockLack[n] <= KitEps) return double.NaN;
         for (int x = m.COutStart[c]; x < m.COutStart[c] + m.COutCount[c]; x++)
-            if (m.COutNet[x] is var o and >= 0 && m.Stocks.OfNet[o] >= 0 && SitesShort(o)) return double.NaN;
-        return (double.IsNaN(keep) ? 0 : Math.Min(keep, KeepKg(q, m.NetSite[n]))) + _stockLack[n];
+            if (m.COutNet[x] is var o and >= 0 && m.Stocks.OfNet[o] >= 0 && (SitesShort(o) || m.ResSitesLeaveKg[m.NetRes[o]] is var low and > 0 && _netLevel[o] < Mark(o, low))) return double.NaN;
+        return _stockLack[n];
     }
 
     /// <summary>A mark on another item's stock (spares before parts): under a level set lower than the mark it is reached a little under that level, or it would hold for ever.</summary>
@@ -193,12 +192,10 @@ public sealed partial class Colony
             string id = m.ResId[map.Res[q]];
             double lack = 0;
             for (int k = 0; k < m.MatCount; k++) if (m.MNet[k] == n && !m.MIsKit[k] && !m.WDown[m.MWork[k]]) lack += MatRoom(k);
-            double keep = KeepKg(q, 0), kept = m.NetDrainKg[n];
-            bool loose = m.NetLooseNet != null && m.NetLooseNet[n] is var low and >= 0 && NetLevelNow(low) < Mark(low, m.NetLooseKg![n]);
+            double keep = KeepKg(q, 0);
             list.Add(new StockSnap(id, NetLevelNow(n), keep, !double.IsNaN(Plan.KeepOf(id)), m.NetCap[n], lack)
             {
-                First = Plan.MakeFirst.Contains(id), Up = Math.Min(map.Rule[q].Step(keep, true), m.NetCap[n]), Down = map.Rule[q].Step(keep, false), Least = map.Rule[q].LeastKg, PieceKg = map.Rule[q].PieceKg,
-                KeptBackKg = loose ? 0 : (double.IsNaN(kept) ? 0 : Math.Min(kept, keep)) + lack, ForBuilding = !loose && !double.IsNaN(kept),
+                First = Plan.MakeFirst.Contains(id), EverMade = WasMade(id), Up = Math.Min(map.Rule[q].Step(keep, true), m.NetCap[n]), Down = map.Rule[q].Step(keep, false), Least = map.Rule[q].LeastKg, PieceKg = map.Rule[q].PieceKg,
             });
         }
         return list;

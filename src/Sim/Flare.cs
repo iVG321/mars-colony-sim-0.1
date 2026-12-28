@@ -226,7 +226,7 @@ public sealed partial class Colony
             if (_cTask[i] >= 0) DropTask(i);
             else if (_cJob[i] == JobOperate && _cFor[i] >= 0 && m.BOperate[_cFor[i]] >= 0) _oCrew[m.BOperate[_cFor[i]]]--;
             // the room they sit it out in has a bench free that they can work at: better than a wall to look at
-            if (WorksOn(s) && m.BOperate[s] is var o && _oCrew[o] < m.OSeats[o] && Does(i, m.OWork[o]) && PlantReady(o) && !HeldCold(s, PlantBand(o)) && !OwnNight(i, t))
+            if (WorksOn(s) && m.BOperate[s] is var o && _oCrew[o] < m.OSeats[o] && Does(i, m.OWork[o]) && PlantReady(o) && !NoPower(o) && !HeldCold(s, PlantBand(o)) && !OwnNight(i, t))
             {
                 _cJob[i] = JobOperate; _cFor[i] = s; _cMat[i] = -1; _cPick[i] = -1; _cGoal[i] = s; _cStay[i] = double.PositiveInfinity; _oCrew[o]++;
                 return;

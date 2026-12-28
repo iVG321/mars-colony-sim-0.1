@@ -38,7 +38,7 @@
       "ahead": "{storm} {when}: battery down to {pct}%", "ahead_do": "While it lasts, {bands} must wait. Life support does not",
       "short": "The base is short of power", "short_do": "The battery keeps its last for life support, so {bands} must do without for now",
       "empty": "The base is out of power", "empty_do": "The battery is flat, and life support runs on whatever comes in",
-      "quiet": "Some machines rest at night", "quiet_do": "{bands} leave the battery to what matters more, and go on with the sun", "all": "everything else",
+      "quiet": "Some machines rest at night", "quiet_do": "{bands} leaves the battery to what matters more, and goes on with the sun", "all": "everything else",
       "site_waits": "The {kind} is {pct}% built, and nobody is at it", "site_on": "The {kind} is {pct}% built, and the crew are on it", "site_dark": "The crew are at the {kind}, {pct}% built, and there is no power for their tools", "site_storm": "The {kind} is {pct}% built. Nobody drives out there till {clear}", "site_flare": "The {kind} is {pct}% built. Nobody works outside in a flare", "site_send": "Send hands to the {kind}", "look": "See who uses it",
       "storm_too": "The {storm} {when} will not help"
     },
@@ -105,10 +105,10 @@
   "power_card_least_kw": { "value": 0.05, "unit": "kW", "status": "lever", "note": "The least shortage worth a word on the Power card and the top strip" },
   "power_card_words": { "value": {
     "bank_in": "Charging", "bank_out": "Giving out", "bank_full": "Full, nothing to add", "bank_still": "Nothing in or out", "bank_tip": "What goes through this one now. All the batteries fill and empty together", "bank_night": "Lasts the night?", "bank_yes": "yes, {pct}% at dawn", "bank_no": "till {until}", "bank_wait": "working it out", "now_short": "The base wants {wants} kW and makes {makes}.",
-    "now_until": "The battery covered the rest until {until}. Now it keeps its {pct}% for what matters more, and {bands} rest until the sun is back. I have told them it builds character.",
-    "now_floor": "The battery is at {pct}% and keeps that for what matters more, so {bands} rest. I have told them it builds character.",
+    "now_until": "The battery covered the rest until {until}. Now it keeps its {pct}% for what matters more, and {bands} rests until the sun is back. I have told them it builds character.",
+    "now_floor": "The battery is at {pct}% and keeps that for what matters more, so {bands} rests. I have told them it builds character.",
     "now_dry": "The battery is flat. Life support gets what there is, and it is not enough. Please hurry.",
-    "tonight_until": "Tonight the base wants {wants} kW and makes {makes}. The battery covers the rest until {until}. After that {bands} rest till morning. I only mention it.",
+    "tonight_until": "Tonight the base wants {wants} kW and makes {makes}. The battery covers the rest until {until}. After that {bands} rests till morning. I only mention it.",
     "tonight_holds": "Tonight the base wants {wants} kW and makes {makes}. The battery covers the rest and still has {pct}% when the sun is back.",
     "tonight_spare": "Tonight the base wants {wants} kW and makes {makes}. Nobody will notice, which is how you know it works.",
     "now": "The base wants {wants} kW and makes {makes} right now. I am still working out the night.",

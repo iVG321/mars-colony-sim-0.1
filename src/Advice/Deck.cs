@@ -16,6 +16,8 @@ public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, s
     /// <summary>How full it is, 0 to 1: the lights of its meter. Null: no meter.</summary>
     public double? Bar { get; init; }
     public Meter Meter { get; init; }
+    /// <summary>The need whose own lines its lights turn at (data/console.json led.needs). Null: the lines of its kind of meter.</summary>
+    public string? Need { get; init; }
     /// <summary>Small keys at the row's right end, in place of its number (the worker number: − 3 of 8 + Auto). Null: none.</summary>
     public IReadOnlyList<RowKey>? Keys { get; init; }
     /// <summary>In a column with a middle one (what it takes and what it makes): the amount there.</summary>
@@ -390,7 +392,7 @@ public static partial class Deck
             if (main.Reason is CutWhy.InputShort or CutWhy.Short && (main.Reason == CutWhy.InputShort ? main.LimitResource : main.Resource) is { } lacks && data.Resources.TryGetValue(lacks, out var lr) && lr.RunsOut.Length > 0) { dry.TryAdd(lacks, b.Id); continue; }
             // a plant that waits its turn for steel, scrap or a pair of hands is an ordinary day: its card says so, and the plan that needs it does
             if (!power && data.Hints.QuietBands.Contains(b.Band)) continue;
-            if (power && b.OperateSeats > 0 && b.Care == null) { if (perBuilding.Count < 6) perBuilding.Add(new Need(b.Name, Why.Rests(main) ? Why.Rest(main) : $"waits for power: {Reason(s.Labels, main.Reason, main.Band, "power")}", BandTone(main.Band), "power", b.Id) { Of = "power", As = "dark" }); }
+            if (power && b.OperateSeats > 0 && b.Care == null) { if (perBuilding.Count < 6) perBuilding.Add(new Need(b.Name, Why.Rests(main) ? Why.Rest(b, main) : $"waits for power: {Reason(s.Labels, main.Reason, main.Band, "power")}", BandTone(main.Band), "power", b.Id) { Of = "power", As = "dark" }); }
             else if (perBuilding.Count < 6)
             {
                 string line = Why.Line(b, cuts, heat: false);
@@ -405,7 +407,7 @@ public static partial class Deck
         if (cutBuildings <= 6) needs.AddRange(perBuilding);
         else
             foreach (var ((band, why, power), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
-                needs.Add(new Need($"{Plural(count, "building")} {(power && why == CutWhy.BatteryFloor && BandTone(band) < Tone.Warning ? "resting" : "short")}: {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
+                needs.Add(new Need($"{Plural(count, Why.Band(s, band) + " priority building")} {(power && why == CutWhy.BatteryFloor && BandTone(band) < Tone.Warning ? "saving the battery" : "short")}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
         foreach (var (res, dryAt) in dry)
         {
             if (f?.StockOuts.Any(o => o.Resource == res && Near(o.Sols, data)) == true) continue;   // its clock says it below
@@ -513,14 +515,19 @@ public static partial class Deck
         {
             if (!st.TryGetValue(id, out var x) || x.Capacity <= 0) continue;
             bool full = x.Level >= x.Capacity * 0.995;   // a store eases off just short of full
-            string held = double.IsPositiveInfinity(x.Capacity) ? Mass(x.Level)
-                : string.Format(Inv, x.Capacity >= 2000 ? "{0:0.0} / {1:0.0} t" : "{0:0} / {1:0} kg", x.Capacity >= 2000 ? x.Level / 1000 : x.Level, x.Capacity >= 2000 ? x.Capacity / 1000 : x.Capacity);
+            string held = double.IsPositiveInfinity(x.Capacity) ? Mass(x.Level) : OfRoom(x.Level, x.Capacity);
             rows.Add(new DeckRow(x.Name, held,
                 full ? Tone.Notice : Tone.Calm, tip + (full ? " (full)" : "")));
         }
         return rows;
     }
 
+    /// <summary>What a store has of what it can take, in kilos until there is a tonne: "11 kg / 3.0 t", "1.2 / 3.0 t", "20 / 800 kg".</summary>
+    static string OfRoom(double kg, double room)
+    {
+        const double Tonne = 1000;
+        return string.Format(Inv, room < Tonne ? "{0:0} / {1:0} kg" : kg < Tonne ? "{0:0} kg / {3:0.0} t" : "{2:0.0} / {3:0.0} t", kg, room, kg / Tonne, room / Tonne);
+    }
 
     // ---- the selection card ---------------------------------------------------------------------------------------
 
@@ -584,7 +591,7 @@ public static partial class Deck
             new("Power for tools", w.ToolsAskedW > 0 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", w.ToolsGotW / 1000, w.ToolsAskedW / 1000) : "none now",
                 w.ToolsGotW < w.ToolsAskedW * 0.999 ? Tone.Warning : Tone.Calm, "The crew's tools draw this while they work"),
         };
-        string sub = PriorityWords(w.Band, b.Bump);
+        string sub = PriorityWords(s, b, false);
         var siteCols = new List<DeckColumn> { new(w.Strip ? "STRIPPING" : w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new("CREW", crew) };
         if (SiteSeats(b)) { crew.RemoveAll(r => r.Left.Length == 0); (crew[0], crew[1]) = (crew[1], crew[0]); crew.InsertRange(1, Short(w).Select(x => new DeckRow("Still short", string.Format(Inv, "{0:#,0} kg {1}", x.Kg, x.Word), Tone.Notice, "The work stops there until the stores have it. More people on the site do not help with that"))); siteCols[1] = new("WORK", crew); }
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
@@ -741,6 +748,7 @@ public static partial class Deck
     /// <summary>A colonist's state in two words, for the card's pill and the crew lists.</summary>
     /// <summary>A colonist's state in two words. With the snapshot's time, a hauler standing still says which step it is at.</summary>
     public static string Status(CrewMemberSnap c, double nowS = double.NaN) => !c.Alive ? "dead"
+        : Idle(c) && c.Doing is CrewDoing.Indoors or CrewDoing.Chore ? "nothing to do"
         : c.Doing == CrewDoing.Hauling && nowS >= c.T1 ? (c.CarryKg <= 0 ? "waiting for a load" : c.AtId == c.JobFor ? "unloading kit" : "loading the cart")
         : c.Doing switch
     {
@@ -856,7 +864,7 @@ public static partial class Deck
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy why, string band, string res) => why switch
     {
-        CutWhy.BatteryFloor => res == "power" ? $"battery under the {Why.Band(band)} floor" : $"{Why.Res(L, res)} under the {Why.Band(band)} floor",
+        CutWhy.BatteryFloor => BandTone(band) >= Tone.Warning || res != "power" ? $"{(res == "power" ? "the battery is low, what is" : "the " + Why.Res(L, res))} left is kept for life support" : "the battery is low, what is left is for what matters more",
         CutWhy.Short => $"not enough {Why.Res(L, res)}",
         CutWhy.StoreRate => "the battery can't discharge any faster",
         CutWhy.MinLoad => "their share fell under their minimum load",

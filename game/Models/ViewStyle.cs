@@ -215,10 +215,10 @@ public static class ViewStyle
     public static readonly Color NightStormHorizon = new(0.310f, 0.200f, 0.140f), NightStormZenith = new(0.140f, 0.085f, 0.060f);
     public static readonly Color NightStormFill = new(0.60f, 0.49f, 0.45f), NightStormLight = new(0.64f, 0.53f, 0.48f);
     public const float NightStormHaze = 2.6f;                             // times as thick as the same storm's by day: dim haze hides less
-    public const float NightStormGlow = 0.9f, NightStormGlowFrom = 0.7f;   // how strong the halos are, and how bright a thing has to be to have one
-    public static readonly float[] NightStormGlowLevels = [0f, 0.4f, 0.8f, 1f, 1f, 0.7f, 0f];   // narrow to wide
-    // a yard lamp's own halo, this many times as wide as the lamp's glow in clear air, and its strength; how much more of a lamp's or a window's light the blowing dust gives back than still ground
-    public const float NightStormHalo = 7f, NightStormHaloBright = 0.32f, NightStormDustShine = 2.4f;
+    public static readonly float[] NightStormGlowLevels = [0f, 0.4f, 0.8f, 1f, 1f, 0.7f, 0f];   // how the glow round what shines is shared out then, narrow to wide: no more of it than in clear air
+    // a yard lamp's own halo, this many times as wide as the lamp's glow in clear air, and its strength; the share of a lamp's or a window's light a thick streak of blowing dust keeps.
+    // Ivo, 28 Dec 2026: a lamp in a storm is never brighter than on a clear night, less what the dust takes
+    public const float NightStormHalo = 7f, NightStormHaloBright = 0.10f, NightStormDustShade = 0.45f;
     // dusk and dawn (the sun's height, degrees): the sun's beam goes from the first to the second while the night light comes up from the third to the second;
     // then the night light's shadows come in over the last so many degrees
     public const float SunFadesDeg = 2f, SunGoneDeg = -7f, NightLightFromDeg = 0f, NightShadowsInDeg = 4f;
@@ -239,6 +239,10 @@ public static class ViewStyle
     public const float SsaoRadiusM = 1.8f, SsaoIntensity = 2.2f, TonemapWhite = 1.2f;
     public static readonly Vector2 SsaoFadeM = new(80f, 135f);   // how far out the corner shade fades (the zoom, in the free lens's metres)
     public const float ShadowLongestM = 1500f;
+    // How far the shadows go: past the farthest ground in the picture by this much (land that falls away lies further), and with the horizon in the picture at most so many times as far
+    // as the spot looked at. They fade over the last bit of that, off the screen. ShadowCloseBy: the ground the first maps share, in the zoom's metres; what lies past it gets the last map.
+    public const float ShadowPastView = 1.1f, ShadowHorizonTimes = 10f, ShadowFadeFrom = 0.95f, ShadowCloseBy = 2.6f;
+    public const float ShadowSplit2Far = 0.25f, ShadowSplit3Far = 0.9f;   // the second and third split with much ground past that
     public const float SunAngularDeg = 0.45f, ShadowBlur = 1.0f;   // slice 2: crisper, so the long shadows keep their shape (were 0.9 and 1.4)
 
     // Night lights (look pass) [proposal; tune freely]: lit windows glow warm after dusk, and a porch lamp over each room washes its roof and the

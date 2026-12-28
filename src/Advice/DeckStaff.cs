@@ -61,7 +61,7 @@ public static partial class Deck
             if (line.StartsWith(b.Name, StringComparison.Ordinal)) line = Sentence(line[b.Name.Length..].TrimStart(' ', ':'));
             var (state, tone) = (line, Tone.Calm);
             if (b.Off) (state, tone) = ("Switched off", Tone.Notice);
-            else if (b.Staff > b.Staffed) (state, tone) = (string.Format(Inv, "{0} short: {1}", b.Staff - b.Staffed, !b.PlaceCalls ? "nothing to do there now" : free == 0 ? "no free hands now" : "nobody spare now"), b.PlaceCalls ? Tone.Warning : Tone.Calm);
+            else if (b.Staff > b.Staffed) (state, tone) = (string.Format(Inv, "{0} short: {1}", b.Staff - b.Staffed, b.NoPower ? "no power there now" : !b.PlaceCalls ? "nothing to do there now" : free == 0 ? "no free hands now" : "nobody spare now"), b.PlaceCalls ? Tone.Warning : Tone.Calm);
             else if (b.Rounds is { Busy: true } alone && b.Parts.Any(p => p.Run > 0 || p.Held == HeldWhy.Crew)) (state, tone) = (RoundsWords(alone), alone.SinceH >= alone.StopH - 0.1 ? Tone.Warning : alone.SinceH > alone.SlowH ? Tone.Notice : Tone.Calm);
             else if (b.Care is { } care) (state, tone) = (string.Format(Inv, "Looked after {0:0}%, runs at {1:0}%", care.Level * 100, care.Run * 100), care.Level < 0.4 ? Tone.Warning : care.Level < 0.7 ? Tone.Notice : Tone.Calm);
             rows.Add(new WorkRow(b.Id, name, b.Rounds != null ? Array.Empty<RowKey>() : StaffKeys(b), b.Rounds != null ? "robotics kit" : string.Format(Inv, "{0} at work", b.Operating) + (b.NightStaff > 0 ? string.Format(Inv, ", {0} on nights", b.NightStaffed) : ""), state, tone, b.Rounds is { } since ? Math.Clamp(1 - since.SinceH / since.StopH, 0, 1) : b.Care?.Level, b.Staff > b.Staffed && b.PlaceCalls ? "Who is where" + WhereAll(s, b) : line));

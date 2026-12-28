@@ -38,12 +38,6 @@ public static partial class Deck
 
     static string Kw0(double w) => (w / 1000).ToString("0.0", Inv);
 
-    static string Bands(ColonySnapshot s, IEnumerable<string> bands)
-    {
-        var names = bands.Distinct(StringComparer.Ordinal).OrderBy(b => Array.IndexOf(s.Bands, b)).Select(Why.Band).ToList();
-        return And(names);
-    }
-
     static (string, Tone) NightLine(ColonySnapshot s, ForecastSnapshot? f, GameData data, bool now, double wants, double makes)
     {
         var w = data.Hints.PowerCardWords;
@@ -58,14 +52,14 @@ public static partial class Deck
             string? top = dark.OrderBy(b => Array.IndexOf(s.Bands, b)).FirstOrDefault();
             var tone = top != null ? BandTone(top) : Tone.Notice;
             return top != null && s.PowerCutSince.TryGetValue(top, out double since) && !double.IsInfinity(since)
-                ? (head + Said(w["now_until"], ("until", SolClock(s, since)), ("pct", Pct(s.BatteryFrac)), ("bands", Bands(s, dark))), tone)
-                : (head + Said(w["now_floor"], ("pct", Pct(s.BatteryFrac)), ("bands", Bands(s, dark))), tone);
+                ? (head + Said(w["now_until"], ("until", SolClock(s, since)), ("pct", Pct(s.BatteryFrac)), ("bands", OfPriority(s, dark))), tone)
+                : (head + Said(w["now_floor"], ("pct", Pct(s.BatteryFrac)), ("bands", OfPriority(s, dark))), tone);
         }
         if (now) return (Said(w["now"], W, M), Tone.Calm);
         var night = f!.Night!;
         var hits = f.FloorHits.Where(x => x.Sols >= night.FromSols && x.Sols <= night.ToSols && x.Cut.Count > 0).OrderBy(x => x.Sols).ToList();
         if (hits.Count > 0)
-            return (Said(w["tonight_until"], W, M, ("until", ClockAt(s, f, hits[0].Sols)), ("bands", Bands(s, hits.Select(x => x.Band)))), hits.Select(x => BandTone(x.Band)).Max());
+            return (Said(w["tonight_until"], W, M, ("until", ClockAt(s, f, hits[0].Sols)), ("bands", OfPriority(s, hits.Select(x => x.Band)))), hits.Select(x => BandTone(x.Band)).Max());
         return makes >= wants ? (Said(w["tonight_spare"], W, M), Tone.Good) : (Said(w["tonight_holds"], W, M, ("pct", Pct(night.EndFrac))), Tone.Calm);
     }
 

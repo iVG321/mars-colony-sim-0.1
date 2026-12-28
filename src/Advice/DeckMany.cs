@@ -126,7 +126,29 @@ public static partial class Deck
     // ---- the whole base -------------------------------------------------------------------------------------------------------------
 
     /// <summary>Up, well and on nothing: nobody gave them a job and they have none of their own. A meal, a wash or a workout is not nothing.</summary>
-    public static bool Idle(CrewMemberSnap c) => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.Job == CrewJob.None && c.Doing == CrewDoing.Indoors;
+    static bool HandsFree(CrewMemberSnap c) => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.Job == CrewJob.None && c.Doing is CrewDoing.Indoors or CrewDoing.Chore or CrewDoing.Walking or CrewDoing.WaitingLock;
+
+    /// <summary>The same in their work hours: the colony has nothing for them, and that is worth a look. In the evening or on a bad day it is their own time.</summary>
+    public static bool Idle(CrewMemberSnap c) => HandsFree(c) && !c.OwnTime && double.IsNaN(c.BadDayEndS);
+
+    public static int IdleCount(ColonySnapshot s) { int n = 0; foreach (var c in s.Colonists) if (Idle(c)) n++; return n; }
+
+    /// <summary>Why the colony has nothing for them now: what they may not do, what keeps them in, what the sites wait for, or that everything has its people.</summary>
+    internal static string IdleWhy(ColonySnapshot s, CrewMemberSnap c)
+    {
+        if (c.Priorities.Count > 0 && c.Priorities.All(p => p == WorkKind.Never)) return "every kind of work is off for them on the Crew tab";
+        if (s.Flare is { Active: true }) return "nobody works outside in a flare";
+        if (StormNow(s) is { OutsideHold: true }) return "the storm holds up the work outside";
+        string? home = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Site;
+        var sites = s.Buildings.Where(b => b.Work is { Down: false } && (home == null || b.Site == home)).ToList();
+        foreach (var b in sites)
+            if (Why.Site(b, s) is var why && why.StartsWith("waiting: ", StringComparison.Ordinal))
+                return $"the {Low(b.Name)} waits for {WaitsFor(why)}" + (sites.Count > 1 ? $", and there {(sites.Count == 2 ? "is another site" : $"are {sites.Count - 1} more sites")}" : "");
+        if (sites.Count > 0) return "the sites have all the people they can use";
+        var rests = Resting(s);
+        if (s.Buildings.FirstOrDefault(b => b.OperateSeats > 0 && (b.NoPower || rests.Contains(b.Id))) is { } dark) return $"no site to build, and the {Low(dark.Name)} rests to save the battery";
+        return "no site to build, and every machine has the people it can use";
+    }
 
     /// <summary>Who goes to clean which dusty panel now: the dustiest first, each the nearest of those with nothing to do, then of those carrying or building.
     /// Empty, and why, when there is nothing to send them to or nobody to send.</summary>
@@ -139,12 +161,12 @@ public static partial class Deck
         if (dusty.All(b => b.Cleaning!.StormHeld)) return (none, "The storm would only dust them again: when it is over");
         var free = dusty.Where(b => b.Cleaning is { StormHeld: false, Crew: 0 }).ToList();
         if (free.Count == 0) return (none, "The crew are on their way to all of them already");
-        var hands = s.Colonists.Where(c => Idle(c) || c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.PostId == null && c.CarryKg <= 0 && c.Job is CrewJob.Haul or CrewJob.Build && c.Doing != CrewDoing.Sleeping).ToList();
+        var hands = s.Colonists.Where(c => HandsFree(c) || c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.PostId == null && c.CarryKg <= 0 && c.Job is CrewJob.Haul or CrewJob.Build && c.Doing != CrewDoing.Sleeping).ToList();
         var trips = new List<(CrewMemberSnap, BuildingSnap)>();
         foreach (var b in free)
         {
             if (hands.Count == 0) break;
-            var who = hands.Where(c => c.HomeId.Length == 0 || SameSite(c, b)).OrderBy(c => Idle(c) ? 0 : 1).ThenBy(c => { var (x, y) = c.At(s.TimeS); return (x - b.X) * (x - b.X) + (y - b.Y) * (y - b.Y); }).FirstOrDefault();
+            var who = hands.Where(c => c.HomeId.Length == 0 || SameSite(c, b)).OrderBy(c => HandsFree(c) ? 0 : 1).ThenBy(c => { var (x, y) = c.At(s.TimeS); return (x - b.X) * (x - b.X) + (y - b.Y) * (y - b.Y); }).FirstOrDefault();
             if (who == null) continue;
             hands.Remove(who);
             trips.Add((who, b));

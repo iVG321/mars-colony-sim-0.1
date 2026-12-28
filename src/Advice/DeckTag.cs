@@ -107,10 +107,11 @@ public static partial class Deck
         if (main is { Resource: "water_clean" } wet && b.PipeKm > 0) return (Why.PipeWords(wet), Tone.Calm);   // it carries what its well makes
         if (main != null)
         {
-            if (Why.Rests(main)) return ("Resting", Tone.Calm);
+            if (Why.Rests(main)) return (Why.RestWord(b, cuts!), Tone.Calm);
             string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;
             return (res == "power" ? "Low power" : $"Short of {Why.Res(b.Labels, res)}", Tone.Warning);
         }
+        if (b.NoPower && !Why.Makes(b)) return ("Resting", Tone.Calm);
         if (b.Radiator is { Capped: true }) return ("Needs radiators", Tone.Warning);
         if (b.Wear.Where(x => x.Worn).MinBy(x => x.Condition) is { } worn) return (string.Format(Inv, "Worn, {0:0}%", worn.Condition * 100), Tone.Notice);
         if (b.Cleaning != null) return (string.Format(Inv, "Dusty, {0:0}%", b.Dust * 100), Tone.Notice);

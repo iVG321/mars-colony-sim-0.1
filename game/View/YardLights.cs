@@ -93,7 +93,7 @@ public sealed partial class YardLights : Node3D
         looks[1].SetShaderParameter("strength", lamp.Strength); looks[1].SetShaderParameter("reach", r); looks[1].SetShaderParameter("soft", lamp.SoftM);
         looks[1].SetShaderParameter("on_things", lamp.OnThings); looks[1].SetShaderParameter("high", high); looks[1].SetShaderParameter("flood", flood);
         looks[2].SetShaderParameter("size", lamp.PointM); looks[2].SetShaderParameter("bright", lamp.Point); looks[2].SetShaderParameter("high", high);
-        looks[1].SetShaderParameter("dust_wind", ViewStyle.StormWindMps); looks[1].SetShaderParameter("dust_shine", ViewStyle.NightStormDustShine);
+        looks[1].SetShaderParameter("dust_wind", ViewStyle.StormWindMps); looks[1].SetShaderParameter("dust_shade", ViewStyle.NightStormDustShade);
         looks[2].SetShaderParameter("halo", ViewStyle.NightStormHalo); looks[2].SetShaderParameter("halo_bright", ViewStyle.NightStormHaloBright);
         var lit = new List<MultiMeshInstance3D>();
         SeenMesh Many(Mesh mesh, Material look, GeometryInstance3D.ShadowCastingSetting shadow, bool burns = false)

@@ -220,7 +220,6 @@ public sealed partial class Colony
     bool DrainHolds(int c, int net)
     {
         var m = M;
-        if (m.NetLooseNet != null && m.NetLooseNet[net] is var low and >= 0 && _netLevel[low] < Mark(low, m.NetLooseKg![net])) return false;   // that one runs low: this one is not kept back from it
         if (!m.NetDrainVentsOnly[net]) return true;
         for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] < 0) return false;
         return m.COutCount[c] > 0;
@@ -866,6 +865,7 @@ public sealed partial class Colony
         if (m.LabBench.Length > 0) LabApply(dt);
         if (_tick % TierLookTicks == 0) TiersOpen();
         CareApply(dt);
+        DarkApply(dt);
         CommsApply(dt);
 
         // works: the kit the solver let the crew at the pad pick up, and the work done at the sites (Build.cs)

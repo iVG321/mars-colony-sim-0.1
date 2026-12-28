@@ -11,7 +11,7 @@ public sealed record CutSnap(
     double AskedPerS, double GotPerS, CutWhy Reason, CutWhy Cause, string? LimitResource)
 {
     /// <summary>An extra its building does not count on: a crop's fill lights sit in a lower band than the building, for power nobody else wants. Going
-    /// without that power is their ordinary night, no shortage.</summary>
+    /// without that power is their ordinary night, no shortage. Nor is a bench without its material while nobody waits for what it makes (LimitResource is not power).</summary>
     public bool Spare { get; init; }
     /// <summary>The base's battery is at this cut's step: the share of it that is kept from the band, and whether it is back over it (then the band waits a little more, up to BackAt). NaN: some other cut.</summary>
     public double StepAt { get; init; } = double.NaN;
@@ -76,6 +76,8 @@ public sealed record BuildingSnap(
     public int Staffed { get; init; }
     /// <summary>An open place here has something to do for whoever stands in it: the machine can run, or the site has a load to bring or a stretch worth building.</summary>
     public bool PlaceCalls { get; init; } = true;
+    /// <summary>It has stood without power, so nobody is called to its open places till it can run again (Sim Dark.cs).</summary>
+    public bool NoPower { get; init; }
     /// <summary>A plant's night shift: how many it wants (0: none), and how many keep it.</summary>
     public int NightStaff { get; init; }
     public int NightStaffed { get; init; }
@@ -400,6 +402,8 @@ public sealed record CrewMemberSnap(
     /// <summary>Their next meal (local hour) and bedtime (local hour), for the card's "next" line.</summary>
     public double NextMealH { get; init; } = double.NaN;
     public double BedH { get; init; } = double.NaN;
+    /// <summary>The rest of the day is theirs, by their own clock: from dinner on, the night, and till they are up. With nothing to do then they are off duty, not idle.</summary>
+    public bool OwnTime { get; init; }
     /// <summary>Their level for each kind of work (Data.WorkKind.Names order): 1 first, 2 normal, 3 last, 0 never.</summary>
     public IReadOnlyList<byte> Priorities { get; init; } = Array.Empty<byte>();
     /// <summary>Where the player's order points (the building's centre, or the ground spot of a "go here"), while it is live or waiting; else null.</summary>
@@ -566,15 +570,14 @@ public sealed record StockSnap(string Resource, double Level, double Keep, bool 
 {
     /// <summary>The player wants it made before the others.</summary>
     public bool First { get; init; }
+    /// <summary>Some of it was made here since the landing.</summary>
+    public bool EverMade { get; init; }
     /// <summary>The level one press of + and of − sets, and the lowest there is.</summary>
     public double Up { get; init; }
     public double Down { get; init; }
     public double Least { get; init; }
     /// <summary>It is counted in pieces of this mass (0: weighed).</summary>
     public double PieceKg { get; init; }
-    /// <summary>What the shops leave of it now when they make something for the shelf; ForBuilding: some of that is always kept for what is built of it.</summary>
-    public double KeptBackKg { get; init; }
-    public bool ForBuilding { get; init; }
     /// <summary>The sites want more than there is.</summary>
     public bool SitesShort => ForSites > Level + 1e-6;
 }
@@ -810,6 +813,9 @@ public sealed class ColonySnapshot
     public required double Sol { get; init; }
     public required double LocalHour { get; init; }
     public required string[] Bands { get; init; }
+    /// <summary>What the player reads for each band ("Critical" to "Low"), and the share of the battery it leaves alone; both by its place in <see cref="Bands"/>.</summary>
+    public required string[] BandNames { get; init; }
+    public required double[] BandFloors { get; init; }
     public required IReadOnlyList<BuildingSnap> Buildings { get; init; }
     /// <summary>The map's ground patches (icy fields) in world metres: drawn under the buildings, and the ground the placement rule reads.</summary>
     /// <summary>Ground levelled for buildings since taken down: it stays level.</summary>

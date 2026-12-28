@@ -13,7 +13,7 @@ public static partial class Deck
         ?? s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned);
 
     /// <summary>The forecast's outlook through the storm, in a few words: the battery's lowest, the bands cut at their floor, the air and
-    /// the cold, deaths. "battery lowest 64% (sol 14, 03:00); industry cut at its floor; air and warmth hold".</summary>
+    /// the cold, deaths. "battery lowest 64% (sol 14, 03:00); everything of Normal priority rests through the dark of it; life support holds".</summary>
     public static string StormOutlook(ColonySnapshot s, ForecastSnapshot? f)
     {
         if (f == null) return "the forecast is running";
@@ -22,7 +22,7 @@ public static partial class Deck
         {
             f.StormMinBatteryFrac >= 0.995 ? "the battery stays full" : string.Format(Inv, "battery lowest {0:0}% ({1})", f.StormMinBatteryFrac * 100, ClockAt(s, f, f.StormMinBatterySols)),
         };
-        if (f.StormFloorBands.Count > 0) parts.Add($"{And(f.StormFloorBands.Select(Why.Band).ToList())} rest through the dark of it");
+        if (f.StormFloorBands.Count > 0) parts.Add($"{OfPriority(s, f.StormFloorBands)} rests through the dark of it");
         parts.Add(f.StormDeaths > 0 ? $"{Plural(f.StormDeaths, "death")} in it" : "life support holds, nobody harmed");
         return string.Join("; ", parts);
     }
@@ -90,7 +90,7 @@ public static partial class Deck
             rows.Add(new DeckRow("Will the battery last?", !seen ? StormOutlook(s, f) : f!.StormMinBatteryFrac < 0.005 ? $"no, empty {ClockAt(s, f, f.StormMinBatterySols)}"
                 : f.StormMinBatteryFrac >= 0.995 ? "yes, it stays full" : string.Format(Inv, "yes, {0:0}% at its lowest ({1})", f.StormMinBatteryFrac * 100, ClockAt(s, f, f.StormMinBatterySols)),
                 !seen ? Tone.Calm : f!.StormMinBatteryFrac < 0.005 ? Tone.Critical : Tone.Good));
-            if (f is { StormSeen: true } && f.StormFloorBands.Count > 0) rows.Add(new DeckRow("Switched down to save power", Cap(string.Join(", ", f.StormFloorBands.Select(Why.Band))), f.StormFloorBands.Any(b => BandTone(b) >= Tone.Warning) ? Tone.Warning : Tone.Calm));
+            if (f is { StormSeen: true } && f.StormFloorBands.Count > 0) rows.Add(new DeckRow("Rests to save power", Cap(OfPriority(s, f.StormFloorBands)), f.StormFloorBands.Any(b => BandTone(b) >= Tone.Warning) ? Tone.Warning : Tone.Calm));
             if (f is { StormSeen: true, StormDeaths: > 0 }) rows.Add(new DeckRow("Deaths in it", f.StormDeaths.ToString(Inv), Tone.Critical));
         }
         else rows.Add(new DeckRow("Sunlight now", string.Format(Inv, "{0:0} W/m²", s.SunlightWm2)));

@@ -24,7 +24,7 @@ public static partial class Deck
             var cut = s.Cuts.Where(c => c.Resource == "power" && !c.Spare).Select(c => c.BuildingId).ToHashSet(StringComparer.Ordinal);
             var rests = Resting(s);
             foreach (var b in s.Buildings)
-                if ((rests.Contains(b.Id) ? new MapTag("Resting", Tone.Calm, Chip: true) : PowerChip(b, cut.Contains(b.Id))) is var chip && focus.Contains(b.Id)) tags[b.Id] = new MapTag(PowerTag(b), chip?.Tone ?? Tone.Calm);
+                if ((rests.Contains(b.Id) ? new MapTag(Why.RestWord(b, s.Cuts.Where(c => c.BuildingId == b.Id)), Tone.Calm, Chip: true) : PowerChip(b, cut.Contains(b.Id))) is var chip && focus.Contains(b.Id)) tags[b.Id] = new MapTag(PowerTag(b), chip?.Tone ?? Tone.Calm);
                 else if (chip is { } c) tags[b.Id] = c;
             return tags;
         }

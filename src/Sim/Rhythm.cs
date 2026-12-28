@@ -57,6 +57,9 @@ public sealed partial class Colony
     /// <summary>It is bedtime by colonist i's own clock: till they get up, a few minutes apart, so nobody queues at the table and the airlock.</summary>
     bool OwnNight(int i, double t) => OwnClock(i, t) is var (day, hour) && (IsNight(hour) || hour >= _sleepTo && hour < _sleepTo + WakeShiftH(i, day));
 
+    /// <summary>The working day is over for colonist i, by their own clock: from dinner till they get up. (Work that is there they still do; this is for the words when there is none.)</summary>
+    bool OwnTime(int i, double t) => OwnNight(i, t) || OwnClock(i, t) is var (day, hour) && hour >= MealAt(i, _mealH.Length - 1, day);
+
     /// <summary>How long after sleep_to_h colonist i gets up that day (h): another order every day, so it is not always the same one who is first at the work.</summary>
     double WakeShiftH(int i, double day) => (i * 7L + (long)day * 3) % 11 / 10.0 * _wakeSpreadH;
 

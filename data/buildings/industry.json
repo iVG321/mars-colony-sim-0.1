@@ -294,7 +294,7 @@
       "marked": true,
       "pile": { "resource": "slag", "at": [0, 0], "max_r_m": 2.5, "density_kg_m3": 1500 },
       "build_cost": { "bricks_kg": 400, "crew_hours": 6, "crew": 2 },
-      "build_note": "A marked spot costs nothing (marked). The bricks and hours only finish a walled heap an older save left half built",
+      "build_note": "A marked spot costs nothing (marked). The bricks and hours only say what an older save had carried to a walled heap it was still building: loading it gives them back",
       "menu": "industry",
       "blurb": "Mark where the slag goes. New slag is tipped here and the pile grows. Free, no work.",
       "card_note": "New slag is tipped here. The pile has no limit.",
@@ -456,9 +456,21 @@
         "crew": 2,
         "power_kw": 0.2
       },
-      "build_note": "Levelled ground, low steel racks and a tarpaulin: 60 kg of beams, 6 crew-hours (placeholders)",
+      "build_note": "A marked spot costs nothing (marked). The beams and hours only say what an older save had carried to a yard it was still building: loading it gives them back",
+      "marked": true,
+      "stacks": [
+        { "resource": "beams", "at": [-1.65, 1.15], "piece_kg": 40, "count": [1, 5, 5], "step_m": [0, 0.2, 0.17] },
+        { "resource": "steel", "at": [0.4, 1.15], "piece_kg": 100, "count": [1, 3, 7], "step_m": [0, 0.4, 0.13] },
+        { "resource": "glass", "at": [2.0, 1.05], "piece_kg": 40, "count": [1, 25, 1], "step_m": [0, 0.058, 0] },
+        { "resource": "panels", "at": [-1.9, -0.95], "piece_kg": 50, "count": [1, 1, 20], "step_m": [0, 0, 0.065] },
+        { "resource": "bricks", "at": [0.25, -0.95], "piece_kg": 250, "count": [4, 2, 3], "step_m": [0.58, 0.58, 0.56] },
+        { "resource": "polymer", "at": [2.15, -0.3], "piece_kg": 50, "count": [3, 2, 2], "step_m": [0.48, 0.48, 0.63] },
+        { "resource": "spares", "at": [2.15, -1.35], "piece_kg": 40, "count": [2, 2, 3], "step_m": [0.66, 0.5, 0.42] }
+      ],
+      "stacks_note": "What lies there, a piece for so many kilos (piece_kg), laid so many across, deep and high (count) at so many metres (step_m), round a spot (at, m from the middle). Only drawn: the stores under parts say what fits",
       "menu": "industry",
-      "blurb": "Racks in the open for steel, beams, panels, glass, bricks, polymer and spares. Put it beside what makes them or beside where you build: the crew carry less far, and full racks no longer stop a plant.",
+      "blurb": "Mark where finished goods go: steel, beams, panels, glass, bricks, polymer and spares, stacked on the ground. Put it beside what makes them or beside where you build: the crew carry less far, and full racks no longer stop a plant. Free, no work.",
+      "card_note": "For finished goods.",
       "unlock": "ws",
       "model": "storage_yard",
       "source": "The old game's stockpiles (SimStockpiles.cs): a place the player chose for Mars-made goods"

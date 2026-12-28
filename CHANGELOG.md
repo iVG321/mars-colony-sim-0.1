@@ -8,7 +8,7 @@
 - Colonies saved on the earlier version open: their building parts are beams now.
 - A plant's card shows what it makes, a tile an item with its own picture: what is happening to it, what goes in, how much is in stock and how much to keep. − and + move that level, for the whole colony. Click the picture and it is made first.
 - Under its level an item is made even while others build; at the level the plant stops and its people are free. Saves from 0.2.1 open, with every level on auto.
-- A dust storm keeps its haze at night: dim and brown, no stars, soft halos round the lamps, and the blowing dust lights up as it passes them.
+- A dust storm keeps its haze at night: dim and brown, no stars, soft halos round the lamps, and the blowing dust dims them as it passes. No lamp is brighter than on a clear night.
 - Dusk and dawn are one smooth change. No dark dip before the night light comes, and no jumping shadows.
 - The smelter makes 1 kg of steel an hour (was 0.4), on 6.75 kW. Short of power it slows down instead of stopping.
 - When a building site waits for parts, bricks, polymer or steel, one person goes and makes it before the others start the next site. Regolith bags wait till everything else is built.
@@ -24,6 +24,17 @@
 - Stop works on everything they do, their own picks too, and they leave that job alone till they have slept. While anybody cleans, Clean panels is Stop cleaning.
 - An ice spot is its tag, with people picked too: right click the tag to send them there. The ground round it is plain ground, and the edge is a thin line at any zoom.
 - Placing a building no longer stutters.
+- The storage yard is free now: mark the spot and the goods get stacked there. If you were still building one, you get the beams back.
+- Priorities have names: Critical, Essential, High, Normal, Low. A card says how far down the battery that building runs. Industry stops at 66%, research at 75%.
+- A machine that saves the battery says how slow it goes. "Resting" means it stands still.
+- FREE HANDS, next to the goals, counts who has nothing to do in work hours. Click it to go to them.
+- HALE-9 no longer asks for the grow module right after the smelter. Brick press, first beams and glass furnace come first.
+- The workshop no longer keeps 60 kg of steel back: it works to the levels you set. When it stands still, the tile says why.
+- Nobody waits at a machine that has no power. They help elsewhere and come back when there is power again.
+- The robotics kit also fits the brick press.
+- Nobody walks into a room that is still warming up.
+- The strips on a colonist's card go green, yellow, red, and flash when it gets serious.
+- Shadows no longer vanish near the top of the screen.
 
 ## v0.2.1 (26 December 2026)
 

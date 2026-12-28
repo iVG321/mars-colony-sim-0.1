@@ -43,7 +43,7 @@ public static partial class Deck
 
     /// <summary>The key on a building's card: its hover, and whether it can be pressed.</summary>
     public static (string Tip, bool Can) DismantleLever(ColonySnapshot s, BuildingSnap b, GameData? data = null)
-        => DismantleNo(s, b) is { } no ? (no, false) : data != null && data.Buildings[b.Kind].Marked ? ("Clear the spot. What lies on it goes to the other heaps", true) : ("Keep its kit to build it again elsewhere, or strip it for material and spares. You see what comes back before you say yes", true);
+        => DismantleNo(s, b) is { } no ? (no, false) : data != null && data.Buildings[b.Kind].Marked ? ("Clear the spot. What lies on it goes wherever else there is room for it", true) : ("Keep its kit to build it again elsewhere, or strip it for material and spares. You see what comes back before you say yes", true);
 
     static DeckRow BackRow(ColonySnapshot s, GameData data, BuildingSnap b, string res, double kg)
     {

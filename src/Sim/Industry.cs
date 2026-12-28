@@ -75,18 +75,24 @@ public sealed partial class Colony
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {
             if (_cFree[c] <= 0 || M.COperate[c] != o || only >= 0 && !Makes(c, only)) continue;
-            bool fed = true;
-            for (int k = 0; k < m.CInCount[c] && fed; k++)
-            {
-                int i = m.CInStart[c] + k, n = m.CInNet[i];
-                if (n < 0 || m.NetRes[n] == m.ResPower) continue;
-                double floor = m.NetFloor != null ? m.NetFloor[n * m.Bands + band] * m.NetCap[n] : 0; // under its band's floor it is not theirs to take
-                if (_netLevel[n] <= floor + KitEps) fed = false;
-                if (m.ResBatchS[m.NetRes[n]] > 0 && _netLevel[n] - (KeptBack(c, n) is var back && !double.IsNaN(back) && DrainHolds(c, n) ? back : 0) < m.CInRate[i] * m.ResBatchS[m.NetRes[n]] * (there ? LastOfBatch : 1)) fed = false;
-            }
-            if (fed) return true;
+            if (Fed(o, c, band, there)) return true;
         }
         return false;
+    }
+
+    /// <summary>Converter c of seat o has something in every input but power.</summary>
+    bool Fed(int o, int c, int band, bool there)
+    {
+        var m = M;
+        for (int k = 0; k < m.CInCount[c]; k++)
+        {
+            int i = m.CInStart[c] + k, n = m.CInNet[i];
+            if (n < 0 || m.NetRes[n] == m.ResPower) continue;
+            double floor = m.NetFloor != null ? m.NetFloor[n * m.Bands + band] * m.NetCap[n] : 0; // under its band's floor it is not theirs to take
+            if (_netLevel[n] <= floor + KitEps) return false;
+            if (m.ResBatchS[m.NetRes[n]] > 0 && _netLevel[n] - (KeptBack(c, n) is var back && !double.IsNaN(back) && DrainHolds(c, n) ? back : 0) < m.CInRate[i] * m.ResBatchS[m.NetRes[n]] * (there ? LastOfBatch : 1)) return false;
+        }
+        return true;
     }
 
     /// <summary>Converter c puts something into net n.</summary>
@@ -110,7 +116,7 @@ public sealed partial class Colony
         {
             int o = m.SiteOpList[k];
             int crew = _oCrew[o] - (o == ownO ? 1 : 0);
-            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o, o == ownO) || StoppedOff(i, JobOperate, m.OBuilding[o])) continue;
+            if ((mask & 1 << m.OWork[o]) == 0 || crew >= m.OSeats[o] || !PlantReady(o, o == ownO) || NoPower(o) || StoppedOff(i, JobOperate, m.OBuilding[o])) continue;
             if (_oStaff[o] >= 0 || Relieved(i, o)) continue; // the player set its number: its people are posted to it (Staff.cs)
             int band = PlantBand(o);
             if (HeldOutside(m.OBuilding[o], band) || HeldCold(m.OBuilding[o], band)) continue;
@@ -152,7 +158,7 @@ public sealed partial class Colony
             {
                 if (_oCrew[o] - (o == ownO ? 1 : 0) > 0) { if (!_makersOn.Contains(o)) _makersOn.Add(o); best = -1; break; }   // somebody is on it
                 if (RunsAlone(o) && PlantHasWork(o, true, net)) { best = -1; break; }      // or a robot
-                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || Relieved(i, o) || RunsAlone(o) || StoppedOff(i, JobOperate, m.OBuilding[o]) || !PlantReady(o, o == ownO) || !PlantHasWork(o, o == ownO, net)) continue;
+                if (best >= 0 || !low && o != ownO || (mask & 1 << m.OWork[o]) == 0 || _oStaff[o] >= 0 || Relieved(i, o) || RunsAlone(o) || StoppedOff(i, JobOperate, m.OBuilding[o]) || !PlantReady(o, o == ownO) || NoPower(o) || !PlantHasWork(o, o == ownO, net)) continue;
                 int b = m.OBuilding[o], band = PlantBand(o);
                 if (!HeldOutside(b, band) && !HeldCold(b, band)) best = o;
             }
