@@ -59,14 +59,55 @@ public sealed class Door
         return _f;
     }
 
+    // ---- what the player has not looked at yet, out of what stands in this colony: a list of places, never of bugs
+    readonly HashSet<string> _looked = new(StringComparer.Ordinal);
+
+    static bool Dark(ColonySnapshot s) => s.LocalHour is < 6 or > 19;
+    static string Going(BuildingSnap b) => b.Work != null ? "being built" : b.Off || b.Run < 0.02 ? "standing still" : "running";
+
+    List<string> Unseen(ColonySnapshot s)
+    {
+        var all = new List<string>(new[] { "colony", "crew", "jobs", "workers", "power", "goals", "earth", "log" }.Select(x => "tab " + x)) { "hover, every number on the top strip", "tech, box by box", "build, the menu" };
+        var stand = s.Buildings.Where(b => b.Work == null).ToList();
+        all.AddRange(s.Buildings.Select(b => $"card of a {b.Name}, {Going(b)}, by {(Dark(s) ? "night" : "day")}"));
+        all.AddRange(s.Colonists.Where(c => c.Alive).Select(c => $"card of {c.Name}, by {(Dark(s) ? "night" : "day")}"));
+        all.AddRange(s.Vehicles.Select(v => "card of the " + v.Name));
+        all.AddRange(stand.Where(b => b.Indoor && _data.Buildings[b.Kind].Docks.Count > 0).Select(b => $"a room built onto each side of the {b.Name}"));
+        all.AddRange(stand.Where(b => _data.Upgrades.Values.Any(u => u.Fits.Contains(b.Kind)) || _data.Buildings.Values.Any(d => d.Upgrades == b.Kind)).Select(b => "an improvement tried on a " + b.Name));
+        all.AddRange(Menu().Where(d => State(s, d).Badge == "READY" && stand.All(b => b.Kind != d.Id)).Select(d => "build card of what is ready: " + d.Id));
+        return all.Distinct().Where(x => !_looked.Contains(x)).ToList();
+    }
+
+    void Looked(ColonySnapshot s, string[] p)
+    {
+        if (p.Length == 0) return;
+        string at = p.Length > 1 ? p[1] : "";
+        switch (p[0])
+        {
+            case "tab": _looked.Add("tab " + (at.Length > 0 ? at : "colony")); break;
+            case "hover": _looked.Add("hover, every number on the top strip"); break;
+            case "tech": _looked.Add("tech, box by box"); break;
+            case "build": _looked.Add(at.Length > 0 ? "build card of what is ready: " + at : "build, the menu"); break;
+            case "card" when at.StartsWith("crew:", StringComparison.Ordinal): _looked.Add($"card of {s.Colonists[int.Parse(at[5..], Inv)].Name}, by {(Dark(s) ? "night" : "day")}"); break;
+            case "card" when s.Vehicles.FirstOrDefault(v => "veh:" + v.Id == at) is { } v: _looked.Add("card of the " + v.Name); break;
+            case "card" when s.Buildings.FirstOrDefault(b => b.Id == at) is { } b: _looked.Add($"card of a {b.Name}, {Going(b)}, by {(Dark(s) ? "night" : "day")}"); break;
+            case "press" when at.Split(':') is { Length: > 1 } q && q[0] is "fit" or "upgrade" && s.Buildings.FirstOrDefault(b => b.Id == at.Split(':')[1]) is { } on: _looked.Add("an improvement tried on a " + on.Name); break;
+            case "place" when p.Length > 3 && double.TryParse(p[2], NumberStyles.Float, Inv, out double x) && double.TryParse(p[3], NumberStyles.Float, Inv, out double y):
+                if (s.Buildings.Where(b => b.Indoor && b.Work == null).MinBy(b => (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y)) is { } by) _looked.Add($"a room built onto each side of the {by.Name}");
+                break;
+        }
+    }
+
     string Do(string cmd)
     {
         var p = cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var s = _host.Snapshot();
+        Looked(s, p);
         switch (p.Length == 0 ? "help" : p[0])
         {
             case "look": return Look(s, false);
             case "hover": return Look(s, true);
+            case "todo": return "NOT LOOKED AT YET\n  " + string.Join("\n  ", Unseen(s));
             case "map": return Map(s);
             case "card": { _picked = p[1]; return Card(s, p[1]); }
             case "tab": return Tab(s, p.Length > 1 ? p[1] : "colony");
@@ -86,6 +127,7 @@ public sealed class Door
     const string Help = """
         look                      top strip, HALE-9's card, his list, the crew, the tags over the buildings
         hover                     the same, with the hover of every number on the top strip
+        todo                      what stands here that you have not looked at yet
         map                       every building and site: id, name, where (x east, y north, metres), size
         card ID                   click something: a building or site id, crew:N, veh:ID, drop:N, ice:hint:N
         tab NAME                  colony, crew, jobs, workers, power, goals, earth, log
@@ -453,6 +495,8 @@ public sealed class Door
         o.AppendLine("THE TOP STRIP"); foreach (var x in strip) o.AppendLine("  " + x);
         var news = s.Log.Where(x => x.Sol > lastLog + 1e-9).ToList();
         if (news.Count > 0) foreach (var c in Deck.Log(s)) Column(o, c with { Rows = c.Rows.Take(Math.Min(12, news.Count)).ToList() });
+        var left = Unseen(s);
+        if (left.Count > 0) o.AppendLine($"NOT LOOKED AT YET ({left.Count}): {string.Join("; ", left.Take(6))}");
         return o.ToString();
     }
 

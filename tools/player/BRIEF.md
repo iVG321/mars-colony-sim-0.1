@@ -28,3 +28,6 @@ RULES
 - Don't start other agents. Run commands one at a time in the foreground.
 - Stop when you have used about 90 game commands, or reached the end point below.
 - Your last message: how far you got, was your goal reached and on which sol, the 5 worst complaints, and where you were bored. Short.
+
+ONE MORE HABIT: LOOK AROUND
+Every `wait` ends with a few things in your colony you have not looked at yet; `game todo` gives them all. While you chase your goal, work through that list: at least two of them after every wait. Click it, read it properly, and ask: does this make sense, does it agree with the rest, would I know what to do next? For "a room built onto each side", pick any room kind you have a kit for (or buy a passage) and try `place KIND X Y ROT` beside each side of that room; `map` has the positions and sizes. Read refusals as carefully as cards.

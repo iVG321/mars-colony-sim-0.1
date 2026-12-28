@@ -15,4 +15,6 @@ Run it from a build copied OUTSIDE the repo, so the player cannot read the sourc
 
 Then a Sonnet agent with BRIEF.md, its own folder and one goal. Reproduce its bugs on a fresh door before believing them.
 
+`todo` lists what the player has not looked at yet in this colony (tabs, cards, hovers, hatches, machines running and stopped, day and night), made from the game's own data. Two Sonnet runs on 28 December mostly ignored it and left about 45 to 50 things unseen, so give different players different goals and do not count on the list. Raw ids such as `exp:E-4` in the tech list are the seat's wording, not the game's.
+
 Known gaps of the seat: no pictures, no camera, routes only by the Survey key, no dismantling of many at once, the forecast is refreshed every six hours instead of every hour, evening report and lessons are not shown.
