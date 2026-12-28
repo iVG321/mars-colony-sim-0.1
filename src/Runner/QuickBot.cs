@@ -1,0 +1,151 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using MarsColony.Advice;
+using MarsColony.Host;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Runner;
+
+/// <summary>
+/// The quick bot: plays fast and without a thought, so it can run on every merge (Ivo, 2026-12-28: "check only things quickly, as a bot ... minimal amount of time").
+/// It has no hands of its own: it presses the keys of the text door (Door.cs), the same presses the game sends. Two ways to play:
+///   careful (--play)     takes HALE-9's advice a few times a sol in the opening and once a sol after it: if his advice kills people, this is where it shows
+///   wild (--wild SEED)   presses whatever key it finds on a screen, puts buildings anywhere, sends people anywhere, calls half of it off: looks for what breaks the game
+/// DoorChecks looks on. What it sees is counted and listed at the end, but fails nothing; deaths, crashes, a broken ledger and a save that loads back different do.
+/// </summary>
+sealed class QuickBot
+{
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    const double OpeningSols = 15, HorizonSols = 10, CheckEveryH = 0.5, SaveEverySols = 10, WildEveryH = 1, BackOnH = 6;
+    const double ThinkH = 2;   // he looks ahead once a sol, on another thread as in the game; the answer is there by the first look
+    static readonly double[] OpeningHours = { 6, 8, 10, 12, 14, 16, 18, 20 }, LaterHours = { 6 };
+    const int LaterEvery = 2;   // sols
+    const int MostPresses = 8, MostOfOne = 3;
+
+    readonly ColonyHost _host;
+    readonly Door _door;
+    readonly DoorChecks _checks;
+    readonly Random? _wild;
+    readonly SortedDictionary<string, (int Times, string First)> _seen = new(StringComparer.Ordinal);
+    readonly Queue<string> _last = new();
+    Task<ForecastSnapshot>? _ahead;
+    double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
+    public int Presses { get; private set; }
+    public bool SavesOk { get; private set; } = true;
+
+    public QuickBot(ColonyHost host, int? wildSeed)
+    {
+        _host = host;
+        _wild = wildSeed is { } n ? new Random(n) : null;
+        _door = new Door(host, null) { ForecastEveryS = double.PositiveInfinity, HorizonSols = _wild != null ? 1 : HorizonSols };   // it looks ahead when it looks, not after every press
+        _checks = new DoorChecks(host.Data, line =>
+        {
+            var m = Regex.Match(line, @"^sol \S+ \S+ ([^:]+):");
+            string kind = m.Success ? m.Groups[1].Value : line;
+            _seen[kind] = _seen.TryGetValue(kind, out var had) ? (had.Times + 1, had.First) : (1, line);
+        });
+        _saveAt = host.TimeS / host.SolS + SaveEverySols;
+    }
+
+    /// <summary>Every few ticks.</summary>
+    public void Tick(ColonySnapshot s)
+    {
+        double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
+        _lastHour = s.LocalHour;
+        if (hours >= _checkAt) { _checkAt = hours + CheckEveryH; _checks.Look(s, _door.LastForecast); }
+        if (s.Sol >= _saveAt)
+        {
+            _saveAt += SaveEverySols;
+            if (!_host.StateBytes().AsSpan().SequenceEqual(_host.SaveAndReload().StateBytes())) { SavesOk = false; Console.WriteLine(string.Format(Inv, "FAILED: the save of sol {0:0.00} loads back different", s.Sol)); }
+        }
+        if (_wild != null) { if (hours >= _wildAt) { _wildAt = hours + WildEveryH; Fool(s); } }
+        else if (s.Sol > OpeningSols && (int)s.Sol % LaterEvery != 0) { }
+        else if (was < ThinkH && s.LocalHour >= ThinkH) { var job = _host.PrepareForecast(HorizonSols); _ahead = Task.Run(job); }
+        else if ((s.Sol <= OpeningSols ? OpeningHours : LaterHours).Any(h => was < h && s.LocalHour >= h)) Advice();
+    }
+
+    /// <summary>Presses down HALE-9's list, from the top, till nothing on it can be pressed or bought.</summary>
+    void Advice()
+    {
+        if (_ahead != null) { _door.LastForecast = _ahead.GetAwaiter().GetResult(); _ahead = null; }   // waited for: the run never depends on how fast this machine is
+        var done = new Dictionary<string, int>(StringComparer.Ordinal);
+        bool broke = false;
+        for (int i = 0; i < MostPresses; i++)
+        {
+            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
+            if (row?.Press is not { } press) return;
+            done[press] = done.GetValueOrDefault(press) + 1;
+            var before = _host.Snapshot();
+            string said = Press(press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
+            if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
+            Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} -> {2}: {3}", before.Sol, row.Title, row.Verb, said.Split('\n')[0]));
+        }
+    }
+
+    string Press(string press)
+    {
+        Presses++;
+        string said = _door.Press(_host.Snapshot(), press);
+        if (said == Door.NoKey) _seen["A KEY THAT DOES NOTHING"] = (_seen.GetValueOrDefault("A KEY THAT DOES NOTHING").Times + 1, $"[{press}]");
+        return said;
+    }
+
+    // ---- wild
+    readonly Queue<(double AtH, string Id)> _off = new();
+    static readonly string[] Plain = { "up", "down", "first", "switch", "stop", "rest", "survey", "keepsurvey" };
+
+    T Any<T>(IReadOnlyList<T> of) => of[_wild!.Next(of.Count)];
+
+    void Fool(ColonySnapshot s)
+    {
+        string cmd = _wild!.Next(10) switch
+        {
+            < 4 => AnyKey(s),
+            < 7 => string.Format(Inv, "place {0}{1}", Any(_door.Kinds().ToList()), _wild.Next(3) == 0 ? "" : string.Format(Inv, " {0} {1} {2}", _wild.Next(-60, 61), _wild.Next(-60, 61), 90 * _wild.Next(4))),
+            7 => $"send {_wild.Next(s.Colonists.Count)} {(_wild.Next(4) == 0 ? $"{_wild.Next(-150, 151)} {_wild.Next(-150, 151)}" : Any(s.Buildings).Id)}",
+            8 => "press " + (Any(s.Buildings) is { Work: { Down: false } } site ? "cancel:" + site.Id : "switch:" + Off(s, Any(s.Buildings).Id)),
+            _ => _wild.Next(5) > 0 ? "clear 1" : $"press {(_wild.Next(2) == 0 ? "strip" : "keep")}:{Any(s.Buildings).Id}",
+        };
+        Do(cmd);
+        // what it switched off comes back on after a while, or nobody lives long enough to break anything else
+        while (_off.Count > 0 && _off.Peek().AtH <= s.Sol * 24 && _off.Dequeue() is var (_, id)) if (_host.Snapshot().Buildings.Any(b => b.Id == id && b.Off)) Do("press switch:" + id);
+    }
+
+    string Off(ColonySnapshot s, string id) { _off.Enqueue((s.Sol * 24 + BackOnH, id)); return id; }
+
+    /// <summary>Opens a card or a tab and gives back one of the keys written on it.</summary>
+    string AnyKey(ColonySnapshot s)
+    {
+        string page = _wild!.Next(8) switch
+        {
+            < 3 => "card " + Any(s.Buildings).Id,
+            3 => $"card crew:{_wild.Next(s.Colonists.Count)}",
+            4 => s.Vehicles.Count > 0 ? "card veh:" + Any(s.Vehicles).Id : "look",
+            5 => "tab " + Any(new[] { "earth", "power", "workers", "jobs", "goals", "colony" }),
+            6 => "tech",
+            _ => "look",
+        };
+        var keys = Regex.Matches(Do(page), @"\[([a-z]+(?::[^\]\s]*)?)\](?!""[^""]*""(?: LIT)? greyed out)").Select(m => m.Groups[1].Value).Where(k => k.Contains(':') || Plain.Contains(k)).ToList();
+        return keys.Count > 0 ? "press " + Any(keys) : "look";
+    }
+
+    string Do(string cmd)
+    {
+        _last.Enqueue(cmd); if (_last.Count > 6) _last.Dequeue();
+        if (cmd.StartsWith("press", StringComparison.Ordinal)) Presses++;
+        string said = _door.Do(cmd);
+        if (said == Door.NoKey) _seen["A KEY THAT DOES NOTHING"] = (_seen.GetValueOrDefault("A KEY THAT DOES NOTHING").Times + 1, $"[{cmd}]");
+        return said;
+    }
+
+    /// <summary>What was pressed last, for a crash report.</summary>
+    public string Last => _wild != null ? "last presses: " + string.Join(" | ", _last) : "";
+
+    public void Total()
+    {
+        Console.WriteLine($"quick bot: {Presses} presses; what no player should see, by kind (counted, fails nothing):");
+        foreach (var (kind, (times, first)) in _seen) Console.WriteLine($"  {times,4} x {kind}   first: {(first.Length > 260 ? first[..260] + "..." : first)}");
+        if (_seen.Count == 0) Console.WriteLine("  nothing");
+    }
+}

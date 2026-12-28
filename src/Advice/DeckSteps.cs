@@ -5,7 +5,7 @@ namespace MarsColony.Advice;
 
 /// <summary>
 /// What to build next (data/steps.json): the pinned order of a first evening. Each step not done yet is judged like one of Earth's goals (DeckGoals.cs) and
-/// stands before them, so HALE-9's card, the first row of what needs you, the glowing key of the build menu and the hint bot all say the same thing. Done is
+/// stands before them, so HALE-9's card, the first row of what needs you, the glowing key of the build menu and the quick bot all say the same thing. Done is
 /// read off the colony itself (it stands, the panels are clean, a drill has its ground): nothing is kept but the check-ups, and what the player built in another order is ticked off too.
 /// </summary>
 public static partial class Deck

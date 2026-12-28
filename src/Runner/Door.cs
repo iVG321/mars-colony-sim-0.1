@@ -20,17 +20,27 @@ public sealed class Door
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     readonly ColonyHost _host;
     readonly GameData _data;
-    readonly string _dir;
+    readonly string? _dir;
     readonly Heard _heard = new();
     readonly DoorChecks _checks;
+    readonly Pace _pace;
     /// <summary>The game looks ahead every hour of its time, on a thread of its own; a player who waits for each answer gets it every six.</summary>
-    const double ForecastEveryS = 6 * 3600;
+    public double ForecastEveryS { get; init; } = 6 * 3600;
+    /// <summary>How far ahead; unset: as far as the game looks at this size.</summary>
+    public double HorizonSols { get; init; } = double.NaN;
     ForecastSnapshot? _f;
     double _fAt = double.NegativeInfinity;
     string? _picked;
     Voice? _voice;
 
-    Door(ColonyHost host, string dir) { _host = host; _data = host.Data; _dir = dir; Directory.CreateDirectory(dir); _checks = new DoorChecks(host.Data, Path.Combine(dir, "checks.txt")); }
+    /// <summary>With no folder nothing is written down: the quick bot's hands.</summary>
+    public Door(ColonyHost host, string? dir)
+    {
+        (_host, _data, _dir) = (host, host.Data, dir);
+        _pace = new Pace(_data, host.SolS);
+        if (dir != null) Directory.CreateDirectory(dir);
+        _checks = new DoorChecks(host.Data, line => { if (dir != null) File.AppendAllText(Path.Combine(dir, "checks.txt"), line + "\n"); });
+    }
 
     public static int Run(ColonyHost host, int port, string dir)
     {
@@ -49,15 +59,21 @@ public sealed class Door
             var bytes = Encoding.UTF8.GetBytes(said + "\n");
             c.Response.ContentType = "text/plain; charset=utf-8";
             try { c.Response.OutputStream.Write(bytes); c.Response.Close(); } catch (HttpListenerException) { }
-            if (cmd == "quit") return 0;
+            if (cmd == "quit") { door.Report(host.Snapshot()); return 0; }
         }
     }
 
-    ForecastSnapshot Forecast(bool fresh = false)
+    ForecastSnapshot Forecast()
     {
-        if (_f == null || fresh || _host.TimeS - _fAt >= ForecastEveryS) { _f = _host.Forecast(_data.Spine.ForecastSols(_host.Snapshot().Crew.Alive)); _fAt = _host.TimeS; }
+        if (_f == null || _host.TimeS - _fAt >= ForecastEveryS) { _f = _host.Forecast(double.IsNaN(HorizonSols) ? _data.Spine.ForecastSols(_host.Snapshot().Crew.Alive) : HorizonSols); _fAt = _host.TimeS; }
         return _f;
     }
+
+    // ---- for the quick bot, which presses without reading
+    public ForecastSnapshot? LastForecast { get => _f; set => _f = value; }
+    public IReadOnlyList<Need> Rows() => Speak(_host.Snapshot()).Needs;
+    public IEnumerable<string> Kinds() => Menu().Select(d => d.Id);
+    public const string NoKey = "No key with that name here";
 
     // ---- what the player has not looked at yet, out of what stands in this colony: a list of places, never of bugs
     readonly HashSet<string> _looked = new(StringComparer.Ordinal);
@@ -98,7 +114,7 @@ public sealed class Door
         }
     }
 
-    string Do(string cmd)
+    public string Do(string cmd)
     {
         var p = cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var s = _host.Snapshot();
@@ -117,8 +133,9 @@ public sealed class Door
             case "press": return Press(s, string.Join(' ', p.Skip(1)));
             case "send": return Send(s, p);
             case "clear": return Clear(int.Parse(p[1], Inv));
-            case "wait": return Wait(p);
-            case "save": { string f = Path.Combine(_dir, p.Length > 1 ? p[1] + ".mcsave" : "door.mcsave"); _host.Save(f); return "saved"; }
+            case "wait": return Wait(s, p);
+            case "report": return Report(s);
+            case "save": { string f = Path.Combine(_dir ?? ".", p.Length > 1 ? p[1] + ".mcsave" : "door.mcsave"); _host.Save(f); return "saved"; }
             case "quit": return "bye";
             default: return Help;
         }
@@ -137,7 +154,9 @@ public sealed class Door
         press ID                  press a key: any [id] shown on a card. For the picked building also: up, down (priority), first, switch, remove (take down)
         send N[,N] ID|X Y         right click with colonists picked: do that now / go there
         clear N                   right click row N of HALE-9's list: gone till there is something new
-        wait H                    let H hours pass (24 = a sol); comes back early when an alarm goes off. You get a film strip of what you would have seen
+        wait H SPEED WHY          let H hours pass (24 = a sol) at 1x, 2x, 5x or 10x, as you would in the real game, and in a few words why that speed: wait 6 5x smelter needs a few hours.
+                                  At 1x a sol takes about 14 minutes of your evening, at 10x one and a half. Comes back early when an alarm goes off. You get a film strip of what you would have seen
+        report                    how you spent your time so far: waits, speeds, orders
         """;
 
     // ---- the words
@@ -312,7 +331,7 @@ public sealed class Door
 
     // ---- the hands
 
-    string Give(params Order[] orders) { foreach (var o in orders) _host.Order(o); _host.ApplyOrders(); _f = null; return "ok"; }
+    string Give(params Order[] orders) { _pace.Ordered(orders, _host.TimeS / _host.SolS); foreach (var o in orders) _host.Order(o); _host.ApplyOrders(); if (!double.IsPositiveInfinity(ForecastEveryS)) _f = null; return "ok"; }
 
     string Place(ColonySnapshot s, string[] p)
     {
@@ -373,7 +392,7 @@ public sealed class Door
     }
 
     /// <summary>The View's own presses (GameSession.Press), the ones that do something to the colony.</summary>
-    string Press(ColonySnapshot s, string id)
+    public string Press(ColonySnapshot s, string id)
     {
         BuildingSnap? B(string x) => s.Buildings.FirstOrDefault(b => b.Id == x);
         var b = _picked != null ? B(_picked) : null;
@@ -423,9 +442,10 @@ public sealed class Door
             case "crewto": { if (B(rest) is not { } x) return "gone"; var hands = Deck.Hands(s, x); foreach (var w in hands) Give(new CrewOrder(w.Index, x.Id)); return Deck.HandsToast(x, hands); }
             case "check": { var trip = Deck.CheckTrip(s, _data, id); foreach (var (w, at) in trip) Give(new CrewOrder(w.Index, at.Id)); return Deck.CheckToast(trip); }
             case "core": { var trip = Deck.CoreTrip(s, _data, id); foreach (var one in trip) Give(new GoOrder(one.Colonist, one.X, one.Y)); return Deck.CoreToast(trip); }
+            case "callin": { var out_ = Deck.OutOnOrders(s); foreach (var w in out_) Give(new StopOrder(w.Index)); return out_.Count > 0 ? Deck.Stopped(out_) : "nobody is out there on your word"; }
             case "clean": { var (trips, why) = Deck.CleanTrips(s); foreach (var (w, x) in trips) Give(new CrewOrder(w.Index, x.Id)); return trips.Count > 0 ? $"{trips.Count} go and wipe panels" : why; }
             case "lab": Give(LabOrder.Read(rest)); return Deck.LabToast(s, _data, rest) is { Length: > 0 } said ? said : "ok";
-            case "survey" when veh != null: { if (ColonyHost.Survey(_data, _host.World, s, veh) is not { } loop) return ColonyHost.NoSurveyWords(_data, _host.World, s, veh); Give(new VehicleRouteOrder(veh, VehicleRouteOrder.Encode(loop.Loop))); return "It goes round the next hint; a driver walks out first"; }
+            case "survey" when p.Length > 1 || veh != null: { veh = p.Length > 1 ? rest : veh!; if (ColonyHost.Survey(_data, _host.World, s, veh) is not { } loop) return ColonyHost.NoSurveyWords(_data, _host.World, s, veh); Give(new VehicleRouteOrder(veh, VehicleRouteOrder.Encode(loop.Loop))); return "It goes round the next hint; a driver walks out first"; }
             case "keepsurvey" when veh != null: return Give(KeepSurveyOrder.For(_data, veh, true, _host.SolS));
             case "site": { if (s.Sites.FirstOrDefault(x => x.Id == rest) is not { } known) return "gone"; if (Deck.SiteVehicle(s, _data, known, morning: true) is not { } go) return Deck.SiteRefusal(s, _data, known) ?? "no vehicle"; Give(new VehicleGoOrder(go.Vehicle.Id, known.X, known.Y), new VehicleMorningOrder(go.Vehicle.Id)); return $"{go.Vehicle.Name}: to the {known.Label}"; }
             case "place": return Place(s, new[] { "place", rest });
@@ -433,7 +453,7 @@ public sealed class Door
             case "person": return Card(s, _picked = "crew:" + rest);
             case "tab": return rest == "needs" ? Look(s, false) : Tab(s, rest);
             case "tech": return Tech(s);
-            default: return "No key with that name here";
+            default: return NoKey;
         }
     }
 
@@ -447,11 +467,34 @@ public sealed class Door
 
     // ---- time, and what somebody watching saw in it
 
-    string Wait(string[] p)
+    /// <summary>What the screens offer to start right now: a kit or the goods for a kind that does not stand yet, research, a robot to give, a row of HALE-9's with a key that
+    /// can be pressed. Not: more of the same, free marks on the ground, spending for its own sake, sending people about.</summary>
+    IReadOnlyList<string> ToDo(ColonySnapshot s)
     {
-        double hours = Math.Clamp(p.Length > 1 ? double.Parse(p[1], Inv) : 1, 0.1, 72), stepS = 600;
+        var o = Menu().Where(d => !d.Marked && s.Buildings.All(b => b.Kind != d.Id) && State(s, d).Badge == "READY").Select(d => "place " + d.Name.ToLowerInvariant()).ToList();
+        if (s.Tech is { Job: null } t) o.AddRange(Deck.Tree(t, _data).Select(b => (b, P: Deck.TreePress(s, _data, b))).Where(x => x.P?.StartsWith("lab:", StringComparison.Ordinal) == true).Take(2).Select(x => "research " + x.b.Def.Label));
+        if (Deck.RobotOffer(s, _data) is { Choices.Count: > 0 }) o.Add("give a robotics kit to a machine");
+        foreach (var b in s.Buildings.Where(b => b.Work == null)) if (Deck.Upgrade(s, _data, b) is { No: null } up) o.Add("build " + up.To.Name.ToLowerInvariant());
+        foreach (var n in Deck.Flat(Deck.Speak(s, _f, _data, false, _heard).Needs))
+            if (n.Press is { } pr && (pr.StartsWith("fit:", StringComparison.Ordinal) || pr.StartsWith("first:", StringComparison.Ordinal) || pr.StartsWith("switch:", StringComparison.Ordinal))) o.Add($"{n.Verb} (HALE-9)");
+        return o.Distinct().ToList();
+    }
+
+    string Report(ColonySnapshot s)
+    {
+        string r = _pace.Report(s.Sol);
+        if (_dir != null) { File.WriteAllText(Path.Combine(_dir, "pace.txt"), r); File.WriteAllText(Path.Combine(_dir, "pace.svg"), _pace.Strip(s.Sol)); }
+        return r;
+    }
+
+    string Wait(ColonySnapshot s, string[] p)
+    {
+        if (p.Length < 4 || !double.TryParse(p[1], NumberStyles.Float, Inv, out double hours) || !double.TryParse(p[2].TrimEnd('x', 'X'), NumberStyles.Float, Inv, out double speed) || !_data.Clock.Speeds.Contains(speed))
+            return $"wait H SPEED WHY: a speed is one of {string.Join(", ", _data.Clock.Speeds.Select(x => x + "x"))}, and say in a few words why that fast";
+        hours = Math.Clamp(hours, 0.1, 72);
+        const double stepS = 600;
         int per = Math.Max(1, (int)Math.Round(stepS / _host.TickS));
-        var s = _host.Snapshot();
+        _pace.Go(s.Sol, speed, string.Join(' ', p.Skip(3)));
         double end = _host.TimeS + hours * _host.SolS / 24;
         var film = s.Colonists.Select(_ => new List<string>()).ToList();
         var last = s.Colonists.Select(_ => "").ToArray();
@@ -467,6 +510,7 @@ public sealed class Door
             _host.Step(per);
             s = _host.Snapshot();
             _checks.Look(s, Forecast());
+            _pace.Ran(s, per * _host.TickS, () => ToDo(s));
             for (int i = 0; i < Math.Min(film.Count, s.Colonists.Count); i++)
             {
                 string now = Deck.Status(s.Colonists[i], double.NaN);
@@ -489,14 +533,13 @@ public sealed class Door
             alarm = loudNow.Except(loud).FirstOrDefault();
             loud = loudNow;
         }
-        var o = new StringBuilder($"SOL {Deck.CalendarSol(s.Sol, s.LocalHour)} {Clock(s)}{(alarm != null ? " · STOPPED BY AN ALARM: " + alarm : "")}\nTHE CREW, as you watched them\n");
+        if (alarm != null) _pace.Alarm(s.Sol, alarm);
+        var o = new StringBuilder($"SOL {Deck.CalendarSol(s.Sol, s.LocalHour)} {Clock(s)}{(alarm != null ? " · STOPPED BY AN ALARM, back to 1x: " + alarm : "")}\nTHE CREW, as you watched them\n");
         for (int i = 0; i < film.Count; i++) o.AppendLine($"  crew:{i} {s.Colonists[i].Name}: {string.Join(" -> ", film[i].TakeLast(40))}");
         o.AppendLine("TAGS THAT CAME AND WENT"); foreach (var x in seen) o.AppendLine("  " + x);
         o.AppendLine("THE TOP STRIP"); foreach (var x in strip) o.AppendLine("  " + x);
         var news = s.Log.Where(x => x.Sol > lastLog + 1e-9).ToList();
         if (news.Count > 0) foreach (var c in Deck.Log(s)) Column(o, c with { Rows = c.Rows.Take(Math.Min(12, news.Count)).ToList() });
-        var left = Unseen(s);
-        if (left.Count > 0) o.AppendLine($"NOT LOOKED AT YET ({left.Count}): {string.Join("; ", left.Take(6))}");
         return o.ToString();
     }
 

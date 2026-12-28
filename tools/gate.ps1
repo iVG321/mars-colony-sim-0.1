@@ -1,10 +1,11 @@
 # The check before a merge (ARCHITECTURE.md section 7): builds the runner and the game (either failing fails), then runs side by side
-#   - the hint-following bot on the normal start: nobody may die
+#   - the quick bot on the normal start, taking HALE-9's advice (--play): nobody may die, and its saves must load back equal
 #   - the same on the tight start, which only pushes the systems (Ivo, 2026-12-21): deaths are reported, a crash or a broken ledger fails
-#   - the beginner on the normal start: the same hints, four looks a sol, now and then the wrong button (Ivo, 2026-12-26); nobody may die
+#   - the quick bot gone wild (--wild SEED): any key, any building, anywhere, for 40 sols: people may die, the game may not break
 #   - the build check and the save check
 #   - the solver's rules on random problems, only when the solver or that check changed
-# How far the bot goes follows from what changed since the branch left origin/main, uncommitted and new files too (Ivo, 2026-12-25):
+# What the quick bot saw that no player should see is counted at the end of its log (DoorChecks.cs) and fails nothing.
+# How far it goes follows from what changed since the branch left origin/main, uncommitted and new files too (Ivo, 2026-12-25):
 # 100 sols when all of it is graphics, UI and the like (the list below), else 300. When git cannot say: 300, and the solver check runs.
 # Usage: powershell -File tools/gate.ps1 [-Sols 300]      Logs: .gate/   Exit code 1 if anything failed.
 param([int]$Sols)
@@ -14,7 +15,7 @@ $logs = Join-Path $root '.gate'
 New-Item -ItemType Directory -Force $logs | Out-Null
 
 # What cannot move a run. A file not on this list means 300 sols: add a new view-only data file here. All of src/ is off it, the hints
-# too: the bot presses their buttons. So is data/hale.json: beside the words it has the numbers that pick the next goal.
+# too: the bot presses their keys. So is data/hale.json: beside the words it has the numbers that pick the next goal.
 $everyday = '^(game|docs|art|reference|tools)/', '\.(md|bat)$',
     '^data/(album|bags|camera|clock|console|display|evening|inside|lessons|lights|machines|marks|motions|room_opening|sounds)\.json$'
 $solver = '^src/Solver/', '(^|/)SolverCheck[^/]*$'
@@ -44,7 +45,7 @@ try {
         if ($far.Count -gt 1) { $why += " (and $($far.Count - 1) more)" }
     }
     else { $Sols = 100; $why = "nothing that can move a run changed (files changed: $($changed.Count))" }
-    Write-Host "hint runs: $Sols sols, $why"
+    Write-Host "quick bot: $Sols sols, $why"
     if (-not $checkSolver) { Write-Host 'skip  solver-check: neither the solver nor its check changed' }
 
     dotnet build src/Runner -c Release --nologo -v q
@@ -53,9 +54,10 @@ try {
     if ($LASTEXITCODE -ne 0) { Write-Host 'FAIL  build (game)'; exit 1 }
     $dll = 'src/Runner/bin/Release/net8.0/MarsColony.Runner.dll'
     $checks = [ordered]@{
-        'hints-normal' = "--sols $Sols --every 30 --horizon 5 --follow-hints"
-        'hints-tight'  = "--scenario data/scenarios/start_tight.json --sols $Sols --every 30 --horizon 5 --follow-hints"
-        'hints-beginner' = "--sols $Sols --every 30 --horizon 5 --beginner"
+        'quick-normal' = "--play --sols $Sols --every 100 --horizon 5"
+        'quick-tight'  = "--scenario data/scenarios/start_tight.json --play --sols $Sols --every 100 --horizon 5"
+        'quick-wild-1' = '--wild 1 --sols 40 --every 100 --horizon 1'
+        'quick-wild-2' = '--wild 2 --sols 40 --every 100 --horizon 1'
         'build-check'  = '--check-build'
         'save-check'   = '--check-saves 20 --sols 60'
     }
@@ -70,7 +72,7 @@ try {
         $r.P.WaitForExit()
         $ok = $r.P.ExitCode -eq 0
         # the stress run ended by itself with deaths and nothing worse: a note, not a failure
-        $note = -not $ok -and $r.Name -eq 'hints-tight' -and (Select-String -Quiet '^FAILED: \d+ deaths' "$logs/$($r.Name).txt") -and -not (Get-Item "$logs/$($r.Name).err.txt").Length
+        $note = -not $ok -and $r.Name -eq 'quick-tight' -and (Select-String -Quiet '^FAILED: \d+ deaths' "$logs/$($r.Name).txt") -and -not (Get-Item "$logs/$($r.Name).err.txt").Length
         if ($note) { $ok = $true }
         if (-not $ok) { $bad++ }
         $took = [int]($r.P.ExitTime - $r.P.StartTime).TotalSeconds

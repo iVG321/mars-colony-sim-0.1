@@ -10,5 +10,7 @@
   "night_from_h": { "value": 0, "unit": "local h", "status": "lever", "note": "It starts to quicken here" },
   "night_to_h": { "value": 6, "unit": "local h", "status": "lever", "note": "It is back to the picked speed here, as the day crew get up (crew.json sleep_to_h)" },
   "night_times": { "value": 2, "unit": "1", "status": "lever", "note": "The clock runs this many times the picked speed. 1: nights like days" },
-  "night_ease_s": { "value": 4, "unit": "s", "status": "lever", "note": "Real seconds it takes to quicken, and again to slow, whatever the speed" }
+  "night_ease_s": { "value": 4, "unit": "s", "status": "lever", "note": "Real seconds it takes to quicken, and again to slow, whatever the speed" },
+
+  "away_after_s": { "value": 300, "unit": "s", "status": "lever", "note": "Claude's suggestion: a pause in which the mouse, the view and the orders have been still this long is a coffee break, and the pace log (Host/PaceLog.cs) stops counting it" }
 }

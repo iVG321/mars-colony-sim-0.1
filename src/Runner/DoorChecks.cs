@@ -6,10 +6,10 @@ using MarsColony.Snapshot;
 namespace MarsColony.Runner;
 
 /// <summary>
-/// Looks over the shoulder of whoever plays through the door: every ten minutes of the colony's time it holds what the screen says against what is so, and people against
+/// Looks over the shoulder of whoever plays, the quick bot (every half hour of the colony's time) or a player at the door (every ten minutes): it holds what the screen says against what is so, and people against
 /// what they are at. Each check is a thing no player should ever see, in any colony, not one bug. A line is written once it has lasted, and once a sol after that.
 /// </summary>
-public sealed class DoorChecks(GameData data, string path)
+public sealed class DoorChecks(GameData data, Action<string> write)
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     readonly Dictionary<string, (double Since, double Seen, double Said)> _on = new(StringComparer.Ordinal);
@@ -24,7 +24,7 @@ public sealed class DoorChecks(GameData data, string path)
         var e = _on.TryGetValue(key, out var had) && (s.Sol - had.Seen) * 24 < 0.6 ? had : (Since: s.Sol, Seen: s.Sol, Said: double.NegativeInfinity);
         if ((s.Sol - e.Since) * 24 >= forH - 1e-6 && s.Sol - e.Said >= 1)
         {
-            File.AppendAllText(path, string.Format(Inv, "sol {0} {1} {2}\n", Deck.CalendarSol(s.Sol, s.LocalHour), Cards.Clock(s.LocalHour), words));
+            write(string.Format(Inv, "sol {0} {1} {2}", Deck.CalendarSol(s.Sol, s.LocalHour), Cards.Clock(s.LocalHour), words));
             e.Said = s.Sol;
         }
         _on[key] = (e.Since, s.Sol, e.Said);

@@ -11,6 +11,8 @@ public sealed class ClockDef
     public double NightToH { get; init; }
     public double NightTimes { get; init; } = 1;
     public double NightEaseS { get; init; }
+    /// <summary>A pause with nobody at the mouse for this long (real s) is no longer counted as playing.</summary>
+    public double AwayAfterS { get; init; } = double.PositiveInfinity;
 
     double NightH => ((NightToH - NightFromH) % 24 + 24) % 24;
 
@@ -36,6 +38,6 @@ public sealed class ClockDef
         var speeds = new List<double>();
         while (v.ContainsKey($"speeds#{speeds.Count}")) speeds.Add(Of($"speeds#{speeds.Count}", speeds.Count > 0 ? speeds[^1] : 0.1));
         if (speeds.Count != 4) throw new DataException($"clock.json: speeds has {speeds.Count} speeds, the console has room for 4");
-        return new ClockDef { Speeds = speeds, GameSPerRealS = Of("game_s_per_real_s", 1), NightFromH = Of("night_from_h", 0), NightToH = Of("night_to_h", 0), NightTimes = Of("night_times", 1), NightEaseS = Of("night_ease_s", 0) };
+        return new ClockDef { Speeds = speeds, GameSPerRealS = Of("game_s_per_real_s", 1), NightFromH = Of("night_from_h", 0), NightToH = Of("night_to_h", 0), NightTimes = Of("night_times", 1), AwayAfterS = Of("away_after_s", 0), NightEaseS = Of("night_ease_s", 0) };
     }
 }

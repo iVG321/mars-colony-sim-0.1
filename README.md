@@ -160,7 +160,7 @@ dotnet run -c Release --project src/Runner -- --sols 3 --trace-sites --place gro
 dotnet run -c Release --project src/Runner -- --build-run --sols 10 --place grow_module,16,6 --place workshop,8,0 --place regolith_digger,30,-25 --place smelter,22,-30   # when each site stands, waits at the pad, how full each plant's seat was by day (reads only the snapshot: the same file runs on main for a before/after)
 dotnet run -c Release --project src/Runner -- --check-build   # placement refusals, sites built, cancel and take-down give the kit back
 dotnet run -c Release --project src/Runner -- --sols 8 --every 1 --place-auto science_lab --lab 1.5,exp:E-1 --lab 3,node:steel   # the tech map: a lab job at a sol (node:ID researches, exp:ID runs an experiment, "1," cancels); the report's tech: line
-dotnet run -c Release --project src/Runner -- --sols 345 --follow-hints --place-at 251,crew_quarters --off 265,surface_reactor   # a site placed at a sol; a building (id or kind) switched off at a sol: a reactor lost
+dotnet run -c Release --project src/Runner -- --sols 345 --play --place-at 251,crew_quarters --off 265,surface_reactor   # a site placed at a sol; a building (id or kind) switched off at a sol: a reactor lost
 dotnet run -c Release --project src/Runner -- --sols 60 --every 4 --manifest 40,seat,2 --manifest 40,food_pallet,1   # Earth: ships, goals, the manifest and Earth's word on its seats
 ```
 
@@ -169,8 +169,14 @@ The run exits non-zero on a death; a broken ledger or a negative stock throws.
 ```
 dotnet run -c Release --project src/Runner -- --check-saves 20 --sols 100   # save at sol 20, load, run both to 100: equal state, ledgers, bad files refused
 dotnet run -c Release --project src/Runner -- --check-solver 100000   # the solver's rules on random problems; other ones with --seed 5000000, one again with its own seed and 1
+dotnet run -c Release --project src/Runner -- --play --sols 100    # the quick bot takes HALE-9's advice; at the end what it saw that no player should see. Fails on a death or a save that loads back different
+dotnet run -c Release --project src/Runner -- --wild 7 --sols 40   # the quick bot presses anything, anywhere (7 is its seed): only a crash, a broken ledger or a bad save fails
 dotnet run -c Release --project src/Runner -- --save-bench --crew 1000       # save file size, ms on the sim thread, write and load ms
 ```
+
+A model that plays by hand, sent after one system at a time: `tools/player/README.md`.
+
+Beside each save the game keeps how fast the colony was played, `slot2.pace.json`: per sol the real minutes and game hours at pause and at each speed (`src/Host/PaceLog.cs`). It is not part of the save.
 
 Saves are generic (ARCHITECTURE.md section 5, `src/Sim/Save.cs`): every field of the colony is written by name unless it is `[NotSaved]`
 (numbers from data, per-tick scratch), with the Plan (bumps, switches, waiting and standing orders) beside it. A new state field needs no
