@@ -75,6 +75,16 @@ public sealed partial class Colony
     /// <summary>Converter c makes what is nearly gone (spine store_targets low_first: the spares), so it asks in a higher band than its own.</summary>
     bool LowFirst(int c, int own) => M.CLowNet[c] is var n and >= 0 && M.CLowBand[c] < own && _netLevel[n] < M.CLowKg[c] - KitEps;
 
+    /// <summary>Converter c stood still last tick and the battery is under the step of its band: it waits for the battery, for who knows how long.</summary>
+    bool KeptDark(int c)
+    {
+        var m = M;
+        if (!_posed || _r.ConvRun[c] > 0) return false;
+        for (int i = m.CInStart[c]; i < m.CInStart[c] + m.CInCount[c]; i++)
+            if (m.CInNet[i] is var n and >= 0 && m.NetRes[n] == m.ResPower && _p.StoreCap[n] > 0 && _p.StoreLevel[n] < BatteryFloor(n, _cBand[c]) * _p.StoreCap[n]) return true;
+        return false;
+    }
+
     /// <summary>What a machine of building b makes now though the battery is under the step of its own band, because so little is left of it; null: nothing.</summary>
     (string Resource, double Repairs)? LowFirstAt(int b)
     {
