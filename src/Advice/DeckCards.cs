@@ -141,6 +141,7 @@ public static partial class Deck
             : b.Room is { Stage: not RoomStage.InUse } room ? (RoomWord(room.Stage), Tone.Notice)
             : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
+            : b.Heat is { } hu && hu.TempK < hu.LifeSupportFloorK - 0.5 && Why.Warms(b, hu) ? ("Warming up", Tone.Notice)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
             : Why.Crop(b, cuts) is { } crop ? (crop.Status, crop.Tone)
             : Why.RestsAll(cuts) ? (Why.RestWord(b, cuts), Tone.Calm)

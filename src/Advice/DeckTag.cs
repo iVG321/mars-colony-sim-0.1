@@ -100,7 +100,7 @@ public static partial class Deck
         if (b.Off) return ("Switched off", Tone.Notice);
         if (b.WornOut) return ("Broken", Tone.Critical);
         if (b.Heat is { } v && Why.Heat(b, v, null) != null)
-            return Why.WarmingUp(b) ? ("Warming up", Tone.Notice) : ($"{(v.TempK < v.ComfortFloorK ? "Cold" : "Hot")}, {Why.C(v.TempK)}", Tone.Warning);
+            return Why.Warms(b, v) ? ("Warming up", Tone.Notice) : ($"{(v.TempK < v.ComfortFloorK ? "Cold" : "Hot")}, {Why.C(v.TempK)}", Tone.Warning);
         if (b.Wear.Any(x => x.Broken)) return ("Part broken", Tone.Warning);
         // the cause, not the knock-on: a cut on the building's own net before "short of an input"
         CutSnap? main = null;

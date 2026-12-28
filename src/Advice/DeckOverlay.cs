@@ -73,7 +73,7 @@ public static partial class Deck
     {
         if (b.Hole != null) return new MapTag(HoleShut(s, b) is { } h ? string.Format(Inv, "Shut, {0:0} kPa of air", h.RoomKpa) : "Hull holed", Tone.Critical);
         if (b.Room is { Stage: not RoomStage.InUse } room) return new MapTag(RoomWord(room.Stage), Tone.Calm, Chip: true);
-        if (b.Heat is { } v && TempTone(v.TempK, v) == Tone.Warning) return new MapTag($"{(v.TempK < v.ComfortFloorK ? "Cold" : "Hot")}, {Why.C(v.TempK)}", Tone.Warning);
+        if (b.Heat is { } v && TempTone(v.TempK, v) == Tone.Warning) return Why.Warms(b, v) ? new MapTag($"Warming up, {Why.C(v.TempK)}", Tone.Notice) : new MapTag($"{(v.TempK < v.ComfortFloorK ? "Cold" : "Hot")}, {Why.C(v.TempK)}", Tone.Warning);
         return null;
     }
 

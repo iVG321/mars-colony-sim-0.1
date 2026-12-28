@@ -303,6 +303,16 @@ public static partial class Why
     /// <summary>A finished home warming up for its first crew, with the power to get there: progress, not a problem.</summary>
     public static bool WarmingUp(BuildingSnap b) => NewHomeCold(b) && b.Heat!.WarmInH != null;
 
+    /// <summary>A cold room on its way up: a new home (WarmingUp), or any room whose heater gets all it asks for and that gains by it, or is not yet flat out. In step with Heat's words.</summary>
+    public static bool Warms(BuildingSnap b, VolumeSnap v)
+    {
+        if (v.TempK >= v.ComfortFloorK || NewHomeCold(b)) return WarmingUp(b);
+        double got = v.HeaterLsW + v.HeaterComfortW, asked = v.HeaterLsAskW + v.HeaterComfortAskW;
+        return got >= asked * 0.999 - 1 && (NetHeatW(v) > 1 || asked < v.HeaterRatedW - 1);
+    }
+
+    static double NetHeatW(VolumeSnap v) => v.HeaterLsW + v.HeaterComfortW + v.MachinesW + v.CrewW - v.WallsW - v.RadiatorW;
+
     /// <summary>A room's temperature as a why line when it is off its setpoints: "Main Hab 9 °C: heater cut, battery under life support floor",
     /// "Main Hab 31 °C: radiator undersized". Null while it sits between its comfort floor and its cooling line.</summary>
     public static string? Heat(BuildingSnap b, VolumeSnap v, IReadOnlyList<CutSnap>? cuts)
@@ -331,7 +341,7 @@ public static partial class Why
                 return string.Format(Inv, "{0}: heater {1:0.0} of {2:0.0} kW, power cut: {3}", t, got / 1000, asked / 1000, why);
             }
             // a heater at full power is "too small" only while the room still loses more than it gains; a cold room that gains is warming up
-            double netW = got + v.MachinesW + v.CrewW - v.WallsW - v.RadiatorW;
+            double netW = NetHeatW(v);
             if (netW > 1) return string.Format(Inv, "{0}: warming up, heater at its full {1:0.0} kW and gaining {2:0.0} kW", t, v.HeaterRatedW / 1000, netW / 1000);
             if (asked >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater at its full {1:0.0} kW, {2}: too small for the night", t, v.HeaterRatedW / 1000, cold);
             return $"{t}: warming up";
