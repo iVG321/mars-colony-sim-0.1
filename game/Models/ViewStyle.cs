@@ -239,6 +239,10 @@ public static class ViewStyle
     public const float SsaoRadiusM = 1.8f, SsaoIntensity = 2.2f, TonemapWhite = 1.2f;
     public static readonly Vector2 SsaoFadeM = new(80f, 135f);   // how far out the corner shade fades (the zoom, in the free lens's metres)
     public const float ShadowLongestM = 1500f;
+    // How far the shadows go: past the farthest ground in the picture by this much (land that falls away lies further), and with the horizon in the picture at most so many times as far
+    // as the spot looked at. They fade over the last bit of that, off the screen. ShadowCloseBy: the ground the first maps share, in the zoom's metres; what lies past it gets the last map.
+    public const float ShadowPastView = 1.1f, ShadowHorizonTimes = 10f, ShadowFadeFrom = 0.95f, ShadowCloseBy = 2.6f;
+    public const float ShadowSplit2Far = 0.25f, ShadowSplit3Far = 0.9f;   // the second and third split with much ground past that
     public const float SunAngularDeg = 0.45f, ShadowBlur = 1.0f;   // slice 2: crisper, so the long shadows keep their shape (were 0.9 and 1.4)
 
     // Night lights (look pass) [proposal; tune freely]: lit windows glow warm after dusk, and a porch lamp over each room washes its roof and the

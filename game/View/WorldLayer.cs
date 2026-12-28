@@ -63,7 +63,7 @@ public sealed partial class WorldLayer : Node3D
         {
             ShadowEnabled = true, LightColor = ViewStyle.DaySun, LightEnergy = ViewStyle.DayLightEnergy,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
-            DirectionalShadowMaxDistance = 400f, DirectionalShadowBlendSplits = true, LightAngularDistance = ViewStyle.SunAngularDeg, ShadowBlur = ViewStyle.ShadowBlur,
+            DirectionalShadowMaxDistance = 400f, DirectionalShadowFadeStart = ViewStyle.ShadowFadeFrom, DirectionalShadowBlendSplits = true, LightAngularDistance = ViewStyle.SunAngularDeg, ShadowBlur = ViewStyle.ShadowBlur,
             ShadowOpacity = ViewStyle.ShadowOpacity,
         };
         AddChild(_sun);
@@ -101,21 +101,26 @@ public sealed partial class WorldLayer : Node3D
     /// <summary>What the sky alone throws on the ground now, linear.</summary>
     public Vector3 Fill { get { var e = _env.Environment; var c = e.AmbientLightColor.SrgbToLinear() * e.AmbientLightEnergy; return new(c.R, c.G, c.B); } }
 
-    /// <summary>The shadows reach as far as the camera sees and no further, so close in they stay sharp. From where not even the nearest ground in the picture is within their
+    /// <summary>The shadows reach as far as the farthest ground in the picture and no further, so close in they stay sharp (a long shadow near the top of the screen used to fade as it was panned there). From where not even the nearest ground in the picture is within their
     /// longest reach the sun has none at all: every pixel would look for one in vain, a millisecond a frame. The corner shade goes once it is a few pixels wide: for it
     /// the card draws the ground twice.</summary>
     public void ShadowReach(Camera3D eye, float eyeHighM, float cameraDistanceM)
     {
-        _sun.DirectionalShadowMaxDistance = _nightLight.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistanceM * 2.6f, 60f, ViewStyle.ShadowLongestM);
+        // the card measures it straight ahead, not along the line of sight: so all the ground along the picture's top edge is equally far
+        float sin = Mathf.Clamp(eye.GlobalBasis.Z.Y, 0.05f, 1f), rise = sin - Mathf.Sqrt(1 - sin * sin) * Mathf.Tan(Mathf.DegToRad(eye.Fov) / 2), focus = eyeHighM / sin;
+        float farthest = Mathf.Min(rise > 0.001f ? eyeHighM / rise : float.MaxValue, focus * ViewStyle.ShadowHorizonTimes);
+        _sun.DirectionalShadowMaxDistance = _nightLight.DirectionalShadowMaxDistance = Mathf.Clamp(farthest * ViewStyle.ShadowPastView, 60f, ViewStyle.ShadowLongestM);
         float down = Mathf.Min(Mathf.Asin(Mathf.Clamp(eye.GlobalBasis.Z.Y, 0f, 1f)) + Mathf.DegToRad(eye.Fov) / 2, Mathf.Pi / 2);   // the steepest line of sight
         float nearest = eyeHighM / Mathf.Max(0.05f, Mathf.Sin(down)), most = _sun.DirectionalShadowMaxDistance;
         _reach = nearest < ViewStyle.ShadowLongestM;
         // the four maps share the ground in the picture, not the air before it: through the play view's long lens the first three lay in the air, and a thin pole's shadow in the last,
         // coarsest one shimmered as the sun went round
         float air = Mathf.Min(0.8f, 0.9f * nearest / most);   // a little nearer: what stands up from the ground
+        // a flat view sees far: the first three maps stay with the ground close by, as sharp as they were, and the last takes all the rest
+        float close = Mathf.Clamp(cameraDistanceM * ViewStyle.ShadowCloseBy / most, Mathf.Min(1, air + 0.05f), 1), flat = Mathf.SmoothStep(0.2f, 0.6f, 1 - close), end = Mathf.Lerp(1, close, flat);
         foreach (var light in new[] { _sun, _nightLight })
             (light.DirectionalShadowSplit1, light.DirectionalShadowSplit2, light.DirectionalShadowSplit3) =
-                (Mathf.Lerp(air, 1, ViewStyle.ShadowSplit1), Mathf.Lerp(air, 1, ViewStyle.ShadowSplit2), Mathf.Lerp(air, 1, ViewStyle.ShadowSplit3));
+                (Mathf.Lerp(air, end, ViewStyle.ShadowSplit1), Mathf.Lerp(air, end, Mathf.Lerp(ViewStyle.ShadowSplit2, ViewStyle.ShadowSplit2Far, flat)), Mathf.Lerp(air, end, Mathf.Lerp(ViewStyle.ShadowSplit3, ViewStyle.ShadowSplit3Far, flat)));
         Shadows();
         float corner = 1f - Mathf.SmoothStep(ViewStyle.SsaoFadeM.X, ViewStyle.SsaoFadeM.Y, cameraDistanceM);
         _env.Environment.SsaoEnabled = corner > 0f;
