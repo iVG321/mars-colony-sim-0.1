@@ -34,6 +34,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         public bool Sealed;
         /// <summary>Those of the kind being built or taken down: drawn with the site version of the shader (SiteOf).</summary>
         public bool Site;
+        public bool Alone;   // coming down: nothing else stands in its place
         // what moves on it (View/Machines.cs): null for a kind that stands still, and for sites
         public Machines.Group[]? Groups;
         public Machines.Joint[] Joints = Array.Empty<Machines.Joint>();
@@ -103,7 +104,8 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
             _site.Add(site);   // one per snapshot building (Stale reads it by index)
             if (data.Buildings[b.Kind].Fit != null) continue;   // an upgrade being fitted: the building itself stands there already (UpgradeLayer marks it)
             int sides = open.GetValueOrDefault(i);
-            string key = site ? b.Kind + "*" : sides != 0 ? b.Kind + "+" + sides : b.Kind;
+            bool gone = site && b.Work!.Down && data.Buildings[b.Kind].Upgrades != null;   // a bigger one coming down: nothing smaller stands in it any more
+            string key = gone ? b.Kind + "-" : site ? b.Kind + "*" : sides != 0 ? b.Kind + "+" + sides : b.Kind;
             if (!_kinds.TryGetValue(key, out var set))
             {
                 var def = data.Buildings[b.Kind];
@@ -111,7 +113,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
                 float wall = HeightOf(def.Model);
                 // a pressurised hull carries its number: 1 is the first of its kind that was built
                 var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
-                _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = LockLayer.Sealed(def, model), Site = site };
+                _kinds[key] = set = new KindSet { Kind = b.Kind, Model = model, Stencil = stencil, Sealed = LockLayer.Sealed(def, model), Site = site, Alone = gone };
                 if (def.IsHome && model.FloorY > 0) IndoorFloorY = model.FloorY;
                 if (model.Parts.Any(p => p.Room != null)) cutKinds.Add(b.Kind);
             }
@@ -132,7 +134,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
                 int always = set.Model.Parts.First(p => p.Room != null).Room!.AlwaysOpen;
                 set.Docked = set.Buildings.Select(i => docked.GetValueOrDefault(i) | always).ToArray();
             }
-            var old = OldOf(data.Buildings[set.Kind], data);
+            var old = set.Alone ? Vector3.Zero : OldOf(data.Buildings[set.Kind], data);
             SiteOf? going = set.Site ? SiteOf.Of(set.Model, old) : null;
             var hull = !set.Site && data.Buildings[set.Kind].Pressurised ? HullOf(set.Model) : Vector3.Zero;
             foreach (var part in set.Site && old == Vector3.Zero ? set.Model.Parts.Concat(Pad(data.Buildings[set.Kind])) : set.Model.Parts)
@@ -305,9 +307,9 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
 
     readonly List<bool> _site = new();   // per snapshot building: drawn as a site
 
-    /// <summary>Half the size and the height of the building an upgrade goes over; zero for any other.</summary>
+    /// <summary>Half the size and the height of the building an upgrade goes over; zero for any other. One that looks the same afterwards has nothing of its own to show till then.</summary>
     static Vector3 OldOf(BuildingDef def, GameData data) =>
-        def.Upgrades != null && data.Buildings.TryGetValue(def.Upgrades, out var old) ? new Vector3((float)old.FootprintW / 2, HeightOf(old.Model), (float)old.FootprintD / 2) : Vector3.Zero;
+        def.Upgrades != null && data.Buildings.TryGetValue(def.Upgrades, out var old) ? new Vector3((float)old.FootprintW / 2, old.Model == def.Model ? 1000 : HeightOf(old.Model), (float)old.FootprintD / 2) : Vector3.Zero;
 
     /// <summary>What lies on a site before its building does: the pad it will stand on, stakes at its corners and a string from each to the next.</summary>
     static IEnumerable<ModelPart> Pad(BuildingDef def)
