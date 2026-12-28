@@ -118,7 +118,7 @@ public static partial class Why
             return $"{b.Name} {(ice.First ? "waiting: its first pool is still melting" : "off: the pool froze")}, it needs power beside it";
         if (b.OwnGrid && main.Resource == "power" && main.Reason is (CutWhy.BatteryFloor or CutWhy.Short or CutWhy.StoreRate))
             return $"{who} {state}: its battery is down to its reserve, it goes with the power beside it";
-        if (Rests(main)) return share <= 1e-9 ? $"{who} {Rest(main)}" : $"{who} {state}: {Rest(main)}";
+        if (Rests(main)) return $"{who} {Rest(b, main)}";
         return $"{who} {state}: {Reason(b.Labels, main.Reason, main.Cause, main.Band, main.Resource, main.LimitResource)}";
     }
 
@@ -127,7 +127,7 @@ public static partial class Why
     /// With more than one recipe, each that is not running says why.</summary>
     public static string Plant(BuildingSnap b, IReadOnlyList<CutSnap>? cuts)
     {
-        if (RestsAll(cuts) && !Makes(b)) return $"{b.Name} {Rest(cuts!.First(Rests))}";
+        if (RestsAll(cuts) && !Makes(b)) return $"{b.Name} {Rest(b, cuts!.First(Rests))}";
         var states = b.Parts.Where(p => p.Operated).Select(p => (Part: p, State: PartState(b, p, cuts))).ToList();
         var running = states.Where(x => x.State == null).ToList();
         if (states.Count == 1)
@@ -224,7 +224,7 @@ public static partial class Why
             string res = main.Reason == CutWhy.InputShort ? main.LimitResource ?? main.Resource : main.Resource;
             if (res == "power")
             {
-                if (Rests(main)) return Rest(main);
+                if (Rests(main)) return Rest(b, main);
                 var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
                 return why == CutWhy.BatteryFloor ? $"waiting: power (the battery is low, so {Band(main.Band)} waits)" : "waiting: power";
             }
@@ -485,9 +485,26 @@ public static partial class Why
     /// <summary>Every cut on it is such a rest, or what that rest does to its other inputs.</summary>
     public static bool RestsAll(IReadOnlyList<CutSnap>? cuts) => cuts is { Count: > 0 } && cuts.All(c => c.Spare || Rests(c)) && cuts.Any(Rests);
 
-    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; with some sun, "on sunlight alone, battery under 75%".</summary>
-    public static string Rest(CutSnap c) => (c.GotPerS > 1e-9 ? "on sunlight alone, " : "resting, ")
-        + string.Format(Inv, double.IsNaN(c.BackAt) ? "battery under {0:0}%" : "until the battery is at {1:0}%", c.StepAt * 100, c.BackAt * 100);
+    /// <summary>The share of its power a machine at its step still works with, on what the sun, the wind and the reactors have over; 0 when it stands still (a trickle too small to start it is nothing).</summary>
+    public static double RestShare(BuildingSnap b, IEnumerable<CutSnap> cuts)
+    {
+        double got = 0, asked = 0;
+        foreach (var c in cuts)
+            if (c.Resource == "power" && Rests(c)) { asked += c.AskedPerS; if (b.Parts.FirstOrDefault(p => p.Name == c.Part) is not { Run: <= 1e-9 }) got += c.GotPerS; }
+        return asked > 0 ? got / asked : 0;
+    }
+
+    /// <summary>"Resting" for one that stands still, "Slow, 36%" for one that goes on with less. One with another machine still running is slow too.</summary>
+    public static string RestWord(BuildingSnap b, IEnumerable<CutSnap> cuts) => RestShare(b, cuts) is >= 0.005 and var share ? string.Format(Inv, "Slow, {0:0}%", share * 100) : Makes(b) ? "Slow" : "Resting";
+
+    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; still running, "slow, 36%: saving the battery (under 75%)".</summary>
+    public static string Rest(BuildingSnap b, CutSnap c)
+    {
+        bool back = !double.IsNaN(c.BackAt);   // the battery is over the step again, but not far enough yet
+        string pct = string.Format(Inv, "{0:0}%", (back ? c.BackAt : c.StepAt) * 100);
+        return RestShare(b, new[] { c }) is >= 0.005 and var share ? string.Format(Inv, "slow, {0:0}%: saving the battery ({1})", share * 100, back ? "until it is at " + pct : "under " + pct)
+            : back ? $"resting until the battery is at {pct}" : $"resting, battery under {pct}";
+    }
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {

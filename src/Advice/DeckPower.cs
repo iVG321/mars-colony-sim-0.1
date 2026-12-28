@@ -81,7 +81,7 @@ public static partial class Deck
             if (i == 0 && StormPowerRow(s, f) is { } stormRow) rows.Add(stormRow);
             // how much of the battery it leaves alone, and when that will next leave it dark
             rows.Add(floor > 0 ? new DeckRow("Stops with the battery at", string.Format(Inv, "{0:0}%", floor * 100), s.BatteryFrac <= floor + 1e-3 ? BandTone(band) : Tone.Calm,
-                    string.Format(Inv, "Under this they run on sun and reactor power alone: the last {0:0} kWh are kept for what matters more. The battery holds {1:0}% now", floor * capKwh, s.BatteryFrac * 100))
+                    string.Format(Inv, "Under this they run on what the sun, the wind and the reactors have over: the last {0:0} kWh are kept for what matters more. The battery holds {1:0}% now", floor * capKwh, s.BatteryFrac * 100))
                 : new DeckRow("Uses the battery to the end", "", Tone.Calm, "Nothing is kept back from it"));
             var hit = f?.FloorHits.FirstOrDefault(x => x.Band == band);
             var shown = new HashSet<string>(StringComparer.Ordinal);
@@ -97,7 +97,7 @@ public static partial class Deck
                 rows.Add(new DeckRow(BandTone(band) < Tone.Warning ? "Next rest" : "Next cut", h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols), BandTone(band), $"The battery is too low for these then: {Names(s, hit.Cut, 8)}"));
                 foreach (var id in hit.Cut)
                     if (shown.Count < 40 && shown.Add(id) && byId.TryGetValue(id, out var hb))
-                        rows.Add(new DeckRow(hb.Name + BumpMark(hb), rests.Contains(id) ? "resting" : cutPower.ContainsKey(id) ? "dark now" : (BandTone(band) < Tone.Warning ? "rests " : "dark ") + (h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols)),
+                        rows.Add(new DeckRow(hb.Name + BumpMark(hb), rests.Contains(id) ? RestLow(s, hb) : cutPower.ContainsKey(id) ? "dark now" : (BandTone(band) < Tone.Warning ? "rests " : "dark ") + (h <= 0.25 ? "now" : ClockAt(s, f, hit.Sols)),
                             BandTone(band), CutTip(s, hb, cutPower), hb.Id));
             }
             // the buildings drawing in this band (where a bump left them), cut ones first, then by draw
@@ -106,7 +106,7 @@ public static partial class Deck
             {
                 if (!shown.Add(b.Id)) continue;
                 bool cut = cutPower.ContainsKey(b.Id);
-                rows.Add(new DeckRow(b.Name + BumpMark(b), b.Off ? "off" : rests.Contains(b.Id) ? "resting" : cut ? "short" : Kw1(b.PowerW), b.Off ? Tone.Notice : cut ? BandTone(band) : Tone.Calm,
+                rows.Add(new DeckRow(b.Name + BumpMark(b), b.Off ? "off" : rests.Contains(b.Id) ? RestLow(s, b) : cut ? "short" : Kw1(b.PowerW), b.Off ? Tone.Notice : cut ? BandTone(band) : Tone.Calm,
                     CutTip(s, b, cutPower), b.Id) { Bar = b.PowerW > 1 ? Math.Clamp(b.PowerW / most, 0, 1) : null });
             }
             cols.Add(new DeckColumn($"{i + 1}. {Why.Band(band).ToUpperInvariant()}", rows));
@@ -118,6 +118,8 @@ public static partial class Deck
     public static string NoBandUp(BuildingSnap b) => b.BumpedBand == null ? "Life support is locked on top: nothing goes above it"
         : b.Bump < 0 ? "Already moved up: that is as far as a building goes"
         : $"{Cap(Why.Band(b.BumpedBand))} already come right after life support, and life support is locked on top. To leave more for this one, move something else down, switch it off, or build more power";
+
+    static string RestLow(ColonySnapshot s, BuildingSnap b) => Low(Why.RestWord(b, s.Cuts.Where(c => c.BuildingId == b.Id)));
 
     /// <summary>"▲" bumped up a band, "▼" down, nothing in its own band.</summary>
     static string BumpMark(BuildingSnap b) => b.Bump < 0 ? "  ▲" : b.Bump > 0 ? "  ▼" : "";
