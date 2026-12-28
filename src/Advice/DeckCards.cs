@@ -101,6 +101,13 @@ public static partial class Deck
                     state.Insert(Math.Min(1, state.Count), new DeckRow($"Leaves {Why.Res(s.Labels, res)}", string.Format(Inv, "{0:#,0} kg", stay), s.Stores.Where(x => x.Resource == res).Sum(x => x.Level) <= stay + 0.5 ? Tone.Notice : Tone.Calm,
                         string.Format(Inv, "{0:0} kg for each person here. It takes none of that", stay / Math.Max(1, s.Crew.Alive))));
         if (data != null && b.Work == null && NextDeckRow(s, f, data, b) is { } deck) state.Insert(0, deck);
+        // a buffer gas maker lives on spare power: flat out is not what it gets done
+        if (data != null && f != null && b.Work == null && !b.OwnGrid && MadeKgS(b, "n2_bottled") * s.SolS is > 0 and var full)
+        {
+            double got = b.Off ? 0 : Math.Min(full, PaceKg(f, "n2_bottled") * full / Math.Max(full, GasMadeKgSol(s)));
+            state.Insert(0, new DeckRow("Really makes", string.Format(Inv, "{0:0.0} kg a sol", got), got < full / 2 ? Tone.Notice : Tone.Good, b.Off ? "Nothing while it is switched off"
+                : string.Format(Inv, "Buffer gas in the sol ahead. Flat out it would be {0:0.0} kg, but it only gets power nobody else wants, and rests while the tanks are full", full)));
+        }
         if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next

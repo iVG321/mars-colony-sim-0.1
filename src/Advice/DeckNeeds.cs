@@ -161,7 +161,7 @@ public static partial class Deck
 
     /// <summary>A new room stands and waits for buffer gas (DeckGas.cs): a home's is saved for, any other room's comes out of what is left over.</summary>
     static Want? GasNeed(Look at)
-        => GasWait(at.S, at.Data, at.Stock) is not { } gw ? null : (gw.Save ?? new Want("gas", null, at.S.Sol)) with
+        => GasWait(at.S, at.F, at.Data, at.Stock) is not { } gw ? null : (gw.Save ?? new Want("gas", null, at.S.Sol)) with
         {
             Row = "gas",
             Say = purse => One(gw.Row.Press?.StartsWith("depot:", StringComparison.Ordinal) == true
@@ -379,9 +379,14 @@ public static partial class Deck
             {
                 // a storm still ahead that a drop beats down: its picks first, and the line says so
                 var storming = s.Storms.FirstOrDefault(x => x.Phase == StormPhase.Warned && s.Sol + e.DropSols < x.StartSol);
-                return One(at.Buyable(storming != null ? h.DepotPickStorm.Concat(h.DepotPick) : h.DepotPick) is { } d && purse.MayBuy("spare", d.Price)
+                // a room or a deck the tanks cannot fill: the money's best use is the tank that does it, else the biggest there is
+                var (gas, whose) = GasTip(s, at.Data);
+                var tanks = gas > 0 ? e.Depot.Where(x => x.Resource == "n2_bottled").OrderBy(x => x.Kg < gas).ThenBy(x => x.Kg < gas ? -x.Kg : x.Kg).Select(x => x.Item).ToList() : new List<string>();
+                var picks = tanks.Concat(h.DepotPick);
+                return One(at.Buyable(storming != null ? h.DepotPickStorm.Concat(picks) : picks) is { } d && purse.MayBuy("spare", d.Price)
                     ? at.Buy(e.Money(e.MsHeld) + " to spend",
-                        string.Format(Inv, "{0} from the orbital depot lands {1}{2}; {3} left", d.Label, SolClock(s, s.Sol + e.DropSols),
+                        tanks.Contains(d.Item) ? string.Format(Inv, "{0} will want {1:0} kg more buffer gas than the tanks can spare. {2} brings {3:0}", whose, gas, d.Label, d.Kg)
+                        : string.Format(Inv, "{0} from the orbital depot lands {1}{2}; {3} left", d.Label, SolClock(s, s.Sol + e.DropSols),
                             storming != null && h.DepotPickStorm.Contains(d.Item) ? $", before the {storming.Label.ToLowerInvariant()}" : "", d.Left), Tone.Good, d, "ms") with { Once = true } : null);
             },
         };

@@ -149,7 +149,7 @@ public static partial class Deck
         if (!early && def.Cost.Local.Count > 0 && !CanStart(s, data, at.Stock, kind)) return Is(GoalStep.Wait, Lacks(at, def));
         if (WithAir(s, data, at.Stock, purse, put) is not { } filled) return Is(GoalStep.Later);
         if (Unlock(at, filled) is { } gas) filled = gas;
-        return Pressable(filled) ? Do(filled, filled.Press == put.Press ? "" : filled.Detail) : Is(GoalStep.Later);
+        return Pressable(filled) ? Do(filled, filled.Detail) : Is(GoalStep.Later);
     }
 
     /// <summary>The button builds something else than the goal: that comes first.</summary>
