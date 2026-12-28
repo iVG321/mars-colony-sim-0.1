@@ -836,6 +836,7 @@ public static partial class Loader
             flares = new FlareDef(f0 * sol, f1 * sol, V(fl, "first_power"), V(fl, "gap_mean_sols") * sol, V(fl, "gap_min_sols") * sol, V(fl, "warn_min") * 60, V(fl, "ramp_min") * 60,
                 V(fl, "hold_h") * 3600, V(fl, "decay_h") * 3600, V(fl, "rate_gain"), V(fl, "large_power"), V(fl, "large_chance"))
             {
+                BigPower = V(fl, "big_power"),
                 WorthShare = V(fl, "shelter_worth_share"), RoomM3 = V(fl, "shelter_m3"), SickMsv = V(fl, "sick_msv"), SickS = V(fl, "sick_sols") * sol,
                 GoodShare = V(fl, "shelter_good_share"), WorkShare = V(fl, "work_share"), ShelterKinds = Val(fl, "shelter_kinds").EnumerateArray().Select(x => x.GetString()!).ToList(),
             };

@@ -984,6 +984,8 @@ public sealed class EventsDef
 public sealed record FlareDef(double FirstMinS, double FirstMaxS, double FirstPower, double GapMeanS, double GapMinS, double WarnS, double RampS, double HoldS, double DecayS,
     double RateGain, double LargePower, double LargeChance)
 {
+    /// <summary>From this power on it is a big one: the alarm, and people run for the best covered room.</summary>
+    public double BigPower { get; init; }
     /// <summary>A room is a colonist's shelter only if it lets in under this share of what their home does.</summary>
     public double WorthShare { get; init; }
     /// <summary>Room a person takes in a shelter (m3).</summary>

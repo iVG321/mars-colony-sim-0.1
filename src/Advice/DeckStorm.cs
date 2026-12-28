@@ -55,7 +55,7 @@ public static partial class Deck
     static SkyWords Sky(ColonySnapshot s)
     {
         if (s.Flare is { Active: true } fl)
-            return new SkyWords("flare", fl.Phase is FlarePhase.Early or FlarePhase.Warned ? "in " + Lead(s, fl.StartSol) : Lead(s, fl.EndSol) + " left");
+            return new SkyWords(fl.Big ? "flare" : "flare_small", fl.Phase is FlarePhase.Early or FlarePhase.Warned ? "in " + Lead(s, fl.StartSol) : Lead(s, fl.EndSol) + " left");
         if (StormNow(s) is { } st)
             return st.Phase == StormPhase.Warned ? new SkyWords("storm_coming", "in " + Lead(s, st.StartSol)) : new SkyWords("storm", Lead(s, st.EndSol) + " left");
         return new SkyWords(s.SunElevationDeg > 0 ? "clear_day" : "clear_night", "");
@@ -78,8 +78,8 @@ public static partial class Deck
         var rows = new List<DeckRow>();
         if (s.Flare is { Active: true } fl)
         {
-            rows.Add(new DeckRow("Solar flare", $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}", Tone.Critical));
-            if (fl.NowMsvH > 0) rows.Add(new DeckRow("Radiation outside now", string.Format(Inv, "{0:0.#} mSv an hour", fl.NowMsvH), Tone.Critical));
+            rows.Add(new DeckRow("Solar flare", $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}", fl.Big ? Tone.Critical : Tone.Notice));
+            if (fl.NowMsvH > 0) rows.Add(new DeckRow("Radiation outside now", string.Format(Inv, "{0:0.#} mSv an hour", fl.NowMsvH), fl.Big ? Tone.Critical : Tone.Notice));
         }
         if (StormNow(s) is { } st)
         {

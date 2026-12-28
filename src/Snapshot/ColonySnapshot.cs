@@ -705,6 +705,8 @@ public sealed record FlareSnap(FlarePhase Phase, int Number, double Power, doubl
     IReadOnlyList<ShelterSnap> Rooms)
 {
     public bool Active => Phase != FlarePhase.Over;
+    /// <summary>One to run from (events.json big_power); any other is a day or a few more of Mars.</summary>
+    public bool Big { get; init; }
 }
 
 /// <summary>A dust storm of the event table: its clock in sols (warning, start, peak from and to, end), its peak and present insolation

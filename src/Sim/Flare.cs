@@ -194,6 +194,7 @@ public sealed partial class Colony
         var m = M;
         double worth = m.Data.Events.Flares!.WorthShare;
         Array.Fill(_cShelter, -1);
+        if (_flPower[^1] < m.Data.Events.Flares.BigPower) return;   // a weak one: in from outside is enough, nobody runs for a better wall
         var rooms = Enumerable.Range(0, m.BuildingCount).Where(CanShelterIn).OrderBy(b => m.BFlareShare[b]).ThenBy(b => b).ToArray();
         var free = new int[m.BuildingCount];
         foreach (int b in rooms) free[b] = ShelterSeats(b);
@@ -249,6 +250,6 @@ public sealed partial class Colony
         var rooms = new List<ShelterSnap>();
         for (int b = 0; b < M.BuildingCount; b++) if (CanShelterIn(b)) rooms.Add(new ShelterSnap(M.BName[b], M.BFlareShare[b], ShelterSeats(b)));
         return new FlareSnap(phase, k + 1, _flPower[k], s0 / sol, FlareEndS(k) / sol, peak * FlareShape(k, _time) * perH,
-            peak * perH / 3600 * (d.HoldS + (d.RampS + d.DecayS) / 2), rooms);
+            peak * perH / 3600 * (d.HoldS + (d.RampS + d.DecayS) / 2), rooms) { Big = _flPower[k] >= d.BigPower };
     }
 }
