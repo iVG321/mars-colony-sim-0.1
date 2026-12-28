@@ -56,6 +56,9 @@ public static partial class Deck
     static Offer GasOffer(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, double kg)
     {
         var e = s.Earth;
+        // a maker that is only switched off is nearest; not while the battery is flat for the homes
+        if (GasMakerOff(s) is { } idle && !s.Cuts.Any(c => OfPower(c) && BandTone(c.Band) >= Tone.Warning))
+            return new Offer("switch:" + idle.Id, "Switch the " + Low(idle.Name) + " on", string.Format(Inv, "switched on, it makes {0:0.0} kg a sol at best", MadeKgS(idle, "n2_bottled") * s.SolS));
         double coming = GasComing(s);
         if (coming >= kg - 1e-6 && coming > 0) return new Offer(null, null, string.Format(Inv, "{0:0} kg is on its way down from the depot", coming));
         // a plant whose parts still have to be made is for a shortage the depot cannot just fill
@@ -71,6 +74,19 @@ public static partial class Deck
 
     /// <summary>Buffer gas on its way down from the depot (kg).</summary>
     static double GasComing(ColonySnapshot s) => s.Earth is not { } e ? 0 : e.Drops.Where(x => !x.Down).Sum(x => e.Depot.FirstOrDefault(d => d.Item == x.Item) is { Resource: "n2_bottled" } l ? l.Kg : 0);
+
+    /// <summary>A maker of buffer gas that would run if the player had not switched it off, the biggest of them. Null: none, or another one runs.</summary>
+    static BuildingSnap? GasMakerOff(ColonySnapshot s)
+    {
+        BuildingSnap? off = null;
+        foreach (var b in s.Buildings)
+        {
+            if (b.Work != null || b.WornOut || MadeKgS(b, "n2_bottled") is not (> 0 and var kgS)) continue;
+            if (!b.Off) return null;
+            if (b.Switchable && (off == null || kgS > MadeKgS(off, "n2_bottled"))) off = b;
+        }
+        return off;
+    }
 
     /// <summary>What it says before a room or a deck is started whose air the tanks cannot give: how much it takes, how much they can spare, and what to do. "": they can, or it takes none.</summary>
     public static string GasWords(ColonySnapshot s, GameData data, BuildingDef d)
@@ -112,7 +128,7 @@ public static partial class Deck
         bool home = room.Beds > 0 || data.Buildings[room.Kind].IsHome;
         var offer = GasOffer(s, data, st, rest);
         string slow = made > LeastPaceKg ? string.Format(Inv, "What is made here brings {0:0.0} kg a sol", made) : best > 0 ? "What makes it here stands still now"
-            : "Nothing here makes any";
+            : GasMakerOff(s) is { } idle ? $"The {Low(idle.Name)} is switched off" : "Nothing here makes any";
         string closable = s.Buildings.FirstOrDefault(b => b.Beds == 0 && b.Room is { Stage: RoomStage.InUse }) is { } spare ? $". Or close up the {Low(spare.Name)}: its air goes back to the tanks" : "";
         var row = offer.On(new Need(string.Format(Inv, waits == 1 ? "{0} waits for {1:0} kg of buffer gas" : waits == 2 ? "{0} and another room wait for {1:0} kg of buffer gas" : "{0} and {2} more rooms wait for {1:0} kg of buffer gas", room.Name, rest, waits - 1), slow, home && s.Earth is { } e && e.Ships.Any(z => z.State != ShipState.Down && z.Seats > e.BunksFree && z.LandSol - s.Sol < data.Hints.BunksLeadSols / 4) ? Tone.Warning : Tone.Notice, "o2", room.Id));
         var line = home && offer.Press?.StartsWith("depot:", StringComparison.Ordinal) == true ? s.Earth!.Depot.First(d => "depot:" + d.Item == offer.Press)
