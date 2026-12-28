@@ -73,6 +73,7 @@ public static partial class Deck
         var told = tiles?.Tiles!.Select(t => t.Key[(t.Key.LastIndexOf(':') + 1)..]).ToHashSet() ?? new HashSet<string>();
         var cols = new List<DeckColumn>();
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
+        if (data != null && b.Work == null && NextTierColumn(s, f, data, b) is { } next) cols.Add(next);
         if (WorkersAt(s, b) is { } who) cols.Add(who);
         if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
         if (b.Soil is { } soil) cols.Add(new DeckColumn("SOIL", SoilRows(s, soil)));
