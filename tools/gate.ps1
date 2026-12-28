@@ -65,7 +65,7 @@ try {
     $runs = foreach ($name in $checks.Keys) {
         $p = Start-Process dotnet -ArgumentList "$dll $($checks[$name])" -NoNewWindow -PassThru -RedirectStandardOutput "$logs/$name.txt" -RedirectStandardError "$logs/$name.err.txt"
         $null = $p.Handle   # keeps the exit code readable after it ends
-        [pscustomobject]@{ Name = $name; P = $p }
+        [pscustomobject]@{ Name = $name; P = $p; Start = Get-Date }
     }
     $bad = 0
     foreach ($r in $runs) {
@@ -75,7 +75,7 @@ try {
         $note = -not $ok -and $r.Name -eq 'quick-tight' -and (Select-String -Quiet '^FAILED: \d+ deaths' "$logs/$($r.Name).txt") -and -not (Get-Item "$logs/$($r.Name).err.txt").Length
         if ($note) { $ok = $true }
         if (-not $ok) { $bad++ }
-        $took = [int]($r.P.ExitTime - $r.P.StartTime).TotalSeconds
+        $took = [int]($r.P.ExitTime - $r.Start).TotalSeconds
         Write-Host ("{0}  {1} ({2} s)" -f $(if ($note) { 'note' } elseif ($ok) { 'ok  ' } else { 'FAIL' }), $r.Name, $took)
         if ($note -or -not $ok) { Get-Content "$logs/$($r.Name).txt", "$logs/$($r.Name).err.txt" | Select-String '^\s+deaths:|FAILED|xception' | ForEach-Object { $_.Line } | Select-Object -Unique | ForEach-Object { Write-Host "      $_" } }
     }
