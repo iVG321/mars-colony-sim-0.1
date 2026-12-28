@@ -676,6 +676,9 @@ public sealed partial class Colony
         DarkRelayout(old, m, bMap);
         M = m; _posed = false;   // the last answer speaks of the old layout; the preview below asks again
         _cPost = post; _oCare = care;
+        // a battery's level less the one before is what the cards show as charging: what came with it, or went with cells taken out, did not flow
+        for (int i = 0; i < m.StoreCount; i++)
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) before[i] = level[i] - (sOld.TryGetValue(m.SKey[i], out int j) ? _level[j] - _levelBefore[j] : 0);
         _level = level; _levelBefore = before;
         _mHave = have; _bDone = done;
         _dust = dust; _genAge = age; _genWBy = genW; _genWasteW = waste; _genCapped = capped;

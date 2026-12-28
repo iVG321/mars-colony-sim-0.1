@@ -183,7 +183,7 @@ public sealed partial class Colony
         }
         NeedNumbers(crew);
 
-        _genWBy = new double[m.GBuilding.Length]; _levelBefore = new double[m.StoreCount];
+        _genWBy = new double[m.GBuilding.Length]; _levelBefore = (double[])_level.Clone();   // nothing has flowed yet: what the batteries came with was not charged in one tick
         InitHomes();
         InitPools();
         InitSoil();

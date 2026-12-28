@@ -158,7 +158,7 @@ public static partial class Deck
             double takes = -g.Where(x => x.PerS < 0).Sum(x => x.PerS), makes = g.Where(x => x.PerS > 0).Sum(x => x.PerS);
             string tip = string.Join("\n", g.Select(x => $"{x.Part}: {(x.PerS < 0 ? "takes" : "makes")} {Flow(g.Key, Math.Abs(x.PerS))}"));
             if (makes > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";
-            rows.Add(new DeckRow(Cap(Why.Res(b.Labels, g.Key)), makes > 0 ? Flow(g.Key, makes) : "", makes > 0 ? Tone.Good : Tone.Calm, tip) { Mid = takes > 0 ? Flow(g.Key, takes) : "" });
+            rows.Add(new DeckRow(g.Key == "power" ? "Power, now" : Cap(Why.Res(b.Labels, g.Key)), makes > 0 ? Flow(g.Key, makes) : "", makes > 0 ? Tone.Good : Tone.Calm, tip) { Mid = takes > 0 ? Flow(g.Key, takes) : "" });
         }
         return rows.Count == 0 ? null : new DeckColumn("IN A DAY", rows) { Mid = "takes", Note = "makes" };
     }
