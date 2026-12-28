@@ -217,7 +217,7 @@ public static partial class Deck
         if (s.Volumes.Count > 0)
         {
             // shut down by the player (meant to be cold), a new home nobody has moved into, or a room empty tonight: none of them is the room the crew are cold in
-            var shut = s.Buildings.Where(b => b.ShutDown || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
+            var shut = s.Buildings.Where(b => PutAway(b) || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
             var cold = s.Volumes.Where(v => v.KeptLow == LowHeat.No && !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
             var hot = s.Volumes.MaxBy(v => v.TempK)!;
             var tip = new List<DeckRow> { new("Outside air", Cdeg(s.OutsideK)) };
@@ -302,6 +302,9 @@ public static partial class Deck
         return new StripCell(id, label, store != null ? Num(store.Level, "#,0") : "–", "kg", tip);
     }
 
+    /// <summary>The player shut it: switched off, or closed up (and what is being opened up again is still on its way).</summary>
+    static bool PutAway(BuildingSnap b) => b.ShutDown || b.Off || b.Room is { Stage: not RoomStage.InUse };
+
     // ---- what needs you -----------------------------------------------------------------------------------------
 
     /// <summary>What needs the player now, most urgent first, at most <see cref="MaxNeeds"/> rows (big groups fold into one row each).</summary>
@@ -334,7 +337,8 @@ public static partial class Deck
             var b = s.Buildings.FirstOrDefault(x => x.Id == v.BuildingId);
             // a site still being raised (or taken down) with nobody living in it is not an alarm: it is not a room yet
             if (b?.Work != null && !v.CrewHome) continue;
-            if (b is { ShutDown: true }) continue; // shut down by the player: it is meant to be cold
+            // shut down, switched off or closed up by the player: it is meant to be cold, unless somebody is still in there
+            if (b != null && (b.ShutDown || !v.CrewHome && v.Crew == 0 && PutAway(b))) continue;
             if (b != null && Why.WarmingUp(b)) continue; // a new home on its way to warm: its card and label say how long
             // cold because its heater is cut: that is the power's trouble, not the room's
             bool dark = v.TempK < coldAlarm && v.HeaterLsW + v.HeaterComfortW < (v.HeaterLsAskW + v.HeaterComfortAskW) * 0.999 - 1;
