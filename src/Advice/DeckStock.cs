@@ -82,6 +82,7 @@ public static partial class Deck
             : cannot && lacks != null ? (Maker(s, data, b, lacks) is { } by ? $"Needs {by}" : $"No {Why.Res(b.Labels, lacks)} yet", Tone.Calm)
             : lacks != null ? ($"Waiting: no {Why.Res(b.Labels, lacks)} yet", wanted ? Tone.Notice : Tone.Calm)
             : stock != null && !wanted ? ("Enough in stock", Tone.Calm)
+            : run.Held is HeldWhy.Crew && b.NoPower ? ("Waiting for power", Tone.Calm)
             : run.Held is HeldWhy.Crew && b.OperateSeats > 0 ? (b.OperateComing > 0 ? "Somebody is on the way" : wanted ? "Next in line" : past ? "Nobody at it now" : "Waiting: nobody here", Tone.Notice)
             : held != null ? (Sentence(InShort(held)), Tone.Notice)
             : ("Resting", Tone.Calm);

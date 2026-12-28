@@ -377,6 +377,9 @@ public sealed class Spine
     public double AloneFloor { get; init; }
     /// <summary>A machine that went dark at its step starts again once there is power for this share of what it wants (battery.start_share).</summary>
     public double StartShare { get; init; }
+    /// <summary>A machine so long without power is left by its open places' people, and they come back once it could have run so long (battery.dark_leave_h, dark_back_h; s).</summary>
+    public double DarkLeaveS { get; init; }
+    public double DarkBackS { get; init; }
     /// <summary>Share of its capacity a battery built during play holds when it stands up (spine battery.arrival_charge).</summary>
     public double BatteryArrivalCharge { get; init; }
     public required double MinLoadDefault { get; init; }

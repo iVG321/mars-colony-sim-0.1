@@ -181,7 +181,7 @@ public static partial class Deck
             double have = (s.Stores.FirstOrDefault(x => x.Resource == l.Key)?.Level ?? 0) + (site?.Materials.Where(m => m.Resource == l.Key).Sum(m => m.HaveKg + m.CarriedKg) ?? 0);
             if (have >= l.Value - 1e-6) continue;
             var makers = s.Buildings.Where(b => b.Work == null && b.OperateSeats > 0 && data.Buildings.TryGetValue(b.Kind, out var m) && Makes(m, l.Key)).ToList();
-            if (makers.Count > 0 && makers.All(b => b.Rounds == null) && !s.Colonists.Any(c => c.Alive && c.SeatId != null && makers.Any(b => b.Id == c.SeatId))) return makers[0].Kind;
+            if (makers.Count > 0 && makers.All(b => b.Rounds == null && !b.NoPower) && !s.Colonists.Any(c => c.Alive && c.SeatId != null && makers.Any(b => b.Id == c.SeatId))) return makers[0].Kind;
         }
         return null;
     }

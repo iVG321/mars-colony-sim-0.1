@@ -146,7 +146,7 @@ public static partial class Deck
                 return $"the {Low(b.Name)} waits for {WaitsFor(why)}" + (sites.Count > 1 ? $", and there {(sites.Count == 2 ? "is another site" : $"are {sites.Count - 1} more sites")}" : "");
         if (sites.Count > 0) return "the sites have all the people they can use";
         var rests = Resting(s);
-        if (rests.Count > 0 && s.Buildings.FirstOrDefault(b => b.OperateSeats > 0 && rests.Contains(b.Id)) is { } dark) return $"no site to build, and the {Low(dark.Name)} rests to save the battery";
+        if (s.Buildings.FirstOrDefault(b => b.OperateSeats > 0 && (b.NoPower || rests.Contains(b.Id))) is { } dark) return $"no site to build, and the {Low(dark.Name)} rests to save the battery";
         return "no site to build, and every machine has the people it can use";
     }
 

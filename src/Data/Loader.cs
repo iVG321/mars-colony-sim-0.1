@@ -1166,7 +1166,7 @@ public static partial class Loader
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),
             Bands = bands, BandNames = bandNames,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
-            ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1),
+            ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1), DarkLeaveS = Math.Max(60, V(r.GetProperty("battery"), "dark_leave_h") * 3600), DarkBackS = Math.Max(60, V(r.GetProperty("battery"), "dark_back_h") * 3600),
             BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),

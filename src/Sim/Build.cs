@@ -655,6 +655,7 @@ public sealed partial class Colony
         }
 
         var (post, care) = StaffRelayout(old, m, bMap);
+        DarkRelayout(old, m, bMap);
         M = m; _posed = false;   // the last answer speaks of the old layout; the preview below asks again
         _cPost = post; _oCare = care;
         _level = level; _levelBefore = before;

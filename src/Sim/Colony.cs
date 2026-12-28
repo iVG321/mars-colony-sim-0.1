@@ -866,6 +866,7 @@ public sealed partial class Colony
         if (m.LabBench.Length > 0) LabApply(dt);
         if (_tick % TierLookTicks == 0) TiersOpen();
         CareApply(dt);
+        DarkApply(dt);
         CommsApply(dt);
 
         // works: the kit the solver let the crew at the pad pick up, and the work done at the sites (Build.cs)

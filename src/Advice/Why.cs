@@ -246,6 +246,7 @@ public static partial class Why
                 case HeldWhy.Kept: return p.Want <= 1e-9 ? string.Format(Inv, "keeping {0:0} kg of {1} back (for building)", p.HeldKg, Res(L, res)) : $"working off the {Res(L, res)} as it comes in";
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
+                    if (b.NoPower && p.Want <= 1e-9) return "resting till there is power for it: its people help elsewhere";
                     return p.Want <= 1e-9 ? $"waiting: crew (nobody is working here)"
                         : string.Format(Inv, "at {0:0}%: {1} of {2} workers here", p.Run * 100, b.Operating, b.OperateSeats);
                 case HeldWhy.Full: return p.Want <= 1e-9 ? $"off: {StoreName(L, res)} full" : string.Format(Inv, "at {0:0}%: {1} nearly full", p.Run * 100, StoreName(L, res));

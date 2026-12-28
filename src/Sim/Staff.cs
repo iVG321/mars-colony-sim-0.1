@@ -65,7 +65,7 @@ public sealed partial class Colony
         _postVersion = -1;
     }
 
-    void CopyStaff(Colony o) { _cPost = (int[])o._cPost.Clone(); _oCare = (double[])o._oCare.Clone(); }
+    void CopyStaff(Colony o) { _cPost = (int[])o._cPost.Clone(); _oCare = (double[])o._oCare.Clone(); CopyDark(o); }
 
     /// <summary>A new layout: posts and care follow their buildings by id; a building just stood up starts looked after (its builders were there).</summary>
     (int[] Post, double[] Care) StaffRelayout(Model old, Model m, int[] bMap)
@@ -167,7 +167,7 @@ public sealed partial class Colony
     int DayWanted(int o) => _oStaff[o] <= 0 ? 0 : Math.Max(0, _oStaff[o] - (_oNight[o] > 0 && LocalHour is var h && (h >= _sleepTo + _nightShiftH || h < _sleepTo) ? _oRelief[o] : 0));
 
     /// <summary>An open place at seat o has something to do for whoever stands in it.</summary>
-    bool PlaceCalls(int o, bool there = false) => PlantReady(o, there) && !HeldOutside(M.OBuilding[o], PlantBand(o)) && !HeldCold(M.OBuilding[o], PlantBand(o)) && (M.BIndoor[M.OBuilding[o]] ? !HeldThin(M.OBuilding[o], PlantBand(o)) : !FlareHold);
+    bool PlaceCalls(int o, bool there = false) => PlantReady(o, there) && !NoPower(o) && !HeldOutside(M.OBuilding[o], PlantBand(o)) && !HeldCold(M.OBuilding[o], PlantBand(o)) && (M.BIndoor[M.OBuilding[o]] ? !HeldThin(M.OBuilding[o], PlantBand(o)) : !FlareHold);
 
     /// <summary>An open place that is short of somebody now, for a colonist who is just looking for work: the highest band first. -1: none.</summary>
     int GapFor(int i)

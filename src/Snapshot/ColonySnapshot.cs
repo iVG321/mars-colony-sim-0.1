@@ -76,6 +76,8 @@ public sealed record BuildingSnap(
     public int Staffed { get; init; }
     /// <summary>An open place here has something to do for whoever stands in it: the machine can run, or the site has a load to bring or a stretch worth building.</summary>
     public bool PlaceCalls { get; init; } = true;
+    /// <summary>It has stood without power, so nobody is called to its open places till it can run again (Sim Dark.cs).</summary>
+    public bool NoPower { get; init; }
     /// <summary>A plant's night shift: how many it wants (0: none), and how many keep it.</summary>
     public int NightStaff { get; init; }
     public int NightStaffed { get; init; }
