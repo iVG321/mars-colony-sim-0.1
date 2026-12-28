@@ -44,11 +44,11 @@ Quick bot to sol 300 on the final rules, in the cloud:
 
 | | dead | 40 kW reactor |
 |---|---|---|
-| normal | 0 | |
-| normal, map 7 | 0 | |
-| tight | 0 | sol 131 or a little before |
+| normal | 0 | sol 131 |
+| normal, map 7 | 0 | sol 131 |
+| tight | 0 | sol 126 |
 | tight, map 7 | 0 | sol 158 |
-| tight, map 3 | 0 | sol 166 |
+| tight, map 3 (before the last water number) | 0 | sol 166 |
 | for comparison: half a battery and the spares exception, tight, map 7 | **12** | sol 277 |
 
 Ivo's slot 2 (sol 32), 30 sols on, nobody at the keys: all alive, 8 people after the ship, battery 96 to 100% at dusk.
