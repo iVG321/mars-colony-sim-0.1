@@ -498,9 +498,14 @@ public static partial class Why
     /// <summary>"Resting" for one that stands still, "Slow, 36%" for one that goes on with less. One with another machine still running is slow too.</summary>
     public static string RestWord(BuildingSnap b, IEnumerable<CutSnap> cuts) => RestShare(b, cuts) is >= 0.005 and var share ? string.Format(Inv, "Slow, {0:0}%", share * 100) : Makes(b) ? "Slow" : "Resting";
 
-    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; still running, "slow, 36%: saving the battery (under 75%)".</summary>
+    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; still running, "slow, 36%: saving the battery (under 75%)"; by day, under half: "resting: the battery charges first, to 55%".</summary>
     public static string Rest(BuildingSnap b, CutSnap c)
     {
+        if (!double.IsNaN(c.ChargesTo))
+        {
+            string first = string.Format(Inv, "the battery charges first, to {0:0}%", c.ChargesTo * 100);
+            return RestShare(b, new[] { c }) is >= 0.005 and var some ? string.Format(Inv, "slow, {0:0}%: {1}", some * 100, first) : "resting: " + first;
+        }
         bool back = !double.IsNaN(c.BackAt);   // the battery is over the step again, but not far enough yet
         string pct = string.Format(Inv, "{0:0}%", (back ? c.BackAt : c.StepAt) * 100);
         return RestShare(b, new[] { c }) is >= 0.005 and var share ? string.Format(Inv, "slow, {0:0}%: saving the battery ({1})", share * 100, back ? "until it is at " + pct : "under " + pct)

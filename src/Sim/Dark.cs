@@ -79,7 +79,7 @@ public sealed partial class Colony
         if (_p.StoreCap[net] > 0 && _netLevel[net] > over * _p.StoreCap[net]) return true;
         ref double used = ref _bandUse[m.NetSite[net] * m.Bands + band];
         double need = least * m.Spine.StartShare * m.Dt;
-        if (_p.Free[net] - used < need) return false;
+        if (_p.Free[net] - used - _p.Charge[net * m.Bands + band] < need) return false;
         used += need;   // spoken for: the next machine looks at what is left
         return true;
     }

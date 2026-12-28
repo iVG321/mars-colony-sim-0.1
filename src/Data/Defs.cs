@@ -372,6 +372,8 @@ public sealed class Spine
     /// <summary>A band resting at its floor draws on the battery again this share over it (spine battery.resume_over); the most any band keeps in a field building's own battery (battery.alone_floor).</summary>
     public double ResumeOver { get; init; }
     public double AloneFloor { get; init; }
+    /// <summary>Per band: under this share of its capacity the battery charges before the band gets any of what is being made (spine battery.charge_first; 0: never).</summary>
+    public required double[] ChargeFirst { get; init; }
     /// <summary>A machine that went dark at its step starts again once there is power for this share of what it wants (battery.start_share).</summary>
     public double StartShare { get; init; }
     /// <summary>A machine so long without power is left by its open places' people, and they come back once it could have run so long (battery.dark_leave_h, dark_back_h; s).</summary>

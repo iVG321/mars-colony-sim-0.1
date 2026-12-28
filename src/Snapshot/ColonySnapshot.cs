@@ -16,6 +16,8 @@ public sealed record CutSnap(
     /// <summary>The base's battery is at this cut's step: the share of it that is kept from the band, and whether it is back over it (then the band waits a little more, up to BackAt). NaN: some other cut.</summary>
     public double StepAt { get; init; } = double.NaN;
     public double BackAt { get; init; } = double.NaN;
+    /// <summary>What is being made goes into the battery first, till it is at this share (spine battery.charge_first). NaN: it does not.</summary>
+    public double ChargesTo { get; init; } = double.NaN;
 }
 
 public sealed record BuildingSnap(

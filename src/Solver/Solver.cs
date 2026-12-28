@@ -27,6 +27,10 @@ public struct Cut
     public int LimitNet;
 }
 
+/// <summary>Filled anew every tick: no save holds it, and one from before it was there still loads.</summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class EachTickAttribute : Attribute;
+
 /// <summary>
 /// One tick's question, as flat arrays. Each net is one resource pool: free supply (generation this tick),
 /// one pooled store, and the demands on it. A demand belongs to a converter (it scales with the converter's run)
@@ -48,6 +52,8 @@ public sealed class Problem
     public double[] EffOut = Array.Empty<double>();
     /// <summary>[net * Bands + band]: the share of capacity a band may not draw below.</summary>
     public double[] Floor = Array.Empty<double>();
+    /// <summary>[net * Bands + band]: the free supply this band leaves for the store, which charges first.</summary>
+    [EachTick] public double[] Charge = Array.Empty<double>();
 
     /// <summary>All of a converter's demands sit in one band: its building's or its part's.</summary>
     public int DemandCount;
@@ -69,7 +75,7 @@ public sealed class Problem
         Bands = bands;
         NetCount = nets; DemandCount = demands; ConvCount = convs;
         Grow(ref Free, nets); Grow(ref StoreLevel, nets); Grow(ref StoreCap, nets); Grow(ref StoreOut, nets);
-        Grow(ref StoreIn, nets); Grow(ref EffIn, nets); Grow(ref EffOut, nets); Grow(ref Floor, nets * bands);
+        Grow(ref StoreIn, nets); Grow(ref EffIn, nets); Grow(ref EffOut, nets); Grow(ref Floor, nets * bands); Grow(ref Charge, nets * bands);
         Grow(ref DNet, demands); Grow(ref DBand, demands); Grow(ref DConv, demands); Grow(ref DOwner, demands);
         Grow(ref DFull, demands); Grow(ref DMin, demands);
         Grow(ref ConvWant, convs);
@@ -96,7 +102,7 @@ public sealed class Result
 
 /// <summary>
 /// The dumb solver (ARCHITECTURE.md section 4). Bands in order, life support first; a band is settled before the next one is asked.
-/// Per net: free supply first, then the store down to the band's floor. Inside a band everyone's share of what they asked rises
+/// Per net: free supply first (but for what the store charges with before this band), then the store down to the band's floor. Inside a band everyone's share of what they asked rises
 /// together. When a net runs dry, those on it stop at the share they have and the others rise on, so what a converter held back
 /// by another input does not use goes to whoever can use it, and what a whole band leaves goes to the next. min_load; no lookahead.
 /// The only thing that cuts.
@@ -145,7 +151,7 @@ public sealed class BandSolver
     {
         Clean(p.Free, p.NetCount); Clean(p.StoreLevel, p.NetCount); Clean(p.StoreCap, p.NetCount);
         Clean(p.StoreOut, p.NetCount, endless: true); Clean(p.StoreIn, p.NetCount, endless: true);
-        Clean(p.EffIn, p.NetCount); Clean(p.EffOut, p.NetCount); Clean(p.Floor, p.NetCount * p.Bands);
+        Clean(p.EffIn, p.NetCount); Clean(p.EffOut, p.NetCount); Clean(p.Floor, p.NetCount * p.Bands); Clean(p.Charge, p.NetCount * p.Bands, endless: true);
         Clean(p.DFull, p.DemandCount); Clean(p.DMin, p.DemandCount); Clean(p.ConvWant, p.ConvCount);
 
         void Clean(double[] a, int n, bool endless = false)
@@ -233,7 +239,8 @@ public sealed class BandSolver
             double drawn = Math.Max(0, _used[n] - p.Free[n]);
             double byLevel = Math.Max(0, (level - p.Floor[n * p.Bands + b] * cap) * effOut - drawn);
             double byRate = Math.Max(0, p.StoreOut[n] - drawn);
-            double pool = Math.Max(0, p.Free[n] - _used[n]) + Math.Min(byLevel, byRate);
+            double fresh = Math.Max(0, p.Free[n] - _used[n]), charge = Math.Min(fresh, p.Charge[n * p.Bands + b]);   // the store may charge before this band
+            double pool = fresh - charge + Math.Min(byLevel, byRate);
             // what a band above drew to the last drop leaves rounding behind, not a supply
             double all = p.Free[n] + Math.Min(p.StoreOut[n], level * effOut), dust = Dust * all;
             // and the grain the bands above took too much counts here too: all bands together get one, so a net never gives more than it has
@@ -242,7 +249,7 @@ public sealed class BandSolver
 
             int k = _shortCount++;
             _short[k] = n; _shortOf[n] = k; _pool[k] = pool;
-            _why[k] = byRate < byLevel ? CutReason.StoreRate
+            _why[k] = charge > dust ? CutReason.BatteryFloor : byRate < byLevel ? CutReason.StoreRate
                 : Math.Max(0, level * effOut - drawn) > byLevel + Eps * Math.Max(1, cap) ? CutReason.BatteryFloor
                 : CutReason.Short;
         }

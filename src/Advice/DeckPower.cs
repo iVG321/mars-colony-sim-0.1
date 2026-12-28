@@ -83,6 +83,9 @@ public static partial class Deck
             rows.Add(floor > 0 ? new DeckRow("Stops with the battery at", string.Format(Inv, "{0:0}%", floor * 100), s.BatteryFrac <= floor + 1e-3 ? BandTone(band) : Tone.Calm,
                     string.Format(Inv, "Under this they run on what the sun, the wind and the reactors have over: the last {0:0} kWh are kept for what matters more. The battery holds {1:0}% now", floor * capKwh, s.BatteryFrac * 100))
                 : new DeckRow("Uses the battery to the end", "", Tone.Calm, "Nothing is kept back from it"));
+            if (i < data.Spine.ChargeFirst.Length && data.Spine.ChargeFirst[i] is > 0 and var under)
+                rows.Add(new DeckRow("Battery charges first", string.Format(Inv, "under {0:0}%", under * 100), s.BatteryFrac < under ? BandTone(band) : Tone.Calm,
+                    string.Format(Inv, "Under {0:0}% what the sun, the wind and the reactors have over goes into the battery first. These get what it can't take", under * 100)));
             var hit = f?.FloorHits.FirstOrDefault(x => x.Band == band);
             var shown = new HashSet<string>(StringComparer.Ordinal);
             if (f == null) rows.Add(new DeckRow("Looking ahead…", ""));

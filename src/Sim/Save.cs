@@ -94,7 +94,7 @@ public sealed partial class Colony
         {
             if (FieldCache.TryGetValue(t, out var cached)) return cached;
             var fs = t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Where(f => !f.IsDefined(typeof(NotSavedAttribute), false))
+                .Where(f => !f.IsDefined(typeof(NotSavedAttribute), false) && !f.IsDefined(typeof(Solver.EachTickAttribute), false))
                 .OrderBy(f => f.Name, StringComparer.Ordinal).ToArray();
             FieldCache[t] = fs;
             return fs;

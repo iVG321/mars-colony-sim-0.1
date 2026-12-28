@@ -1155,6 +1155,10 @@ public static partial class Loader
         var wk = r.GetProperty("work");
         double V(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) ? v.GetDouble()
             : throw new DataException($"spine.json: missing {{ \"value\" }} for '{k}'");
+        var chargeFirst = new double[bands.Length];
+        if (r.GetProperty("battery").TryGetProperty("charge_first", out var chf))
+            foreach (var bandId in chf.GetProperty("bands").EnumerateArray().Select(x => x.GetString()!))
+                chargeFirst[Array.IndexOf(bands, bandId) is > 0 and var chb ? chb : throw new DataException($"spine.json battery.charge_first: '{bandId}' is no band under the top one")] = Math.Clamp(chf.GetProperty("under").GetDouble(), 0, 1);
         return new Spine
         {
             Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k"), CatchUpS = V(heat, "comfort_catch_up_min") * 60 },
@@ -1165,7 +1169,7 @@ public static partial class Loader
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),
             Bands = bands, BandNames = bandNames,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
-            ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1), DarkLeaveS = Math.Max(60, V(r.GetProperty("battery"), "dark_leave_h") * 3600), DarkBackS = Math.Max(60, V(r.GetProperty("battery"), "dark_back_h") * 3600),
+            ReserveFloor = floors, ChargeFirst = chargeFirst, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1), DarkLeaveS = Math.Max(60, V(r.GetProperty("battery"), "dark_leave_h") * 3600), DarkBackS = Math.Max(60, V(r.GetProperty("battery"), "dark_back_h") * 3600),
             BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),
