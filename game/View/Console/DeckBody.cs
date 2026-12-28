@@ -455,7 +455,7 @@ public sealed partial class DeckColumns : Control
     const float StandWide = 38;
 
     /// <summary>A row's bar, on the lamps' own layer. Returns its colour.</summary>
-    Led.Hue Lamps(DeckColumn col, DeckRow row, Rect2 at, LedKind kind) => _leds.Put(col.Head + row.Left, new Rect2(at.Position + new Vector2(0, _shelfTop), at.Size), kind, row.Bar!.Value, row.Meter, row.Tone);
+    Led.Hue Lamps(DeckColumn col, DeckRow row, Rect2 at, LedKind kind) => _leds.Put(col.Head + row.Left, new Rect2(at.Position + new Vector2(0, _shelfTop), at.Size), kind, row.Bar!.Value, row.Meter, row.Tone, row.Need is { } need && ConsoleLook.LedNeeds.TryGetValue(need, out var lines) ? lines : null);
 
     /// <summary>Its meters stand up: every row has one, and there is room for all of them side by side.</summary>
     static bool Stands(DeckColumn col, float w) => col.Standing && col.Rows.Count > 0 && w / col.Rows.Count >= StandWide && col.Rows.All(r => r.Bar != null);

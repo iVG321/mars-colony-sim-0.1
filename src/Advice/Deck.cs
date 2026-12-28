@@ -16,6 +16,8 @@ public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, s
     /// <summary>How full it is, 0 to 1: the lights of its meter. Null: no meter.</summary>
     public double? Bar { get; init; }
     public Meter Meter { get; init; }
+    /// <summary>The need whose own lines its lights turn at (data/console.json led.needs). Null: the lines of its kind of meter.</summary>
+    public string? Need { get; init; }
     /// <summary>Small keys at the row's right end, in place of its number (the worker number: − 3 of 8 + Auto). Null: none.</summary>
     public IReadOnlyList<RowKey>? Keys { get; init; }
     /// <summary>In a column with a middle one (what it takes and what it makes): the amount there.</summary>

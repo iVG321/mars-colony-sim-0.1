@@ -45,25 +45,29 @@ public sealed partial class LedMeter : Control
 /// <summary>What each of a panel's meters showed last: a value has to go a little past the edge before a light goes on or off or the colour turns.</summary>
 public sealed class LedMemory
 {
-    public readonly record struct Shown(int Lit, Led.Hue Hue);
+    public readonly record struct Shown(int Lit, Led.Hue Hue, bool Flash = false);
     readonly Dictionary<string, (Shown Now, int Lights)> _was = new(StringComparer.Ordinal);
 
     public void Clear() => _was.Clear();
     public void Forget(string key) => _was.Remove(key);
 
-    public Shown Read(string key, double share, Meter run, Tone tone, int lights)
+    /// <summary>need: the lines of its own a strip of a colonist's card has; what Advice says of the row does not count then.</summary>
+    public Shown Read(string key, double share, Meter run, Tone tone, int lights, LedLines? need = null)
     {
         share = Math.Clamp(double.IsNaN(share) ? 0 : share, 0, 1);
         bool had = _was.TryGetValue(key, out var was);
         double at = share * lights;
         int lit = share <= 0.0005 ? 0 : Math.Clamp((int)Math.Round(at), 1, lights);
         if (had && was.Lights == lights && lit != was.Now.Lit && Math.Abs(at - was.Now.Lit) < 0.5 + Led.Slack && share > 0.0005) lit = was.Now.Lit;
-        var hue = Led.HueOf(share, run, tone, had ? was.Now.Hue : null);
-        var now = new Shown(lit, hue);
+        var hue = need is { } own ? Led.HueOf(share, own, had ? was.Now.Hue : null) : Led.HueOf(share, run, tone, had ? was.Now.Hue : null);
+        var now = new Shown(lit, hue, need is { } l && share < l.Flash + (had && was.Now.Flash ? ConsoleLook.LedSlack : 0));
         _was[key] = (now, lights);
         return now;
     }
 }
+
+/// <summary>Where a meter turns amber and red and where it starts to flash (0: never), as shares; HighIsBad: it turns on the way up, else on the way down.</summary>
+public readonly record struct LedLines(double Low, double Bad, double Flash, bool HighIsBad);
 
 /// <summary>How a bar lies: beside a number, standing up, or thin under a line of words where there is no room beside them.</summary>
 public enum LedKind { Along, Up, Under }
@@ -82,12 +86,16 @@ public static class Led
         var by = Hue.Calm;
         if (run != Meter.Progress)
         {
-            var (low, bad, slack) = run == Meter.Level ? ConsoleLook.LedLevel : ConsoleLook.LedLoad;
-            // the line lies a little further on the side it would leave: no flicker on it
-            double v = run == Meter.Level ? share : -share, lowAt = run == Meter.Level ? low : -low, badAt = run == Meter.Level ? bad : -bad;
-            by = v < badAt + (was == Hue.Bad ? slack : 0) ? Hue.Bad : v < lowAt + (was is Hue.Low or Hue.Bad ? slack : 0) ? Hue.Low : Hue.Good;
+            by = HueOf(share, run == Meter.Level ? ConsoleLook.LedLevel : ConsoleLook.LedLoad, was);
         }
         return tone == Tone.Critical ? Hue.Bad : tone == Tone.Warning && by != Hue.Bad ? Hue.Low : by;
+    }
+
+    /// <summary>The colour by its lines alone. was: what it showed last; the line lies a little further on the side it would leave, so it does not flicker on it.</summary>
+    public static Hue HueOf(double share, LedLines at, Hue? was = null)
+    {
+        double slack = ConsoleLook.LedSlack, sign = at.HighIsBad ? -1 : 1, v = sign * share;
+        return v < sign * at.Bad + (was == Hue.Bad ? slack : 0) ? Hue.Bad : v < sign * at.Low + (was is Hue.Low or Hue.Bad ? slack : 0) ? Hue.Low : Hue.Good;
     }
 
     public static Color Ink(Hue h) => ConsoleLook.LedInks[(int)h];

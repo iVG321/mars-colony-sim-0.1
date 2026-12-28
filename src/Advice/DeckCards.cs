@@ -257,7 +257,7 @@ public static partial class Deck
     {
         var card = Cards.Colonist(s, c);   // the why line and where they are come from the one card
         Tone T(double v) => v < 0.25 ? Tone.Critical : v < 0.5 ? Tone.Warning : Tone.Calm;
-        DeckRow Need(string name, double v, Tone tone, string tip = "") => new(name, string.Format(Inv, "{0:0}%", v * 100), tone, tip) { Bar = Math.Clamp(v, 0, 1), Meter = Meter.Level };
+        DeckRow Need(string name, double v, Tone tone, string tip = "") => new(name, string.Format(Inv, "{0:0}%", v * 100), tone, tip) { Bar = Math.Clamp(v, 0, 1), Meter = Meter.Level, Need = c.Alive ? name.ToLowerInvariant() : null };
         var body = new List<DeckRow>
         {
             Need("Air", c.O2, T(c.O2)), Need("Water", c.Water, T(c.Water)), Need("Food", c.Food, T(c.Food)),
@@ -276,7 +276,7 @@ public static partial class Deck
             string home = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Name ?? c.HomeId;
             bunk = new DeckRow("Home", c.HasBed ? home : "no bunk", c.HasBed ? Tone.Calm : Tone.Notice, c.HasBed ? "Their own bunk: they sleep here and eat at its galley" : $"No free bunk when they landed: they sleep crowded in {home} until one frees");
             life.Add(new DeckRow("Rays", string.Format(Inv, "{0:0} mSv", c.DoseMsv), c.DoseMsv > s.DoseLimitMsv ? Tone.Warning : Tone.Calm,
-                string.Format(Inv, "Cosmic rays since they landed. {0:0.#} mSv a year where they are now; the career limit is {1:0} mSv", c.DoseRateMsvYr, s.DoseLimitMsv)) { Bar = s.DoseLimitMsv > 0 ? Math.Clamp(c.DoseMsv / s.DoseLimitMsv, 0, 1) : null, Meter = Meter.Load });
+                string.Format(Inv, "Cosmic rays since they landed. {0:0.#} mSv a year where they are now; the career limit is {1:0} mSv", c.DoseRateMsvYr, s.DoseLimitMsv)) { Bar = s.DoseLimitMsv > 0 ? Math.Clamp(c.DoseMsv / s.DoseLimitMsv, 0, 1) : null, Meter = Meter.Load, Need = "rays" });
         }
         Tone tone = !c.Alive ? Tone.Critical : card.Why.StartsWith("Low", StringComparison.Ordinal) || card.Why.StartsWith("Stuck", StringComparison.Ordinal) ? Tone.Warning
             : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Idle(c) ? Tone.Calm : Tone.Good;
