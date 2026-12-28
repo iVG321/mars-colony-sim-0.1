@@ -28,7 +28,7 @@
 
   "oxygen_plant": {
     "header": {
-      "name": "Oxygen plant (double stack)",
+      "name": "Oxygen plant, double",
       "footprint": [3, 2],
       "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power"],
@@ -103,7 +103,7 @@
   },
     "atmosphere_processor_mk2": {
       "header": {
-        "name": "Atmosphere processor (two trains)",
+        "name": "Atmosphere processor, double",
         "footprint": [
           2,
           2
@@ -121,7 +121,7 @@
         },
         "build_note": "60 kg of steel and 5 kg of polymer, 8 crew-hours (old build.atmosphere_processor.upgrade)",
         "menu": "air",
-        "blurb": "A second compressor train on a processor that stands: about two and a half times the buffer gas for twice the power. Needs steel, no kit.",
+        "blurb": "A second compressor on the processor you have: 2.5 times the buffer gas for twice the power. Needs steel, no kit.",
         "unlock": "n2",
         "model": "stack_skid",
         "source": "Old devices.json atmosphere_processor_mk2: 2 kW, isothermal efficiency 0.65, CO2 frozen out at COP 1.0 (assumptions: the second train shares its cold)",
@@ -224,14 +224,14 @@
 
   "amine_scrubber": {
     "header": {
-      "name": "CO2 scrubber (amine)",
+      "name": "CO2 scrubber",
       "footprint": [2, 2],
       "clearance": { "all": 3, "rooms": 4 },
       "ports": ["power", "air"],
       "build_cost": { "kit_kg": 250, "crates": 2, "crew_hours": 4, "crew": 2, "power_kw": 0.3 },
       "build_note": "Kit 250 kg: two solid-amine beds, the blower and the duct to the base's air (placeholder; an ISS CDRA rack is about 200 kg). 4 crew-hours, placeholder",
       "menu": "air",
-      "blurb": "Solid-amine beds that dump their CO2 to Mars vacuum, ducted to the base's air: 6.6 kg of CO2 a day (six crew) on 0.5 kW. Each habitat rack does 4.7 kg on 1 kW.",
+      "blurb": "Beds that soak up CO2 and let it out to Mars vacuum, ducted to the base's air: 6.6 kg of CO2 a day (six crew) on 0.5 kW. Each habitat rack does 4.7 kg on 1 kW.",
       "unlock": "life",
       "model": "amine_scrubber",
       "model_note": "Clean placeholder (no old outdoor model: the old amine scrubber was a refit of the base's rack, Models.Cdra.cs): two gold beds, a blower, a duct",
@@ -252,7 +252,7 @@
       "build_cost": { "beams_kg": 400, "panels_kg": 100, "polymer_kg": 65, "bricks_kg": 600, "crew_hours": 40, "crew": 3, "power_kw": 1.0 },
       "build_note": "Mars-made, no Earth kit (old air_plant: 'made here, never crated', 700 kg): 400 kg of beams and 100 kg of panels for the bed towers, blowers and ducts, 65 kg of polymer for the duct liners and seals, 600 kg of bricks for the footing. 40 crew-hours. Placeholders. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)",
       "menu": "air",
-      "blurb": "One amine plant for about 60 crew, built from Mars parts: 60 kg of CO2 a day on 3.5 kW, ducted to the base's air. A quarter of the habitat racks' power a kg.",
+      "blurb": "One scrubber for about 60 crew, built from Mars parts: 60 kg of CO2 a day on 3.5 kW, ducted to the base's air. A quarter of the habitat racks' power a kg.",
       "unlock": "air",
       "model": "air_plant",
       "model_note": "Old game's air pass model (Models.Air.cs AirPlantLook): bed towers, the blower house, the stripper column",

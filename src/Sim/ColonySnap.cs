@@ -181,6 +181,7 @@ public sealed partial class Colony
             if (cleanOf[g] >= 0 && JobOpen(cleanOf[g])) cleanJob[b] = JobOf(cleanOf[g]);
         }
         var buildings = new List<BuildingSnap>(m.BuildingCount);
+        var living = LivingIn();
         var bunksFree = Enumerable.Range(0, m.SiteHome.Length).Select(x => BunksFreeOn(x, -1)).ToArray();
         for (int b = 0; b < m.BuildingCount; b++)
         {
@@ -208,7 +209,7 @@ public sealed partial class Colony
                 UseKind = m.BUse[b] >= 0 ? (PlaceUse)(m.UServes[m.BUse[b]] + 1) : PlaceUse.None, UseSpots = m.BUse[b] >= 0 ? m.USeats[m.BUse[b]] : 0, Using = m.BUse[b] >= 0 ? _uAt[m.BUse[b]] : 0, UseHeld = m.BUse[b] >= 0 ? UseHeld(m.BSite[b], m.UServes[m.BUse[b]]) : PlaceHold.None,
                 ViewOpen = m.BOpen[b],
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
-                BedsTaken = m.BPlace[b] >= 0 && m.BPlace[b] < _placeTaken.Length ? _placeTaken[m.BPlace[b]] : 0,
+                BedsTaken = m.BPlace[b] >= 0 ? living[b] : 0,
                 Hole = _hoB.Length > 0 && Array.IndexOf(_hoB, b) is var hole and >= 0 ? (_hoPhase[hole] != HoleBare ? (HolePhase)_hoPhase[hole] : m.BShut[b] ? HolePhase.Shut : HolePhase.Open) : null, ShutDown = ShutDown(b) || StoredAt(b) >= 0,
                 Dismantle = WhyStays(b), HomeBunksLacking = m.BPlace[b] >= 0 && m.BIndoor[b] && StoredAt(b) < 0 ? BunksLackingIn(b, bunksFree) : 0, Fits = m.BFits[b], CoverM = Rates.CoverM(m.BDef[b]), BagsM = Rates.BagsM(m.BDef[b]), FlareShare = m.BIndoor[b] ? m.BFlareShare[b] : double.NaN, WorkInFlare = WorkInFlare(b), FlareStopped = FlareHold && m.BIndoor[b] && WorkInFlare(b) == false, ShieldGcm2 = m.BShieldGcm2[b], DoseMsvYr = m.BDoseMsvYr[b], OpenDoseMsvYr = m.OpenDoseMsvYr,
             });

@@ -34,7 +34,7 @@ public sealed partial class Hud
             var card = new DeckKey?[]
             {
                 new("upgrades", "Upgrades", "", all ? "One at a time: pick it alone" : site ? "First it has to stand" : !better ? "Nothing better to make of it yet"
-                    : next is { } up ? $"Its next tier ({up.To.Name}), and what else can be fitted to it" : Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"Mars-made parts for this building: slots {sw}" : "Mars-made parts for every building of its kind", better, UpgradesOpen && better),
+                    : next is { } up ? $"Its next tier ({up.To.Name}), and what else can be fitted to it" : Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"What can be fitted to it: slots {sw}" : "What can be fitted to every building of its kind", better, UpgradesOpen && better),
                 Details(sel, "Every part, flow and store, with the numbers"),
             };
             string many = all ? $"All {sel.Alike}: " : "";

@@ -27,6 +27,8 @@ public sealed record DeckRow(string Left, string Right, Tone Tone = Tone.Calm, s
 /// <summary>One column of the console's centre card: a small-caps head and its lines.</summary>
 public sealed record DeckColumn(string Head, IReadOnlyList<DeckRow> Rows)
 {
+    /// <summary>What the panel remembers its lamps by from one second to the next: the head, unless a number stands in that, for then it is another one each time.</summary>
+    public string Key { get; init; } = Head;
     /// <summary>The places of a building or a site, each a key: they stand where the rows would. Null: none.</summary>
     public SeatPlan? Seats { get; init; }
     /// <summary>What a plant makes, a tile an item: they stand where the rows would. Null: none.</summary>
@@ -173,16 +175,16 @@ public static partial class Deck
         // a clock far ahead is a plan, not an alarm (a far one at Warning read as "ALERT" from sol 0)
         Tone ClockTone(double? sols) => f == null ? Tone.Calm : sols != null ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(sols, data)) : Tone.Good;
 
-        // what somebody goes without counts as used: with buildings dark the grid balances, and that is no "0.0 spare"
-        double lack = PowerLackW(s), net = s.GenerationW - s.LoadW - lack;
+        // made less used, so it is plus while the battery fills; what the machines go without is no use of power, it stands in the hover in words
+        double lack = PowerLackW(s), net = s.GenerationW - s.LoadW;
         bool shortNow = ShortNow(s, data);
+        int waits = s.PowerDraws.Where(d => d.WantW - d.GotW > 1).Select(d => d.BuildingId).Distinct(StringComparer.Ordinal).Count();
         cells.Add(new StripCell("power", "POWER", Signed(net / 1000, "0.0"), "kW", new[]
         {
             new DeckRow("Generating", Kw(s.GenerationW)),
             new DeckRow("Using", Kw(s.LoadW)),
-            shortNow ? new DeckRow("Going without", Kw(lack), Tone.Warning)
-                : new DeckRow(net >= 0 ? "Spare" : "Short (battery covers)", Kw(Math.Abs(net)), net >= 0 ? Tone.Calm : Tone.Warning),
-        }));
+            net >= 0 ? new DeckRow(s.BatteryFrac < 0.999 && s.BatteryCapacityJ > 0 ? "Over, for the battery" : "Over", Kw(net)) : new DeckRow("Out of the battery", Kw(-net), Tone.Warning),
+        }.Concat(shortNow ? new[] { new DeckRow(waits == 1 ? "One machine waits for power" : $"{waits} machines wait for power", Kw(lack) + " more", Tone.Warning, "What they would use if there were enough for everybody") } : Array.Empty<DeckRow>()).ToList()));
 
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, capKwh = s.BatteryCapacityJ / 3.6e6;
         cells.Add(new StripCell("battery", "BATTERY", capKwh > 0 ? string.Format(Inv, "{0:0}%", s.BatteryFrac * 100) : "–", "", new[]
@@ -215,7 +217,7 @@ public static partial class Deck
         if (s.Volumes.Count > 0)
         {
             // shut down by the player (meant to be cold), a new home nobody has moved into, or a room empty tonight: none of them is the room the crew are cold in
-            var shut = s.Buildings.Where(b => b.ShutDown || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
+            var shut = s.Buildings.Where(b => PutAway(b) || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
             var cold = s.Volumes.Where(v => v.KeptLow == LowHeat.No && !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
             var hot = s.Volumes.MaxBy(v => v.TempK)!;
             var tip = new List<DeckRow> { new("Outside air", Cdeg(s.OutsideK)) };
@@ -231,7 +233,7 @@ public static partial class Deck
             var (outAt, noneMade) = SparesOut(s, f, data);
             cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "#,0"), "kg",
                 [
-                    new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
+                    new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 and < double.PositiveInfinity } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
                     .. FlowRows(f, "spares", "Used"),
                     new DeckRow("Repairs that leaves", string.Format(Inv, "{0} (at {1:0} kg each)", repairs, s.SparesPerRepairKg), repairs == 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Worn parts waiting", s.RepairsOpen.ToString(Inv), s.RepairsOpen > 0 ? Tone.Notice : Tone.Calm),
@@ -300,6 +302,9 @@ public static partial class Deck
         return new StripCell(id, label, store != null ? Num(store.Level, "#,0") : "–", "kg", tip);
     }
 
+    /// <summary>The player shut it: switched off, or closed up (and what is being opened up again is still on its way).</summary>
+    static bool PutAway(BuildingSnap b) => b.ShutDown || b.Off || b.Room is { Stage: not RoomStage.InUse };
+
     // ---- what needs you -----------------------------------------------------------------------------------------
 
     /// <summary>What needs the player now, most urgent first, at most <see cref="MaxNeeds"/> rows (big groups fold into one row each).</summary>
@@ -332,7 +337,8 @@ public static partial class Deck
             var b = s.Buildings.FirstOrDefault(x => x.Id == v.BuildingId);
             // a site still being raised (or taken down) with nobody living in it is not an alarm: it is not a room yet
             if (b?.Work != null && !v.CrewHome) continue;
-            if (b is { ShutDown: true }) continue; // shut down by the player: it is meant to be cold
+            // shut down, switched off or closed up by the player: it is meant to be cold, unless somebody is still in there
+            if (b != null && (b.ShutDown || !v.CrewHome && v.Crew == 0 && PutAway(b))) continue;
             if (b != null && Why.WarmingUp(b)) continue; // a new home on its way to warm: its card and label say how long
             // cold because its heater is cut: that is the power's trouble, not the room's
             bool dark = v.TempK < coldAlarm && v.HeaterLsW + v.HeaterComfortW < (v.HeaterLsAskW + v.HeaterComfortAskW) * 0.999 - 1;
@@ -543,7 +549,7 @@ public static partial class Deck
         string why = Why.Site(b, s);
         bool waiting = why.StartsWith("waiting", StringComparison.Ordinal);
         if (waiting && data != null && SiteMade(s, f, data, w) is { } made) why = "waiting: " + made.Words;
-        var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
+        var (status, tone) = w.Down ? (w.Strip ? "being stripped" : "coming down", Tone.Notice) : Why.AirIn(b) != null ? ("filling with air", Tone.Notice) : waiting ? ("waiting", Tone.Notice) : ("being built", Tone.Good);
         var kit = new List<DeckRow>();
         if (!w.Down)
             foreach (var mt in w.Materials)
@@ -560,7 +566,7 @@ public static partial class Deck
                 string src = mt.IsKit ? "on the cargo pad" : mt.HasSource ? $"in the {Why.StoreName(b.Labels, mt.Resource)} ({mt.SourceName})" : $"none: no {Why.StoreName(b.Labels, mt.Resource)} at this site";
                 kit.Add(new DeckRow(label, string.Format(Inv, "{0:0} / {1:0} kg", mt.HaveKg, mt.NeedKg), mt.HaveKg < mt.NeedKg - 1e-6 ? Tone.Calm : Tone.Good,
                     (mt.IsKit ? "The site's store for what Earth sends, carried crate by crate from the cargo pad"
-                              : $"The site's store for its {Low(mt.Name)}, made on Mars and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
+                              : $"The site's store for its {Low(mt.Name)}, {(data == null || data.Buildings.Values.Any(d => Makes(d, mt.Resource)) ? "made on Mars" : "sent from Earth")} and carried from the {Why.StoreName(b.Labels, mt.Resource)}") +
                     string.Format(Inv, ". The work goes only as far as the scarcest material here lets it. {0:0} kg {1}; {2:0} kg a trip", mt.SourceKg, src, w.CrateKg)));
                 if (mt.HaveKg < mt.NeedKg - 1e-6)
                     kit.Add(new DeckRow(mt.IsKit ? "On the pad" : $"In the {Why.StoreName(b.Labels, mt.Resource)}", mt.HasSource ? string.Format(Inv, "{0:0} kg", mt.SourceKg) : "none here",
@@ -796,7 +802,7 @@ public static partial class Deck
         if (s.Stores.FirstOrDefault(y => y.Capacity > 0 && data.Resources.TryGetValue(y.Resource, out var rd) && rd.RunsOutCell == "o2") is not { } x) yield break;
         var t = f?.StockTrends.FirstOrDefault(y => y.Resource == x.Resource);
         Tone tone = t?.OutSols is { } at ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(at, data)) : Tone.Calm;
-        yield return new DeckRow($"{x.Name} in tanks", string.Format(Inv, "{0} of {1}", Kg1(x.Level), Mass(x.Capacity)), tone);
+        yield return new DeckRow($"{x.Name} in tanks", HeldOf(x.Level, x.Capacity), tone);
         yield return new DeckRow($"{x.Name} trend, ships too", t == null ? "running…" : t.OutSols is <= 1e-9 ? "none left" : t.OutSols is { } left ? $"runs out in {Sols(left)}"
             : Math.Abs(t.KgSol) < 0.05 ? "steady" : string.Format(Inv, "{0:+0.0;−0.0} kg a sol", t.KgSol), tone);
         yield return new DeckRow($"{x.Name} made, used", f?.SolFlows.GetValueOrDefault(x.Resource) is { } w ? string.Format(Inv, "{0:0.0}, {1:0.0} kg a sol", w.MadeKg, w.UsedKg) : "running…");

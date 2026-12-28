@@ -2,6 +2,12 @@
 
 ## Next
 
+- HALE-9 warns before a room or a deck goes up that the buffer gas tanks cannot fill, and a room that waits for its air says so, with a dial.
+- Only a big solar flare is an alarm. A weak one says what it costs.
+- New cells in a battery bank arrive half charged.
+- The POWER number on the top strip is made less used: plus while the battery charges.
+- The crew quarters end flat at both ends, and no longer stick into the main hab.
+- After the second deck the main hab is still the home, not the crew quarters.
 - Building parts are gone: things made on Mars take beams and wall panels, and homes take glass too. A glass furnace beside the smelter melts window glass from slag. 120 kg of glass lands with you.
 - A new colony starts with 20 solar tiles standing and four in crates.
 - The robotics kit also fits the polymer plant.

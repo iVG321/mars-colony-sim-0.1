@@ -40,6 +40,7 @@
     "decay_h": { "value": 1, "unit": "h", "status": "lever", "source": "old events.spe decay" },
     "rate_gain": { "value": 30, "unit": "1", "status": "lever", "source": "old events.spe rate_multiplier", "note": "An ordinary flare's height on the open ground, times the 232 mSv a year there: 0.8 mSv an hour, about 5 mSv for the whole event" },
     "large_power": { "value": 10, "unit": "1", "status": "derived", "source": "old events.spe large_multiplier: NASA TP-2979 (Simonsen, Nealy, Townsend, Wilson 1990), surface doses of 20 to 100 mSv for the great events", "note": "About 53 mSv on the open ground" },
+    "big_power": { "value": 1.5, "unit": "1", "status": "lever", "source": "Ivo, 2026-12-28: a weak flare is no red danger; siren and running only for big flares", "note": "From this strength on (an ordinary flare is 1) a flare is a big one: HALE-9 sounds the alarm and people drop their work for the best covered room. Under it they come in and stay where they live" },
     "large_chance": { "value": 0.075, "unit": "1", "status": "lever", "source": "old events.spe: one large event in about 2,000 sols over a mean gap of 150", "note": "Per flare after the first" },
     "shelter_worth_share": { "value": 0.5, "unit": "1", "status": "lever", "note": "People move to another room for a flare only if it lets in at most this share of what their own home does" },
     "shelter_m3": { "value": 7.2, "unit": "m3", "status": "derived", "source": "old storm_bunker: 28.8 m3 for its crew of 4", "note": "Room a person takes in a shelter for a flare's eight hours" },

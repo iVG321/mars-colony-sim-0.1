@@ -12,6 +12,8 @@ public sealed record GoalNow(GoalSnap Goal, GoalStep Step, string Why, Need? Row
 {
     /// <summary>A step with a date (steps.json due) whose time has come: it goes before all the others.</summary>
     public bool Due { get; init; }
+    /// <summary>For a step: how many of the list are behind the colony, and this one (DeckSteps.cs StepNr).</summary>
+    public int Nr { get; init; }
     /// <summary>It should have stood by now: the title of the warning it is. How many sols are left till the ship lands.</summary>
     public string? Late { get; init; }
     public double Left { get; init; }
@@ -43,7 +45,7 @@ public static partial class Deck
         if (s.Earth is not { } e) return new GoalBoard(open, null, null, false);
         bool sitesBusy = Busy(s, data) || StepsOn(s, data) && HandsFull(s, data);
         int toDo = 0; bool going = false;
-        open.AddRange(StepsNow(at, purse, rows));
+        if (StepsOn(s, data)) { int nr = StepNr(at); open.AddRange(StepsNow(at, purse, rows).Select(g => g with { Nr = nr })); }
         int steps = open.Count;
         toDo = open.Count(g => g.Step == GoalStep.Do); going = open.Any(g => g.Step == GoalStep.Going);
         // a step waits for its material (dirt for the smelter) or is going up: Earth's buildings wait for it, or their builders would come off the digger and the site
@@ -149,7 +151,7 @@ public static partial class Deck
         if (!early && def.Cost.Local.Count > 0 && !CanStart(s, data, at.Stock, kind)) return Is(GoalStep.Wait, Lacks(at, def));
         if (WithAir(s, data, at.Stock, purse, put) is not { } filled) return Is(GoalStep.Later);
         if (Unlock(at, filled) is { } gas) filled = gas;
-        return Pressable(filled) ? Do(filled, filled.Press == put.Press ? "" : filled.Detail) : Is(GoalStep.Later);
+        return Pressable(filled) ? Do(filled, filled.Detail) : Is(GoalStep.Later);
     }
 
     /// <summary>The button builds something else than the goal: that comes first.</summary>

@@ -303,6 +303,16 @@ public static partial class Why
     /// <summary>A finished home warming up for its first crew, with the power to get there: progress, not a problem.</summary>
     public static bool WarmingUp(BuildingSnap b) => NewHomeCold(b) && b.Heat!.WarmInH != null;
 
+    /// <summary>A cold room on its way up: a new home (WarmingUp), or any room whose heater gets all it asks for and that gains by it, or is not yet flat out. In step with Heat's words.</summary>
+    public static bool Warms(BuildingSnap b, VolumeSnap v)
+    {
+        if (v.TempK >= v.ComfortFloorK || NewHomeCold(b)) return WarmingUp(b);
+        double got = v.HeaterLsW + v.HeaterComfortW, asked = v.HeaterLsAskW + v.HeaterComfortAskW;
+        return got >= asked * 0.999 - 1 && (NetHeatW(v) > 1 || asked < v.HeaterRatedW - 1);
+    }
+
+    static double NetHeatW(VolumeSnap v) => v.HeaterLsW + v.HeaterComfortW + v.MachinesW + v.CrewW - v.WallsW - v.RadiatorW;
+
     /// <summary>A room's temperature as a why line when it is off its setpoints: "Main Hab 9 °C: heater cut, battery under life support floor",
     /// "Main Hab 31 °C: radiator undersized". Null while it sits between its comfort floor and its cooling line.</summary>
     public static string? Heat(BuildingSnap b, VolumeSnap v, IReadOnlyList<CutSnap>? cuts)
@@ -331,7 +341,7 @@ public static partial class Why
                 return string.Format(Inv, "{0}: heater {1:0.0} of {2:0.0} kW, power cut: {3}", t, got / 1000, asked / 1000, why);
             }
             // a heater at full power is "too small" only while the room still loses more than it gains; a cold room that gains is warming up
-            double netW = got + v.MachinesW + v.CrewW - v.WallsW - v.RadiatorW;
+            double netW = NetHeatW(v);
             if (netW > 1) return string.Format(Inv, "{0}: warming up, heater at its full {1:0.0} kW and gaining {2:0.0} kW", t, v.HeaterRatedW / 1000, netW / 1000);
             if (asked >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater at its full {1:0.0} kW, {2}: too small for the night", t, v.HeaterRatedW / 1000, cold);
             return $"{t}: warming up";
@@ -387,6 +397,16 @@ public static partial class Why
         return $"waiting: too far to walk, a driver takes the kit out by rover in the morning ({done})";
     }
 
+    /// <summary>A bigger room whose work is done and that still takes in its air: how much of it is in, and all of it (kg). Null: it is not that far, or it takes none.</summary>
+    public static (double Have, double Need)? AirIn(BuildingSnap b)
+    {
+        if (b.Work is not { Down: false } w || w.Built < 1 - 1e-6) return null;
+        double have = 0, need = 0; bool lacks = false;
+        foreach (var x in w.Materials)
+            if (x.Piped) { have += x.HaveKg; need += x.NeedKg; lacks |= x.HaveKg < x.NeedKg - 1e-6; }
+        return lacks ? (have, need) : null;
+    }
+
     static string SiteState(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot? s)
     {
         var w = b.Work!;
@@ -394,6 +414,10 @@ public static partial class Why
         string done = w.Levelling ? $"levelling, {pct} done" : w.Down ? $"{pct} taken down" : $"{pct} built";   // a building coming down is not "0% built"
         var tools = cuts?.FirstOrDefault(c => c.Part == "Tools" && c.GotPerS < c.AskedPerS * 0.999);
         bool asleep = s != null && s.Crew.Alive > 0 && s.Colonists.Count(c => c.Alive && c.Doing == CrewDoing.Sleeping) * 2 > s.Crew.Alive;
+        // its work is done and only its air is missing: that holds it up, whatever goes on outside
+        if (AirIn(b) is { } air)
+            return string.Format(Inv, "filling with air, {0:0} of {1:0} kg ({2})", Math.Floor(air.Have), air.Need, string.Join(", ", w.Materials.Where(x => x.Piped && x.HaveKg < x.NeedKg - 1e-6)
+                .Select(x => string.Format(Inv, "{0:0} kg {1} still to come", Math.Ceiling(x.NeedKg - x.HaveKg), x.Resource == "n2_bottled" ? "buffer gas" : "oxygen"))));
         if (w.Crew > 0)
         {
             if (tools != null) return $"waiting: power ({done})";
@@ -410,8 +434,7 @@ public static partial class Why
         foreach (var mt in w.Materials)
             if (mt.NeedKg > 0 && !mt.Piped && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
         bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - 1e-6;
-        if (!w.Down && w.Built >= 1 - 1e-6 && w.Materials.Where(x => x.Piped && x.HaveKg < x.NeedKg - 1e-6).ToList() is { Count: > 0 } air)
-            return $"waiting: built, its bigger room is filling with air ({string.Join(", ", air.Select(x => string.Format(Inv, "{0:0} of {1:0} kg {2}", x.HaveKg, x.NeedKg, x.Resource == "n2_bottled" ? "buffer gas" : "oxygen")))})";
+
         if (kitWall)
         {
             string what = wall!.Word;

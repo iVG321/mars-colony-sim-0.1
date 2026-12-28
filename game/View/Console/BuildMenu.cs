@@ -11,6 +11,8 @@ public enum BuildState { Ready, Short, NoKit, Locked }
 public sealed record BuildChip(string Kind, string Name, string Group, string? Thumb, BuildState State, string Badge, string Says, string Blurb, IReadOnlyList<DeckRow> Costs, bool Hinted = false, int Kits = 0, bool Bends = false)
 {
     public bool Early { get; init; }
+    /// <summary>What it is short of is made here, but not for a good while: no business of Ready now.</summary>
+    public bool Far { get; init; }
     public bool Stands { get; init; }
     /// <summary>Its key works: everything is here, or comes by itself.</summary>
     public bool Goes => State == BuildState.Ready || Early;
@@ -138,7 +140,7 @@ public sealed partial class BuildMenu : Control
     }
 
     IEnumerable<BuildChip> Members(string group)
-        => group == ReadyGroup ? _groups.Skip(1).SelectMany(g => _all.Where(c => c.Group == g.Group && (c.Goes || c.Kits > 0))).OrderByDescending(c => c.Hinted).ThenBy(c => c.State)
+        => group == ReadyGroup ? _groups.Skip(1).SelectMany(g => _all.Where(c => c.Group == g.Group && (c.Goes || c.Kits > 0 && !c.Far))).OrderByDescending(c => c.Hinted).ThenBy(c => c.State)
             : _all.Where(c => c.Group == group).OrderBy(c => c.Tier == 0 ? 1.5f : c.Tier);
 
     /// <summary>Every kind in the menu that answers to all the words typed: by its name first, then by what people call it (data/console.json), its group, and last by what is said of it.

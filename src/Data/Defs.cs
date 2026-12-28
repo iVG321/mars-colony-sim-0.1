@@ -911,10 +911,16 @@ public sealed class HintsDef
     /// <summary>A home nobody needs is offered to be closed up only while no crew ship that needs its bunks lands within the first many sols; the second
     /// many before such a ship, HALE-9 asks to open it again.</summary>
     public double CloseHomeSols { get; init; }
+    /// <summary>Not a word about closing up a home for so many sols after one of its kind was built.</summary>
+    public double CloseHomeNewSols { get; init; }
     public double OpenHomeSols { get; init; }
+    /// <summary>What is short of a Mars material counts as ready now while the rest is made within so many sols.</summary>
+    public double ReadyWithinSols { get; init; }
     /// <summary>The Power card (DeckNight.cs): lines a side shows before the small ones are added up, the least shortage worth a word (W), its words.</summary>
     public int PowerCardRows { get; init; } = 7;
     public double PowerCardLeastW { get; init; } = 50;
+    /// <summary>Less than this share left at dawn: the battery lasts the night only just.</summary>
+    public double PowerCardJustFrac { get; init; }
     public IReadOnlyDictionary<string, string> PowerCardWords { get; init; } = new Dictionary<string, string>();
     public double AirSpareShare { get; init; }
     /// <summary>How far ahead (sols) a crew ship's heads are counted against the air machines.</summary>
@@ -980,6 +986,8 @@ public sealed class EventsDef
 public sealed record FlareDef(double FirstMinS, double FirstMaxS, double FirstPower, double GapMeanS, double GapMinS, double WarnS, double RampS, double HoldS, double DecayS,
     double RateGain, double LargePower, double LargeChance)
 {
+    /// <summary>From this power on it is a big one: the alarm, and people run for the best covered room.</summary>
+    public double BigPower { get; init; }
     /// <summary>A room is a colonist's shelter only if it lets in under this share of what their home does.</summary>
     public double WorthShare { get; init; }
     /// <summary>Room a person takes in a shelter (m3).</summary>

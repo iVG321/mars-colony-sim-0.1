@@ -30,8 +30,8 @@ public static partial class Deck
         var (line, tone) = NightLine(s, f, data, now, wants, makes);
         var sides = new[]
         {
-            new DeckColumn(Said(w["made"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(makes))), Makers(s, f, data, night)),
-            new DeckColumn(Said(w["used"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(wants))), Users(s, data, draws, now)),
+            new DeckColumn(Said(w["made"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(makes))), Makers(s, f, data, night)) { Key = "made" },
+            new DeckColumn(Said(w["used"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(wants))), Users(s, data, draws, now)) { Key = "used" },
         };
         return new PowerCard(line, tone, sides, Helps(s, f, data, now), Power(s, f, data));
     }
@@ -75,7 +75,7 @@ public static partial class Deck
         var hit = f.FloorHits.Where(x => x.Sols >= night.FromSols && x.Sols <= night.ToSols && x.Cut.Count > 0).OrderBy(x => x.Sols).FirstOrDefault();
         var (line, tone) = NightLine(s, f, data, false, night.WantW, night.MadeW);
         yield return hit != null ? new DeckRow(w["bank_night"], Said(w["bank_no"], ("until", ClockAt(s, f, hit.Sols))), tone, line)
-            : new DeckRow(w["bank_night"], Said(w["bank_yes"], ("pct", (night.EndFrac * 100).ToString("0", Inv))), Tone.Good, line);
+            : new DeckRow(w["bank_night"], Said(w[night.EndFrac < data.Hints.PowerCardJustFrac ? "bank_just" : "bank_yes"], ("pct", (night.EndFrac * 100).ToString("0", Inv))), night.EndFrac < data.Hints.PowerCardJustFrac ? Tone.Notice : Tone.Good, line);
     }
 
     /// <summary>The kinds that went up within the last sol (the log's own entries), by name.</summary>

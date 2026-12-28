@@ -100,7 +100,7 @@ public static partial class Deck
         Tell("gas");
 
         // spares: a repair waits on them now, or the forecast runs them out soon
-        if (e != null && e.Depot.FirstOrDefault(d => d.Item == "spares_crate") is { } crate && DepotRefusal(e, crate) == null)
+        if (e != null && e.Depot.FirstOrDefault(d => d.Item == "spares_crate") is { } crate && DepotRefusal(s, data, crate) == null)
         {
             bool waiting = RepairWaits(s);
             if (waiting) Add(Buy("A repair waits for spares", string.Format(Inv, "the pad has too few; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Warning, crate, "spares") with { Of = "spares" });

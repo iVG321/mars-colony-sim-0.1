@@ -263,6 +263,7 @@ public sealed partial class Colony
             // the packs come charged as the site's battery is now, so nothing jumps under or over its floor
             if (later) { c.Relayout(entries, newPacks: c.BatteryFrac()); c.LandJoined(startEntries, knew); }
             c.MarkHalfBuilt();
+            c.CountBunks();
             return c; // the saved question and answer are the picture: no preview, so the load equals the save field for field
         }
         catch (EndOfStreamException) { throw new SaveException("The file is cut short or damaged."); }

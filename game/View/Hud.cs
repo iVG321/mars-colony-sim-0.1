@@ -353,7 +353,7 @@ public sealed partial class Hud : CanvasLayer
             string apart = ring.Row is { } row ? $", rows {row.EndM:0.#} m apart, {ring.Rooms:0} m from rooms" : ring.Homes > ring.All ? $", {ring.Homes:0} m from homes" : ring.Same > ring.All ? $", {ring.Same:0} m from another" : ring.Rooms > ring.All ? $", {ring.Rooms:0} m from rooms" : ring.All > 0 ? $", {ring.All:0.#} m clear" : "";
             rows.Add(new DeckRow("Ground", $"{def.FootprintW:0.#} × {def.FootprintD:0.#} m{apart}"));
 
-            BuildState state; string badge, says; string? later = null;
+            BuildState state; string badge, says; string? later = null; bool far = false;
             if (s.Tech is { } tm && tm.Locks.TryGetValue(def.Id, out var lk))
             {
                 // the tech map holds it back: a click opens the map there
@@ -382,7 +382,9 @@ public sealed partial class Hud : CanvasLayer
             {
                 state = BuildState.Short;
                 later = Deck.ComesLater(s, _data, def);
-                badge = later != null ? $"Place now, {later} comes later" : shortBadge!;
+                var made = later != null ? Deck.ShortFor(s, f, _data, def) : null;
+                far = made is { Far: true };
+                badge = later == null ? shortBadge! : made is not { } m ? $"Place now, {later} comes later" : far ? $"{later[..1].ToUpperInvariant()}{later[1..]} {m.In}" : $"Place now, {later} {m.In}";
                 says = (cost.EarthPart != null ? $"The {def.KitWord} is here. " : "") + (later != null ? $"Place it now. {shortBadge} here: the crew carry the rest over as it is made." : $"Short of {string.Join(" and ", missing)}. You can place it: the site waits for the rest.")
                     + (Deck.MadeBy(s, f, _data, def) is { Length: > 0 } madeBy ? " " + madeBy : "");
             }
@@ -404,7 +406,7 @@ public sealed partial class Hud : CanvasLayer
             var held2 = s.Tech?.Locks.GetValueOrDefault(def.Id);
             chips.Add(new BuildChip(def.Id, def.Name, def.Menu, Thumb(def), state, badge, says, def.Blurb, rows, asked, kits, def.Bend != null)
             {
-                Early = later != null, Stands = here.On + here.Off > 0, Tier = _data.Tech.TierOf(def.Id)?.Tier ?? 0, Shut = held2 is { ByTier: true, Tier: > 0 }, HintWhy = asked ? asks.Why : "",
+                Early = later != null && !far, Far = far, Stands = here.On + here.Off > 0, Tier = _data.Tech.TierOf(def.Id)?.Tier ?? 0, Shut = held2 is { ByTier: true, Tier: > 0 }, HintWhy = asked ? asks.Why : "",
                 Waits = waits?.Say ?? "", WaitsWarns = waits is { Works: false },
             });
         }

@@ -536,7 +536,15 @@ public sealed partial class Colony
         // newPacks: the share the packs of an older save come with instead (Save.cs)
         for (int i = 0; i < m.StoreCount; i++)
         {
-            if (m.ResKind[m.SRes[i]] != ResourceKind.Energy || sOld.ContainsKey(m.SKey[i])) continue;
+            if (m.ResKind[m.SRes[i]] != ResourceKind.Energy) continue;
+            if (sOld.TryGetValue(m.SKey[i], out int held))
+            {
+                // an upgrade put more cells into it: those come charged like a new battery's
+                if (m.SCap[i] <= old.SCap[held] + 1e-9 || m.BKind[m.SBuilding[i]] == old.BKind[old.SBuilding[held]]) continue;
+                double more = (m.SCap[i] - old.SCap[held]) * m.SArrives[i];
+                level[i] += more; _stored0 += more;
+                continue;
+            }
             // called off while it came down in an older save: its charge was given up then
             if (Array.IndexOf(old.BId, m.BId[m.SBuilding[i]]) is var was and >= 0 && old.BState[was] is LayoutEntry.ComingDown or LayoutEntry.Stripping) continue;
             double charge = (double.IsNaN(newPacks) ? m.SArrives[i] : newPacks) * m.SCap[i];
@@ -668,6 +676,9 @@ public sealed partial class Colony
         DarkRelayout(old, m, bMap);
         M = m; _posed = false;   // the last answer speaks of the old layout; the preview below asks again
         _cPost = post; _oCare = care;
+        // a battery's level less the one before is what the cards show as charging: what came with it, or went with cells taken out, did not flow
+        for (int i = 0; i < m.StoreCount; i++)
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) before[i] = level[i] - (sOld.TryGetValue(m.SKey[i], out int j) ? _level[j] - _levelBefore[j] : 0);
         _level = level; _levelBefore = before;
         _mHave = have; _bDone = done;
         _dust = dust; _genAge = age; _genWBy = genW; _genWasteW = waste; _genCapped = capped;

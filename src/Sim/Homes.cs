@@ -102,6 +102,21 @@ public sealed partial class Colony
         }
     }
 
+    /// <summary>The bunks taken per home, counted and nothing given out: a colony just loaded has not ticked yet, and a paused one stood there with "0 of 4 taken".</summary>
+    void CountBunks()
+    {
+        Array.Clear(_placeTaken);
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _bed[i] >= 0 && M.BPlace[_bed[i]] is var p and >= 0) _placeTaken[p]++;
+    }
+
+    /// <summary>For the cards: who lives in each building (HomeOf). Those without a bunk of their own live in the site's first home, so that one can be over full.</summary>
+    int[] LivingIn()
+    {
+        var n = new int[M.BuildingCount];
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && HomeOf(i) is var b and >= 0) n[b]++;
+        return n;
+    }
+
     /// <summary>The volume colonist i is in now: the room they stand in if inside, else -1 (suited outside, in a vehicle).</summary>
     int VolumeAt(int i)
     {

@@ -231,7 +231,7 @@ public static partial class Deck
             double x = field.Average(b => b.X), y = field.Average(b => b.Y);
             var at = field.Where(b => !focus.Contains(b.Id)).MinBy(b => (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y));
             foreach (var b in field) if (!focus.Contains(b.Id)) tags.Remove(b.Id);
-            if (at == null) continue;
+            if (at == null || Why.AirIn(at) != null) { if (at != null && Tag(at, null, s) is { } own) tags[at.Id] = new MapTag(own.Text, own.Tone); continue; }
             // what is not here for some of them before what the middle one waits for
             var lack = field.Select(Lacks).OfType<string>().ToList();
             string? waits = lack.Count == field.Count ? lack[0] : lack.Count == 0 ? WaitsFor(Why.Site(at, s)) : null;

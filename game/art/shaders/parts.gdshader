@@ -502,7 +502,8 @@ void fragment() {
         fresh = 1.0 - smoothstep(0.02, 0.10, closed);
         vec2 size = abs(fhalf);
         bool flat_ = fhalf.y > 0.0, sized = size.x + size.y > 0.0005;
-        if (inside > 0.5 && old.y > 0.0 && abs(bpos.x) < old.x && abs(bpos.z) < old.z && bpos.y < old.y) discard;   // the room below is still in use
+        // what stands there already is still in use and draws itself: of the bigger one only what goes past it shows, till that opens and takes its place
+        if (old.y > 0.0 && abs(bpos.x) < old.x + 0.4 && abs(bpos.z) < old.z + 0.4 && bpos.y < old.y) discard;
         if (closed < 0.0) {
             if (built / FRAMED < order + 0.02 || soil > 0.5 || window + lamp > 0.5 || glass > 0.5) discard;
             vec2 q = bn.y > max(bn.x, bn.z) ? bpos.xz : bn.x > bn.z ? bpos.zy : bpos.xy;

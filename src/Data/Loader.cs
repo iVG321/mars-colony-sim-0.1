@@ -762,8 +762,8 @@ public static partial class Loader
             LeadWhy = Words(Val("lead_why")), ResearchWhy = Words(Val("research_why")), LabFromSol = Val("lab_from_sol").GetDouble(),
             ResearchFor = Val("research_for").EnumerateObject().ToDictionary(p => p.Name, p => (IReadOnlyList<string>)p.Value.EnumerateArray().Select(x => x.GetString()!).ToList(), StringComparer.Ordinal),
             UnlockLeads = List("unlock_leads"), LeadBuilds = List("lead_builds"), LeadReadyShare = Val("lead_ready_share").GetDouble(), LeadReachSols = Val("lead_reach_sols").GetDouble(), HomeSavingSols = Val("home_saving_sols").GetDouble(),
-            CloseHomeSols = Val("close_home_sols").GetDouble(), OpenHomeSols = Val("open_home_sols").GetDouble(),
-            PowerCardRows = (int)Val("power_card_rows").GetDouble(), PowerCardLeastW = Val("power_card_least_kw").GetDouble() * 1000, PowerCardWords = Words(Val("power_card_words")),
+            CloseHomeSols = Val("close_home_sols").GetDouble(), ReadyWithinSols = Val("ready_within_sols").GetDouble(), CloseHomeNewSols = Val("close_home_new_sols").GetDouble(), OpenHomeSols = Val("open_home_sols").GetDouble(),
+            PowerCardRows = (int)Val("power_card_rows").GetDouble(), PowerCardLeastW = Val("power_card_least_kw").GetDouble() * 1000, PowerCardJustFrac = Val("power_card_just_frac").GetDouble(), PowerCardWords = Words(Val("power_card_words")),
             UpgradeFromSol = Val("upgrade_from_sol").GetDouble(), OftenWornSols = Val("often_worn_sols").GetDouble(), SlowSols = Val("slow_sols").GetDouble(), HandsShare = Val("hands_share").GetDouble(), QueueWaitMin = Val("queue_wait_min").GetDouble(),
             SurveyMinDaylightH = Val("survey_min_daylight_h").GetDouble(), SurveyReachShare = Val("survey_reach_share").GetDouble(),
             SurveyDoneShare = Val("survey_done_share").GetDouble(), SurveyRadarDoneShare = Val("survey_radar_done_share").GetDouble(),
@@ -836,6 +836,7 @@ public static partial class Loader
             flares = new FlareDef(f0 * sol, f1 * sol, V(fl, "first_power"), V(fl, "gap_mean_sols") * sol, V(fl, "gap_min_sols") * sol, V(fl, "warn_min") * 60, V(fl, "ramp_min") * 60,
                 V(fl, "hold_h") * 3600, V(fl, "decay_h") * 3600, V(fl, "rate_gain"), V(fl, "large_power"), V(fl, "large_chance"))
             {
+                BigPower = V(fl, "big_power"),
                 WorthShare = V(fl, "shelter_worth_share"), RoomM3 = V(fl, "shelter_m3"), SickMsv = V(fl, "sick_msv"), SickS = V(fl, "sick_sols") * sol,
                 GoodShare = V(fl, "shelter_good_share"), WorkShare = V(fl, "work_share"), ShelterKinds = Val(fl, "shelter_kinds").EnumerateArray().Select(x => x.GetString()!).ToList(),
             };

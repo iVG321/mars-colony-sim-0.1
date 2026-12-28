@@ -87,6 +87,8 @@ public partial class GameSession : Node3D
     (double X, double Y) _placeAt;
     string? _placeWords;
     (string, long, ForecastSnapshot?) _nightOf;   // what the night says of the kind in the hand (Deck.NightWords), asked again when either changes
+    (string, int, int) _gasOf;   // and what the gas tanks say of it (Deck.GasWords)
+    string _gasWords = "";
     string _nightWords = "";
     CameraRig _rig = null!;
     Hud _hud = null!;
@@ -828,7 +830,7 @@ public partial class GameSession : Node3D
                     var line = e0?.Depot.FirstOrDefault(d => d.Item == item);
                     if (e0 != null && line != null)
                     {
-                        string? no = Deck.DepotRefusal(e0, line);
+                        string? no = Deck.DepotRefusal(s, _data, line);
                         if (no != null) Said?.Invoke(no);
                         else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(s, e0, line)); }
                     }
@@ -883,7 +885,7 @@ public partial class GameSession : Node3D
                     if (s.Buildings.FirstOrDefault(x => x.Id == id[8..]) is { } old && Deck.Upgrade(s, _data, old) is { } up)
                     {
                         if (up.No == null) { _live.Order(new PlaceOrder(up.To.Id, old.X, old.Y, old.RotDeg)); Did(true, up.To.Name, new[] { new Spot(up.To.Id, old.X, old.Y, old.RotDeg) }); }
-                        Said?.Invoke(up.No ?? $"{up.To.Name} laid out over the {old.Name}: {up.Cost}");
+                        Said?.Invoke(up.No ?? $"{up.To.Name} laid out over the {old.Name}: " + (Deck.GasWords(s, _data, up.To) is { Length: > 0 } gas ? gas : up.Cost));
                     }
                 }
                 else if ((id.StartsWith("fit:", StringComparison.Ordinal) || id.StartsWith("unfit:", StringComparison.Ordinal)) && id.Split(':') is { Length: 3 } fit)
@@ -1075,6 +1077,9 @@ public partial class GameSession : Node3D
             var night = (def.Id, s.LayoutVersion, _live.Forecast);
             if (_nightOf != night) { _nightOf = night; _nightWords = Deck.NightWords(s, _live.Forecast, _data, def.Id) is { Length: > 0 } n ? "\n" + n : ""; }
             words += _nightWords;
+            var gas = (def.Id, (int)Deck.GasToSpare(s, _data), s.LayoutVersion);
+            if (_gasOf != gas) { _gasOf = gas; _gasWords = Deck.GasWords(s, _data, def) is { Length: > 0 } g ? "\n" + g : ""; }
+            words += _gasWords;
         }
         // how many are left, by the pointer; with none of its kits a click places nothing, only a drag does, on purpose
         var kits = KitsNow(s, def);

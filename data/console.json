@@ -54,6 +54,7 @@
       "cloudy":       { "word": "Cloudy", "sign": "sky_cloud", "ink": "A9CCE3" },
       "storm_coming": { "word": "STORM",  "sign": "sky_wind",  "ink": "FFBA4D" },
       "storm":        { "word": "STORM",  "sign": "sky_wind",  "ink": "FF8C38" },
+      "flare_small":  { "word": "Flare",  "sign": "sky_flare", "ink": "E6C88F" },
       "flare":        { "word": "FLARE",  "sign": "sky_flare", "ink": "FF6152" }
     },
     "_states": "hazy and cloudy wait for the day the simulation has haze and clouds: nothing shows them yet."

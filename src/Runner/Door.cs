@@ -432,7 +432,7 @@ public sealed class Door
             case "unseat": Give(new SeatOrder(int.Parse(p[1], Inv), "")); return $"{s.Colonists[int.Parse(p[1], Inv)].Name}: a free hand again";
             case "night": { if (B(rest) is not { } x) return "gone"; Give(new NightOrder(x.Id, x.NightStaff == 0)); return Deck.NightToast(s, x, x.NightStaff == 0); }
             case "std": { int level = Math.Clamp((p[1] == "water" ? s.WaterStandard : s.FoodStandard) + int.Parse(p[2], Inv), 0, 2); Give(new StandardOrder(p[1], level)); return Deck.StandardToast(p[1], level); }
-            case "depot": { if (s.Earth?.Depot.FirstOrDefault(d => d.Item == rest) is not { } line) return "not sold"; if (Deck.DepotRefusal(s.Earth, line) is { } no) return no; Give(new DepotOrder(rest)); return Deck.DepotBought(s, s.Earth, line); }
+            case "depot": { if (s.Earth?.Depot.FirstOrDefault(d => d.Item == rest) is not { } line) return "not sold"; if (Deck.DepotRefusal(s, _data, line) is { } no) return no; Give(new DepotOrder(rest)); return Deck.DepotBought(s, s.Earth, line); }
             case "back": { var (words, late) = Deck.TakenBack(s, _data, rest); if (!late) Give(new DepotBackOrder(rest)); return words; }
             case "manifest": if (rest.StartsWith("+depot:", StringComparison.Ordinal)) return Press(s, rest[1..]); if (Deck.CutOff(s) is { } deaf) return deaf; return Give(new ManifestOrder(rest[1..], rest[0] == '-' ? -1 : 1));
             case "upgrade": { if (B(rest) is not { } x || Deck.Upgrade(s, _data, x) is not { } up) return "nothing to upgrade"; if (up.No != null) return up.No; Give(new PlaceOrder(up.To.Id, x.X, x.Y, x.RotDeg)); return $"{up.To.Name} laid out over the {x.Name}: {up.Cost}"; }

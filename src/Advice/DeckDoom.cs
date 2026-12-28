@@ -52,7 +52,7 @@ public static partial class Deck
         // the depot sells whole kits: only of a kind whose Mars materials are here too (a core alone builds nothing)
         var lines = kinds.Where(k => s.Tech?.Locks.ContainsKey(k) != true && data.Buildings.TryGetValue(k, out var bd) && bd.Cost.Local.All(l => st.TryGetValue(l.Key, out var x) && x.Level >= l.Value))
             .Select(k => e.Depot.FirstOrDefault(d => d.Item == "kit:" + k && d.Left > 0)).Where(d => d != null).Select(d => d!).ToList();
-        if (lines.FirstOrDefault(d => DepotRefusal(e, d) == null) is { } buy)
+        if (lines.FirstOrDefault(d => DepotRefusal(s, data, d) == null) is { } buy)
             return new Offer("depot:" + buy.Item, string.Format(Inv, "Buy {0} · {1}", buy.Label.ToLowerInvariant(), e.Money(buy.Price)),
                 string.Format(Inv, "the depot sells one, {0:0.0} sols to the pad", e.DropSols));
         var words = new List<string>();
@@ -82,7 +82,7 @@ public static partial class Deck
         if (!kinds.Any(k => CanRaise(s, data, st, k)) && PowerSite(s, data) is { } raising) return SiteHands(s, data, raising);
         // a reactor HALE-9 leads to is at the depot or near it: the money is for that, not for one more tile that does not carry the night
         if (big != null && s.Earth is { } e && !kinds.Any(k => CanRaise(s, data, st, k) || e.Drops.Any(x => !x.Down && x.Item == "kit:" + k)))
-            return DepotRefusal(e, big) == null && s.Tech?.Locks.ContainsKey(big.Item[4..]) != true
+            return DepotRefusal(s, data, big) == null && s.Tech?.Locks.ContainsKey(big.Item[4..]) != true
                 ? new Offer("depot:" + big.Item, string.Format(Inv, "Buy {0} · {1}", big.Label.ToLowerInvariant(), e.Money(big.Price)),
                     string.Format(Inv, "the depot sells one, {0:0.0} sols to the pad", e.DropSols))
                 : e.MsHeld >= big.Price && big.Left == 0 ? new Offer(null, null, string.Format(Inv, "the money for the {0} is ready: the ship of sol {1:0} brings it to the depot", big.Label.ToLowerInvariant(), big.NextSol))
@@ -137,8 +137,32 @@ public static partial class Deck
         int next = e.Ships.Where(x => x.State == ShipState.Parked || (x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.CloseHomeSols)).Sum(x => x.Seats);
         BuildingSnap? best = null; double w = 0;
         foreach (var b in s.Buildings)
-            if (b.Work == null && !b.Off && b.Beds > 0 && b.Room is null or { Stage: RoomStage.InUse, BunksLacking: 0 } && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && AirWithout(s, data, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
+            if (b.Work == null && !b.Off && b.Beds > 0 && b.Room is null or { Stage: RoomStage.InUse, BunksLacking: 0 } && data.Hints.HomeKinds.Contains(b.Kind) && !JustOpened(s, data, b) && !HoldsMore(s, data, b) && e.BunksFree - b.Beds >= next && AirWithout(s, data, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
         return best;
+    }
+
+    /// <summary>It stands for less than hints.json close_home_new_sols: whoever built it had a reason (the log says when; a room opens a few sols after it is built).</summary>
+    static bool JustOpened(ColonySnapshot s, GameData data, BuildingSnap b)
+    {
+        string name = data.Buildings[b.Kind].Name;
+        for (int k = s.Log.Count - 1; k >= 0 && s.Sol - s.Log[k].Sol < data.Hints.CloseHomeNewSols; k--)
+            if (s.Log[k].Kind == LogKind.Built && s.Log[k].What == name) return true;
+        return false;
+    }
+
+    /// <summary>More than one room, standing or laid out, on its hatches: it is not the end of the line, something was built on past it.</summary>
+    static bool HoldsMore(ColonySnapshot s, GameData data, BuildingSnap b)
+    {
+        var doors = Placement.Docks(data.Buildings[b.Kind], b.X, b.Y, b.RotDeg).ToList();
+        int on = 0;
+        foreach (var o in s.Buildings)
+        {
+            if (o.Id == b.Id || !data.Buildings.TryGetValue(o.Kind, out var d) || d.Fit != null || d.Upgrades != null && o.Work != null || d.Docks.Count == 0) continue;
+            double reach = d.FootprintW + d.FootprintD + data.Buildings[b.Kind].FootprintW + data.Buildings[b.Kind].FootprintD;
+            if (Math.Abs(o.X - b.X) + Math.Abs(o.Y - b.Y) > reach) continue;
+            if (Placement.Docks(d, o.X, o.Y, o.RotDeg).Any(h => doors.Any(w => Math.Abs(w.X - h.X) < 0.3 && Math.Abs(w.Y - h.Y) < 0.3 && w.Nx * h.Nx + w.Ny * h.Ny < -0.9)) && ++on > 1) return true;
+        }
+        return false;
     }
 
     /// <summary>Do the other buildings make the O₂ and scrub the CO₂ of everyone here and of more people to come, with home b shut down (HALE-9's
@@ -319,10 +343,10 @@ public static partial class Deck
     }
 
     /// <summary>A way to more of a stock: the first depot line that brings it, else words.</summary>
-    static Offer StockOffer(ColonySnapshot s, string resource)
+    static Offer StockOffer(ColonySnapshot s, GameData data, string resource)
     {
         if (s.Earth is not { } e || e.Depot.FirstOrDefault(d => d.Resource == resource) is not { } line) return new Offer(null, null, "");
-        if (DepotRefusal(e, line) is { } no) return new Offer(null, null, char.ToLowerInvariant(no[0]) + no[1..]);
+        if (DepotRefusal(s, data, line) is { } no) return new Offer(null, null, char.ToLowerInvariant(no[0]) + no[1..]);
         return new Offer("depot:" + line.Item, string.Format(Inv, "Buy {0} · {1}", line.Label.ToLowerInvariant(), e.Money(line.Price)),
             string.Format(Inv, "a drop from the depot lands in {0:0.0} sols", e.DropSols));
     }
@@ -331,7 +355,7 @@ public static partial class Deck
     /// While there is time (over half of stock_lead_sols) nothing smaller is bought out of the money for the one that answers it for good.</summary>
     static Offer SupplyOffer(ColonySnapshot s, ForecastSnapshot? f, GameData data, Dictionary<string, StoreSnap> st, string resource)
     {
-        var crate = StockOffer(s, resource);
+        var crate = StockOffer(s, data, resource);
         if (!data.Hints.StockKinds.TryGetValue(resource, out var kinds)) return crate;
         var none = kinds.Where(k => !s.Buildings.Any(b => b.Kind == k && b.Work is not { Down: true })).ToList();
         var plant = none.Count > 0 ? KindOffer(s, data, st, none) : null;
@@ -392,7 +416,7 @@ public static partial class Deck
             var pw = data.Hale.People;
             chain.Insert(0, Said(pw[cold ? "room_cold" : "room_hot"], ("temp", Celsius(room.TempK)), ("place", Low(room.Name))) + (cold ? Heater(s, room, pw) : ""));
         }
-        var offer = air ? AirOffer(s, data, st, gas!) : power ? PowerOffer(s, data, st) : spares ? StockOffer(s, "spares")
+        var offer = air ? AirOffer(s, data, st, gas!) : power ? PowerOffer(s, data, st) : spares ? StockOffer(s, data, "spares")
             : f.DeathCause is DeathCause.Hypoxia or DeathCause.Co2 ? AirOffer(s, data, st, f.DeathCause == DeathCause.Hypoxia ? "o2" : "co2")
             : f.DeathCause == DeathCause.Hunger ? SupplyOffer(s, f, data, st, "food") : f.DeathCause == DeathCause.Thirst ? SupplyOffer(s, f, data, st, "water_clean") : new Offer(null, null, "");
         // far off it is a job with a date, not a body count: the player is doing what they were told, and there is time (hints.json doom_far)

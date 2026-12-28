@@ -16,13 +16,22 @@ public static partial class Deck
     /// <summary>What he says of a goal or a step.</summary>
     static string Of(GoalSnap g, GameData data) => IsStep(g) ? data.Steps.Steps.FirstOrDefault(d => StepMark + d.Id == g.Id)?.Why ?? "" : data.Hale.Goals.GetValueOrDefault(g.Id, "");
 
-    /// <summary>"Step 3 of 15", or null for one of Earth's goals.</summary>
-    static string? StepAt(GoalSnap g, GameData data)
+    /// <summary>"Step 3 of 15".</summary>
+    static string StepAt(GoalNow g, GameData data) => Said(data.Steps.Words["count"], ("n", g.Nr.ToString(Inv)), ("all", data.Steps.Steps.Count.ToString(Inv)));
+
+    /// <summary>How many steps are done, and one. Not the place in the list: he takes them as they can be done, so that jumped back and forth. A wipe and a robot to give come back
+    /// (dust falls, a kit lands): they count once something that lasts, further down the list, is done, so the number only goes up.</summary>
+    static int StepNr(Look at)
     {
-        if (!IsStep(g)) return null;
-        for (int i = 0; i < data.Steps.Steps.Count; i++)
-            if (StepMark + data.Steps.Steps[i].Id == g.Id) return Said(data.Steps.Words["count"], ("n", (i + 1).ToString(Inv)), ("all", data.Steps.Steps.Count.ToString(Inv)));
-        return null;
+        var all = at.Data.Steps.Steps;
+        int n = 0; bool later = false;
+        for (int i = all.Count - 1; i >= 0; i--)
+        {
+            bool comesBack = all[i].Do is "clean" or "robot", done = !comesBack && StepDone(at, all[i]);
+            if (done || comesBack && later) n++;
+            later |= done;
+        }
+        return Math.Min(n + 1, all.Count);
     }
 
     /// <summary>The list still has something to say: a new colony with its own tech map, in its first sols.</summary>

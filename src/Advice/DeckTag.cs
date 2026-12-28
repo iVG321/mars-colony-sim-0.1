@@ -84,6 +84,7 @@ public static partial class Deck
     /// <summary>A building's tag and its tone, or null when there is nothing the player needs to see from afar.</summary>
     public static (string Text, Tone Tone)? Tag(BuildingSnap b, IReadOnlyList<CutSnap>? cuts, ColonySnapshot s)
     {
+        if (b.Work != null && Why.AirIn(b) is { } air) return (string.Format(Inv, "{0}, filling with air, {1:0} of {2:0} kg", b.Name, Math.Floor(air.Have), air.Need), Tone.Notice);
         if (IsOpening(b)) return null;   // its dial says it (DeckDial.cs)
         if (b.Work is { } w)
         {
@@ -99,7 +100,7 @@ public static partial class Deck
         if (b.Off) return ("Switched off", Tone.Notice);
         if (b.WornOut) return ("Broken", Tone.Critical);
         if (b.Heat is { } v && Why.Heat(b, v, null) != null)
-            return Why.WarmingUp(b) ? ("Warming up", Tone.Notice) : ($"{(v.TempK < v.ComfortFloorK ? "Cold" : "Hot")}, {Why.C(v.TempK)}", Tone.Warning);
+            return Why.Warms(b, v) ? ("Warming up", Tone.Notice) : ($"{(v.TempK < v.ComfortFloorK ? "Cold" : "Hot")}, {Why.C(v.TempK)}", Tone.Warning);
         if (b.Wear.Any(x => x.Broken)) return ("Part broken", Tone.Warning);
         // the cause, not the knock-on: a cut on the building's own net before "short of an input"
         CutSnap? main = null;

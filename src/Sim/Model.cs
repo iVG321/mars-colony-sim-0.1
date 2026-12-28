@@ -302,13 +302,19 @@ internal sealed class Model
     /// that only goes up (Colony.NewId), and a building made bigger keeps its own. Inside one building, its parts as data/ lists them.</summary>
     int[] Ages()
     {
-        var start = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var id in Sites.StartIds) start.TryAdd(id, start.Count);
-        long Age(string id) => start.TryGetValue(id, out int k) ? k : long.TryParse(id.AsSpan(id.LastIndexOf('-') + 1), out long n) ? start.Count + n : long.MaxValue;
+        var old = BuildingAge();
         var age = new int[ConvCount];
         int place = 0;
-        foreach (int c in Enumerable.Range(0, ConvCount).OrderBy(c => Age(BId[CBuilding[c]])).ThenBy(c => BId[CBuilding[c]], StringComparer.Ordinal).ThenBy(c => c)) age[c] = place++;
+        foreach (int c in Enumerable.Range(0, ConvCount).OrderBy(c => old(BId[CBuilding[c]])).ThenBy(c => BId[CBuilding[c]], StringComparer.Ordinal).ThenBy(c => c)) age[c] = place++;
         return age;
+    }
+
+    /// <summary>How old a building is by its id: the lower, the older.</summary>
+    Func<string, long> BuildingAge()
+    {
+        var start = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var id in Sites.StartIds) start.TryAdd(id, start.Count);
+        return id => start.TryGetValue(id, out int k) ? k : long.TryParse(id.AsSpan(id.LastIndexOf('-') + 1), out long n) ? start.Count + n : long.MaxValue;
     }
 
     /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
@@ -1000,8 +1006,11 @@ internal sealed class Model
         int ls = Spine.BandIndex(Spine.BandOf.TryGetValue("breathing", out var bb) ? bb : "life_support");
         int lw = Spine.BandIndex(Spine.BandOf.TryGetValue("drinking", out var bw) ? bw : "life_support");
         int lf = Spine.BandIndex(Spine.BandOf.TryGetValue("eating", out var bf) ? bf : "life_support");
+        // a site's home is its oldest room with bunks, by its id: the base with a deck more on it is still the base, wherever it stands in the layout now
         var firstPlace = Enumerable.Repeat(-1, S).ToArray();
-        for (int p = PBuilding.Length - 1; p >= 0; p--) firstPlace[PSite[p]] = PBuilding[p];
+        var old = BuildingAge();
+        foreach (int p in Enumerable.Range(0, PBuilding.Length).OrderBy(p => old(BId[PBuilding[p]])).ThenBy(p => p))
+            if (firstPlace[PSite[p]] < 0) firstPlace[PSite[p]] = PBuilding[p];
         int homeOf(int s) => firstPlace[s];
         for (int s = 0; s < S; s++)
         {

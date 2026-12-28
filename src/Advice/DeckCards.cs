@@ -73,6 +73,7 @@ public static partial class Deck
         var told = tiles?.Tiles!.Select(t => t.Key[(t.Key.LastIndexOf(':') + 1)..]).ToHashSet() ?? new HashSet<string>();
         var cols = new List<DeckColumn>();
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
+        if (data != null && b.Work == null && NextTierColumn(s, f, data, b) is { } next) cols.Add(next);
         if (WorkersAt(s, b) is { } who) cols.Add(who);
         if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
         if (b.Soil is { } soil) cols.Add(new DeckColumn("SOIL", SoilRows(s, soil)));
@@ -101,6 +102,13 @@ public static partial class Deck
                     state.Insert(Math.Min(1, state.Count), new DeckRow($"Leaves {Why.Res(s.Labels, res)}", string.Format(Inv, "{0:#,0} kg", stay), s.Stores.Where(x => x.Resource == res).Sum(x => x.Level) <= stay + 0.5 ? Tone.Notice : Tone.Calm,
                         string.Format(Inv, "{0:0} kg for each person here. It takes none of that", stay / Math.Max(1, s.Crew.Alive))));
         if (data != null && b.Work == null && NextDeckRow(s, f, data, b) is { } deck) state.Insert(0, deck);
+        // a buffer gas maker lives on spare power: flat out is not what it gets done
+        if (data != null && f != null && b.Work == null && !b.OwnGrid && MadeKgS(b, "n2_bottled") * s.SolS is > 0 and var full)
+        {
+            double got = b.Off ? 0 : Math.Min(full, PaceKg(f, "n2_bottled") * full / Math.Max(full, GasMadeKgSol(s)));
+            state.Insert(0, new DeckRow("Really makes", string.Format(Inv, "{0:0.0} kg a sol", got), got < full / 2 ? Tone.Notice : Tone.Good, b.Off ? "Nothing while it is switched off"
+                : string.Format(Inv, "Buffer gas in the sol ahead. Flat out it would be {0:0.0} kg, but it only gets power nobody else wants, and rests while the tanks are full", full)));
+        }
         if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next
@@ -133,6 +141,7 @@ public static partial class Deck
             : b.Room is { Stage: not RoomStage.InUse } room ? (RoomWord(room.Stage), Tone.Notice)
             : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
+            : b.Heat is { } hu && hu.TempK < hu.LifeSupportFloorK - 0.5 && Why.Warms(b, hu) ? ("Warming up", Tone.Notice)
             : b.Heat is { } hv && (hv.TempK < hv.LifeSupportFloorK - 0.5 || hv.TempK > hv.CoolAboveK + 2) ? (hv.TempK < hv.LifeSupportFloorK ? "Cold" : "Hot", Tone.Warning)
             : Why.Crop(b, cuts) is { } crop ? (crop.Status, crop.Tone)
             : Why.RestsAll(cuts) ? (Why.RestWord(b, cuts), Tone.Calm)
@@ -149,7 +158,7 @@ public static partial class Deck
             double takes = -g.Where(x => x.PerS < 0).Sum(x => x.PerS), makes = g.Where(x => x.PerS > 0).Sum(x => x.PerS);
             string tip = string.Join("\n", g.Select(x => $"{x.Part}: {(x.PerS < 0 ? "takes" : "makes")} {Flow(g.Key, Math.Abs(x.PerS))}"));
             if (makes > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";
-            rows.Add(new DeckRow(Cap(Why.Res(b.Labels, g.Key)), makes > 0 ? Flow(g.Key, makes) : "", makes > 0 ? Tone.Good : Tone.Calm, tip) { Mid = takes > 0 ? Flow(g.Key, takes) : "" });
+            rows.Add(new DeckRow(g.Key == "power" ? "Power, now" : Cap(Why.Res(b.Labels, g.Key)), makes > 0 ? Flow(g.Key, makes) : "", makes > 0 ? Tone.Good : Tone.Calm, tip) { Mid = takes > 0 ? Flow(g.Key, takes) : "" });
         }
         return rows.Count == 0 ? null : new DeckColumn("IN A DAY", rows) { Mid = "takes", Note = "makes" };
     }
@@ -159,7 +168,7 @@ public static partial class Deck
         var rows = new List<DeckRow>();
         if (b.Beds > 0)
             rows.Add(new DeckRow("Bunks taken", string.Format(Inv, "{0} of {1}", b.BedsTaken, b.Beds), b.BedsTaken > b.Beds ? Tone.Warning : Tone.Calm,
-                "Each colonist has a bunk in one home: they sleep there and eat at its galley. A newcomer takes the first free bunk") { Bar = b.BedsTaken / (double)b.Beds });
+                "Each colonist has a bunk in one home: they sleep there and eat at its galley. A newcomer takes the first free bunk" + (b.BedsTaken > b.Beds ? ". The others crowd in here until a warm bunk is free elsewhere" : "")) { Bar = Math.Min(1, b.BedsTaken / (double)b.Beds) });
         if (b.Heat is { } v)
         {
             rows.Add(new DeckRow("Temperature", Why.C(v.TempK), Why.WarmingUp(b) || IsOpening(b) ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)));
@@ -211,6 +220,9 @@ public static partial class Deck
         return new DeckColumn("HOLDS", rows) { Mid = "here", Note = "in the colony" };
     }
 
+    /// <summary>"3.2 of 40.0 t"; what lies in the open (a slag heap) has no top: "3.2 t, no limit".</summary>
+    static string HeldOf(double level, double room) => double.IsPositiveInfinity(room) ? Kg1(level) + ", no limit" : $"{Kg1(level)} of {Mass(room)}";
+
     /// <param name="told">What the card says in a line of its own (its stock level): not again here.</param>
     static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b, IReadOnlySet<string> told)
     {
@@ -224,7 +236,7 @@ public static partial class Deck
             rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 || double.IsPositiveInfinity(st.Capacity) ? null : Math.Clamp(st.Level / st.Capacity, 0, 1), Meter = st.Resource == "power" ? Meter.Level : Meter.Progress });
             // its own tank is one of several on the same pipe: the colony's total is the number that matters
             if (b.Stores.Count <= 3 && st.Resource != "power" && !b.OwnGrid && b.FieldOf == null && s.Stores.FirstOrDefault(x => x.Resource == st.Resource) is { } all && all.Capacity > st.Capacity * 1.001)
-                rows.Add(new DeckRow("Colony total", Kg1(all.Level), Tone.Calm, $"{st.Name}: {Kg1(all.Level)} of {Mass(all.Capacity)}, in every tank together. They share one pipe and fill where there is most space, so this one can stand near empty while the others fill") { Bar = Math.Clamp(all.Level / all.Capacity, 0, 1) });
+                rows.Add(new DeckRow("Colony total", Kg1(all.Level), Tone.Calm, $"{st.Name}: {HeldOf(all.Level, all.Capacity)}, " + (double.IsPositiveInfinity(all.Capacity) ? "in every store together" : "in every tank together. They share one pipe and fill where there is most space, so this one can stand near empty while the others fill")) { Bar = double.IsPositiveInfinity(all.Capacity) ? null : Math.Clamp(all.Level / all.Capacity, 0, 1) });
         }
         if (pad && rows.Count == 0) rows.Add(new DeckRow("Empty: the next ship fills it", ""));
         return rows;

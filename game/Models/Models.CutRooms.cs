@@ -14,8 +14,8 @@ public static partial class Models
         public float Into { get; init; } = 0.14f; public float IntoTop { get; init; } = 0.12f;
         public float MidX { get; init; } public float FloorY { get; init; } = KitFloorM;
         public bool AlongZ { get; init; }
-        /// <summary>Sides with a hatch, and those that are a way through whatever is docked (1 north, 2 east, 4 south, 8 west).</summary>
-        public int Hatches { get; init; } = 15; public int AlwaysOpen { get; init; }
+        /// <summary>Sides with a hatch (1 north, 2 east, 4 south, 8 west).</summary>
+        public int Hatches { get; init; } = 15;
         /// <summary>The low walls are its only walls (a vault under soil): they stay.</summary>
         public bool LowWalls { get; init; }
         public bool Soil { get; init; }
@@ -275,7 +275,7 @@ public static partial class Models
         else DrumLining(r, s);
         if (s.Shape != CutShape.Drum)
         {
-            LowWall(r, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Hatches | s.AlwaysOpen, s.MidX, y - KitFloorM, diagonal: s.Shape == CutShape.Box);
+            LowWall(r, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Hatches, s.MidX, y - KitFloorM, diagonal: s.Shape == CutShape.Box);
             if (s.Bank == null) WallFoot(r, s.HalfX, s.HalfZ, s.Shape == CutShape.Box ? s.Chamfer : 0, s.MidX, s.FootY);
         }
         if (s.Bank is { } bank) r.Of(RoleHull).Add((SoilCut(s, bank), Transform3D.Identity, HullLook.Earthy(SoilCap)));
@@ -310,7 +310,7 @@ public static partial class Models
         {
             Half = new Vector2(s.HalfX, s.HalfZ), Chamfer = s.Chamfer, KneeY = s.Knee, TopY = s.Top, Shape = s.Shape, LieM = s.LieM, MidX = s.MidX, AlongZ = s.AlongZ,
             Section = s.Soil ? new Vector3(0.085f, 0.040f, 0.022f) : new Vector3(0.034f, 0.031f, 0.029f), Stripe = new Vector3(stripe.R, stripe.G, stripe.B),
-            Lane = new Vector4(0, ix, iz, 0), Dusty = look.Dusty, AlwaysOpen = s.AlwaysOpen, FloorUp = y - KitFloorM, Look = look, RoofShare = s.Shape == CutShape.Box ? Mathf.Min(1, (s.Top - s.FloorY) / 3.34f) : 1,
+            Lane = new Vector4(0, ix, iz, 0), Dusty = look.Dusty, FloorUp = y - KitFloorM, Look = look, RoofShare = s.Shape == CutShape.Box ? Mathf.Min(1, (s.Top - s.FloorY) / 3.34f) : 1,
             Light = BakeLight(r.Solid(), from, size, lamps, cells: 50_000), LightFrom = from, LightSize = size, Lamps = lamps, Spots = spots,
         });
     }
@@ -324,7 +324,7 @@ public static partial class Models
         foreach (var part in hull) p.Roof.Add((part.Mesh, part.At, part.Colour!.Value with { A = part.Surface }));
         p.Roof.AddRange(kit.Roof); p.Windows.AddRange(kit.Windows); p.Lamps.AddRange(kit.Lamps); p.Inside.AddRange(furniture);
         for (int i = 0; i < beds; i++) p.Beds.Add(i);
-        CutOpen(p, new CutSpec(halfX, r, 0.05f, axisY, axisY + r, r, CutShape.Barrel) { MidX = midX, FloorY = floorY, Hatches = 7, AlwaysOpen = 8, FootY = floorY - UnderM, Deck = new Color(0.50f, 0.50f, 0.49f) }, (on, parts) =>
+        CutOpen(p, new CutSpec(halfX, r, 0.05f, axisY, axisY + r, r, CutShape.Barrel) { MidX = midX, FloorY = floorY, FootY = floorY - UnderM, Deck = new Color(0.50f, 0.50f, 0.49f) }, (on, parts) =>
         {
             // from its waist down the hull curves in under the deck: what stays of a cut wall is plates of its own sheet, ribs over their joints, down to the channel
             float low = floorY - UnderM, high = floorY - KitFloorM + View.Inside.Book.SillM - low;

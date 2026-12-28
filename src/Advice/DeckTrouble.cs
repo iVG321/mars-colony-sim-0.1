@@ -8,7 +8,7 @@ namespace MarsColony.Advice;
 public static partial class Deck
 {
     /// <summary>What is happening, near the top of what needs you.</summary>
-    static IEnumerable<Need> TroubleNeeds(ColonySnapshot s, GameData data) => HoleNeeds(s).Concat(FlareNeeds(s, data));
+    static IEnumerable<Need> TroubleNeeds(ColonySnapshot s, GameData data) => HoleNeeds(s, data).Concat(FlareNeeds(s, data));
 
     /// <summary>Getting ready for the next one: quiet notices with a button, under every other hint.</summary>
     static IEnumerable<Need> TroubleHints(ColonySnapshot s, GameData data)
@@ -18,7 +18,7 @@ public static partial class Deck
 
     // ---- hull punctures -------------------------------------------------------------------------------------------
 
-    static IEnumerable<Need> HoleNeeds(ColonySnapshot s)
+    static IEnumerable<Need> HoleNeeds(ColonySnapshot s, GameData data)
     {
         foreach (var h in s.Holes)
         {
@@ -30,7 +30,7 @@ public static partial class Deck
                         h.Inside > 0 ? $"{Plural(h.Inside, "colonist")} on the way out, then its hatches shut" : "Its hatches are shutting"), h.Inside > 0 ? Tone.Critical : Tone.Warning, "o2", h.BuildingId) { Now = true, Of = "hole" };
                     break;
                 case HolePhase.Shut when h.PatcherIndex < 0 && h.Kits <= 0:
-                    var offer = StockOffer(s, "patch_kit");
+                    var offer = StockOffer(s, data, "patch_kit");
                     bool coming = s.Earth?.Drops.Any(d => !d.Down && d.Item == "patch_kits") == true;
                     yield return new Need($"{h.Name} holed, no patch kit", $"hatches shut, everyone out, {lost}. " + (coming ? "Patch kits are on the way down" : "The workshop makes a kit from half a kilo of polymer" + (offer.Words.Length > 0 ? "; " + offer.Words : "")),
                         Tone.Warning, "o2", h.BuildingId) { Verb = coming ? null : offer.Verb, Press = coming ? null : offer.Press, Now = true, Of = "hole" };
@@ -108,7 +108,7 @@ public static partial class Deck
         if (data.Events.Strikes is not { } d || s.PatchKits < 0 || s.PatchKits >= d.WantKits || s.Sol * s.SolS < d.FirstS - KitLeadSols * s.SolS) return null;
         if (s.Earth?.Drops.Any(x => !x.Down && x.Item == "patch_kits") == true) return null;
         if (s.PatchKits > 0 && s.Buildings.Any(b => b.Kind == "workshop" && b.Work == null) && s.Stores.Any(x => x.Resource == "polymer" && x.Level > d.KitKg)) return null; // the shop makes more by itself
-        var offer = StockOffer(s, "patch_kit");
+        var offer = StockOffer(s, data, "patch_kit");
         if (offer.Press == null) return null;
         return offer.On(new Need(s.PatchKits == 0 ? "No patch kits" : $"{Plural(s.PatchKits, "patch kit")} left", "a micrometeoroid can hole a room; one kit mends one hole, the workshop makes them from polymer", s.PatchKits == 0 ? Tone.Warning : Tone.Notice, "o2", null));
     }
@@ -137,11 +137,13 @@ public static partial class Deck
             var ordered = outside.Where(c => c.HasOrder && c.Doing != CrewDoing.Driving).ToList();
             int coming = outside.Count - riders.Count - ordered.Count;
             bool danger = outside.Any(c => c.FlareMsv + left >= d.SickMsv);
-            string kind = fl.Power > 1.5 ? "Big solar flare" : "Solar flare";
+            string kind = fl.Big ? "Big solar flare" : "Weak solar flare", bad = fl.Big ? "" : FlareDays(s, fl, data) + ". ";
+            // a weak one alarms nobody, unless somebody is out there long enough to fall sick
+            Tone Loud(bool really) => danger ? Tone.Critical : fl.Big && really ? Tone.Warning : Tone.Notice;
             if (fl.Phase == FlarePhase.Early)
             {
-                yield return new Need(string.Format(Inv, "{0} in {1:0.0} h", kind, minutes / 60), string.Format(Inv, "Earth's solar watch saw it leave the Sun. Rovers turn for home and none set out; other work outside goes on till {0:0} min before it. {1}", d.WarnS / 60, FlareCover(s, fl)),
-                    riders.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null) { Event = true };
+                yield return new Need(string.Format(Inv, "{0} in {1:0.0} h", kind, minutes / 60), bad + string.Format(Inv, "Earth's solar watch saw it leave the Sun. Rovers turn for home and none set out; other work outside goes on till {0:0} min before it. {1}", d.WarnS / 60, FlareCover(s, fl)),
+                    Loud(riders.Count > 0), "crew", null) { Event = true };
                 yield break;
             }
             string title = fl.Phase switch
@@ -151,14 +153,14 @@ public static partial class Deck
                 _ => string.Format(Inv, "{0}: {1} mSv an hour outside", kind, Msv(fl.NowMsvH)),
             };
             string who = coming > 0 ? $"{Plural(coming, "colonist")} on the way in" : outside.Count == 0 ? "everyone is in" : "";
-            string what = $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}, {HeldWords(s)}{(who.Length > 0 ? ", " + who : "")}. {FlareCover(s, fl)}";
-            yield return new Need(title, what, danger ? Tone.Critical : fl.Phase == FlarePhase.Warned || outside.Count > 0 ? Tone.Warning : Tone.Notice, "crew", null) { Event = true };
+            string what = bad + $"{SolClock(s, fl.StartSol)} to {SolClock(s, fl.EndSol)}, {HeldWords(s)}{(who.Length > 0 ? ", " + who : "")}. {FlareCover(s, fl)}";
+            yield return new Need(title, what, Loud(fl.Phase == FlarePhase.Warned || outside.Count > 0), "crew", null) { Event = true };
             if (ordered.Count > 0)
                 yield return new Need($"{Plural(ordered.Count, "colonist")} out in the flare on your order", $"{Names(ordered)}: up to {Msv(ordered.Max(c => c.FlareMsv) + left)} mSv if they stay out to the end",
-                    danger ? Tone.Critical : Tone.Warning, "crew", null) { Verb = "Call them in", Press = "callin:" };
+                    Loud(true), "crew", null) { Verb = "Call them in", Press = "callin:" };
             foreach (var v in s.Vehicles)
                 if (riders.FirstOrDefault(c => VehicleOf(s, c)?.Id == v.Id) is { } drv)
-                    yield return new Need($"{v.Name} out in the flare", $"{drv.Name} at the wheel, {v.Status}: a rover's cabin stops little of it, up to {Msv(drv.FlareMsv + left)} mSv", danger ? Tone.Critical : Tone.Warning, "crew", null);
+                    yield return new Need($"{v.Name} out in the flare", $"{drv.Name} at the wheel, {v.Status}: a rover's cabin stops little of it, up to {Msv(drv.FlareMsv + left)} mSv", Loud(true), "crew", null);
         }
         else if (s.Sol - fl.EndSol < NewsSols && s.Colonists.Any(c => c.Alive))
         {
@@ -166,6 +168,15 @@ public static partial class Deck
             yield return new Need("Solar flare over", string.Format(Inv, "the crew took {0} to {1} mSv; the open ground {2}. A career's limit is {3:0}", Msv(dose.Min()), Msv(dose.Max()), Msv(fl.OpenMsv), data.Law("career_dose_limit_msv")),
                 Tone.Notice, "crew", null) { Event = true, Key = OverKey };
         }
+    }
+
+    /// <summary>How bad it is for those inside, against what a day here gives them anyway: "About one extra day of Mars".</summary>
+    static string FlareDays(ColonySnapshot s, FlareSnap fl, GameData data)
+    {
+        var homes = s.Buildings.Where(b => b.BedsTaken > 0 && b.DoseMsvYr > 0).ToList();
+        double year = homes.Count > 0 ? homes.Average(b => b.DoseMsvYr) : s.Buildings.Max(b => b.OpenDoseMsvYr), day = year * s.SolS / data.Law("earth_year");
+        double days = day > 0 ? CoverOf(s, fl, 0).Worst * fl.OpenMsv / day : 0;
+        return days < 0.75 ? "Less than one extra day of Mars" : days < 1.5 ? "About one extra day of Mars" : string.Format(Inv, "About {0:0} extra days of Mars", days);
     }
 
     /// <summary>What work holds for the flare, and which rooms work on.</summary>

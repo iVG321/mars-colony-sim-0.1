@@ -14,8 +14,8 @@ public sealed record RoomDial(IReadOnlyList<DialSlice> Slices, int Holds);
 /// line in WaitsFor.</summary>
 public static partial class Deck
 {
-    /// <summary>Behind shut hatches, on its way to open: a new room, one opened up again, or a patched one taking air.</summary>
-    public static bool IsOpening(BuildingSnap b) => b.Hole is { } hole ? hole == HolePhase.Filling : b.Room is { Stage: RoomStage.Opening };
+    /// <summary>Behind shut hatches, on its way to open: a new room, one opened up again, a patched one taking air, or a bigger room that is built and fills.</summary>
+    public static bool IsOpening(BuildingSnap b) => b.Work != null ? Why.AirIn(b) != null : b.Hole is { } hole ? hole == HolePhase.Filling : b.Room is { Stage: RoomStage.Opening };
 
     public static RoomDial? DialOf(ColonySnapshot s, BuildingSnap b, GameData data)
     {
@@ -34,10 +34,26 @@ public static partial class Deck
     /// <summary>What the room's hatches wait for (Mothball.cs RoomsStep, Hull.cs for a patched one): how far each is, and the hours it still takes (null: it will not get there).</summary>
     static IEnumerable<(string Thing, double Share, double? Hours)> WaitsFor(ColonySnapshot s, BuildingSnap b, GameData data)
     {
+        if (b.Work != null) { if (Why.AirIn(b) is { } inside) yield return ("air", inside.Have / inside.Need, PipedInH(s, b.Work, data)); yield break; }
         if ((b.Hole != null ? HoleIn(s, b.Id)?.Fill : b.Room?.Fill) is { } air) yield return ("air", air.AirDone, air.OpenInH);
         // a patched room opens on its pressure alone: people were in it a few hours ago
         if (b.Hole == null && b.Heat is { } v)
             yield return ("heat", Math.Clamp((v.TempK - data.Hints.DialFromK) / (v.LifeSupportFloorK - data.Hints.DialFromK), 0, 1), v.WarmInH);
+    }
+
+    /// <summary>The hours a bigger room's air still takes, the slower gas of the two: the valve's pace while the tanks hold it, the makers' for what they do not. Null: nobody makes the rest.</summary>
+    static double? PipedInH(ColonySnapshot s, WorkSnap w, GameData data)
+    {
+        double most = 0;
+        foreach (var x in w.Materials)
+        {
+            if (!x.Piped || x.HaveKg >= x.NeedKg - 1e-6) continue;
+            double rest = x.NeedKg - x.HaveKg, h = rest / x.NeedKg * (data.Events.Strikes?.RefillS ?? 0) / 3600;
+            // the cabin's oxygen is made good as it goes; buffer gas comes out of the tanks, and past those from whatever makes it
+            if (x.Resource == "n2_bottled" && x.SourceKg < rest) { if (GasMadeKgSol(s) is not (> 0 and var made)) return null; h = Math.Max(h, (rest - x.SourceKg) / made * s.SolS / 3600); }
+            most = Math.Max(most, h);
+        }
+        return most;
     }
 
     /// <summary>What it still waits for, in words: "air 43%, opens at 97%, about 3 h; -9 °C, opens at 12 °C, about 4 h".</summary>
