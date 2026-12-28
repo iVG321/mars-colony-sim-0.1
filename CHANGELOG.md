@@ -39,6 +39,7 @@
 - Whoever builds an airlock no longer walks in through it while it is still empty and cold.
 - Frost in a cold room is white, in the corners and along the walls. The furniture stays clear.
 - Under half full, the battery charges before industry and research get power. A battery at 20% recovers by day.
+- Industry and research leave 100 kg of clean water a person alone, crops 50 kg. The card says how much. Before, it was a share of the tanks, empty ones included.
 
 ## v0.2.1 (26 December 2026)
 

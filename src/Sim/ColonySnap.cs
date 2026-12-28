@@ -265,7 +265,7 @@ public sealed partial class Colony
             int lacks = m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net];
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
                 c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null)
-                { Spare = SpareLamps(c.Demand) && lacks == m.ResPower || NobodyWaits(c.Demand, lacks), StepAt = StepOf(c, out double back, out double charges), BackAt = back, ChargesTo = charges });
+                { Spare = SpareLamps(c.Demand) && lacks == m.ResPower || NobodyWaits(c.Demand, lacks), StepAt = StepOf(c, out double back, out double charges), BackAt = back, ChargesTo = charges, KeptKg = lacks != m.ResPower && (c.Reason == CutReason.BatteryFloor || c.Cause == CutReason.BatteryFloor) ? KeptForCrewKg(c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net, c.Band) : 0 });
         }
 
         var stores = new List<StoreSnap>();

@@ -294,8 +294,8 @@ public sealed class StoreTarget
     public KeepRule? Keep;
     /// <summary>The drain target holds back only converters that vent (a relief valve); one that carries the resource on into another net runs at any level.</summary>
     public bool DrainVentsOnly;
-    /// <summary>Reserve floor per band index (share of the net's capacity a band may not draw it under), or null: the battery's kind of floor, for a store.</summary>
-    public double[]? ReserveFloor;
+    /// <summary>Per band index: what stays in the net's stores for each person who lives there, out of that band's reach (kg); null: nothing.</summary>
+    public double[]? KeepPerPersonKg;
     /// <summary>Fill target per band index (share of the net's capacity), NaN where the band keeps fill_to: makers in a lower band stop
     /// short, so the life support makers (the water recycler) always have room. Null if none.</summary>
     public double[]? FillToFracByBand;

@@ -155,6 +155,7 @@ public static partial class Why
         if (b.OperateSeats <= 0 || b.Operating > 0 || b.OperateComing > 0 || b.Care != null || b.Off || b.WornOut || b.Work != null || b.FlareStopped) return null;
         string? first = null;
         (string Res, double Level, double Need, double ForSites)? kept = null;
+        (string Res, double Level, double Keep)? crews = null;   // what is here stays for the crew
         double Here(string res) => s.Stores.Where(x => x.Resource == res).Sum(x => x.Level);
         foreach (var p in b.Parts)
         {
@@ -165,6 +166,7 @@ public static partial class Why
             {
                 if (res == "power" || !s.Stores.Any(x => x.Resource == res)) continue;
                 double level = Here(res);
+                if (data != null && KeptForCrew(s, b, res, data) is > 0 and var stay && level <= stay + 0.5) { crews ??= (res, level, stay); continue; }
                 if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && s.Stocks.FirstOrDefault(x => x.Resource == res) is { } left && level >= perS * StarvedS)
                 {
                     double sites = p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.SitesShort)) ? 0 : left.ForSites;   // for a site the shops take all there is
@@ -173,10 +175,13 @@ public static partial class Why
                 }
                 if (level < perS * StarvedS) { if (data?.Spine.StoreTargets.GetValueOrDefault(res)?.SideLine == true) side = true; else empty ??= res; }
             }
+            if (crews != null) continue;
             if (side && empty == null && !waits) continue;   // nothing to work off (scrap) is no shortage
             if (empty == null && !waits) return null;
             first ??= empty;
         }
+        if (crews is { } c)
+            return string.Format(Inv, "Waiting for {0}: {1:#,0} kg stay for the crew, {2:#,0} kg is here.", Res(b.Labels, c.Res), c.Keep, Math.Floor(c.Level));
         if (kept is { } k)
             return string.Format(Inv, k.ForSites > 0.5 ? "The {0} goes to the building sites first: they want {3:0} kg, {1:0} kg is here." : "Waiting for more {0}: {1:0} kg here, work starts at {2:0} kg.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), Math.Ceiling(k.ForSites - 1e-6));
         if (first == null) return null;
@@ -187,6 +192,10 @@ public static partial class Why
             : data?.Buildings.Values.Where(d => d.Menu != null && d.Id != b.Kind && d.Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(o => o.Resource == first))).Select(d => d.Name).FirstOrDefault() is { } word ? "a " + Deck.Low(word) : null;
         return $"Waiting for {what}{(by != null ? $", {by} makes it" : "")}.";
     }
+
+    /// <summary>How much of a resource building b leaves in the stores for the people here, by its band (kg; spine store_targets keep_per_person_kg).</summary>
+    public static double KeptForCrew(ColonySnapshot s, BuildingSnap b, string res, GameData data)
+        => b.OwnGrid || !data.Spine.StoreTargets.TryGetValue(res, out var t) || t.KeepPerPersonKg is not { } each ? 0 : each[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Band))] * s.Crew.Alive;
 
     const double StarvedS = 60;   // less than a minute of its feed in store: nothing to work with (display only)
 
@@ -229,7 +238,7 @@ public static partial class Why
                 return why == CutWhy.BatteryFloor ? "waiting: power (the battery is low, what is left is kept for life support)" : "waiting: power";
             }
             var cause = main.Reason is CutWhy.InputShort or CutWhy.MinLoad ? main.Cause : main.Reason;
-            if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(L, res)} (what is left is kept for life support)";
+            if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(L, res)} ({Kept(main)})";
             return $"waiting: {Res(L, res)} ({StoreName(L, res)} empty)";
         }
         if (p.Want <= 1e-9 || p.Run < p.Want * 0.999 || p.Want < 0.999)
@@ -511,6 +520,9 @@ public static partial class Why
         return RestShare(b, new[] { c }) is >= 0.005 and var share ? string.Format(Inv, "slow, {0:0}%: saving the battery ({1})", share * 100, back ? "until it is at " + pct : "under " + pct)
             : back ? $"resting until the battery is at {pct}" : $"resting, battery under {pct}";
     }
+
+    /// <summary>What stays in the stores for the people here: "400 kg stay for the crew".</summary>
+    static string Kept(CutSnap c) => c.KeptKg > 0 ? string.Format(Inv, "{0:#,0} kg stay for the crew", c.KeptKg) : "what is left is kept for life support";
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {

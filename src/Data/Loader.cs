@@ -1134,7 +1134,7 @@ public static partial class Loader
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
                 DrainToFrac = Opt(t.Value, "drain_to_frac"), Keep = KeepOf(t.Name, t.Value),
                 DrainVentsOnly = t.Value.TryGetProperty("drain_vents_only", out var dvo) && dvo.ValueKind == JsonValueKind.True,
-                ReserveFloor = t.Value.TryGetProperty("reserve_floor", out var tf) && tf.ValueKind == JsonValueKind.Object
+                KeepPerPersonKg = t.Value.TryGetProperty("keep_per_person_kg", out var tf) && tf.ValueKind == JsonValueKind.Object
                     ? bands.Select(b => tf.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : 0).ToArray() : null,
                 FillToFracByBand = t.Value.TryGetProperty("fill_to_frac_by_band", out var fb) && fb.ValueKind == JsonValueKind.Object
                     ? bands.Select(b => fb.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : double.NaN).ToArray() : null,

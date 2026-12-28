@@ -18,6 +18,8 @@ public sealed record CutSnap(
     public double BackAt { get; init; } = double.NaN;
     /// <summary>What is being made goes into the battery first, till it is at this share (spine battery.charge_first). NaN: it does not.</summary>
     public double ChargesTo { get; init; } = double.NaN;
+    /// <summary>Not power: what stays in the stores for the crew, out of this band's reach (kg); 0: the cut is no such thing.</summary>
+    public double KeptKg { get; init; }
 }
 
 public sealed record BuildingSnap(

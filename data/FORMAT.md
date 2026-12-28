@@ -4,7 +4,7 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 
 ## spine.json
 
-The solver's rules: band order, battery floors, `battery.charge_first` (under this share the battery charges before the named bands get what is being made), `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
+The solver's rules: band order, battery floors, `battery.charge_first` (under this share the battery charges before the named bands get what is being made), `min_load` default, bump size, store targets. A store target's `keep_per_person_kg` { band: kg }: what stays in the stores for each person here, out of that band's reach. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
 under that much of the other one (parts wait for spares). `batch_h`: a feed that only trickles in; crew are sent to a plant for it once that many hours of work lie there. See the file's own notes.
 A store target's `keep` { `kg`, `per_person_kg`, `most_kg`, `step_kg`, `least_kg`, `piece_kg` } is the item's stock level for the whole colony while the player has set none: the most of `kg` and so
 much a person, up to `most_kg`; `step_kg` is one press of + or −, under `least_kg` it cannot be set, `piece_kg` shows it in pieces. Its makers go up to the level, and past it only for what sites lack.

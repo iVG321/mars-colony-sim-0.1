@@ -422,6 +422,22 @@ public sealed partial class Colony
     }
 
     /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>
+    /// <summary>What the stores of net n keep from band b for everybody who lives at its site (kg; spine store_targets keep_per_person_kg).</summary>
+    double KeptForCrewKg(int n, int b)
+    {
+        if (M.NetKeepEachKg == null || M.NetKeepEachKg[n * M.Bands + b] is not (> 0 and var each)) return 0;
+        if (_sitePeople.Length != M.SiteId.Length) CountPeople();
+        return each * _sitePeople[M.NetSite[n]];
+    }
+
+    [NotSaved] int[] _sitePeople = Array.Empty<int>();   // the living at each site, counted every tick
+
+    void CountPeople()
+    {
+        if (_sitePeople.Length != M.SiteId.Length) _sitePeople = new int[M.SiteId.Length]; else Array.Clear(_sitePeople);
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i]) _sitePeople[_home[i]]++;
+    }
+
     void Pose()
     {
         var m = M;
@@ -450,6 +466,7 @@ public sealed partial class Colony
 
         // nets for the solver
         int B = m.Bands;
+        CountPeople();
         for (int n = 0; n < m.NetCount; n++)
         {
             _p.Free[n] = 0;
@@ -459,7 +476,7 @@ public sealed partial class Colony
             _p.EffIn[n] = m.NetEffIn[n]; _p.EffOut[n] = m.NetEffOut[n];
             _p.StoreOut[n] = energy ? 0 : double.PositiveInfinity;
             _p.StoreIn[n] = 0;
-            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? BatteryFloor(n, b) : m.NetFloor?[n * B + b] ?? 0;
+            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? BatteryFloor(n, b) : _p.StoreCap[n] > 0 ? Math.Min(1, KeptForCrewKg(n, b) / _p.StoreCap[n]) : 0;
         }
         for (int i = 0; i < m.StoreCount; i++)
         {

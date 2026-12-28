@@ -90,6 +90,11 @@ public static partial class Deck
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
         if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Stops at battery", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over"));
+        if (!marked && data != null)
+            foreach (var res in b.Parts.SelectMany(p => p.In).Select(i => i.Item1).Distinct())
+                if (Why.KeptForCrew(s, b, res, data) is > 0 and var stay)
+                    state.Insert(Math.Min(1, state.Count), new DeckRow($"Leaves {Why.Res(s.Labels, res)}", string.Format(Inv, "{0:#,0} kg", stay), s.Stores.Where(x => x.Resource == res).Sum(x => x.Level) <= stay + 0.5 ? Tone.Notice : Tone.Calm,
+                        string.Format(Inv, "{0:0} kg for each person here. It takes none of that", stay / Math.Max(1, s.Crew.Alive))));
         if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next

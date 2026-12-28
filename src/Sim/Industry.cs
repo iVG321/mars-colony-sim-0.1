@@ -88,7 +88,7 @@ public sealed partial class Colony
         {
             int i = m.CInStart[c] + k, n = m.CInNet[i];
             if (n < 0 || m.NetRes[n] == m.ResPower) continue;
-            double floor = m.NetFloor != null ? m.NetFloor[n * m.Bands + band] * m.NetCap[n] : 0; // under its band's floor it is not theirs to take
+            double floor = KeptForCrewKg(n, band); // under its band's floor it is not theirs to take
             if (_netLevel[n] <= floor + KitEps) return false;
             if (m.ResBatchS[m.NetRes[n]] > 0 && _netLevel[n] - (KeptBack(c, n) is var back && !double.IsNaN(back) && DrainHolds(c, n) ? back : 0) < m.CInRate[i] * m.ResBatchS[m.NetRes[n]] * (there ? LastOfBatch : 1)) return false;
         }
