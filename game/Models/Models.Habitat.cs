@@ -14,25 +14,37 @@ public static partial class Models
         const float y = 2.6f, r = 2.3f, half = 5.5f, shellStart = -3.6f;
         var alongX = new Vector3(0, 0, 90);
         float shell = half - shellStart;
-        m.Add(new CylinderMesh { TopRadius = r, BottomRadius = r, Height = shell, RadialSegments = 32 }, ViewStyle.CrewRoof(accent), new Vector3(shellStart + shell / 2, y, 0), alongX, body: true, roof: true);   // tinted by the category (review 2026-11-16)
-        // the category's band round the middle, between two of the dark frames the sheets are bolted to; one more at each end
-        void Ring(float x, float wide, float proud, Color c, bool tints) =>
-            m.Add(new CylinderMesh { TopRadius = r + proud, BottomRadius = r + proud, Height = wide, RadialSegments = 32, Rings = 1 }, c, new Vector3(x, y, 0), alongX, body: tints, roof: true);
-        Ring(0.9f, 0.34f, 0.04f, accent, false);
-        foreach (float x in new[] { 0.68f, 1.12f, shellStart + 0.1f, half - 0.10f }) Ring(x, x is > 0 and < 2 ? 0.09f : 0.16f, 0.06f, ViewStyle.HullFrame, true);   // the last one stops short of the shell's end: their two discs in one plane showed through the dome of a site as dark wedges
-        ShellStrip(m, accent, r, y, shellStart + shell / 2, shell, alongX: true);
-        foreach (float x in new[] { -1.6f, 3.0f })
-            m.Add(new CylinderMesh { TopRadius = r + 0.03f, BottomRadius = r + 0.03f, Height = 0.12f, RadialSegments = 32, Rings = 1 }, ViewStyle.CrewRoof(accent).Darkened(0.1f), new Vector3(x, y, 0), alongX, body: true, roof: true);
-        m.Add(new SphereMesh { Radius = r, Height = 1.1f, IsHemisphere = true, RadialSegments = 32, Rings = 6 }, ViewStyle.CrewRoof(accent), new Vector3(half, y, 0), new Vector3(0, 0, -90), body: true, roof: true);
-        // the connector tube and its dark ring on the end facing the hub (-x)
+        // both ends are flat and stop at the footprint, with room for the hatch in a collar that ends on its line: a dome stood 1.1 m into whatever docked there
+        const float endM = 0.34f, shellEnd = half - endM;
+        Shell(m, shellEnd);
+        // the hull from its west end to x. The room cut open runs on to the footprint's line, where the next room's wall is
+        void Shell(Model to, float end)
+        {
+            float len = end - shellStart;
+            to.Add(new CylinderMesh { TopRadius = r, BottomRadius = r, Height = len, RadialSegments = 32 }, ViewStyle.CrewRoof(accent), new Vector3(shellStart + len / 2, y, 0), alongX, body: true, roof: true);   // tinted by the category (review 2026-11-16)
+            // the category's band round the middle, between two of the dark frames the sheets are bolted to; one more at each end
+            void Ring(float x, float wide, float proud, Color c, bool tints) =>
+                to.Add(new CylinderMesh { TopRadius = r + proud, BottomRadius = r + proud, Height = wide, RadialSegments = 32, Rings = 1 }, c, new Vector3(x, y, 0), alongX, body: tints, roof: true);
+            Ring(0.9f, 0.34f, 0.04f, accent, false);
+            foreach (float x in new[] { 0.68f, 1.12f, shellStart + 0.1f, end - 0.10f }) Ring(x, x is > 0 and < 2 ? 0.09f : 0.16f, 0.06f, ViewStyle.HullFrame, true);   // the last one stops short of the shell's end: two discs in one plane flicker
+            ShellStrip(to, accent, r, y, shellStart + len / 2, len, alongX: true);
+            foreach (float x in new[] { -1.6f, 3.0f }) Ring(x, 0.12f, 0.03f, ViewStyle.CrewRoof(accent).Darkened(0.1f), true);
+        }
+        // the connector tube and its dark ring on the west end
         m.Add(new CylinderMesh { TopRadius = 1.3f, BottomRadius = 1.3f, Height = shellStart + half - 0.2f }, s.Shell, new Vector3((shellStart - half + 0.2f) / 2, y, 0), alongX, body: true, roof: true);
-        m.Add(new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.6f, Height = 0.45f }, s.Dark, new Vector3(-half + 0.225f, y, 0), alongX, roof: true);
-        // the hatch in it: a pale door with a rim, a wheel to turn and a small window
-        m.Add(new CylinderMesh { TopRadius = 1.22f, BottomRadius = 1.22f, Height = 0.10f, RadialSegments = 32 }, s.Shell, new Vector3(-half - 0.02f, y, 0), alongX, roof: true);
-        m.Add(new CylinderMesh { TopRadius = 0.98f, BottomRadius = 0.98f, Height = 0.06f, RadialSegments = 32 }, s.Shell.Darkened(0.12f), new Vector3(-half - 0.06f, y, 0), alongX, roof: true);
-        m.Add(new TorusMesh { InnerRadius = 0.26f, OuterRadius = 0.33f, Rings = 24, RingSegments = 6 }, ViewStyle.Kit.Steel, new Vector3(-half - 0.16f, y - 0.1f, 0), alongX, roof: true);
-        foreach (float turn in new[] { 0f, 60f, 120f }) m.Add(new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.58f) }, ViewStyle.Kit.Steel, new Vector3(-half - 0.14f, y - 0.1f, 0), new Vector3(turn, 0, 0), roof: true);
-        m.Add(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 0.05f, RadialSegments = 16 }, s.Dark, new Vector3(-half - 0.08f, y + 0.55f, 0), alongX, roof: true, surface: HullLook.Glass);
+        m.Add(new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.6f, Height = 0.28f }, s.Dark, new Vector3(-half + 0.31f, y, 0), alongX, roof: true);
+        // a hatch in each end, sunk in its collar: a pale door with a rim, a wheel to turn and a small window; nothing of it stands past the footprint
+        foreach (float side in Sides)
+        {
+            void Disc(float radius, float thick, float deep, Color c) =>
+                m.Add(new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = thick, RadialSegments = 32 }, c, new Vector3(side * (half - deep), y, 0), alongX, roof: true);
+            m.Add(new TorusMesh { InnerRadius = 1.28f, OuterRadius = 1.28f + endM, Rings = 40, RingSegments = 12 }, s.Dark, new Vector3(side * (half - endM / 2), y, 0), alongX, roof: true);
+            Disc(1.32f, 0.10f, 0.17f, s.Shell);
+            Disc(0.98f, 0.06f, 0.11f, s.Shell.Darkened(0.12f));
+            m.Add(new TorusMesh { InnerRadius = 0.26f, OuterRadius = 0.33f, Rings = 24, RingSegments = 6 }, ViewStyle.Kit.Steel, new Vector3(side * (half - 0.045f), y - 0.1f, 0), alongX, roof: true);
+            foreach (float turn in new[] { 0f, 60f, 120f }) m.Add(new BoxMesh { Size = new Vector3(0.05f, 0.05f, 0.58f) }, ViewStyle.Kit.Steel, new Vector3(side * (half - 0.05f), y - 0.1f, 0), new Vector3(turn, 0, 0), roof: true);
+            m.Add(new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.16f, Height = 0.05f, RadialSegments = 16 }, s.Dark, new Vector3(side * (half - 0.07f), y + 0.55f, 0), alongX, roof: true, surface: HullLook.Glass);
+        }
         // with the roof off the tube goes with it, or its end hangs in the air like a wheel: the way through shows as a low-walled landing instead
         float deck = y - r + 0.12f, from = -half + 0.05f, tube = shellStart - from;
         float rim = View.Inside.Book.Rooms.ContainsKey("habitat_h1") ? View.Inside.Book.SillM - 0.03f : ViewStyle.CutRimM;   // as low as the sill of the room it leads into
@@ -51,7 +63,7 @@ public static partial class Models
         if (!H1Kit.TryGetValue(tier, out var made))
         {
             var p = new KitParts(accent) { Tier = tier };
-            p.H1Kit(y, r, shellStart, half, tier);
+            p.H1Kit(y, r, shellStart, shellEnd, half, tier);
             made = H1Kit[tier] = (new KitBake
             {
                 Body = MeshMerge.Build(p.Parts, groundShade: ViewStyle.WorldTextures), Roof = p.Roof.Count > 0 ? MeshMerge.Build(p.Roof) : null,
@@ -60,7 +72,6 @@ public static partial class Models
             }, p);
         }
         var kit = made.Baked;
-        int hull = m.Parts.Count;
         m.AddKitMesh(kit.Body, accent, body: true);
         if (kit.Roof is { } roof) m.AddKitMesh(roof, accent, body: true, roof: true);
         if (kit.Windows is { } windows) m.AddKitMesh(windows, accent, body: false, roof: true, window: true);
@@ -73,7 +84,11 @@ public static partial class Models
         {
             string key = $"{tier}|{accent.ToHtml()}";
             if (!H1Cut.TryGetValue(key, out var cut))
-                H1Cut[key] = cut = CutQuarters(look, accent, m.Parts.Take(hull).Where(q => q.InRoof && q.At.Origin.X > shellStart && q.At.Origin.X < half - 0.001f && q.At.Origin.Y > 1), made.Parts, furniture, beds, floorY + 0.005f, (shellStart + half) / 2, shell / 2, r, y);
+            {
+                var whole = new Model();
+                Shell(whole, half);
+                H1Cut[key] = cut = CutQuarters(look, accent, whole.Parts, made.Parts, furniture, beds, floorY + 0.005f, (shellStart + half) / 2, shell / 2, r, y);
+            }
             m.Parts.Add(new ModelPart(cut.Mesh, Transform3D.Identity, null, PartLayer.Floor, 0f) { Room = cut.Room });
             m.AddKitMesh(MeshMerge.Build([.. furniture, (new BoxMesh { Size = new Vector3(shell - 0.02f, 0.12f, 2 * r - 0.3f) }, new Transform3D(Basis.Identity, new Vector3(shellStart + shell / 2, floorY - 0.06f, 0)), ViewStyle.CutDeck)]), accent, body: true, floor: true, openSite: true);
             return m;
@@ -247,7 +262,7 @@ public static partial class Models
             }
         }
 
-        public void H1Kit(float y, float r, float shellStart, float half, int tier)
+        public void H1Kit(float y, float r, float shellStart, float shellEnd, float half, int tier)
         {
             var k = ViewStyle.Kit;
             var hab = ViewStyle.Hab;
@@ -281,12 +296,12 @@ public static partial class Models
                     Porthole(new Vector3(x, y, 0) + n * r, n, 0.24f, hood: tier >= 2);
                 }
             float top = y + r;
-            // the roof array (h1_roof_array, 10 m2): a framed panel tilted 15 degrees to the south on four posts, toward the far (dome) end
+            // the roof array (h1_roof_array, 10 m2): a framed panel tilted 15 degrees to the south on four posts, toward the east end
             float panelX = tier >= 3 ? 3.3f : 2.6f;
             foreach (float px in new[] { panelX - 1.7f, panelX + 1.7f })
                 foreach (float pz in new[] { -0.7f, 0.7f })
                     Box(0.07f, 0.4f - pz * 0.25f, 0.07f, px, top - 0.05f + (0.4f - pz * 0.25f) / 2, pz, k.Steel);
-            H1Dress(y, r, shellStart, half, panelX, top);   // Models.Outdoor.cs
+            H1Dress(y, r, shellStart, shellEnd, panelX, top);   // Models.Outdoor.cs
             // the water tanks (the clean, dirty and brine lines' buffers) on a cradle, with the pipe run down the hull
             float tankX = tier >= 3 ? -3.0f : -2.2f;
             int tanks = tier >= 3 ? 1 : 2;
@@ -305,9 +320,9 @@ public static partial class Models
             Put(new SphereMesh { Radius = 0.35f, Height = 0.2f, IsHemisphere = true, RadialSegments = 14, Rings = 3 },
                 new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(215f), 0, 0)), new Vector3(commsX + 0.4f, commsY + 0.45f, -0.55f)), k.Pale.Lightened(0.3f));
             if (tier >= 3) Loft(-0.8f, top - 0.12f, 1.4f, 0.75f);
-            // the porch lamp over the connector end, and one on the dome end
+            // the porch lamp over the connector end, and one over the hatch in the other
             LampBox(0.2f, 0.1f, 0.08f, shellStart + 0.4f, y + 1.55f, 1.25f, hab.Porch);
-            LampBox(0.08f, 0.1f, 0.2f, half + 0.35f, y + 0.9f, 0, hab.Porch);
+            LampBox(0.08f, 0.1f, 0.2f, shellEnd + 0.04f, y + 1.85f, 0, hab.Porch);
         }
     }
 }
