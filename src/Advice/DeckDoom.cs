@@ -137,8 +137,32 @@ public static partial class Deck
         int next = e.Ships.Where(x => x.State == ShipState.Parked || (x.State == ShipState.Flying && x.LandSol - s.Sol <= data.Hints.CloseHomeSols)).Sum(x => x.Seats);
         BuildingSnap? best = null; double w = 0;
         foreach (var b in s.Buildings)
-            if (b.Work == null && !b.Off && b.Beds > 0 && b.Room is null or { Stage: RoomStage.InUse, BunksLacking: 0 } && data.Hints.HomeKinds.Contains(b.Kind) && e.BunksFree - b.Beds >= next && AirWithout(s, data, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
+            if (b.Work == null && !b.Off && b.Beds > 0 && b.Room is null or { Stage: RoomStage.InUse, BunksLacking: 0 } && data.Hints.HomeKinds.Contains(b.Kind) && !JustOpened(s, data, b) && !HoldsMore(s, data, b) && e.BunksFree - b.Beds >= next && AirWithout(s, data, b, next) && s.HomeNightW.GetValueOrDefault(b.Kind) is var x && x > w) { best = b; w = x; }
         return best;
+    }
+
+    /// <summary>It stands for less than hints.json close_home_new_sols: whoever built it had a reason (the log says when; a room opens a few sols after it is built).</summary>
+    static bool JustOpened(ColonySnapshot s, GameData data, BuildingSnap b)
+    {
+        string name = data.Buildings[b.Kind].Name;
+        for (int k = s.Log.Count - 1; k >= 0 && s.Sol - s.Log[k].Sol < data.Hints.CloseHomeNewSols; k--)
+            if (s.Log[k].Kind == LogKind.Built && s.Log[k].What == name) return true;
+        return false;
+    }
+
+    /// <summary>More than one room, standing or laid out, on its hatches: it is not the end of the line, something was built on past it.</summary>
+    static bool HoldsMore(ColonySnapshot s, GameData data, BuildingSnap b)
+    {
+        var doors = Placement.Docks(data.Buildings[b.Kind], b.X, b.Y, b.RotDeg).ToList();
+        int on = 0;
+        foreach (var o in s.Buildings)
+        {
+            if (o.Id == b.Id || !data.Buildings.TryGetValue(o.Kind, out var d) || d.Fit != null || d.Upgrades != null && o.Work != null || d.Docks.Count == 0) continue;
+            double reach = d.FootprintW + d.FootprintD + data.Buildings[b.Kind].FootprintW + data.Buildings[b.Kind].FootprintD;
+            if (Math.Abs(o.X - b.X) + Math.Abs(o.Y - b.Y) > reach) continue;
+            if (Placement.Docks(d, o.X, o.Y, o.RotDeg).Any(h => doors.Any(w => Math.Abs(w.X - h.X) < 0.3 && Math.Abs(w.Y - h.Y) < 0.3 && w.Nx * h.Nx + w.Ny * h.Ny < -0.9)) && ++on > 1) return true;
+        }
+        return false;
     }
 
     /// <summary>Do the other buildings make the O₂ and scrub the CO₂ of everyone here and of more people to come, with home b shut down (HALE-9's
