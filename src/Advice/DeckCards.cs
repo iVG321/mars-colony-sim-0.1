@@ -168,7 +168,7 @@ public static partial class Deck
         var rows = new List<DeckRow>();
         if (b.Beds > 0)
             rows.Add(new DeckRow("Bunks taken", string.Format(Inv, "{0} of {1}", b.BedsTaken, b.Beds), b.BedsTaken > b.Beds ? Tone.Warning : Tone.Calm,
-                "Each colonist has a bunk in one home: they sleep there and eat at its galley. A newcomer takes the first free bunk") { Bar = b.BedsTaken / (double)b.Beds });
+                "Each colonist has a bunk in one home: they sleep there and eat at its galley. A newcomer takes the first free bunk" + (b.BedsTaken > b.Beds ? ". The others crowd in here until a warm bunk is free elsewhere" : "")) { Bar = Math.Min(1, b.BedsTaken / (double)b.Beds) });
         if (b.Heat is { } v)
         {
             rows.Add(new DeckRow("Temperature", Why.C(v.TempK), Why.WarmingUp(b) || IsOpening(b) ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)));

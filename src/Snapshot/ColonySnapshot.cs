@@ -108,6 +108,7 @@ public sealed record BuildingSnap(
     public int UseSpots { get; init; }
     public int Using { get; init; }
     public PlaceHold UseHeld { get; init; }
+    /// <summary>Who lives here: those whose bunk it is and, in the base's first home, those who have none. It can be more than Beds.</summary>
     public int BedsTaken { get; init; }
     /// <summary>A home switched off with nobody in it: no heat, no bunks, no repairs till it is switched on.</summary>
     public bool ShutDown { get; init; }
