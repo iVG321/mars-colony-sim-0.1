@@ -814,6 +814,9 @@ public sealed class ColonySnapshot
     public required double Sol { get; init; }
     public required double LocalHour { get; init; }
     public required string[] Bands { get; init; }
+    /// <summary>What the player reads for each band ("Critical" to "Low"), and the share of the battery it leaves alone; both by its place in <see cref="Bands"/>.</summary>
+    public required string[] BandNames { get; init; }
+    public required double[] BandFloors { get; init; }
     public required IReadOnlyList<BuildingSnap> Buildings { get; init; }
     /// <summary>The map's ground patches (icy fields) in world metres: drawn under the buildings, and the ground the placement rule reads.</summary>
     /// <summary>Ground levelled for buildings since taken down: it stays level.</summary>

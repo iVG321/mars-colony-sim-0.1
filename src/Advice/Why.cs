@@ -226,7 +226,7 @@ public static partial class Why
             {
                 if (Rests(main)) return Rest(b, main);
                 var why = main.Reason == CutWhy.InputShort ? main.Cause : main.Reason == CutWhy.MinLoad ? main.Cause : main.Reason;
-                return why == CutWhy.BatteryFloor ? $"waiting: power (the battery is low, so {Band(main.Band)} waits)" : "waiting: power";
+                return why == CutWhy.BatteryFloor ? "waiting: power (the battery is low, what is left is kept for life support)" : "waiting: power";
             }
             var cause = main.Reason is CutWhy.InputShort or CutWhy.MinLoad ? main.Cause : main.Reason;
             if (cause == CutWhy.BatteryFloor) return $"waiting: {Res(L, res)} (what is left is kept for life support)";
@@ -508,7 +508,7 @@ public static partial class Why
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy reason, CutWhy cause, string band, string resource, string? limit) => reason switch
     {
-        CutWhy.BatteryFloor => resource == "power" ? $"the battery is low, so {Band(band)} waits" : $"the {Res(L, resource)} left is kept for life support",
+        CutWhy.BatteryFloor => resource == "power" ? "the battery is low, what is left is kept for life support" : $"the {Res(L, resource)} left is kept for life support",
         CutWhy.Short => $"not enough {Res(L, resource)}",
         CutWhy.StoreRate => "battery can't discharge any faster",
         CutWhy.MinLoad => $"{Reason(L, cause, CutWhy.None, band, resource, null)} (too little to start it)",
@@ -516,7 +516,8 @@ public static partial class Why
         _ => "cut",
     };
 
-    internal static string Band(string band) => band.Replace('_', ' ');
+    /// <summary>A band as the player reads it (data/spine.json band_names): "High".</summary>
+    internal static string Band(ColonySnapshot s, string band) => Array.IndexOf(s.Bands, band) is >= 0 and var i ? s.BandNames[i] : band.Replace('_', ' ');
 
     /// <summary>A resource mid-sentence (data/resources.json "name", first letter lowered): "clean water", "cabin O2", "buffer gas".</summary>
     /// <summary>So much of it: "60 kg steel", or by the piece for what comes in pieces: "2 robotics kits".</summary>

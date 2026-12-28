@@ -108,6 +108,10 @@ public static partial class Deck
     /// <summary>A name inside a sentence: small letters, but for its codes ("O2 generator" stays "O2 generator", "Main Hab" is "main hab").</summary>
     internal static string Low(string name) => string.Join(' ', name.Split(' ').Select(x => x.Length > 1 && (char.IsDigit(x[1]) || char.IsUpper(x[1])) ? x : x.ToLowerInvariant()));
 
+    /// <summary>"everything of Normal and Low priority".</summary>
+    static string OfPriority(ColonySnapshot s, IEnumerable<string> bands)
+        => $"everything of {And(bands.Distinct(StringComparer.Ordinal).OrderBy(b => Array.IndexOf(s.Bands, b)).Select(b => Why.Band(s, b)).ToList())} priority";
+
     /// <summary>"homes, industry and research".</summary>
     static string And(IReadOnlyList<string> x) => x.Count switch { 0 => "", 1 => x[0], _ => string.Join(", ", x.Take(x.Count - 1)) + " and " + x[^1] };
 
@@ -128,8 +132,8 @@ public static partial class Deck
         var cut = s.Cuts.Where(OfPower).Select(c => c.Band).ToHashSet(StringComparer.Ordinal);
         bool empty = s.Cuts.Any(c => c.Resource == "power" && c.Band == "life_support" && c.Reason == CutWhy.Short);
         IEnumerable<string> waits = f == null || cut.Count > 0 && (loud || stormOn) ? cut : storm != null && f.StormFloorBands.Count > 0 ? f.StormFloorBands : f.FloorHits.Where(x => HoursFromNow(s, f, x.Sols) <= 24).Select(x => x.Band).Concat(cut);
-        var bands = waits.Distinct(StringComparer.Ordinal).Where(b => b != "life_support").OrderBy(b => Array.IndexOf(s.Bands, b)).Select(Why.Band).ToList();
-        string who = bands.Count > 0 ? And(bands) : w["all"], when = storm != null ? SolClock(s, storm.StartSol) : "";
+        var bands = waits.Distinct(StringComparer.Ordinal).Where(b => b != "life_support").OrderBy(b => Array.IndexOf(s.Bands, b)).ToList();
+        string who = bands.Count > 0 ? OfPriority(s, bands) : w["all"], when = storm != null ? SolClock(s, storm.StartSol) : "";
 
         Need Head(string key, params (string, string)[] fill) => new(Said(w[key], fill), Said(w[key + "_do"], fill), Tone.Notice, "power", null);
         Need head; bool quiet = false;
@@ -160,7 +164,7 @@ public static partial class Deck
         if (row.Press == null && trouble)
             row = PowerSite(s, data) is { } up ? row with { BuildingId = up.Id } : row with { Press = "tab:power", Verb = w["look"] };
         // the plants wait for the sun most nights, and there is nothing to press: it is there to read, under everything that is there to do
-        return quiet && row.Press == null && !bands.Contains(Why.Band("homes")) ? row with { Tone = Tone.Calm } : row;
+        return quiet && row.Press == null && !bands.Contains("homes") ? row with { Tone = Tone.Calm } : row;
     }
 
     /// <summary>The base's biggest kind of power source, one of them switched off or broken: the shortest way back to light.</summary>

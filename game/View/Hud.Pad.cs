@@ -53,8 +53,8 @@ public sealed partial class Hud
                 off,
                 new("alike", "Select all similar", "2x click", all ? $"{sel.Alike} picked. Press for this one alone" : $"Every {b.Name}{(site ? " site" : "")} on the screen, as a double click on it does. Every key then goes to all of them; Shift and a click adds one", true, all),
                 CopyKey(s, b),
-                new("up", "Priority up", "PgUp", sel.CanUp ? many + (b.Work != null ? "Up the building queue, past the sites you did not move, and power and materials go to it before them" : "Power and materials go to it before others of its kind") : Deck.NoBandUp(b), sel.CanUp),
-                new("down", "Priority down", "PgDn", sel.CanDown ? many + (b.Work != null ? "Down the building queue, behind the sites you did not move, and power and materials go to it after them" : "Power and materials go to it after others of its kind") : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
+                new("up", "Priority up", "PgUp", sel.CanUp ? many + (b.Work != null ? "Up the building queue, past the sites you did not move, and power, materials and people go to it before them" : "One priority up: power, materials and people go to it sooner, and it runs further down the battery") : Deck.NoBandUp(s, b), sel.CanUp),
+                new("down", "Priority down", "PgDn", sel.CanDown ? many + (b.Work != null ? "Down the building queue, behind the sites you did not move, and power, materials and people go to it after them" : "One priority down: power, materials and people go to others first, and it rests sooner when the battery runs low") : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
                 site ? new("remove", all ? "Cancel sites" : "Cancel site", "Del", many + (all ? "take the sites away" : "Take the site away") + ": its kit, delivered or in the crew's hands, goes back to the cargo pad. Ctrl+Z lays it out again")
                     : new("remove", "Take down", "Del", tip, can),
             });

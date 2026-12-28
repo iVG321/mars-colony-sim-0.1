@@ -178,9 +178,15 @@ public sealed partial class PickCard : Control
         void Note(float after, float line)
         {
             if (notes.Count == 0) return;
-            float w = MetalPaint.Width(MetalPaint.Face, notes.Peek(), fs - 1);
-            if (after + 12 + w > x + room) return;
-            MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + room - w, line), notes.Dequeue(), fs - 1, MetalPaint.InkDim);
+            // all of it, or what stands before the first comma
+            foreach (var note in new[] { notes.Peek(), notes.Peek().Split(',')[0] })
+            {
+                float w = MetalPaint.Width(MetalPaint.Face, note, fs - 1);
+                if (after + 12 + w > x + room) continue;
+                notes.Dequeue();
+                MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + room - w, line), note, fs - 1, MetalPaint.InkDim);
+                return;
+            }
         }
         Note(end, y);
         y += fs + (Small ? 4 : 6);

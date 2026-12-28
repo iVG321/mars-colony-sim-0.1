@@ -86,7 +86,7 @@ public static partial class Deck
         if (StormNow(s) is { Phase: StormPhase.Warned or StormPhase.Rising } storm && f is { StormSeen: true } && StormBites(f, data))
         {
             string title = string.Format(Inv, "{0} {1}: battery to {2:0}%", storm.Label, SolClock(s, storm.StartSol), f.StormMinBatteryFrac * 100);
-            string why = f.StormFloorBands.Count > 0 ? $"{string.Join(", ", f.StormFloorBands.Select(Why.Band))} rest through it; " : "";
+            string why = f.StormFloorBands.Count > 0 ? $"{OfPriority(s, f.StormFloorBands)} rests through it; " : "";
             var tone = f.StormDeaths > 0 ? Tone.Critical : Tone.Warning;
             if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind)
                 Add(Place(title, why + $"{AKit(data, kind)} waits on the pad: {(storm.Phase == StormPhase.Warned ? "build it before the storm" : "it goes up once the crew can work outside")}", tone, kind, "battery") with { Of = "power" });
@@ -190,7 +190,7 @@ public static partial class Deck
 
         // a power source's kit lying idle while the battery cuts anyone at night: free power
         if (!shortNights && f is { FloorHits.Count: > 0 } && PowerOffer(s, data, st) is { Press: { } pp } idle && pp.StartsWith("place:", StringComparison.Ordinal))
-            Add(new Need($"{data.Buildings[pp[6..]].KitName} on the pad", $"the battery cuts {Why.Band(f.FloorHits[^1].Band)} at night: it does nothing until it is built", Tone.Notice, "power", null) { Press = pp, Verb = idle.Verb, Of = "power" });
+            Add(new Need($"{data.Buildings[pp[6..]].KitName} on the pad", $"the battery cuts {OfPriority(s, new[] { f.FloorHits[^1].Band })} at night: it does nothing until it is built", Tone.Notice, "power", null) { Press = pp, Verb = idle.Verb, Of = "power" });
 
         // an idle lab earns it: each experiment pays Earth's points once (tech.json), the best paid hour first. With nothing to save for right now (a new colony's
         // washing kit waits on its tier) he offers it all the same: the money is wanted soon enough. Only the one that can be done again and again waits for a reason

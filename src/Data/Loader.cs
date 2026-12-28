@@ -1105,6 +1105,8 @@ public static partial class Loader
         var r = doc.RootElement;
         var bands = r.GetProperty("bands").EnumerateArray().Select(b => b.GetString()!).ToArray();
         if (bands.Length == 0 || bands[0] != "life_support") throw new DataException("spine.json: life_support must be the first band (the one hard-coded rule)");
+        var names = Strings(r.GetProperty("band_names").GetProperty("value"));
+        var bandNames = bands.Select(b => names.TryGetValue(b, out var word) ? word : throw new DataException($"spine.json band_names: no name for {b}")).ToArray();
         var floors = new double[bands.Length];
         var rf = r.GetProperty("battery").GetProperty("reserve_floor");
         for (int i = 0; i < bands.Length; i++) floors[i] = rf.TryGetProperty(bands[i], out var f) ? f.GetDouble() : 0;
@@ -1155,7 +1157,7 @@ public static partial class Loader
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
             ConfirmCheckSols = r.TryGetProperty("confirm", out var cf) ? V(cf, "power_source_check_sols") : 2,
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),
-            Bands = bands,
+            Bands = bands, BandNames = bandNames,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
             ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1),
             BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),

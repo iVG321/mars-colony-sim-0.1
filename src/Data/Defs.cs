@@ -363,6 +363,8 @@ public sealed class Spine
     /// <summary>How far a forecast of so many people looks (whole sols).</summary>
     public double ForecastSols(int crew) => Math.Clamp(Math.Floor(ForecastCrewSols / Math.Max(1, crew)), ForecastMinSols, ForecastMaxSols);
     public required string[] Bands { get; init; }
+    /// <summary>What the player reads for each band, by band index (spine band_names).</summary>
+    public required string[] BandNames { get; init; }
     public required int BumpBands { get; init; }
     /// <summary>Battery reserve floor per band index, as a share of capacity.</summary>
     public required double[] ReserveFloor { get; init; }

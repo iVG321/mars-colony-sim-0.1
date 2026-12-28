@@ -15,12 +15,12 @@ public static class Cards
     {
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id).ToList();
         var lines = new List<string>();
-        string band = Why.Band(b.Band);
+        string band = Why.Band(s, b.Band);
         if (b.BumpedBand is { } bb)
             lines.Add(b.Band == "life_support"
-                ? $"Band: life support (locked on top); its other parts sit in {Why.Band(bb)}{BumpText(b.Bump)}"
-                : $"Band: {Why.Band(bb)}{BumpText(b.Bump)}");
-        else lines.Add($"Band: {band} (locked on top: no bump)");
+                ? $"Priority: {band} for its life support; {Why.Band(s, bb)} for the rest{BumpText(b.Bump)}"
+                : $"Priority: {Why.Band(s, bb)}{BumpText(b.Bump)}");
+        else lines.Add($"Priority: {band}, always first");
         foreach (var c in cuts)
             lines.Add(string.Format(Inv, "Cut: {0} {1} got {2} of {3}", c.Part, Why.Res(s.Labels, c.Resource), Rate(c.Resource, c.GotPerS), Rate(c.Resource, c.AskedPerS)));
         foreach (var f in b.Flows.Where(f => f.PerS > 0).OrderByDescending(f => f.Resource == "power"))
@@ -152,7 +152,7 @@ public static class Cards
             var kit = w.Materials.Where(m => m.NeedKg > 0 && !m.Piped && m.HaveKg < m.NeedKg).MinBy(m => m.HaveKg / m.NeedKg);
             string wait = kit == null ? "the site has all it needs; they go back to their day"
                 : s.Cuts.FirstOrDefault(x => x.BuildingId == site.Id && x.Part == (kit.IsKit ? "Kit" : kit.Name) && x.GotPerS < x.AskedPerS * 0.999) is { } cut
-                    ? $"the {kit.Word} is held back: {Why.Band(cut.Band)} band"
+                    ? $"the {kit.Word} is held back: {Why.Band(s, cut.Band)} priority waits"
                 : kit.KitClaimed ? $"the {kit.Word} on the pad goes to a site before it in the queue"
                 : kit.SourceKg < kit.LoadKg - 1e-6 ? string.Format(Inv, "only {0:0} kg left there, a load is {1:0} kg", kit.SourceKg, kit.LoadKg)
                 : kit.Waiting > 1 ? $"their turn at the crates ({kit.Waiting} waiting)"
@@ -228,7 +228,7 @@ public static class Cards
     internal static string MealName(double h) => h < 10 ? "breakfast" : h < 15 ? "lunch" : "dinner";
     public static string Clock(double h) => string.Format(Inv, "{0:00}:{1:00}", Math.Floor(h % 24), Math.Floor(h % 1 * 60));
 
-    static string BumpText(int bump) => bump == 0 ? "" : bump < 0 ? $" (bumped up {-bump})" : $" (bumped down {bump})";
+    static string BumpText(int bump) => bump == 0 ? "" : bump < 0 ? ", moved up" : ", moved down";
 
     static string Res(IReadOnlyDictionary<string, ResourceLabel> labels, FlowSnap f) => f.Vent ? $"{Why.Res(labels, f.Resource)} vented" : Why.Res(labels, f.Resource);
 

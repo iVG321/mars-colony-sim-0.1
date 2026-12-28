@@ -405,7 +405,7 @@ public static partial class Deck
         if (cutBuildings <= 6) needs.AddRange(perBuilding);
         else
             foreach (var ((band, why, power), (count, first, res)) in folded.OrderBy(k => Array.IndexOf(s.Bands, k.Key.Band)))
-                needs.Add(new Need($"{Plural(count, "building")} {(power && why == CutWhy.BatteryFloor && BandTone(band) < Tone.Warning ? "saving the battery" : "short")}: {Why.Band(band)}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
+                needs.Add(new Need($"{Plural(count, Why.Band(s, band) + " priority building")} {(power && why == CutWhy.BatteryFloor && BandTone(band) < Tone.Warning ? "saving the battery" : "short")}", Reason(s.Labels, why, band, res), BandTone(band), CellOf(s, res), first) { Of = power ? "power" : null, As = "dark", N = count });
         foreach (var (res, dryAt) in dry)
         {
             if (f?.StockOuts.Any(o => o.Resource == res && Near(o.Sols, data)) == true) continue;   // its clock says it below
@@ -589,7 +589,7 @@ public static partial class Deck
             new("Power for tools", w.ToolsAskedW > 0 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", w.ToolsGotW / 1000, w.ToolsAskedW / 1000) : "none now",
                 w.ToolsGotW < w.ToolsAskedW * 0.999 ? Tone.Warning : Tone.Calm, "The crew's tools draw this while they work"),
         };
-        string sub = PriorityWords(w.Band, b.Bump);
+        string sub = PriorityWords(s, b, false);
         var siteCols = new List<DeckColumn> { new(w.Strip ? "STRIPPING" : w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new("CREW", crew) };
         if (SiteSeats(b)) { crew.RemoveAll(r => r.Left.Length == 0); (crew[0], crew[1]) = (crew[1], crew[0]); crew.InsertRange(1, Short(w).Select(x => new DeckRow("Still short", string.Format(Inv, "{0:#,0} kg {1}", x.Kg, x.Word), Tone.Notice, "The work stops there until the stores have it. More people on the site do not help with that"))); siteCols[1] = new("WORK", crew); }
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
@@ -861,7 +861,7 @@ public static partial class Deck
 
     static string Reason(IReadOnlyDictionary<string, ResourceLabel> L, CutWhy why, string band, string res) => why switch
     {
-        CutWhy.BatteryFloor => res == "power" ? $"battery under the {Why.Band(band)} floor" : $"{Why.Res(L, res)} under the {Why.Band(band)} floor",
+        CutWhy.BatteryFloor => BandTone(band) >= Tone.Warning || res != "power" ? $"{(res == "power" ? "the battery is low, what is" : "the " + Why.Res(L, res))} left is kept for life support" : "the battery is low, what is left is for what matters more",
         CutWhy.Short => $"not enough {Why.Res(L, res)}",
         CutWhy.StoreRate => "the battery can't discharge any faster",
         CutWhy.MinLoad => "their share fell under their minimum load",

@@ -178,7 +178,7 @@ public static partial class Deck
         return new Want("power", LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource), s.Sol)
         {
             Say = _ => One(PowerOffer(s, data, st) is { Press: not null } po
-                ? po.On(new Need("The nights run short of power", string.Format(Inv, "the battery hits the homes floor on {0} of the next {1} nights", f.NearShortNights, f.NearNights), Tone.Warning, "battery", null) { Of = "power" }) : null)
+                ? po.On(new Need("The nights run short of power", string.Format(Inv, "the battery gets too low for the homes on {0} of the next {1} nights", f.NearShortNights, f.NearNights), Tone.Warning, "battery", null) { Of = "power" }) : null)
                 .Concat(One(CloseHome(s, f, data) is { } close ? close with { Of = "power" } : null)),
         };
     }

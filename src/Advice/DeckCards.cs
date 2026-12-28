@@ -9,8 +9,17 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
-    /// <summary>Where a building stands in the queue for power and materials: "Priority: industry, moved up".</summary>
-    static string PriorityWords(string? band, int bump) => $"Priority: {(band == null ? "life support, always first" : Why.Band(band))}" + (bump < 0 ? ", moved up" : bump > 0 ? ", moved down" : "");
+    /// <summary>Where a building stands in the queue for power, materials and people, and the step of the battery it runs down to: "Priority: High ▴, runs until the battery's at 50%".
+    /// The part before the comma says enough where there is no room.</summary>
+    static string PriorityWords(ColonySnapshot s, BuildingSnap b, bool step = true)
+    {
+        string band = b.BumpedBand ?? b.Work?.Band ?? s.Bands[0];
+        double floor = Math.Max(0, Array.IndexOf(s.Bands, band)) is var i ? s.BandFloors[i] : 0;
+        string mark = b.Bump < 0 ? " ▴" : b.Bump > 0 ? " ▾" : "";
+        if (b.Band == s.Bands[0] && band != b.Band) return $"Priority: {Why.Band(s, b.Band)}, its extras {Why.Band(s, band)}{mark}";   // a hab: its life support never moves
+        return $"Priority: {Why.Band(s, band)}{mark}"
+            + (band == s.Bands[0] ? ", always first" : step && floor > 0 && !b.OwnGrid ? string.Format(Inv, ", runs until the battery's at {0:0}%", floor * 100) : "");
+    }
 
     /// <summary>A flow as a player reads it: "3.2 kW", or what a day of it comes to: "12 kg".</summary>
     static string Flow(string res, double perS)
@@ -97,9 +106,9 @@ public static partial class Deck
         else if (cols.Count > 1) { panels.Add(new DeckPanel(new[] { cols[0] })); cols.RemoveAt(0); }
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
         if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));
-        var notes = new List<string> { marked ? "A spot on the ground" : PriorityShort(b.BumpedBand, b.Bump) };
+        var notes = new List<string> { marked ? "A spot on the ground" : PriorityWords(s, b) };
         if (data != null && SlotWords(data, b) is { Length: > 0 } slots) notes.Add($"Slots {slots}");
-        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(b.BumpedBand, b.Bump), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes };
+        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(s, b), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes };
     }
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
@@ -127,9 +136,6 @@ public static partial class Deck
         }
         return rows.Count == 0 ? null : new DeckColumn("IN A DAY", rows) { Mid = "takes", Note = "makes" };
     }
-
-    /// <summary>The same, short enough to stand beside the name.</summary>
-    static string PriorityShort(string? band, int bump) => band == null ? "Always first" : $"Priority: {Why.Band(band)}" + (bump < 0 ? " ▴" : bump > 0 ? " ▾" : "");
 
     static List<DeckRow> RoomRows(ColonySnapshot s, BuildingSnap b, GameData? data)
     {
