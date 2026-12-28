@@ -42,6 +42,7 @@
 - Industry and research leave 100 kg of clean water a person alone, crops 50 kg. The card says how much. Before, it was a share of the tanks, empty ones included.
 - A battery or tank you strip keeps working until the crew have it down. What is in it then moves to the others.
 - Taking a building down can be called off: Keep it, or Del. It stays as it was; a room fills with air again first.
+- Somebody you gave a place at a machine helps elsewhere while it has nothing to do. The place stays theirs, and they come back as soon as there is work.
 
 ## v0.2.1 (26 December 2026)
 

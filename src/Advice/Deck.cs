@@ -668,7 +668,7 @@ public static partial class Deck
             var seat = s.Buildings.FirstOrDefault(b => b.Id == c.SeatId);
             string name = seat?.Name ?? c.SeatId;
             rows.Add(new DeckRow($"Seat at {name}", SeatState(c, seat), Tone.Notice,
-                $"Given by you: they work {name}'s seat every day, whatever else there is to do; they break for meals, bed, air and a broken life support part. X or Stop order takes it away"));
+                $"Given by you: they work {name}'s seat every day, before anything else. While it has nothing to do they help elsewhere, and it stays theirs. They break for meals, bed, air and a broken life support part. X or Stop order takes it away"));
         }
         else if (c.PostId != null)
         {
@@ -697,7 +697,7 @@ public static partial class Deck
         if (c.Doing == CrewDoing.Sleeping) return "asleep";
         if (c.ByYou || c.OrderForId != null) return "your order first";
         if (c.Job == CrewJob.Haul && c.CarryKg > 0) return "putting a load down";
-        return "coming";
+        return seat.Work == null && !seat.PlaceCalls ? "nothing to do there now" : "coming";
     }
 
     static string OrderName(OrderEndSnap e)

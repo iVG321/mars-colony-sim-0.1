@@ -418,6 +418,7 @@ public sealed partial class Colony
         if (layout != null) Relayout(layout, rooms);
         SeatsFromPlan();
         PostsFromPlan();
+        SeatsCallBack();
         FirstFromPlan();
     }
 
