@@ -68,7 +68,7 @@
           "regolith_digger": { "x": -1.35, "z": 1.65, "turn": 60, "size": 0.9 },
           "ice_drill": { "x": -1.6, "z": 0.8, "turn": -90 },
           "polymer_plant": { "x": 1.2, "z": 1.35, "turn": 180, "size": 0.85 },
-          "brick_press": { "x": 1.45, "z": 1.1, "turn": 130, "size": 0.85 }
+          "brick_press": { "x": 1.45, "y": 0.24, "z": 0.93, "turn": 90, "size": 0.85 }
         }
       }
     },
@@ -90,7 +90,7 @@
           "regolith_digger": { "x": -1.35, "z": 1.65, "turn": 60, "size": 0.9 },
           "ice_drill": { "x": -1.6, "z": 0.8, "turn": -90 },
           "polymer_plant": { "x": 1.2, "z": 1.35, "turn": 180, "size": 0.85 },
-          "brick_press": { "x": 1.45, "z": 1.1, "turn": 130, "size": 0.85 }
+          "brick_press": { "x": 1.45, "y": 0.24, "z": 0.93, "turn": 90, "size": 0.85 }
         }
       }
     },
