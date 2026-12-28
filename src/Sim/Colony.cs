@@ -422,7 +422,6 @@ public sealed partial class Colony
         FirstFromPlan();
     }
 
-    /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>
     /// <summary>What the stores of net n keep from band b for everybody who lives at its site (kg; spine store_targets keep_per_person_kg).</summary>
     double KeptForCrewKg(int n, int b)
     {
@@ -439,6 +438,7 @@ public sealed partial class Colony
         for (int i = 0; i < _alive.Length; i++) if (_alive[i]) _sitePeople[_home[i]]++;
     }
 
+    /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>
     void Pose()
     {
         var m = M;

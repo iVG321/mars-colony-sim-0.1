@@ -9,7 +9,7 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
-    /// <summary>Where a building stands in the queue for power, materials and people, and the step of the battery it runs down to: "Priority: High ▴, runs until the battery's at 50%".
+    /// <summary>Where a building stands in the queue for power, materials and people, and the step of the battery it runs down to: "Priority: High ▴, uses the battery down to 50%".
     /// The part before the comma says enough where there is no room.</summary>
     static string PriorityWords(ColonySnapshot s, BuildingSnap b, bool step = true)
     {
@@ -17,12 +17,17 @@ public static partial class Deck
         string mark = b.Bump < 0 ? " ▴" : b.Bump > 0 ? " ▾" : "";
         if (b.Band == s.Bands[0] && band != b.Band) return $"Priority: {Why.Band(s, b.Band)}, its extras {Why.Band(s, band)}{mark}";   // a hab: its life support never moves
         return $"Priority: {Why.Band(s, band)}{mark}"
-            + (band == s.Bands[0] ? ", always first" : step && StepAt(s, b) is > 0 and var floor ? string.Format(Inv, ", runs until the battery's at {0:0}%", floor * 100) : "");
+            + (band == s.Bands[0] ? ", always first" : step && StepAt(s, b) is > 0 and var floor ? string.Format(Inv, ", uses the battery down to {0:0}%", floor * 100) : "");
     }
 
     /// <summary>The share of the battery it leaves alone, by its priority; 0 when it leaves nothing: life support, or a field building with a battery of its own.</summary>
     static double StepAt(ColonySnapshot s, BuildingSnap b)
         => b.OwnGrid || b.Band == s.Bands[0] ? 0 : s.BandFloors[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Work?.Band ?? b.Band))];
+
+    /// <summary>And under what share of the battery that goes into the battery first; "" for a building it never waits for.</summary>
+    static string ChargeWords(ColonySnapshot s, BuildingSnap b, GameData? data)
+        => data != null && data.Spine.ChargeFirst[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Work?.Band ?? b.Band))] is > 0 and var under
+            ? string.Format(Inv, ". Under {0:0}% the battery charges first", under * 100) : "";
 
     /// <summary>A flow as a player reads it: "3.2 kW", or what a day of it comes to: "12 kg".</summary>
     static string Flow(string res, double perS)
@@ -62,10 +67,6 @@ public static partial class Deck
         if (tone == Tone.Good && data != null && StormNow(s) is { MoreWind: true } && kind != null && kind.Parts.Any(p => p.Type == PartType.Generator && p.Law == "wind"))
             why = (why.EndsWith('.') ? why : why + ".") + " " + data.Hale.Card["storm_wind"];
 
-        // it runs though the battery is low: why
-        if (b.LowFirst is { } nearly && data != null)
-            why = (why.EndsWith('.') ? why : why + ".") + " " + Said(data.Hale.Card["low_first"], ("what", Why.Res(s.Labels, nearly.Resource)), ("n", nearly.Repairs.ToString("0.#", Inv)));
-
         bool marked = data != null && data.Buildings.TryGetValue(b.Kind, out var spot) && spot.Marked;
         if (marked) (status, tone, why) = ("Marked", Tone.Good, "");
 
@@ -93,7 +94,7 @@ public static partial class Deck
         }
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
-        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Stops at battery", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over"));
+        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Uses the battery down to", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
         if (!marked && data != null)
             foreach (var res in b.Parts.SelectMany(p => p.In).Select(i => i.Item1).Distinct())
                 if (Why.KeptForCrew(s, b, res, data) is > 0 and var stay)

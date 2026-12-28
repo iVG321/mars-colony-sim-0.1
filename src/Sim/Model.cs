@@ -25,9 +25,6 @@ internal sealed class Model
     public readonly double[] ResMolar;
     public readonly int ResO2Tank;                 // the O2 tanks, and when filling them waits for spare power (spine store_targets spare_fill; null: never)
     public readonly StoreTarget? O2Spare;
-    public readonly int[] CLowNet;                 // [conv] the net whose low stock moves it up a band (spine store_targets low_first), -1: none
-    public readonly int[] CLowBand;                // and the band it asks in then
-    public readonly double[] CLowKg;               // while that net holds less than this
     public readonly int ResPower, ResO2, ResCo2, ResN2, ResWaterClean, ResWaterDirty, ResFood, ResWaste, ResCompost, ResSpares, ResScrap, ResMs;
     /// <summary>Every resource's words for the player, from data (one map, shared by every snapshot).</summary>
     public readonly IReadOnlyDictionary<string, ResourceLabel> Labels;
@@ -1122,11 +1119,6 @@ internal sealed class Model
             dNet.Add(MNet[k]); dConv.Add(-1); dOwner.Add(WBuilding[MWork[k]]); dBand.Add(construction); dKind.Add(5); dIdx.Add(k);
             dPart.Add(MIsKit[k] ? "Kit" : data.Resources[ResId[MRes[k]]].Name);
         }
-        CLowNet = Enumerable.Repeat(-1, ConvCount).ToArray(); CLowBand = new int[ConvCount]; CLowKg = new double[ConvCount];
-        for (int c = 0; c < ConvCount; c++)
-            for (int x = COutStart[c]; x < COutStart[c] + COutCount[c]; x++)
-                if (COutNet[x] is var n and >= 0 && NetOwner[n] < 0 && Spine.StoreTargets.TryGetValue(ResId[NetRes[n]], out var low) && low.LowBand >= 0)
-                    (CLowNet[c], CLowBand[c], CLowKg[c]) = (n, low.LowBand, low.LowRepairs * CommonRepairKg);
         DemandCount = dNet.Count;
         ODemand = new int[OBuilding.Length];
         for (int o = 0; o < OBuilding.Length; o++) { ODemand[o] = -1; for (int d = 0; d < dConv.Count && ODemand[o] < 0; d++) if (dConv[d] == OConvStart[o]) ODemand[o] = d; }

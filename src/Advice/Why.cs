@@ -180,6 +180,8 @@ public static partial class Why
             if (empty == null && !waits) return null;
             first ??= empty;
         }
+        if (crews is { } full && data != null && TanksHold(s, full.Res, data) is var most && most <= full.Keep)
+            return string.Format(Inv, "Waiting for {0}: {1:#,0} kg stay for the crew, and the tanks fill to {2:#,0} kg. It needs more tanks.", Res(b.Labels, full.Res), full.Keep, most);
         if (crews is { } c)
             return string.Format(Inv, "Waiting for {0}: {1:#,0} kg stay for the crew, {2:#,0} kg is here.", Res(b.Labels, c.Res), c.Keep, Math.Floor(c.Level));
         if (kept is { } k)
@@ -196,6 +198,10 @@ public static partial class Why
     /// <summary>How much of a resource building b leaves in the stores for the people here, by its band (kg; spine store_targets keep_per_person_kg).</summary>
     public static double KeptForCrew(ColonySnapshot s, BuildingSnap b, string res, GameData data)
         => b.OwnGrid || !data.Spine.StoreTargets.TryGetValue(res, out var t) || t.KeepPerPersonKg is not { } each ? 0 : each[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Band))] * s.Crew.Alive;
+
+    /// <summary>How full its makers fill the stores of a resource (kg): the lowest mark any band of them stops at (spine store_targets fill_to_frac_by_band).</summary>
+    static double TanksHold(ColonySnapshot s, string res, GameData data)
+        => s.Stores.Where(x => x.Resource == res).Sum(x => x.Capacity) * (data.Spine.StoreTargets.GetValueOrDefault(res)?.FillToFracByBand?.Where(x => !double.IsNaN(x)).DefaultIfEmpty(1).Min() ?? 1);
 
     const double StarvedS = 60;   // less than a minute of its feed in store: nothing to work with (display only)
 
@@ -521,7 +527,7 @@ public static partial class Why
     /// <summary>"Resting" for one that stands still, "Slow, 36%" for one that goes on with less. One with another machine still running is slow too.</summary>
     public static string RestWord(BuildingSnap b, IEnumerable<CutSnap> cuts) => RestShare(b, cuts) is >= 0.005 and var share ? string.Format(Inv, "Slow, {0:0}%", share * 100) : Makes(b) ? "Slow" : "Resting";
 
-    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; still running, "slow, 36%: saving the battery (under 75%)"; by day, under half: "resting: the battery charges first, to 55%".</summary>
+    /// <summary>"resting, battery under 75%"; just over the step it says how far it has to go; still running, "slow, 36%: saving the battery (under 75%)"; by day, with little in it: "resting: the battery charges first, to 45%".</summary>
     public static string Rest(BuildingSnap b, CutSnap c)
     {
         if (!double.IsNaN(c.ChargesTo))

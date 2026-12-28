@@ -48,7 +48,7 @@ public sealed partial class Colony
         for (int band = 1; band < m.Bands; band++)
             for (int o = 0; o < seats; o++)
             {
-                if (AsksIn(o) != band) continue;
+                if (PlantBand(o) != band) continue;
                 if (LookedAfter(o) || RunsAlone(o)) { _oDark[o] = 0; _oNoPower[o] = false; continue; }   // a robot fitted while it stood dark: its visitors must not stay away for good
                 if (HasPower(o, band) is not { } has) continue;
                 _oDark[o] = Math.Clamp(_oDark[o] + (has ? -dt / m.Spine.DarkBackS : dt / m.Spine.DarkLeaveS) * DarkLookTicks, 0, 1);
@@ -56,26 +56,16 @@ public sealed partial class Colony
             }
     }
 
-    /// <summary>The band seat o's machine would get its power in: the plant's own, or a higher one while it has something to make there that is nearly gone (PowerPicture.cs).</summary>
-    int AsksIn(int o)
-    {
-        int own = PlantBand(o);
-        for (int c = M.OConvStart[o]; c < M.OConvEnd[o]; c++)
-            if (M.COperate[c] == o && _cFree[c] > 0 && LowFirst(c, own) && Fed(o, c, own, true)) return M.CLowBand[c];
-        return own;
-    }
-
     /// <summary>Seat o's machine runs, or with people at it would: the battery is over its step (well over it once it has gone without), or what is being made leaves enough
     /// for one of its machines after everything that goes before. Null: power is not what it waits for.</summary>
     bool? HasPower(int o, int band)
     {
         var m = M;
-        bool asks = false; double least = double.PositiveInfinity; int net = -1, own = PlantBand(o);
+        bool asks = false; double least = double.PositiveInfinity; int net = -1;
         for (int c = m.OConvStart[o]; c < m.OConvEnd[o]; c++)
         {
             if (m.COperate[c] != o || _cFree[c] <= 0) continue;
             if (_r.ConvRun[c] > 0) return true;
-            if (band < own && !LowFirst(c, own)) continue;   // the other benches wait their turn
             if (!Fed(o, c, band, true)) continue;
             double w = 0;
             for (int i = m.CInStart[c]; i < m.CInStart[c] + m.CInCount[c]; i++) if (m.CInNet[i] is var n and >= 0 && m.NetRes[n] == m.ResPower) { w += m.CInRate[i]; net = n; }

@@ -107,10 +107,9 @@ public sealed partial class Colony
         int o = m.COperate[c];
         if (o < 0 || m.CPastLevel[c]) return -1;
         int rank = m.Stocks.OfNet[n] is var q and >= 0 ? _firstRank[q] : int.MaxValue;
-        bool low = LowFirst(c, _cBand[c]);   // nearly gone: it does not stand back for a bench the battery keeps dark
         for (int e = m.OConvStart[o]; e < m.OConvEnd[o]; e++)
         {
-            if (e == c || m.COperate[e] != o || m.CPastLevel[e] || low && KeptDark(e)) continue;
+            if (e == c || m.COperate[e] != o || m.CPastLevel[e]) continue;
             for (int x = m.COutStart[e]; x < m.COutStart[e] + m.COutCount[e]; x++)
                 if (m.COutNet[x] is var other and >= 0 && other != n && m.Stocks.OfNet[other] is var p and >= 0 && _firstRank[p] < rank && _netLevel[other] < _stockTo[other] - KitEps && Fed(e)) return other;
         }

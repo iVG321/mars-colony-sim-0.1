@@ -302,9 +302,6 @@ public sealed class StoreTarget
     /// <summary>The band a maker with a fill target of its own band asks for power in while the net holds plenty (-1: none): from SpareOverSols of the whole crew's use of it, until it falls under SpareAgainSols.</summary>
     public int SpareBand = -1;
     public double SpareOverSols, SpareAgainSols;
-    /// <summary>While the site holds under LowRepairs repairs' worth of it, its makers ask for power and feed in this band, if it is above their own (-1: never).</summary>
-    public int LowBand = -1;
-    public double LowRepairs;
     /// <summary>Makers of this resource wait while the site holds under WaitsForKg of that one (parts wait for spares: the steel goes to the lathe first). Null if they never wait.</summary>
     public string? WaitsFor;
     public double WaitsForKg;
