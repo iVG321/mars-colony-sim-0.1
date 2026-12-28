@@ -47,8 +47,9 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;backgr
 <div class="keys" id="keys"></div>
 <div class="bar">
 <button id="pipe" aria-pressed="false">Reactor heat (not in the game yet)</button>
-<button id="colony">Colony, storm, crew</button><button id="undo" disabled>Undo</button><button id="reset" disabled>Reset all</button><button id="copy">Copy my changes</button><button id="zoom" aria-pressed="false">Zoom in</button>
+<button id="colony">Colony, storm, crew</button><button id="undo" disabled>Undo</button><button id="reset" disabled>Reset all</button><button id="copy">Copy my changes</button><button id="tofile">Save to file</button><button id="fromfile">Load from file</button><input id="file" type="file" accept=".json" hidden><button id="zoom" aria-pressed="false">Zoom in</button>
 </div>
+<p id="filemsg" class="soft" role="status"></p>
 </header>
 <main><div id="board">
 <section class="lane"><h2>What you build</h2><p class="soft">Tap a row to change its values. Solid is building, dashed is waiting, the thin line after it is how hard it runs. The diamond is the sol it stood in your colony, on the rules from before 28 Dec.</p><div class="bar" id="first" style="padding-inline:12px;margin:8px 0"></div><div class="scroll"><svg id="g"></svg></div></section>
@@ -67,13 +68,21 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;backgr
 <script>{
 const RAW = /*DATA*/null;
 const $ = i => document.getElementById(i), esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const DAYS = 100, GAME = structuredClone(RAW); GAME.L = { ...LEVERS }; GAME.plan.steps.forEach((s, i) => s.id = 's' + i);
+const DAYS = 100, GAME = structuredClone(RAW); GAME.L = { ...LEVERS }; // a step keeps its name when the plan around it changes, so saved values stay with their building
+{ const n = {}; GAME.plan.steps.forEach((s, i) => { const k = [s.do, s.fit, s.kind || s.item].filter(Boolean).join('-'); s.was = 's' + i; s.id = k + '-' + (n[k] = (n[k] || 0) + 1); }); }
 const KEY = 'colony-timeline-1';
 let st = { e: {}, order: null, added: [], gone: [] }, past = [], pick = null, wide = false, was, now, cur = null, frame = 0;
-try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o), put = (o, p, v) => { const k = p.split('.'), l = k.pop(); const a = k.reduce((a, x) => a[x] ??= {}, o); a[l] = v; };
 const num = x => x == null ? '' : +(+x).toPrecision(4) + '', sol = x => x == null ? 'not by sol ' + DAYS : 'sol ' + Math.floor(x);
 const name = r => r === 'power' ? 'Power' : GAME.names[r] || r;
+// saved changes, from this browser or a file: what the game no longer has is left out
+function take(n) {
+  const old = Object.fromEntries(GAME.plan.steps.map(s => [s.was, s.id])), id = i => old[i] || i, arr = x => Array.isArray(x) ? x : [], added = arr(n.added).filter(a => /^a\d+$/.test(a?.id) && GAME.kinds[a.kind]).map(a => ({ do: 'build', kind: a.kind, n: +a.n || 1, id: a.id }));
+  const real = new Set([...GAME.plan.steps, ...added].map(s => s.id)), e = {};
+  for (const p in n.e || {}) { const v = n.e[p], k = p.split('.'); if (typeof v !== 'number' || !isFinite(v)) continue; if (k[0] === 'step') { k[1] = id(k[1]); if (real.has(k[1])) e[k.join('.')] = v; } else if (get(GAME, k.slice(0, -1).join('.')) != null) e[p] = v; }
+  return { e, order: n.order ? arr(n.order).map(id).filter(i => real.has(i)) : null, added, gone: arr(n.gone).map(id).filter(i => real.has(i)) };
+}
+try { st = take(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 function world(s) {
   const d = structuredClone(GAME);
   for (const a of s.added) d.plan.steps.push({ ...a });
@@ -213,12 +222,15 @@ $('side').addEventListener('click', e => { const b = e.target.closest('button');
   if (b.dataset.reset) return change(() => { for (const p of paths()) delete st.e[p]; });
   if (b.id === 'plus') { const kind = $('add').value, id = 'a' + Date.now(); return change(() => { st.added.push({ do: 'build', kind, n: 1, id }); pick = id; }); }
   if (b.id === 'cp') navigator.clipboard?.writeText($('txt').value).then(() => $('msg').textContent = 'Copied.', () => { $('txt').select(); $('msg').textContent = 'Could not copy by itself: the text is marked, copy it by hand.'; });
-  if (b.id === 'ld') { try { const t = $('txt').value, n = JSON.parse(t.slice(t.lastIndexOf('\n') + 1)); if (!n.e) throw 0; change(() => { st = { e: {}, order: null, added: [], gone: [], ...n }; pick = null; }); } catch { $('msg').textContent = 'That text has no changes I can read. Paste all of it, the last line too.'; } }
+  if (b.id === 'ld') { try { const t = $('txt').value, n = JSON.parse(t.slice(t.lastIndexOf('\n') + 1)); if (!n.e) throw 0; change(() => { st = take(n); pick = null; }); } catch { $('msg').textContent = 'That text has no changes I can read. Paste all of it, the last line too.'; } }
 });
 $('side').addEventListener('change', e => { const i = e.target.dataset?.i; if (i == null) return; const v = parseFloat(e.target.value.replace(',', '.')); if (Number.isNaN(v)) return side(); change(() => setTo(F[i].p, clampF(F[i], v))); });
 $('pipe').onclick = () => change(() => setTo('L.heat_pipe', st.e['L.heat_pipe'] ? 0 : 1));
 $('colony').onclick = () => { pick = 'colony'; draw(); }; $('copy').onclick = () => { pick = 'copy'; draw(); };
 $('undo').onclick = () => { if (past.length) { st = JSON.parse(past.pop()); go(); } }; $('reset').onclick = () => change(() => st = { e: {}, order: null, added: [], gone: [] });
+$('tofile').onclick = () => { const a = document.createElement('a'), d = new Date(), z = n => String(n).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ page: 'timeline', ...st }, null, 1)], { type: 'application/json' })); a.download = `timeline-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999); $('filemsg').textContent = 'Saved with your downloads as ' + a.download + '.'; };
+$('fromfile').onclick = () => $('file').click();
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const n = JSON.parse(await f.text()); if (n.page !== 'timeline') throw 0; change(() => { st = take(n); pick = null; }); $('filemsg').textContent = `Loaded ${f.name}. Undo brings back what you had.`; } catch { $('filemsg').textContent = "That file isn't a saved timeline. Nothing changed."; } };
 $('zoom').onclick = () => { wide = !wide; draw(); };
 $('trust').innerHTML = GAME.plan.trust.map(t => `<p>${esc(t)}</p>`).join('');
 let seen = 0; const ro = new ResizeObserver(() => { const w = document.querySelector('.scroll').clientWidth; if (w !== seen && now) { seen = w; draw(); } }); ro.observe($('board'));
