@@ -505,6 +505,7 @@ public sealed partial class Colony
             if (m.NetOwner[m.GNet[g]] < 0) _genW += w;   // the base's own: an outpost's panels light nothing here
         }
 
+        if (_p.Charge.Length < m.NetCount * B) _p.Charge = new double[m.NetCount * B];   // a copy for the forecast comes without it
         for (int n = 0; n < m.NetCount; n++)
             for (int b = 0; b < B; b++) _p.Charge[n * B + b] = m.ResKind[m.NetRes[n]] == ResourceKind.Energy ? ChargesFirst(n, b) : 0;
 
