@@ -873,6 +873,8 @@ public sealed class HintsDef
     public IReadOnlyDictionary<string, string> FullStoreWords { get; init; } = new Dictionary<string, string>();
     /// <summary>Bands whose plants may wait for a material or a worker without a row in what needs you.</summary>
     public IReadOnlyList<string> QuietBands { get; init; } = Array.Empty<string>();
+    /// <summary>Resources the next deck waits on: the card of a plant that makes one says in how many sols the deck has all of it.</summary>
+    public IReadOnlyList<string> DeckWaitsOn { get; init; } = Array.Empty<string>();
     /// <summary>One trouble, one row (Advice/DeckFold.cs): its words by trouble and key; the words that count what follows from it, one and many;
     /// and the words of a death too far off to be counted as one.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> CauseWords { get; init; } = new Dictionary<string, IReadOnlyDictionary<string, string>>();
