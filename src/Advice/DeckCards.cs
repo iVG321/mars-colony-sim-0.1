@@ -279,7 +279,7 @@ public static partial class Deck
                 string.Format(Inv, "Cosmic rays since they landed. {0:0.#} mSv a year where they are now; the career limit is {1:0} mSv", c.DoseRateMsvYr, s.DoseLimitMsv)) { Bar = s.DoseLimitMsv > 0 ? Math.Clamp(c.DoseMsv / s.DoseLimitMsv, 0, 1) : null, Meter = Meter.Load });
         }
         Tone tone = !c.Alive ? Tone.Critical : card.Why.StartsWith("Low", StringComparison.Ordinal) || card.Why.StartsWith("Stuck", StringComparison.Ordinal) ? Tone.Warning
-            : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Tone.Good;
+            : c.ByYou || !double.IsNaN(c.BadDayEndS) ? Tone.Notice : Idle(c) ? Tone.Calm : Tone.Good;
 
         // now and next: what they do, then the clock of their day
         var now = new List<DeckRow>();

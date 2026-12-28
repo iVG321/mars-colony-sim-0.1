@@ -201,7 +201,7 @@ public sealed partial class Hud : CanvasLayer
         int loud = needs.TakeWhile(n => n.Tone >= Tone.Warning).Count();
         Hale.Show(voice.Card, voice.Bought.Count == 0 ? needs : needs.Take(loud).Concat(voice.Bought).Concat(needs.Skip(loud)).ToList(), Evening.Now ?? Found.Now ?? Lesson.Now, _data, DeckTopY);
         Lesson.Visible = Hale.Talk != null && !EveningCard.Is(Hale.Talk) && !FoundCard.Is(Hale.Talk);
-        _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data));
+        _deck.Body.Chips(Deck.GoalsLine(s), Deck.LabLine(s, _data), Deck.IdleCount(s));
         Tech.Refresh(s, f, _data);
 
         if (_faces.Empty && s.Colonists.Count > 0) _faces.Of(s.Colonists[0]);   // the first picture sets up the room and its shaders: not at the first click

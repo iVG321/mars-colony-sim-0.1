@@ -400,6 +400,8 @@ public sealed record CrewMemberSnap(
     /// <summary>Their next meal (local hour) and bedtime (local hour), for the card's "next" line.</summary>
     public double NextMealH { get; init; } = double.NaN;
     public double BedH { get; init; } = double.NaN;
+    /// <summary>The rest of the day is theirs, by their own clock: from dinner on, the night, and till they are up. With nothing to do then they are off duty, not idle.</summary>
+    public bool OwnTime { get; init; }
     /// <summary>Their level for each kind of work (Data.WorkKind.Names order): 1 first, 2 normal, 3 last, 0 never.</summary>
     public IReadOnlyList<byte> Priorities { get; init; } = Array.Empty<byte>();
     /// <summary>Where the player's order points (the building's centre, or the ground spot of a "go here"), while it is live or waiting; else null.</summary>

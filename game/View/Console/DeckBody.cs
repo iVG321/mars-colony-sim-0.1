@@ -17,8 +17,8 @@ public sealed partial class DeckBody : Control
     readonly SunkDisplay _hint = new();
     readonly RubberKey _back = new() { Heavy = true, Latches = false, PrintWord = true };      // stands where the hint does while a tab is open over something picked: back to its card
     string _hintText = "";
-    readonly RubberKey _goals = new() { Heavy = true, Latches = false }, _lab = new() { Heavy = true, Latches = false };
-    string _goalsSaid = "", _labSaid = "";
+    readonly RubberKey _goals = new() { Heavy = true, Latches = false }, _lab = new() { Heavy = true, Latches = false }, _free = new() { Heavy = true, Latches = false };
+    string _goalsSaid = "", _labSaid = ""; int _freeSaid = -1;
     readonly BuildMenu _build = new();
     readonly EarthList _catalogue = new();
     readonly DeckColumns _manifest = new() { HeadH = EarthList.RowsFrom };     // its rows level with the shop's
@@ -66,7 +66,7 @@ public sealed partial class DeckBody : Control
         AddChild(_tabs);
         // right of the tabs, in the same metal: what only tells is a display, what can be pressed is a key
         _tabs.AddChild(_hint);
-        foreach (var k in new[] { _back, _lab, _goals }) _tabs.AddKey(k);
+        foreach (var k in new[] { _back, _free, _lab, _goals }) _tabs.AddKey(k);
         for (int i = 0; i < _pages.Length; i++)
         {
             string id = CrewPage.Keys[i].Id;
@@ -78,6 +78,7 @@ public sealed partial class DeckBody : Control
         _back.Pressed += () => KeyPressed?.Invoke("card");
         _goals.Pressed += () => TabPressed?.Invoke("goals");
         _lab.Pressed += () => KeyPressed?.Invoke("tech");
+        _free.Pressed += () => KeyPressed?.Invoke("idle");
         AddChild(_build);
         _build.KindPressed += kind => KeyPressed?.Invoke("place:" + kind);
         AddChild(_catalogue);
@@ -101,11 +102,13 @@ public sealed partial class DeckBody : Control
         Resized += Arrange;
     }
 
-    /// <summary>The right end of the tab row: the goals met, and the lab's job.</summary>
-    public void Chips(string goals, string? lab)
+    /// <summary>The right end of the tab row: the goals met, the lab's job, and how many people have nothing to do.</summary>
+    public void Chips(string goals, string? lab, int free)
     {
-        if (_goalsSaid == goals && _labSaid == (lab ?? "")) return;
-        (_goalsSaid, _labSaid) = (goals, lab ?? "");
+        if (_goalsSaid == goals && _labSaid == (lab ?? "") && _freeSaid == free) return;
+        (_goalsSaid, _labSaid, _freeSaid) = (goals, lab ?? "", free);
+        _free.Show(Small ? "FREE" : "FREE HANDS", null, free.ToString(System.Globalization.CultureInfo.InvariantCulture), TabLamp, free > 0 ? MetalPaint.Amber : null, MetalPaint.Tip(free == 0
+            ? "People with nothing to do in their work hours: nobody now" : $"{(free == 1 ? "1 colonist has" : $"{free} colonists have")} nothing to do in their work hours. Click: go to them"));
         var (g1, g2) = Halves(goals, 1);
         _goals.Show(g1.ToUpperInvariant(), null, null, TabLamp, null, "Earth's goals (G): each pays once", g2);
         // the lab's running job: its name beside LAB, how far and how long under it
@@ -140,13 +143,15 @@ public sealed partial class DeckBody : Control
             _side.Add(new Rect2(c.Position, c.Size));
             right -= width + 2 * look.Frame + 1;
         }
-        foreach (var k in new[] { _goals, _lab }) k.FontPx = k.Under == null ? look.Font - 2 : Math.Min(look.Font - 2, RubberKey.TwoLines(high));
-        _lab.Visible = false;
+        foreach (var k in new[] { _goals, _lab, _free }) k.FontPx = k.Under == null ? look.Font - 2 : Math.Min(look.Font - 2, RubberKey.TwoLines(high));
+        _lab.Visible = _free.Visible = false;
         float goals = Mathf.Max(Mathf.Ceil(_goals.Inner), MetalPaint.Width(MetalPaint.Bold, "GOALS 00 OF 00", look.Font - 2)) + 2 * look.Pad;
         // a small window with the interface scaled up: the tabs come first, what stands beside them only where there is room
         _goals.Visible = false;
         bool Room(float width) => right - width - 2 * look.Frame >= tabs - _tabs.Cap;
         if (Room(goals)) Put(_goals, goals);
+        float free = Mathf.Max(Mathf.Ceil(_free.Inner), 56) + 2 * look.Pad;
+        if (_freeSaid >= 0 && Room(free)) Put(_free, free);
         float lab = Mathf.Clamp(Mathf.Ceil(_lab.Inner) + 2 * look.Pad, 56, Small ? 120 : 190);
         if (_labSaid.Length > 0 && Room(lab)) Put(_lab, lab);
         var pages = PageKeys(look, tabs, right);

@@ -119,7 +119,7 @@ public static partial class Deck
                 CrewJob.Build => $"Off to build {job}", CrewJob.Operate => $"Off to run {job}", CrewJob.Repair => $"Off to repair {job}", CrewJob.Tend => $"Off to tend {job}", CrewJob.Patch => $"Off to patch {job}",
                 _ => $"Walking to {at}",
             },
-            _ => c.Sick ? "In bed, sick" : !double.IsNaN(c.BadDayEndS) ? "Downed tools for the day" : c.Child ? "Playing" : "Taking a break",
+            _ => c.Sick ? "In bed, sick" : !double.IsNaN(c.BadDayEndS) ? "Downed tools for the day" : c.Child ? "Playing" : Idle(c) ? "Nothing to do" : "Taking a break",
         };
     }
 

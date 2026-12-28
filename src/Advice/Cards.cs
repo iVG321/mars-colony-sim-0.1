@@ -71,7 +71,7 @@ public static class Cards
             CrewDoing.Driving => Deck.VehicleOf(s, c) is { } ride ? $"Aboard the {ride.Name} (suited): pick it to give it orders" : "Aboard a vehicle (suited)",
             CrewDoing.Dead => $"Dead, by {Name(c.AtId)}",
             CrewDoing.Sleeping => $"Asleep in {Name(c.AtId)}",
-            CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : $"Off duty in {Name(c.AtId)}",
+            CrewDoing.Indoors => c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said" : Deck.Idle(c) ? $"Nothing to do, in {Name(c.AtId)}" : $"Off duty in {Name(c.AtId)}",
             CrewDoing.Chore when c.Job == CrewJob.Patch => $"Fetching a patch kit from the cargo pad for {jobFor} (suited)",
             CrewDoing.Chore => c.ToSpot ? (c.SurveyShare >= 1 ? "Surveyed this spot for ice (suited): back when the stay is up" : c.SurveyShare >= 0 ? $"Surveying for ice here (suited): {c.SurveyShare * 100:0}%" : "At the spot you sent them to (suited)") : c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said (suited)" : $"Checking {Name(c.AtId)} (suited, outside)",
             CrewDoing.Walking => c.ToSpot && c.Outside ? "Walking to the spot you picked (suited)" : $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
@@ -181,8 +181,9 @@ public static class Cards
             _ when c.Sick => "Radiation sickness: in bed till it passes",
             _ => c.Napping && c.Doing == CrewDoing.Sleeping ? "Tired out: in bed until rested, whatever the hour"
                 : c.Doing == CrewDoing.Sleeping ? "Night: in bed until morning"
+                : Deck.Idle(c) ? "Nothing to do: " + Deck.IdleWhy(s, c)
                 : c.Doing == CrewDoing.Chore ? "A chore: a look round the outside buildings"
-                : "Nothing to do right now. Place a building, or give them an order",
+                : "Their own time: the working day is over",
         };
     }
 

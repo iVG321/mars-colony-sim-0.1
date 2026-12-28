@@ -146,7 +146,7 @@ public sealed partial class Hud
             Deck.Cleaners(s).Count is var wiping and > 0 ? new("clean", "Stop cleaning", "", $"Call it off: {Plural(wiping, "colonist")} at it now. Nobody takes it up by themselves till they have slept") :
             new("clean", "Clean panels", "", dusty == 0 ? "No panel is dusty enough to be worth the walk" : $"Send whoever is free to wipe the dust off {Plural(dusty, "panel")} now", dusty > 0),
             new("trouble", "Next trouble", "", troubles > 0 ? $"Go to the next thing that needs you ({troubles} now)" : loose ? "What is wrong has no place to go to: HALE-9's list says what it is" : "No trouble anywhere", troubles > 0 || loose),
-            new("idle", "Idle crew", "", t.Idle > 0 ? $"Pick everyone with nothing to do ({t.Idle} now): a right click then gives them all a job" : "Nobody is idle now", t.Idle > 0),
+            new("idle", "Idle crew", "", t.Idle > 0 ? $"Pick everyone with nothing to do ({t.Idle} now): a right click then gives them all a job" : "Nobody is free now", t.Idle > 0),
             PrintCount >= 0 ? new DeckKey("album", "Photo", "F2", "The photo album") : null,
         });
     }
