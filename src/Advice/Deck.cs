@@ -233,7 +233,7 @@ public static partial class Deck
             var (outAt, noneMade) = SparesOut(s, f, data);
             cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "#,0"), "kg",
                 [
-                    new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
+                    new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 and < double.PositiveInfinity } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
                     .. FlowRows(f, "spares", "Used"),
                     new DeckRow("Repairs that leaves", string.Format(Inv, "{0} (at {1:0} kg each)", repairs, s.SparesPerRepairKg), repairs == 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Worn parts waiting", s.RepairsOpen.ToString(Inv), s.RepairsOpen > 0 ? Tone.Notice : Tone.Calm),
@@ -802,7 +802,7 @@ public static partial class Deck
         if (s.Stores.FirstOrDefault(y => y.Capacity > 0 && data.Resources.TryGetValue(y.Resource, out var rd) && rd.RunsOutCell == "o2") is not { } x) yield break;
         var t = f?.StockTrends.FirstOrDefault(y => y.Resource == x.Resource);
         Tone tone = t?.OutSols is { } at ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(at, data)) : Tone.Calm;
-        yield return new DeckRow($"{x.Name} in tanks", string.Format(Inv, "{0} of {1}", Kg1(x.Level), Mass(x.Capacity)), tone);
+        yield return new DeckRow($"{x.Name} in tanks", HeldOf(x.Level, x.Capacity), tone);
         yield return new DeckRow($"{x.Name} trend, ships too", t == null ? "running…" : t.OutSols is <= 1e-9 ? "none left" : t.OutSols is { } left ? $"runs out in {Sols(left)}"
             : Math.Abs(t.KgSol) < 0.05 ? "steady" : string.Format(Inv, "{0:+0.0;−0.0} kg a sol", t.KgSol), tone);
         yield return new DeckRow($"{x.Name} made, used", f?.SolFlows.GetValueOrDefault(x.Resource) is { } w ? string.Format(Inv, "{0:0.0}, {1:0.0} kg a sol", w.MadeKg, w.UsedKg) : "running…");

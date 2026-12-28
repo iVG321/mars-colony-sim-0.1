@@ -221,6 +221,9 @@ public static partial class Deck
     }
 
     /// <param name="told">What the card says in a line of its own (its stock level): not again here.</param>
+    /// <summary>"3.2 of 40.0 t"; what lies in the open (a slag heap) has no top: "3.2 t, no limit".</summary>
+    static string HeldOf(double level, double room) => double.IsPositiveInfinity(room) ? Kg1(level) + ", no limit" : $"{Kg1(level)} of {Mass(room)}";
+
     static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b, IReadOnlySet<string> told)
     {
         string Amount(StoreSnap st) => st.Resource == "power" ? string.Format(Inv, "{0:0} of {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
@@ -233,7 +236,7 @@ public static partial class Deck
             rows.Add(new DeckRow(st.Name, st.Resource == "power" ? string.Format(Inv, "{0:0} kWh", st.Level / 3.6e6) : Kg1(st.Level), Tone.Calm, $"{st.Name}: {Amount(st)}") { Bar = pad || st.Capacity <= 0 || double.IsPositiveInfinity(st.Capacity) ? null : Math.Clamp(st.Level / st.Capacity, 0, 1), Meter = st.Resource == "power" ? Meter.Level : Meter.Progress });
             // its own tank is one of several on the same pipe: the colony's total is the number that matters
             if (b.Stores.Count <= 3 && st.Resource != "power" && !b.OwnGrid && b.FieldOf == null && s.Stores.FirstOrDefault(x => x.Resource == st.Resource) is { } all && all.Capacity > st.Capacity * 1.001)
-                rows.Add(new DeckRow("Colony total", Kg1(all.Level), Tone.Calm, $"{st.Name}: {Kg1(all.Level)} of {Mass(all.Capacity)}, in every tank together. They share one pipe and fill where there is most space, so this one can stand near empty while the others fill") { Bar = Math.Clamp(all.Level / all.Capacity, 0, 1) });
+                rows.Add(new DeckRow("Colony total", Kg1(all.Level), Tone.Calm, $"{st.Name}: {HeldOf(all.Level, all.Capacity)}, " + (double.IsPositiveInfinity(all.Capacity) ? "in every store together" : "in every tank together. They share one pipe and fill where there is most space, so this one can stand near empty while the others fill")) { Bar = double.IsPositiveInfinity(all.Capacity) ? null : Math.Clamp(all.Level / all.Capacity, 0, 1) });
         }
         if (pad && rows.Count == 0) rows.Add(new DeckRow("Empty: the next ship fills it", ""));
         return rows;
