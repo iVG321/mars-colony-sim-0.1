@@ -175,16 +175,16 @@ public static partial class Deck
         // a clock far ahead is a plan, not an alarm (a far one at Warning read as "ALERT" from sol 0)
         Tone ClockTone(double? sols) => f == null ? Tone.Calm : sols != null ? (Tone)Math.Min((int)Tone.Warning, (int)LeadTone(sols, data)) : Tone.Good;
 
-        // what somebody goes without counts as used: with buildings dark the grid balances, and that is no "0.0 spare"
-        double lack = PowerLackW(s), net = s.GenerationW - s.LoadW - lack;
+        // made less used, so it is plus while the battery fills; what the machines go without is no use of power, it stands in the hover in words
+        double lack = PowerLackW(s), net = s.GenerationW - s.LoadW;
         bool shortNow = ShortNow(s, data);
+        int waits = s.PowerDraws.Where(d => d.WantW - d.GotW > 1).Select(d => d.BuildingId).Distinct(StringComparer.Ordinal).Count();
         cells.Add(new StripCell("power", "POWER", Signed(net / 1000, "0.0"), "kW", new[]
         {
             new DeckRow("Generating", Kw(s.GenerationW)),
             new DeckRow("Using", Kw(s.LoadW)),
-            shortNow ? new DeckRow("Going without", Kw(lack), Tone.Warning)
-                : new DeckRow(net >= 0 ? "Spare" : "Short (battery covers)", Kw(Math.Abs(net)), net >= 0 ? Tone.Calm : Tone.Warning),
-        }));
+            net >= 0 ? new DeckRow(s.BatteryFrac < 0.999 && s.BatteryCapacityJ > 0 ? "Over, for the battery" : "Over", Kw(net)) : new DeckRow("Out of the battery", Kw(-net), Tone.Warning),
+        }.Concat(shortNow ? new[] { new DeckRow(waits == 1 ? "One machine waits for power" : $"{waits} machines wait for power", Kw(lack) + " more", Tone.Warning, "What they would use if there were enough for everybody") } : Array.Empty<DeckRow>()).ToList()));
 
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, capKwh = s.BatteryCapacityJ / 3.6e6;
         cells.Add(new StripCell("battery", "BATTERY", capKwh > 0 ? string.Format(Inv, "{0:0}%", s.BatteryFrac * 100) : "–", "", new[]
