@@ -103,7 +103,7 @@ public static partial class Deck
         if (site is { Down: true }) site = null;
         return new OneCard(CardKind.Goal, Tone.Good, w[now.Step switch { GoalStep.Going => "going", GoalStep.Wait => "wait", _ => "goal" }], g.Label)
         {
-            Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = StepAt(g, data) is { } step ? step : "+" + s.Earth!.Money(g.Pays), Bar = site?.Done ?? GoalShare(g, data),
+            Left = site != null ? Said(w["built"], ("pct", Math.Floor(site.Done * 100).ToString("0", Inv))) : GoalMeasure(g, data), Right = IsStep(g) ? StepAt(now, data) : "+" + s.Earth!.Money(g.Pays), Bar = site?.Done ?? GoalShare(g, data),
             Why = now.Why.Length > 0 ? Brief(now.Why) : voice, Aside = aside.Length > 0 ? aside : now.Why.Length > 0 && !IsStep(g) ? voice : "",
             Verb = row?.Verb, Press = row?.Press, BuildingId = row?.Press == null ? now.BuildingId : null, After = after, From = row, GoalId = g.Id,
         };
