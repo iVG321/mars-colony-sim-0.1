@@ -220,10 +220,10 @@ public static partial class Deck
         return new DeckColumn("HOLDS", rows) { Mid = "here", Note = "in the colony" };
     }
 
-    /// <param name="told">What the card says in a line of its own (its stock level): not again here.</param>
     /// <summary>"3.2 of 40.0 t"; what lies in the open (a slag heap) has no top: "3.2 t, no limit".</summary>
     static string HeldOf(double level, double room) => double.IsPositiveInfinity(room) ? Kg1(level) + ", no limit" : $"{Kg1(level)} of {Mass(room)}";
 
+    /// <param name="told">What the card says in a line of its own (its stock level): not again here.</param>
     static List<DeckRow> HoldRows(ColonySnapshot s, BuildingSnap b, IReadOnlySet<string> told)
     {
         string Amount(StoreSnap st) => st.Resource == "power" ? string.Format(Inv, "{0:0} of {1:0} kWh", st.Level / 3.6e6, st.Capacity / 3.6e6)
