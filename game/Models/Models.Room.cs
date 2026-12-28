@@ -23,9 +23,7 @@ public sealed class CutRoom
     public Vector3 Section = new(0.034f, 0.031f, 0.029f), Stripe = new(0.055f, 0.20f, 0.21f);
     /// <summary>Where its deck is walked bare, and where the dust comes in and how much (parts.gdshader, room_lane, room_dusty).</summary>
     public Vector4 Lane = new(0.18f, 5.0f, 2.2f, 1); public Vector2 Dusty = new(-5.1f, 1);
-    /// <summary>Sides with a way through whatever is docked there (1 north, 2 east, 4 south, 8 west).</summary>
-    public int AlwaysOpen;
-    /// <summary>Sides whose hatch is a hole in the inner skin; how high its west wall stays when it is cut (0: as the others).</summary>
+    /// <summary>Sides whose hatch is a hole in the inner skin (1 north, 2 east, 4 south, 8 west); how high its west wall stays when it is cut (0: as the others).</summary>
     public int Ways = 15; public float WestTop;
     /// <summary>A round vessel lying on its side (w 1): from x on it is narrower by y, its axis at z.</summary>
     public Vector4 Neck = new(1e3f, 1, 0, 0);

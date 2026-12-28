@@ -131,8 +131,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
             if (set.Model.Parts.Any(p => p.Room != null))
             {
                 docked ??= OpenSides(s, data, (b, def) => cutKinds.Contains(b.Kind), endsToo: true);
-                int always = set.Model.Parts.First(p => p.Room != null).Room!.AlwaysOpen;
-                set.Docked = set.Buildings.Select(i => docked.GetValueOrDefault(i) | always).ToArray();
+                set.Docked = set.Buildings.Select(i => docked.GetValueOrDefault(i)).ToArray();
             }
             var old = set.Alone ? Vector3.Zero : OldOf(data.Buildings[set.Kind], data);
             SiteOf? going = set.Site ? SiteOf.Of(set.Model, old) : null;
@@ -529,7 +528,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
                 var xf = world * part.At;
                 int o = k * 16;
                 PutAt(buf, o, xf);
-                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4] + 2 * set.Cold[k]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = part.Room is { } cutOpen && set.Site ? cutOpen.AlwaysOpen : set.Site ? rise : part.Room != null ? set.Docked[k] + Mathf.Min(0.99f, set.State[k * 4 + 2]) : set.State[k * 4 + 2]; buf[o + 15] = set.Ground[k];
+                buf[o + 12] = part.Moves is { Hot: true } ? 0 : set.State[k * 4] + 2 * set.Cold[k]; buf[o + 13] = set.State[k * 4 + 1] + 2 * ((k + 1) % 100); buf[o + 14] = part.Room != null && set.Site ? 0 : set.Site ? rise : part.Room != null ? set.Docked[k] + Mathf.Min(0.99f, set.State[k * 4 + 2]) : set.State[k * 4 + 2]; buf[o + 15] = set.Ground[k];
             }
             mm.Changed();
         }
