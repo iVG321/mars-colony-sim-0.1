@@ -220,7 +220,6 @@ public sealed partial class Colony
     bool DrainHolds(int c, int net)
     {
         var m = M;
-        if (m.NetLooseNet != null && m.NetLooseNet[net] is var low and >= 0 && _netLevel[low] < Mark(low, m.NetLooseKg![net])) return false;   // that one runs low: this one is not kept back from it
         if (!m.NetDrainVentsOnly[net]) return true;
         for (int k = 0; k < m.COutCount[c]; k++) if (m.COutVent[m.COutStart[c] + k] < 0) return false;
         return m.COutCount[c] > 0;

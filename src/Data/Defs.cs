@@ -307,10 +307,7 @@ public sealed class StoreTarget
     public double WaitsForKg;
     /// <summary>Building sites and upgrades leave this much of it in store (kg): the spares the next repairs need.</summary>
     public double SitesLeaveKg;
-    /// <summary>drain_to_kg does not hold while the site has under UnlessKg of that one (steel kept for building goes to the lathe when spares run low). Null: it always holds.</summary>
-    public string? DrainUnless;
-    public double DrainUnlessKg;
-    /// <summary>How many hours' work of it must lie there (over drain_to_kg, where it has one) before crew are sent to a plant for it.</summary>
+    /// <summary>How many hours' work of it must lie there before crew are sent to a plant for it.</summary>
     public double BatchH;
     /// <summary>It is worked off as it comes and nobody waits for it: a machine with none of it is no shortage.</summary>
     public bool SideLine;

@@ -135,8 +135,6 @@ internal sealed class Model
     public readonly double[] NetEffIn, NetEffOut;
     public readonly double[] NetFillKg, NetDrainKg; // NaN = no target
     public readonly bool[] NetDrainVentsOnly; // the drain target holds back only converters with a vent output (spine drain_vents_only)
-    public readonly int[]? NetLooseNet;            // [net] its drain target lets go while this other net holds under NetLooseKg (spine drain_unless), -1 none; null if none
-    public readonly double[]? NetLooseKg;
     /// <summary>[resource] Nobody is sent to a plant for this feed until so much of it lies there to work on (s at the machine's full rate; spine batch_h): it only trickles in.</summary>
     public readonly double[] ResBatchS;
     public readonly bool[] ResSideLine;          // nobody waits for it (spine side_line)
@@ -946,11 +944,6 @@ internal sealed class Model
             {
                 NetWaitNet ??= Enumerable.Repeat(-1, N).ToArray(); NetWaitKg ??= new double[N];
                 NetWaitNet[n] = wn; NetWaitKg[n] = Math.Min(t.WaitsForKg, NetCap[wn]);
-            }
-            if (t.DrainUnless is { } low && NetOwner[n] < 0 && SiteNet[NetSite[n], R(low)] is var ln and >= 0 && NetStoreStart[ln + 1] > NetStoreStart[ln])
-            {
-                NetLooseNet ??= Enumerable.Repeat(-1, N).ToArray(); NetLooseKg ??= new double[N];
-                NetLooseNet[n] = ln; NetLooseKg[n] = Math.Min(t.DrainUnlessKg, NetCap[ln]);
             }
             if (ResKind[r] == ResourceKind.Gas)
             {

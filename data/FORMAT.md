@@ -5,8 +5,7 @@ New data starts here, in the new shape. Old numbers and NASA sources are in `ref
 ## spine.json
 
 The solver's rules: band order, battery floors, `min_load` default, bump size, store targets. A store target's `waits_for` { `resource`, `kg` }: makers of this resource stand still while the site holds
-under that much of the other one (parts wait for spares). `drain_unless` { `resource`, `kg` }: `drain_to_kg` does not hold while the site has under that much of the other one (steel kept for
-building goes to the lathe when spares run low). `batch_h`: a feed that only trickles in; crew are sent to a plant for it once that many hours of work lie there. See the file's own notes.
+under that much of the other one (parts wait for spares). `batch_h`: a feed that only trickles in; crew are sent to a plant for it once that many hours of work lie there. See the file's own notes.
 A store target's `keep` { `kg`, `per_person_kg`, `most_kg`, `step_kg`, `least_kg`, `piece_kg` } is the item's stock level for the whole colony while the player has set none: the most of `kg` and so
 much a person, up to `most_kg`; `step_kg` is one press of + or −, under `least_kg` it cannot be set, `piece_kg` shows it in pieces. Its makers go up to the level, and past it only for what sites lack.
 `make_first`: the items somebody is sent to make before other building work, the first in the list first: one maker for every `crew_each` people, when a site has none or the stock is under `call_below` of its level. `waits_near`: the amount another maker waits for (`waits_for`) never stands above this share of that item's level, so a low level holds nobody up.

@@ -77,17 +77,21 @@ public static partial class Deck
         if (runs) takes = takes.Select(t => t with { Missing = false }).ToList();   // it takes it as it comes in
         bool wanted = stock != null && (stock.SitesShort || stock.Level < stock.Keep - 1e-6);
         string? held = Why.PartState(b, run, cuts);
+        var little = run.Held is HeldWhy.Crew && b.Operating == 0 && b.OperateComing == 0 ? TooLittle(s, data, run, stock) : null;
+        var still = runs || (lacks ?? little?.Res) is not { } feed ? null : MakerStill(s, b, cuts, feed);
         (string state, Tone tone) = b.Off || b.ShutDown ? ("Switched off", Tone.Calm)
             : runs ? (stock is { SitesShort: true } ? "Making it now, for a building site" : "Making it now", Tone.Good)
             : cannot && lacks != null ? (Maker(s, data, b, lacks) is { } by ? $"Needs {by}" : $"No {Why.Res(b.Labels, lacks)} yet", Tone.Calm)
-            : lacks != null ? ($"Waiting: no {Why.Res(b.Labels, lacks)} yet", wanted ? Tone.Notice : Tone.Calm)
+            : lacks != null ? (still is { } why ? $"No {Why.Res(b.Labels, lacks)}: {why.Tile}" : $"Waiting: no {Why.Res(b.Labels, lacks)} yet", wanted ? Tone.Notice : Tone.Calm)
             : stock != null && !wanted ? ("Enough in stock", Tone.Calm)
+            : little is { } less ? (less.ForSite ? $"{Cap(Why.Res(b.Labels, less.Res))} is for a site" : still is { } it ? $"Low {Why.Res(b.Labels, less.Res)}: {it.Tile}" : $"Waiting for more {Why.Res(b.Labels, less.Res)}", Tone.Notice)
             : run.Held is HeldWhy.Crew && b.NoPower ? ("Waiting for power", Tone.Calm)
             : run.Held is HeldWhy.Crew && b.OperateSeats > 0 ? (b.OperateComing > 0 ? "Somebody is on the way" : wanted ? "Next in line" : past ? "Nobody at it now" : "Waiting: nobody here", Tone.Notice)
             : held != null ? (Sentence(InShort(held)), Tone.Notice)
             : ("Resting", Tone.Calm);
 
         string tip = name + (past ? $" from {source}" : "") + ": " + Low(state) + (held is { } h && h.Contains(" (", StringComparison.Ordinal) && !runs ? $"\n{Sentence(h)}" : "")
+            + (still is { } says && wanted ? "\n" + says.Tip : "")
             + $"\nAt full speed {Amount(hour)} an hour" + (power > 0 ? string.Format(Inv, ", with {0:0.0} kW", power / 1000) : "")
             + (gives.Count > 1 ? $". It leaves {string.Join(" and ", gives.Where(g => g != item).Select(g => Why.Res(b.Labels, g)))} too" : "");
         string key = b.Kind + ":" + part.Name + ":" + item;
@@ -137,6 +141,32 @@ public static partial class Deck
     static string? Maker(ColonySnapshot s, GameData data, BuildingSnap b, string item) => Leaves(b, item) ? null :
         s.Buildings.FirstOrDefault(x => x.Work == null && x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == item))) is { } stands ? "the " + Low(stands.Name)
             : data.Buildings.Values.FirstOrDefault(d => d.Menu != null && d.Id != b.Kind && d.Parts.Any(p => p.Type == PartType.Converter && p.Out.Any(o => o.Resource == item))) is { } could ? "a " + Low(could.Name) : null;
+
+    /// <summary>What of its input is there, but not enough for anybody to walk over for (spine batch_h), or only what a building site waits for. Null: there is enough.</summary>
+    static (string Res, bool ForSite)? TooLittle(ColonySnapshot s, GameData data, PartRunSnap run, StockSnap? made)
+    {
+        foreach (var (r, perS) in run.In)
+        {
+            if (s.Stocks.FirstOrDefault(x => x.Resource == r) is not { } of || !data.Spine.StoreTargets.TryGetValue(r, out var t) || t.BatchH <= 0) continue;
+            double batch = perS * t.BatchH * 3600, sites = made is { SitesShort: true } ? 0 : of.ForSites;
+            if (of.Level < sites + batch) return (r, sites > 0.5 && of.Level >= batch);
+        }
+        return null;
+    }
+
+    /// <summary>Why none of a thing comes in: every one here that makes it stands still. For a tile, which has two short lines ("smelter off"), and in full for its tip.
+    /// Null: one is at it, or nobody here makes it.</summary>
+    static (string Tile, string Tip)? MakerStill(ColonySnapshot s, BuildingSnap b, IReadOnlyList<CutSnap> cuts, string item)
+    {
+        var all = s.Buildings.Where(x => x.Work == null && x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == item))).ToList();
+        if (all.Count == 0 || all.Any(x => x.OperateComing > 0 || x.Parts.Any(p => p.Run > 1e-6 && p.Out.Any(o => o.Resource == item)))) return null;
+        var one = all.FirstOrDefault(x => !x.Off && !x.ShutDown) ?? all[0];
+        string name = Low(one.Name), last = name[(name.LastIndexOf(' ') + 1)..];
+        var (tile, tip) = one.Off || one.ShutDown ? ("off", "is switched off") : one.WornOut ? ("broke", "is broken") : one.FlareStopped ? ("waits", "waits till the flare is over")
+            : one.NoPower || cuts.Any(c => c.BuildingId == one.Id && c.Resource == "power") ? ("rests", "is short of power")
+            : one.OperateSeats > 0 && one.Operating == 0 ? ("idle", "has nobody at it now") : ("idle", "stands still");
+        return ($"{last} {tile}", $"The {name} {tip}");
+    }
 
     /// <summary>The level a press asks for (kg), under 0 for auto; null: there is no such item.</summary>
     public static double? StockStep(ColonySnapshot s, string step, string resource) => s.Stocks.FirstOrDefault(x => x.Resource == resource) is not { } x ? null

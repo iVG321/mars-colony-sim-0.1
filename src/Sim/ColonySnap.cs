@@ -93,7 +93,6 @@ public sealed partial class Colony
             {
                 Held = _posed ? (HeldWhy)_cHeld[c] : HeldWhy.None,
                 HeldResource = _posed && _cHeldNet[c] >= 0 ? m.ResId[m.NetRes[_cHeldNet[c]]] : null,
-                HeldKg = _posed && _cHeld[c] == HeldKept ? KeptBack(c, _cHeldNet[c]) : 0,
                 Crop = m.CCrop[c], In = ins, Out = outs, Operated = m.COperate[c] is var cop and >= 0 && (!LookedAfter(cop) || RunsAlone(cop)),
             });
         }

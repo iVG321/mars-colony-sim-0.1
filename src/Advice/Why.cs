@@ -148,37 +148,37 @@ public static partial class Why
     }
 
     /// <summary>A plant nobody works at because there is nothing to work with: "Waiting for steel, the smelter makes it." The crew are not sent to an empty bin, so
-    /// "waiting for crew" would send the player after the wrong thing. Stock the shops leave on the rack for building (StockSnap.KeptBackKg, and spine batch_h
-    /// of work over it) is no feed either, and speaks first: it is the recipe nearest to starting. Null while any recipe of it has what it takes.</summary>
+    /// "waiting for crew" would send the player after the wrong thing. Stock the shops leave for a building site, or too little of it for the walk (spine batch_h),
+    /// is no feed either, and speaks first: it is the recipe nearest to starting. Null while any recipe of it has what it takes.</summary>
     public static string? Starved(BuildingSnap b, ColonySnapshot s, GameData? data)
     {
         if (b.OperateSeats <= 0 || b.Operating > 0 || b.OperateComing > 0 || b.Care != null || b.Off || b.WornOut || b.Work != null || b.FlareStopped) return null;
         string? first = null;
-        (string Res, double Level, double Need, double Keep)? kept = null;
+        (string Res, double Level, double Need, double ForSites)? kept = null;
         double Here(string res) => s.Stores.Where(x => x.Resource == res).Sum(x => x.Level);
         foreach (var p in b.Parts)
         {
             if (!p.Operated || p.Held is not (HeldWhy.Crew or HeldWhy.Kept)) continue;
             string? empty = null;
-            bool waits = false;
+            bool waits = false, side = false;
             foreach (var (res, perS) in p.In)
             {
                 if (res == "power" || !s.Stores.Any(x => x.Resource == res)) continue;
                 double level = Here(res);
-                if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && s.Stocks.FirstOrDefault(x => x.Resource == res) is { KeptBackKg: > 0 } left
-                    && !p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.TakesReserve)))   // for a site, or what the player wants first, the shops take all there is
+                if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && s.Stocks.FirstOrDefault(x => x.Resource == res) is { } left && level >= perS * StarvedS)
                 {
-                    double keep = left.KeptBackKg;
-                    double need = keep + perS * t.BatchH * 3600;
-                    if (level < need) { waits = true; if (kept == null || need < kept.Value.Need) kept = (res, level, need, keep); continue; }
+                    double sites = p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.SitesShort)) ? 0 : left.ForSites;   // for a site the shops take all there is
+                    double need = sites + perS * t.BatchH * 3600;
+                    if (level < need) { waits = true; if (kept == null || need < kept.Value.Need) kept = (res, level, need, sites); continue; }
                 }
-                if (level < perS * StarvedS) empty ??= res;
+                if (level < perS * StarvedS) { if (data?.Spine.StoreTargets.GetValueOrDefault(res)?.SideLine == true) side = true; else empty ??= res; }
             }
+            if (side && empty == null && !waits) continue;   // nothing to work off (scrap) is no shortage
             if (empty == null && !waits) return null;
             first ??= empty;
         }
         if (kept is { } k)
-            return string.Format(Inv, "Keeping {3:0} kg of {0} back for building: {1:0} kg here, work starts at {2:0} kg.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), k.Keep);
+            return string.Format(Inv, k.ForSites > 0.5 ? "The {0} goes to the building sites first: they want {3:0} kg, {1:0} kg is here." : "Waiting for more {0}: {1:0} kg here, work starts at {2:0} kg.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), Math.Ceiling(k.ForSites - 1e-6));
         if (first == null) return null;
         string what = Res(b.Labels, first);
         bool Gives(BuildingSnap x) => x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == first));
@@ -243,7 +243,7 @@ public static partial class Why
                     if (alone.SinceH <= alone.SlowH && p.Run >= alone.Best * 0.999) return null;
                     if (alone.SinceH <= alone.SlowH) break;
                     return p.Want <= 1e-9 ? string.Format(Inv, "stopped: nobody has come by for {0:0} hours", Math.Floor(alone.SinceH)) : string.Format(Inv, "at {0:0}%: nobody has come by for {1:0} hours", p.Run * 100, Math.Floor(alone.SinceH));
-                case HeldWhy.Kept: return p.Want <= 1e-9 ? string.Format(Inv, "keeping {0:0} kg of {1} back (for building)", p.HeldKg, Res(L, res)) : $"working off the {Res(L, res)} as it comes in";
+                case HeldWhy.Kept: return p.Want <= 1e-9 ? $"waiting: {Res(L, res)} (what is here is for a building site)" : $"working off the {Res(L, res)} as it comes in";
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
                     if (b.NoPower && p.Want <= 1e-9) return "resting till there is power for it: its people help elsewhere";
