@@ -228,7 +228,7 @@ public static partial class Deck
         if (s.SparesPerRepairKg > 0)
         {
             int repairs = (int)Math.Floor(s.SparesKg / s.SparesPerRepairKg + 1e-9);
-            double? outAt = f?.SparesOutAtRateSols;
+            var (outAt, noneMade) = SparesOut(s, f, data);
             cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "#,0"), "kg",
                 [
                     new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
@@ -238,11 +238,11 @@ public static partial class Deck
                     new DeckRow("Broken parts", s.PartsBroken.ToString(Inv), s.PartsBroken > 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Dusty panels waiting", s.CleaningsOpen.ToString(Inv)),
                     .. (spares.Count > 0 ? ShipsBringing(s, spares[0].Id) : Array.Empty<DeckRow>()),
-                    new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
+                    new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : noneMade ? $"in about {Sols(oq)}, none made" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
                         outAt is { } o3 && o3 < f!.HorizonSols ? Tone.Warning : outAt != null ? Tone.Notice : Tone.Good,
                         f == null ? "" : InSols("The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
                         (f.SparesOutSols != null ? "Under one repair's worth inside the forecast"
-                            : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
+                            : noneMade && outAt != null ? "Past the forecast: nobody makes any, and every part wears on as it does now" : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
                     new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm,
                         f?.BreakSols != null ? $"{f.BreakPart} breaks in {Sols(f.BreakSols.Value)}, {(f.BreakNoSpares ? "no spares" : "repair not in time")}{BreakThen(f)}" : ""),
                 ]));

@@ -43,7 +43,7 @@
       "storm_too": "The {storm} {when} will not help"
     },
     "spares": {
-      "title": "Spares run out around sol {sol}", "after": "It opens once the {kind} stands", "dark": "it draws power, and the nights are short of it already: more power first",
+      "title": "Spares run out around sol {sol}", "none_title": "{n} sols of spares left", "none_one": "1 sol of spares left", "none_out": "The last spares go today", "none": "Nobody makes any. After that, what breaks stays broken", "after": "It opens once the {kind} stands", "dark": "it draws power, and the nights are short of it already: more power first",
       "out": "A repair waits, and there are no spares", "soon": "Spares needed before sol {sol}", "then": "The {part} breaks sol {sol} with nothing to mend it{end}",
       "crate": "A crate lands in {sols} sols and buys time", "way": "Making them here ends it", "made": "The workshop makes them from our own steel. Steel sets the pace",
       "building": "{kind} is being built", "off": "{kind} is switched off", "broken": "{kind} is broken"

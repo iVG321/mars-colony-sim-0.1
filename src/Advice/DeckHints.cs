@@ -104,7 +104,7 @@ public static partial class Deck
         {
             bool waiting = RepairWaits(s);
             if (waiting) Add(Buy("A repair waits for spares", string.Format(Inv, "the pad has too few; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Warning, crate, "spares") with { Of = "spares" });
-            else if (f?.SparesOutAtRateSols is { } so && so < h.SparesShortSols)
+            else if (SparesOut(s, f, data).Sols is { } so && so < h.SparesShortSols)
                 Add(Buy(InSols("Spares out in ~{0:0} sols", so), string.Format(Inv, "at the present wear; a crate ({0:0} kg) lands in {1:0.0} sols", crate.Kg, e.DropSols), Tone.Notice, crate, "spares") with { Of = "spares" });
         }
 

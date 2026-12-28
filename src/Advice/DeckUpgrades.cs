@@ -112,7 +112,7 @@ public static partial class Deck
         If(Lacking(at).Any(l => l.Sols > h.SlowSols), "slow");
         foreach (var (res, _) in h.StockKinds) If(StockOutSols(s, f, data, res).Sols != null, res == "food" ? "food" : "water");
         If(BunksWanted(s, data, at.Stock) != null, "bunks");
-        If(f?.SparesOutAtRateSols is { } so && so < h.SparesShortSols, "spares");
+        If(SparesOut(s, f, data).Sols is { } so && so < h.SparesShortSols, "spares");
         If(s.Buildings.Any(b => b.Work == null && WornOften(b, h)), "wear");
         If(s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.SeatsToMan) > h.HandsShare * s.Crew.Alive, "hands");
         If(s.Buildings.Count(b => b.Cleaning != null) > s.Crew.Alive / 2, "dust");

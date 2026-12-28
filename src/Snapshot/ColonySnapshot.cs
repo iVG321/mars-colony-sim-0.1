@@ -1002,6 +1002,8 @@ public sealed class ForecastSnapshot
     /// <summary>Spares: when the stores fall under one repair's worth in the run ahead (null: not within the horizon), and the
     /// stock at the start and the end of the run ahead (kg). The trend between them says whether the chain keeps up.</summary>
     public double? SparesOutSols { get; init; }
+    /// <summary>When the run ahead makes no spares at all: sols until a repair finds too few, every part wearing on as it does in the run. Null: some are made, or nothing takes any.</summary>
+    public double? SparesLastSols { get; init; }
     /// <summary>A dug patch (near ice) running out: the patch's name, and sols until it is dug out (inside the horizon if it empties there,
     /// else the run's dig rate carried on: an extrapolation, said as such). Null: nothing digs a finite patch.</summary>
     /// <summary>Stocks data keeps a clock on (resources.json runs_out) that empty within twice the horizon: inside the run, or the run's

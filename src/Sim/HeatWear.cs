@@ -140,6 +140,33 @@ public sealed partial class Colony
         }
     }
 
+    /// <summary>For the forecast: adds this tick's run seconds to every wear part's sum. A layout with other parts starts the sums again.</summary>
+    public void AddWearRuns(ref double[] ranS, ref double overS)
+    {
+        if (ranS.Length != _wearRun.Length) { ranS = new double[_wearRun.Length]; overS = 0; }
+        for (int k = 0; k < ranS.Length; k++) ranS[k] += _wearRun[k] * TickS;
+        overS += TickS;
+    }
+
+    /// <summary>In how many sols a repair finds too few spares when nobody makes any more: the parts wear on at the pace of those sums, and each takes its spares
+    /// as it wears out, the soonest first. Null: nothing here takes spares at that pace.</summary>
+    public double? SparesLastSols(double[] ranS, double overS)
+    {
+        var m = M;
+        if (overS <= 0 || ranS.Length != _wear.Length) return null;
+        double left = 0, worn = m.Spine.Wear.WornBelow;
+        for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) left += _level[i];
+        var next = new PriorityQueue<int, double>();
+        double Life(int k) => m.WpLifeS[k] * overS / ranS[k] / m.SolS;
+        for (int k = 0; k < ranS.Length; k++) if (ranS[k] > 0 && m.WpSparesKg[k] > 0) next.Enqueue(k, Math.Max(0, _wear[k] - worn) * Life(k));
+        while (next.TryDequeue(out int k, out double at))
+        {
+            if ((left -= m.WpSparesKg[k]) < -1e-6) return at;
+            next.Enqueue(k, at + (1 - worn) * Life(k));
+        }
+        return null;
+    }
+
     // =============================================================================================
     // heat: the question (Pose) and the answer (Apply)
     // =============================================================================================

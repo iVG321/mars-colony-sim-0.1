@@ -49,6 +49,7 @@
 - While you place a room, a hatch it does not fit on is grey. Point at it to see what is in the way.
 - Polymer plant at 60% efficiency instead of 35%: 0.17 kg/h on the same 3.7 kW (Ivo: imagine it is 2050). Its card says in how many sols the second deck has its polymer, the wall panels' share counted in.
 - New colonies land with 50 kg of window glass (was 120): enough for the second deck. HALE-9 asks for the polymer plant right after the first beams now, before the glass furnace.
+- New colonies land with 100 kg of spares (was 160). While nobody makes any, HALE-9 says how many sols they last: a warning from 30 sols on.
 
 ## v0.2.1 (26 December 2026)
 
