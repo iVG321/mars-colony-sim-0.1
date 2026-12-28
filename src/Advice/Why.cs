@@ -166,7 +166,7 @@ public static partial class Why
                 if (res == "power" || !s.Stores.Any(x => x.Resource == res)) continue;
                 double level = Here(res);
                 if (data != null && data.Spine.StoreTargets.TryGetValue(res, out var t) && s.Stocks.FirstOrDefault(x => x.Resource == res) is { KeptBackKg: > 0 } left
-                    && !p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.SitesShort)))   // for a site the shops take all there is
+                    && !p.Out.Any(o => s.Stocks.Any(x => x.Resource == o.Resource && x.TakesReserve)))   // for a site, or what the player wants first, the shops take all there is
                 {
                     double keep = left.KeptBackKg;
                     double need = keep + perS * t.BatchH * 3600;
@@ -178,7 +178,7 @@ public static partial class Why
             first ??= empty;
         }
         if (kept is { } k)
-            return string.Format(Inv, "Waiting for {0}: {1:0} kg here, it takes {2:0} kg. The first {3:0} kg is kept for building.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), k.Keep);
+            return string.Format(Inv, "Keeping {3:0} kg of {0} back for building: {1:0} kg here, work starts at {2:0} kg.", Res(b.Labels, k.Res), Math.Floor(k.Level), Math.Ceiling(k.Need - 1e-6), k.Keep);
         if (first == null) return null;
         string what = Res(b.Labels, first);
         bool Gives(BuildingSnap x) => x.Id != b.Id && x.Parts.Any(p => p.Out.Any(o => o.Resource == first));
@@ -243,7 +243,7 @@ public static partial class Why
                     if (alone.SinceH <= alone.SlowH && p.Run >= alone.Best * 0.999) return null;
                     if (alone.SinceH <= alone.SlowH) break;
                     return p.Want <= 1e-9 ? string.Format(Inv, "stopped: nobody has come by for {0:0} hours", Math.Floor(alone.SinceH)) : string.Format(Inv, "at {0:0}%: nobody has come by for {1:0} hours", p.Run * 100, Math.Floor(alone.SinceH));
-                case HeldWhy.Kept: return p.Want <= 1e-9 ? $"waiting: {Res(L, res)} (what is here is kept for building)" : $"working off the {Res(L, res)} as it comes in";
+                case HeldWhy.Kept: return p.Want <= 1e-9 ? string.Format(Inv, "keeping {0:0} kg of {1} back (for building)", p.HeldKg, Res(L, res)) : $"working off the {Res(L, res)} as it comes in";
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";
                     return p.Want <= 1e-9 ? $"waiting: crew (nobody is working here)"

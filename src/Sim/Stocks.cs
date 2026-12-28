@@ -166,7 +166,7 @@ public sealed partial class Colony
     bool SitesShort(int n) => _stockLack[n] > _netLevel[n] + KitEps;
 
     /// <summary>How much of its input on net n converter c leaves there (kg): what is kept for building (spine drain_to_kg, never over the level) and what sites
-    /// wait for; nothing, if sites wait for what it makes. NaN: it takes what there is.</summary>
+    /// wait for; nothing, if sites wait for what it makes, and only what sites wait for while the player wants what it makes first. NaN: it takes what there is.</summary>
     double KeptBack(int c, int n)
     {
         var m = M;
@@ -174,8 +174,14 @@ public sealed partial class Colony
         int q = m.Stocks.OfNet[n];
         if (q < 0) return keep;
         if (double.IsNaN(keep) && _stockLack[n] <= KitEps) return keep;
+        bool first = false;
         for (int x = m.COutStart[c]; x < m.COutStart[c] + m.COutCount[c]; x++)
-            if (m.COutNet[x] is var o and >= 0 && m.Stocks.OfNet[o] >= 0 && SitesShort(o)) return double.NaN;
+        {
+            if (m.COutNet[x] is not (var o and >= 0) || m.Stocks.OfNet[o] < 0) continue;
+            if (SitesShort(o)) return double.NaN;
+            first |= IsFirst(o) && _netLevel[o] < _stockTo[o] - KitEps;
+        }
+        if (first) return _stockLack[n] > KitEps ? _stockLack[n] : double.NaN;
         return (double.IsNaN(keep) ? 0 : Math.Min(keep, KeepKg(q, m.NetSite[n]))) + _stockLack[n];
     }
 

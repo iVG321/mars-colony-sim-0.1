@@ -550,6 +550,8 @@ public sealed record PartRunSnap(string Name, double Run, double Want)
     /// <summary>It grows a crop (data law "crop"): beds under the sun or racks under lamps.</summary>
     public bool Crop { get; init; }
     public string? HeldResource { get; init; }
+    /// <summary>Held for Kept: how much of it is left alone (kg).</summary>
+    public double HeldKg { get; init; }
     /// <summary>Its inputs and outputs at full run (per second; power in W), by resource id; vents and intakes carry their label.</summary>
     public IReadOnlyList<(string Resource, double PerS)> In { get; init; } = Array.Empty<(string, double)>();
     public IReadOnlyList<(string Resource, double PerS)> Out { get; init; } = Array.Empty<(string, double)>();
@@ -575,6 +577,8 @@ public sealed record StockSnap(string Resource, double Level, double Keep, bool 
     /// <summary>What the shops leave of it now when they make something for the shelf; ForBuilding: some of that is always kept for what is built of it.</summary>
     public double KeptBackKg { get; init; }
     public bool ForBuilding { get; init; }
+    /// <summary>A shop making it may use what is kept back of its material: the player wants it first and it is short, or a site waits for it.</summary>
+    public bool TakesReserve => SitesShort || First && Level < Keep - 1e-6;
     /// <summary>The sites want more than there is.</summary>
     public bool SitesShort => ForSites > Level + 1e-6;
 }
