@@ -18,15 +18,27 @@ public static class Program
     public static int Main(string[] args)
     {
         string dataDir = Loader.FindDataDir(AppContext.BaseDirectory);
-        string? outPath = null; bool quiet = false;
+        string? outPath = null; bool quiet = false, timeline = false;
         for (int i = 0; i < args.Length; i++)
             switch (args[i])
             {
                 case "--out": outPath = args[++i]; break;
                 case "--data": dataDir = args[++i]; break;
                 case "--quiet": quiet = true; break;
-                default: Console.Error.WriteLine($"unknown argument {args[i]} (--out page.html, --data dir, --quiet)"); return 2;
+                case "--timeline": timeline = true; break;   // the colony timeline instead of the sizes (Timeline.cs)
+                default: Console.Error.WriteLine($"unknown argument {args[i]} (--out page.html, --data dir, --quiet, --timeline)"); return 2;
             }
+        if (timeline)
+        {
+            string here = AppContext.BaseDirectory, data;
+            try { data = Timeline.Json(dataDir, Path.Combine(here, "timeline-plan.json")); }
+            catch (Exception e) when (e is DataException or JsonException or IOException) { Console.Error.WriteLine("The data did not load: " + e.Message); return 1; }
+            string to = outPath ?? "timeline.html";
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(to))!);
+            File.WriteAllText(to, File.ReadAllText(Path.Combine(here, "timeline.html")).Replace("/*MODEL*/", File.ReadAllText(Path.Combine(here, "timeline.js"))).Replace("/*DATA*/null", data.Replace("</", "<\\/")));
+            Console.WriteLine($"wrote {to}");
+            return 0;
+        }
         string settings = Path.Combine(AppContext.BaseDirectory, "economy.json");
         Catalog cat;
         try { cat = Catalog.Load(dataDir, settings); }
