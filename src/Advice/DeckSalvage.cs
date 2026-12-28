@@ -96,6 +96,14 @@ public static partial class Deck
         return new DismantleOffer($"Dismantle {b.Name}?", string.Join(" ", lead), kit ? new[] { Way(false), Way(true) } : new[] { Way(false) }, after, tone);
     }
 
+    /// <summary>The key on a building coming down.</summary>
+    public static string KeepTip(GameData data, BuildingSnap b) => data.Buildings[b.Kind].Pressurised
+        ? "Call the work off: it stays, and fills with air again before anyone goes in" : "Call the work off: it stays, with what is in it";
+
+    /// <summary>What was said when a site, or the work on a building coming down, was called off.</summary>
+    public static string CancelToast(ColonySnapshot s, GameData data, string id)
+        => s.Buildings.FirstOrDefault(x => x.Id == id) is { Work.Down: true } b ? (data.Buildings[b.Kind].Fit != null ? "Called off; it stays fitted" : $"Called off; the {Low(b.Name)} stays") : "Called off; its parts go back to the stores";
+
     /// <summary>What was said when the player pressed one of its buttons.</summary>
     public static string DismantleToast(BuildingSnap b, bool strip) => $"{b.Name}: " + (b.Indoor && b.Room?.Stage != RoomStage.Closed ? "everyone out and the air back to the tanks, then the crew " : "the crew ")
         + (strip ? "strip it" : "take it apart");

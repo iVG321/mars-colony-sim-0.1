@@ -27,7 +27,7 @@ public static partial class Deck
         var list = new List<DeckRow>();
         if (SlotWords(data, b) is { Length: > 0 } slots) list.Add(new DeckRow("Slots", slots, Tone.Calm, "Upgrades of its own this building takes. Press Upgrades to see them"));
         foreach (var r in rows.Where(r => r.Fitted || r.Job))
-            list.Add(new DeckRow(r.Def.Label, r.Job ? (r.No!.Contains("out") ? "coming out" : "being fitted") : r.Def.Global ? "on all" : "fitted", r.Job ? Tone.Notice : Tone.Good,
+            list.Add(new DeckRow(r.Def.Label, r.Job ? (FitJob(s, data, b)!.Work!.Down ? "coming out" : "being fitted") : r.Def.Global ? "on all" : "fitted", r.Job ? Tone.Notice : Tone.Good,
                 string.Join("\n", r.Gives.Select(x => "Gives " + x).Concat(r.Costs.Select(x => "Costs " + x)))));
         return new DeckColumn("UPGRADES", list);
     }
@@ -59,7 +59,7 @@ public static partial class Deck
                     rows.Add(new UpgradeRow(u, false, Lines(u.Gives), Lines(u.Costs), string.Format(Inv, "the kit from the {0}; {1:0} crew-hours", Low(o.Name), cost.CrewHours * (1 + data.Spine.TeardownShare)), $"refit:{b.Id}:{u.Id}:{o.Id}", $"Move it here from the {Low(o.Name)}", no, false));
                 continue;
             }
-            if (here) { if (!job!.Work!.Down) (press, verb) = ("cancel:" + job.Id, "Call it off"); }
+            if (here) { (press, verb) = ("cancel:" + job!.Id, "Call it off"); no = null; }
             else if (on) { if (!u.Global) (press, verb) = ($"unfit:{b.Id}:{u.Id}", "Take it out"); }
             else
             {
@@ -112,7 +112,7 @@ public static partial class Deck
         If(Lacking(at).Any(l => l.Sols > h.SlowSols), "slow");
         foreach (var (res, _) in h.StockKinds) If(StockOutSols(s, f, data, res).Sols != null, res == "food" ? "food" : "water");
         If(BunksWanted(s, data, at.Stock) != null, "bunks");
-        If(f?.SparesOutAtRateSols is { } so && so < h.SparesShortSols, "spares");
+        If(SparesOut(s, f, data).Sols is { } so && so < h.SparesShortSols, "spares");
         If(s.Buildings.Any(b => b.Work == null && WornOften(b, h)), "wear");
         If(s.Buildings.Where(b => b.Work == null && !b.Off).Sum(b => b.SeatsToMan) > h.HandsShare * s.Crew.Alive, "hands");
         If(s.Buildings.Count(b => b.Cleaning != null) > s.Crew.Alive / 2, "dust");

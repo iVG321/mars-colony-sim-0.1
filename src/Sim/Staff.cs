@@ -6,7 +6,7 @@ namespace MarsColony.Sim;
 /// <summary>
 /// Worker numbers (Manor Lords style): the player says how many places are open at a building (StaffOrder); without a number it is on auto and fills as crew come by.
 /// A place is closed, open to anyone or somebody's own (Ivo, 2026-12-27). An open one is kept filled by whoever is spare: they have it till they leave for a meal, bed, a wash,
-/// danger or a life support repair, and the next spare one steps in. One the player named somebody for (SeatOrder) is theirs, counts towards the number and waits for them.
+/// danger or a life support repair, and the next spare one steps in. One the player named somebody for (SeatOrder) is theirs and counts towards the number: with nothing to do there they help elsewhere, and are called back when there is.
 /// With a night shift each one keeps the machine for half the sol; once the other has been there handover_min, whoever's hours are done helps elsewhere.
 ///
 /// Two sorts of seat. A plant (empty_run 0) runs only while crew stand at it. A looked-after building (empty_run over 0: farms, works that
@@ -165,6 +165,18 @@ public sealed partial class Colony
 
     /// <summary>How many the player's number at seat o still asks for from the day's people: none for those the night shift has relieved.</summary>
     int DayWanted(int o) => _oStaff[o] <= 0 ? 0 : Math.Max(0, _oStaff[o] - (_oNight[o] > 0 && LocalHour is var h && (h >= _sleepTo + _nightShiftH || h < _sleepTo) ? _oRelief[o] : 0));
+
+    /// <summary>The seat the player gave somebody has something to do. A storm or the cold does not count here: they go in all the same (PlaceOpenTo).</summary>
+    bool OwnSeatCalls(int o, bool there) => PlantReady(o, there) && !NoPower(o);
+
+    /// <summary>The inputs phase, every rethink_s: whoever carries or builds elsewhere while their own seat had nothing to do puts that down when it has (a load in hand is delivered first; a repair is finished).</summary>
+    void SeatsCallBack()
+    {
+        if (Math.Floor(_time / _rethinkS) == Math.Floor((_time - M.Dt) / _rethinkS)) return;
+        for (int i = 0; i < _alive.Length; i++)
+            if (_alive[i] && _cJob[i] is JobBuild or JobHaul && _cCarry[i] <= 0 && _cByYou[i] < 0 && _cOrderFor[i] < 0 && SeatOf(i) is var b and >= 0 && M.BOperate[b] is var o and >= 0
+                && !RunsAlone(o) && PlaceOpenTo(i, b, true) && !Relieved(i, o) && OwnSeatCalls(o, false)) Repick(i);
+    }
 
     /// <summary>An open place at seat o has something to do for whoever stands in it.</summary>
     bool PlaceCalls(int o, bool there = false) => PlantReady(o, there) && !NoPower(o) && !HeldOutside(M.OBuilding[o], PlantBand(o)) && !HeldCold(M.OBuilding[o], PlantBand(o)) && (M.BIndoor[M.OBuilding[o]] ? !HeldThin(M.OBuilding[o], PlantBand(o)) : !FlareHold);

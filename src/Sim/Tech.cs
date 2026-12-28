@@ -186,8 +186,8 @@ public sealed partial class Colony
 
     ExperimentDef? Exp(string id) => Tk.Experiments.FirstOrDefault(e => e.Id == id);
 
-    /// <summary>The clean water an experiment may not take the tanks under: floor_sols of the living crew's drinking, or the spine's research
-    /// reserve floor on the clean water if that is higher (the wet bench cannot draw under it, so a job started there would only wait).</summary>
+    /// <summary>The clean water an experiment may not take the tanks under: floor_sols of the living crew's drinking, or what the spine keeps
+    /// from research for everybody here if that is more (the wet bench cannot draw under it, so a job started there would only wait).</summary>
     double LabFloorKg
     {
         get
@@ -195,9 +195,9 @@ public sealed partial class Colony
             var m = M;
             double crew = Tk.FloorSols * AliveCount * m.CrewWater * m.SolS, spine = 0;
             int r = Array.IndexOf(m.ResId, "water_clean"), band = m.Spine.BandIndex("research");
-            if (r >= 0 && m.NetFloor != null)
+            if (r >= 0)
                 for (int n = 0; n < m.NetCount; n++)
-                    if (m.NetRes[n] == r && m.NetFinite[n]) spine += m.NetFloor[n * m.Bands + band] * m.NetCap[n];
+                    if (m.NetRes[n] == r && m.NetFinite[n]) spine += KeptForCrewKg(n, band);
             return Math.Max(crew, spine);
         }
     }

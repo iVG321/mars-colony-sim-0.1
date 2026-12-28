@@ -16,6 +16,10 @@ public sealed record CutSnap(
     /// <summary>The base's battery is at this cut's step: the share of it that is kept from the band, and whether it is back over it (then the band waits a little more, up to BackAt). NaN: some other cut.</summary>
     public double StepAt { get; init; } = double.NaN;
     public double BackAt { get; init; } = double.NaN;
+    /// <summary>What is being made goes into the battery first, till it is at this share (spine battery.charge_first). NaN: it does not.</summary>
+    public double ChargesTo { get; init; } = double.NaN;
+    /// <summary>Not power: what stays in the stores for the crew, out of this band's reach (kg); 0: the cut is no such thing.</summary>
+    public double KeptKg { get; init; }
 }
 
 public sealed record BuildingSnap(
@@ -170,6 +174,10 @@ public sealed record VolumeSnap(string BuildingId, string Name, string Site, dou
     public double WallsSeeK { get; init; } = double.NaN;
     /// <summary>What it takes to warm it by a kelvin (J/K).</summary>
     public double HeatCapJPerK { get; init; }
+    /// <summary>Kept cool on purpose (its floors above are lower then): empty till morning, when it is WarmK again by WarmByH (local clock), or switched off and only kept free of frost.</summary>
+    public LowHeat KeptLow { get; init; }
+    public double WarmByH { get; init; }
+    public double WarmK { get; init; }
     /// <summary>Hours till it is warm enough to move into (the life support floor) at the heat it gets now, or null if it will not get there.</summary>
     public double? WarmInH
     {
@@ -181,6 +189,8 @@ public sealed record VolumeSnap(string BuildingId, string Name, string Site, dou
         }
     }
 }
+
+public enum LowHeat : byte { No, Night, Off }
 
 /// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.
 /// A plant cooled by panels: how many stand for it and how many its rated output takes (PanelsFull 0: a radiator of its own), and the
@@ -992,6 +1002,8 @@ public sealed class ForecastSnapshot
     /// <summary>Spares: when the stores fall under one repair's worth in the run ahead (null: not within the horizon), and the
     /// stock at the start and the end of the run ahead (kg). The trend between them says whether the chain keeps up.</summary>
     public double? SparesOutSols { get; init; }
+    /// <summary>When the run ahead makes no spares at all: sols until a repair finds too few, every part wearing on as it does in the run. Null: some are made, or nothing takes any.</summary>
+    public double? SparesLastSols { get; init; }
     /// <summary>A dug patch (near ice) running out: the patch's name, and sols until it is dug out (inside the horizon if it empties there,
     /// else the run's dig rate carried on: an extrapolation, said as such). Null: nothing digs a finite patch.</summary>
     /// <summary>Stocks data keeps a clock on (resources.json runs_out) that empty within twice the horizon: inside the run, or the run's

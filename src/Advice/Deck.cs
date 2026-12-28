@@ -214,13 +214,13 @@ public static partial class Deck
         // every room's own temperature: the coldest in the cell, all of them in its tip (never an average)
         if (s.Volumes.Count > 0)
         {
-            // shut down by the player (meant to be cold), or a new home nobody has moved into: neither is the room the crew are cold in
+            // shut down by the player (meant to be cold), a new home nobody has moved into, or a room empty tonight: none of them is the room the crew are cold in
             var shut = s.Buildings.Where(b => b.ShutDown || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
-            var cold = s.Volumes.Where(v => !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
+            var cold = s.Volumes.Where(v => v.KeptLow == LowHeat.No && !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
             var hot = s.Volumes.MaxBy(v => v.TempK)!;
             var tip = new List<DeckRow> { new("Outside air", Cdeg(s.OutsideK)) };
             if (f?.TempSols is { } ts) tip.Insert(0, new DeckRow("Cold or heat harms somebody", ts < 0.05 ? "now" : $"in {Sols(ts)}", Tone.Warning));
-            foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(8)) tip.Add(new DeckRow(v.Name + (s.Volumes.Count(x => x.Name == v.Name) > 1 ? $" ({v.Site})" : ""), Cdeg(v.TempK), TempTone(v.TempK, null)));
+            foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(8)) tip.Add(new DeckRow(v.Name + (s.Volumes.Count(x => x.Name == v.Name) > 1 ? $" ({v.Site})" : ""), Cdeg(v.TempK) + (v.KeptLow == LowHeat.No ? "" : ", empty"), TempTone(v.TempK, v)));
             if (s.Volumes.Count > 8) tip.Add(new DeckRow($"… and {s.Volumes.Count - 8} more rooms; hottest {hot.Name}", Cdeg(hot.TempK), TempTone(hot.TempK, null)));
             if (f != null) tip.Add(new DeckRow("Forecast homes", double.IsNaN(f.MinHomeK) ? "–" : $"{Cdeg(f.MinHomeK)} to {Cdeg(f.MaxHomeK)}", f.TempSols != null ? Tone.Warning : Tone.Calm));
             cells.Add(new StripCell("temp", "COLDEST ROOM", Num(cold.TempK - 273.15, "0"), "°C", tip));
@@ -228,7 +228,7 @@ public static partial class Deck
         if (s.SparesPerRepairKg > 0)
         {
             int repairs = (int)Math.Floor(s.SparesKg / s.SparesPerRepairKg + 1e-9);
-            double? outAt = f?.SparesOutAtRateSols;
+            var (outAt, noneMade) = SparesOut(s, f, data);
             cells.Add(new StripCell("spares", "SPARES", Num(s.SparesKg, "#,0"), "kg",
                 [
                     new DeckRow($"{NameOf(spares, 0)} on the pads", st.GetValueOrDefault("spares") is { Capacity: > 0 } shelf ? string.Format(Inv, "{0:0} of {1:0} kg", s.SparesKg, shelf.Capacity) : string.Format(Inv, "{0:0} kg", s.SparesKg)),
@@ -238,11 +238,11 @@ public static partial class Deck
                     new DeckRow("Broken parts", s.PartsBroken.ToString(Inv), s.PartsBroken > 0 ? Tone.Warning : Tone.Calm),
                     new DeckRow("Dusty panels waiting", s.CleaningsOpen.ToString(Inv)),
                     .. (spares.Count > 0 ? ShipsBringing(s, spares[0].Id) : Array.Empty<DeckRow>()),
-                    new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
+                    new DeckRow("No spares", f == null ? "running…" : outAt is { } oq ? (f.SparesOutSols != null ? $"in {Sols(oq)}" : noneMade ? $"in about {Sols(oq)}, none made" : $"in about {Sols(oq)} at this rate") : f.SparesGrowing ? "never, at this rate" : $"none used in {f.HorizonSols:0} sols",
                         outAt is { } o3 && o3 < f!.HorizonSols ? Tone.Warning : outAt != null ? Tone.Notice : Tone.Good,
                         f == null ? "" : InSols("The run ahead: {0:0} kg now, {1:0} kg in {2:0} sols, repairs and the workshop's spares lathe included. ", f.SparesStartKg, f.SparesEndKg, f.HorizonSols) +
                         (f.SparesOutSols != null ? "Under one repair's worth inside the forecast"
-                            : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
+                            : noneMade && outAt != null ? "Past the forecast: nobody makes any, and every part wears on as it does now" : outAt != null ? "Past the forecast: its net loss carried on" : f.SparesGrowing ? "The stock grows: the chain makes more than the wear takes" : "No repair falls due in the forecast")),
                     new DeckRow("Forecast first break", f == null ? "running…" : f.BreakSols is { } b2 ? $"{f.BreakPart} in {Sols(b2)}{(f.BreakNoSpares ? ", no spares" : "")}" : $"none in {f.HorizonSols:0} sols", f?.BreakSols != null ? Tone.Warning : Tone.Calm,
                         f?.BreakSols != null ? $"{f.BreakPart} breaks in {Sols(f.BreakSols.Value)}, {(f.BreakNoSpares ? "no spares" : "repair not in time")}{BreakThen(f)}" : ""),
                 ]));
@@ -580,6 +580,7 @@ public static partial class Deck
                 kit.Add(new DeckRow("Spoil", string.Format(Inv, "{0:0.0} of {1:0.0} t", w.SpoilDoneKg / 1000, w.SpoilKg / 1000), Tone.Calm,
                     "The dug ground not put back as cover: it goes into the site's regolith heap as the work goes, and what the heap cannot hold is tipped beside the site"));
         }
+        if (w.Down && b.Stores.Any(x => x.Capacity > 0)) kit.Add(new DeckRow("What it stores", "in use till it is down", Tone.Calm, "It goes on storing until the work is done; then what is in it moves to the others"));
         kit.AddRange(BackRows(s, w));
         var crew = new List<DeckRow>
         {
@@ -667,7 +668,7 @@ public static partial class Deck
             var seat = s.Buildings.FirstOrDefault(b => b.Id == c.SeatId);
             string name = seat?.Name ?? c.SeatId;
             rows.Add(new DeckRow($"Seat at {name}", SeatState(c, seat), Tone.Notice,
-                $"Given by you: they work {name}'s seat every day, whatever else there is to do; they break for meals, bed, air and a broken life support part. X or Stop order takes it away"));
+                $"Given by you: they work {name}'s seat every day, before anything else. While it has nothing to do they help elsewhere, and it stays theirs. They break for meals, bed, air and a broken life support part. X or Stop order takes it away"));
         }
         else if (c.PostId != null)
         {
@@ -696,7 +697,7 @@ public static partial class Deck
         if (c.Doing == CrewDoing.Sleeping) return "asleep";
         if (c.ByYou || c.OrderForId != null) return "your order first";
         if (c.Job == CrewJob.Haul && c.CarryKg > 0) return "putting a load down";
-        return "coming";
+        return seat.Work == null && !seat.PlaceCalls ? "nothing to do there now" : "coming";
     }
 
     static string OrderName(OrderEndSnap e)

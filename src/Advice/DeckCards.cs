@@ -9,7 +9,7 @@ namespace MarsColony.Advice;
 /// </summary>
 public static partial class Deck
 {
-    /// <summary>Where a building stands in the queue for power, materials and people, and the step of the battery it runs down to: "Priority: High ▴, runs until the battery's at 50%".
+    /// <summary>Where a building stands in the queue for power, materials and people, and the step of the battery it runs down to: "Priority: High ▴, uses the battery down to 50%".
     /// The part before the comma says enough where there is no room.</summary>
     static string PriorityWords(ColonySnapshot s, BuildingSnap b, bool step = true)
     {
@@ -17,12 +17,17 @@ public static partial class Deck
         string mark = b.Bump < 0 ? " ▴" : b.Bump > 0 ? " ▾" : "";
         if (b.Band == s.Bands[0] && band != b.Band) return $"Priority: {Why.Band(s, b.Band)}, its extras {Why.Band(s, band)}{mark}";   // a hab: its life support never moves
         return $"Priority: {Why.Band(s, band)}{mark}"
-            + (band == s.Bands[0] ? ", always first" : step && StepAt(s, b) is > 0 and var floor ? string.Format(Inv, ", runs until the battery's at {0:0}%", floor * 100) : "");
+            + (band == s.Bands[0] ? ", always first" : step && StepAt(s, b) is > 0 and var floor ? string.Format(Inv, ", uses the battery down to {0:0}%", floor * 100) : "");
     }
 
     /// <summary>The share of the battery it leaves alone, by its priority; 0 when it leaves nothing: life support, or a field building with a battery of its own.</summary>
     static double StepAt(ColonySnapshot s, BuildingSnap b)
         => b.OwnGrid || b.Band == s.Bands[0] ? 0 : s.BandFloors[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Work?.Band ?? b.Band))];
+
+    /// <summary>And under what share of the battery that goes into the battery first; "" for a building it never waits for.</summary>
+    static string ChargeWords(ColonySnapshot s, BuildingSnap b, GameData? data)
+        => data != null && data.Spine.ChargeFirst[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Work?.Band ?? b.Band))] is > 0 and var under
+            ? string.Format(Inv, ". Under {0:0}% the battery charges first", under * 100) : "";
 
     /// <summary>A flow as a player reads it: "3.2 kW", or what a day of it comes to: "12 kg".</summary>
     static string Flow(string res, double perS)
@@ -89,7 +94,13 @@ public static partial class Deck
         }
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
-        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Stops at battery", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over"));
+        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Uses the battery down to", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
+        if (!marked && data != null)
+            foreach (var res in b.Parts.SelectMany(p => p.In).Select(i => i.Item1).Distinct())
+                if (Why.KeptForCrew(s, b, res, data) is > 0 and var stay)
+                    state.Insert(Math.Min(1, state.Count), new DeckRow($"Leaves {Why.Res(s.Labels, res)}", string.Format(Inv, "{0:#,0} kg", stay), s.Stores.Where(x => x.Resource == res).Sum(x => x.Level) <= stay + 0.5 ? Tone.Notice : Tone.Calm,
+                        string.Format(Inv, "{0:0} kg for each person here. It takes none of that", stay / Math.Max(1, s.Crew.Alive))));
+        if (data != null && b.Work == null && NextDeckRow(s, f, data, b) is { } deck) state.Insert(0, deck);
         if (CareRow(b) is { } cared) state.Add(cared);
         var condition = state.Count > 0 ? new DeckColumn("CONDITION", state) : null;
         // three panels: what goes in and out, what is in it (and who), how it is. One with nothing to say gives its place to the next
@@ -152,6 +163,10 @@ public static partial class Deck
         if (b.Heat is { } v)
         {
             rows.Add(new DeckRow("Temperature", Why.C(v.TempK), Why.WarmingUp(b) || IsOpening(b) ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)));
+            if (v.KeptLow == LowHeat.Night)
+                rows.Add(new DeckRow("Empty tonight", $"{Why.C(v.ComfortFloorK)} is enough", Tone.Calm, string.Format(Inv, "Nobody is in it at night, so it cools down by itself and saves the battery. It is {0} again when the crew get up, at {1:00}:00. With a night shift in it, it stays warm", Why.C(v.WarmK), v.WarmByH)));
+            else if (v.KeptLow == LowHeat.Off)
+                rows.Add(new DeckRow("Switched off", $"kept at {Why.C(v.LifeSupportFloorK)}", Tone.Calm, "Only free of frost. Switch it on and it warms up before anyone goes in"));
             if (IsOpening(b) && b.Hole == null && v.TempK < v.LifeSupportFloorK)
                 rows.Add(new DeckRow("Opens at", $"{Why.C(v.LifeSupportFloorK)}, {WarmsIn(v)}", v.WarmInH == null ? Tone.Warning : Tone.Calm, "Its hatches open once it is this warm and its air is in. At the heat it gets now"));
             double got = v.HeaterLsW + v.HeaterComfortW, ask = v.HeaterLsAskW + v.HeaterComfortAskW;
@@ -387,7 +402,7 @@ public static partial class Deck
         var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
         if (StormColumn(s, f) is { } storm) cols.Add(storm);
         else if (s.Volumes.Count > 0)
-            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.Where(v => !closed.Contains(v.Name)).OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
+            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.Where(v => v.KeptLow == LowHeat.No && !closed.Contains(v.Name)).OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
                 .Append(new DeckRow("Outside", string.Format(Inv, "{0:0} °C", s.OutsideK - 273.15))).ToList()));
         return cols;
     }

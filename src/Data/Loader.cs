@@ -753,7 +753,7 @@ public static partial class Loader
             FullStoreShare = Val("full_store_share").GetDouble(), FullStoreFullShare = Val("full_store_full_share").GetDouble(),
             FullStoreUnder = List("full_store_under"),
             FullStoreWords = Val("full_store_words").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal),
-            QuietBands = List("quiet_bands"), SparesPlanSols = Val("spares_plan_sols").GetDouble(), TagCrowd = Val("tag_crowd").GetInt32(), FieldGapM = Val("field_gap_m").GetDouble(), TagWords = Words(Val("tag_words")), DialFromK = Val("dial_from_c").GetDouble() + 273.15, DialStillH = Val("dial_still_h").GetDouble(), DoomFar = Words(Val("doom_far")),
+            QuietBands = List("quiet_bands"), DeckWaitsOn = List("deck_waits_on"), SparesPlanSols = Val("spares_plan_sols").GetDouble(), TagCrowd = Val("tag_crowd").GetInt32(), FieldGapM = Val("field_gap_m").GetDouble(), TagWords = Words(Val("tag_words")), DialFromK = Val("dial_from_c").GetDouble() + 273.15, DialStillH = Val("dial_still_h").GetDouble(), DoomFar = Words(Val("doom_far")),
             CauseWords = Val("cause_words").EnumerateObject().ToDictionary(p => p.Name, p => Words(p.Value), StringComparer.Ordinal),
             Follows = Val("follows").EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetString()!, p.Value[1].GetString()!), StringComparer.Ordinal),
             SparesRoute = Val("spares_route").EnumerateArray().Select(x => (x.GetProperty("kind").GetString()!, x.GetProperty("does").GetString()!,
@@ -782,7 +782,7 @@ public static partial class Loader
         Has("cause_words power", h.CauseWords.GetValueOrDefault("power"), "off", "off_do", "broken", "broken_do", "storm", "storm_do", "ahead", "ahead_do", "short", "short_do", "empty", "empty_do", "quiet", "quiet_do", "all", "storm_too", "site_waits", "site_on", "site_dark", "site_storm", "site_flare", "site_send", "look");
         Has("power_card_words", h.PowerCardWords, "now_short", "now_until", "now_floor", "now_dry", "tonight_until", "tonight_holds", "tonight_spare", "now", "made", "used", "tonight", "heating", "many", "small", "new", "new_tip", "got", "sun", "floor",
             "site", "site_do", "here", "here_do", "home", "home_few", "home_do", "home_ship", "off", "off_do", "down", "down_do", "earth", "open", "open_do", "place_short", "place_dry", "place_holds");
-        Has("cause_words spares", h.CauseWords.GetValueOrDefault("spares"), "title", "after", "dark", "out", "soon", "then", "crate", "way", "made", "building", "off", "broken");
+        Has("cause_words spares", h.CauseWords.GetValueOrDefault("spares"), "title", "none_title", "none_one", "none_out", "none", "after", "dark", "out", "soon", "then", "crate", "way", "made", "building", "off", "broken");
         Has("doom_far", h.DoomFar, "o2", "co2", "power", "spares", "food", "water", "cold", "heat", "other", "then");
         Has("tag_words", h.TagWords, "power", "dust");
         foreach (var item in h.DepotPickStorm.Concat(h.DepotPick))
@@ -1134,7 +1134,7 @@ public static partial class Loader
                 FillToFrac = Opt(t.Value, "fill_to_frac"), DrainToKg = Opt(t.Value, "drain_to_kg"),
                 DrainToFrac = Opt(t.Value, "drain_to_frac"), Keep = KeepOf(t.Name, t.Value),
                 DrainVentsOnly = t.Value.TryGetProperty("drain_vents_only", out var dvo) && dvo.ValueKind == JsonValueKind.True,
-                ReserveFloor = t.Value.TryGetProperty("reserve_floor", out var tf) && tf.ValueKind == JsonValueKind.Object
+                KeepPerPersonKg = t.Value.TryGetProperty("keep_per_person_kg", out var tf) && tf.ValueKind == JsonValueKind.Object
                     ? bands.Select(b => tf.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : 0).ToArray() : null,
                 FillToFracByBand = t.Value.TryGetProperty("fill_to_frac_by_band", out var fb) && fb.ValueKind == JsonValueKind.Object
                     ? bands.Select(b => fb.TryGetProperty(b, out var x) && x.ValueKind == JsonValueKind.Number ? x.GetDouble() : double.NaN).ToArray() : null,
@@ -1155,9 +1155,14 @@ public static partial class Loader
         var wk = r.GetProperty("work");
         double V(JsonElement e, string k) => e.TryGetProperty(k, out var x) && x.ValueKind == JsonValueKind.Object && x.TryGetProperty("value", out var v) ? v.GetDouble()
             : throw new DataException($"spine.json: missing {{ \"value\" }} for '{k}'");
+        var chargeFirst = new double[bands.Length];
+        if (r.GetProperty("battery").TryGetProperty("charge_first", out var chf))
+            foreach (var bandId in chf.GetProperty("bands").EnumerateArray().Select(x => x.GetString()!))
+                chargeFirst[Array.IndexOf(bands, bandId) is > 0 and var chb ? chb : throw new DataException($"spine.json battery.charge_first: '{bandId}' is no band under the top one")] = Math.Clamp(chf.GetProperty("under").GetDouble(), 0, 1);
         return new Spine
         {
-            Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k"), CatchUpS = V(heat, "comfort_catch_up_min") * 60 },
+            Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k"), CatchUpS = V(heat, "comfort_catch_up_min") * 60,
+                EmptyNightK = V(heat, "empty_night_k"), EmptyNightHeaterShare = V(heat, "empty_night_heater_share"), EmptyNightReadyK = V(heat, "empty_night_ready_k"), EmptyNightCatchUpH = V(heat, "empty_night_catch_up_h"), OffFloorK = V(heat, "off_floor_k") },
             Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),
             Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below"), CleanBand = Str(wear.GetProperty("clean_band"), "value"), CleanFirstOrderSols = V(wear, "clean_first_order_sols") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,
@@ -1165,7 +1170,7 @@ public static partial class Loader
             ForecastMaxSols = V(fc, "max_sols"), ForecastMinSols = V(fc, "min_sols"), ForecastCrewSols = V(fc, "crew_sols"), ForecastBusyShare = Math.Clamp(V(fc, "busy_share"), 0.01, 1), ForecastOutDays = V(fc, "out_days"),
             Bands = bands, BandNames = bandNames,
             BumpBands = (int)r.GetProperty("bump").GetProperty("bands").GetDouble(),
-            ReserveFloor = floors, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1), DarkLeaveS = Math.Max(60, V(r.GetProperty("battery"), "dark_leave_h") * 3600), DarkBackS = Math.Max(60, V(r.GetProperty("battery"), "dark_back_h") * 3600),
+            ReserveFloor = floors, ChargeFirst = chargeFirst, ResumeOver = V(r.GetProperty("battery"), "resume_over"), AloneFloor = V(r.GetProperty("battery"), "alone_floor"), StartShare = Math.Clamp(V(r.GetProperty("battery"), "start_share"), 0, 1), DarkLeaveS = Math.Max(60, V(r.GetProperty("battery"), "dark_leave_h") * 3600), DarkBackS = Math.Max(60, V(r.GetProperty("battery"), "dark_back_h") * 3600),
             BatteryArrivalCharge = Math.Clamp(V(r.GetProperty("battery"), "arrival_charge"), 0, 1),
             MinLoadDefault = r.GetProperty("min_load_default").GetProperty("value").GetDouble(),
             FamilyBand = Strings(r.GetProperty("family_band")),

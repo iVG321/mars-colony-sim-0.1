@@ -36,6 +36,21 @@
 - The strips on a colonist's card go green, yellow, red, and flash when it gets serious.
 - Shadows no longer vanish near the top of the screen.
 - The game notes how fast you play, sol by sol, in a small file beside each save. Saves themselves are unchanged.
+- Whoever builds an airlock no longer walks in through it while it is still empty and cold.
+- Frost in a cold room is white, in the corners and along the walls. The furniture stays clear.
+- Under 40%, the battery charges before industry and research get power, until it is at 45%. A battery at 20% recovers by day.
+- Industry leaves 100 kg of clean water a person alone, crops and research 50 kg. The card says how much. Before, it was a share of the tanks, empty ones included.
+- A battery or tank you strip keeps working until the crew have it down. What is in it then moves to the others.
+- Taking a building down can be called off: Keep it, or Del. It stays as it was; a room fills with air again first.
+- Somebody you gave a place at a machine helps elsewhere while it has nothing to do. The place stays theirs, and they come back as soon as there is work.
+- Empty rooms cool down by themselves at night and are warm again when the crew get up. Nothing complains about it.
+- A workshop or lab you switch off is only kept free of frost, at 5 °C.
+- Rooms of one base may stand wall to wall. Only the 3 m before an airlock's outer door stay clear.
+- While you place a room, a hatch it does not fit on is grey. Point at it to see what is in the way.
+- Polymer plant at 60% efficiency instead of 35%: 0.17 kg/h on the same 3.7 kW (Ivo: imagine it is 2050). Its card says in how many sols the second deck has its polymer, the wall panels' share counted in.
+- New colonies land with 50 kg of window glass (was 120): enough for the second deck. HALE-9 asks for the polymer plant right after the first beams now, before the glass furnace.
+- New colonies land with 100 kg of spares (was 160). While nobody makes any, HALE-9 says how many sols they last: a warning from 30 sols on.
+- A machine that got its robotics kit while it stood without power was never visited again and stopped for good. It is visited now.
 
 ## v0.2.1 (26 December 2026)
 

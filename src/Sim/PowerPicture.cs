@@ -34,6 +34,20 @@ public sealed partial class Colony
         return floor > 0 && Resting(b) ? Math.Min(1, floor + M.Spine.ResumeOver) : floor;
     }
 
+    /// <summary>What the battery of net n takes of this tick's fresh power before band b gets any (J): as much as it can, while it is under the band's mark (spine battery.charge_first).
+    /// A band already resting waits till it is a little over the mark, as at its step.</summary>
+    double ChargesFirst(int n, int b)
+    {
+        double to = ChargesTo(n, b) * _p.StoreCap[n];
+        return _p.StoreLevel[n] < to ? Math.Min(_p.StoreIn[n], (to - _p.StoreLevel[n]) / Math.Max(1e-6, _p.EffIn[n])) : 0;
+    }
+
+    double ChargesTo(int n, int b)
+    {
+        double under = M.Spine.ChargeFirst[b];
+        return under <= 0 ? 0 : M.NetOwner[n] >= 0 ? Math.Min(under, M.Spine.AloneFloor) : Resting(b) ? Math.Min(1, under + M.Spine.ResumeOver) : under;
+    }
+
     /// <summary>The battery's floor keeps power from band b, or did a moment ago.</summary>
     bool Resting(int b) => b < _cutSince.Length && !double.IsNaN(_cutSince[b]);
 
@@ -68,13 +82,14 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>The battery's step this cut comes from (NaN: from something else), and where its band goes on from there: NaN too while the battery is under the step itself.</summary>
-    double StepOf(in Cut c, out double back)
+    /// <summary>The battery's step this cut comes from (NaN: from something else), and where its band goes on from there: NaN too while the battery is under the step itself. charges: the share it charges to first, while it does.</summary>
+    double StepOf(in Cut c, out double back, out double charges)
     {
-        back = double.NaN;
+        back = charges = double.NaN;
         int n = c.Reason == CutReason.InputShort && c.LimitNet >= 0 ? c.LimitNet : c.Net;
         if (M.NetRes[n] != M.ResPower || M.NetOwner[n] >= 0 || (c.Reason == CutReason.BatteryFloor ? c.Reason : c.Cause) != CutReason.BatteryFloor) return double.NaN;
         double step = M.Spine.ReserveFloor[c.Band];
+        if (_p.Free[n] > 0 && ChargesFirst(n, c.Band) > 0) charges = ChargesTo(n, c.Band);
         if (_p.StoreCap[n] > 0 && _p.StoreLevel[n] >= step * _p.StoreCap[n]) back = Math.Min(1, step + M.Spine.ResumeOver);
         return step;
     }

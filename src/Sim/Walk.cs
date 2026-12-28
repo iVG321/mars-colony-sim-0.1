@@ -217,17 +217,18 @@ public sealed partial class Colony
             {
                 // an operator looks again too: a repair or a site may come first, or their plant has run out of work
                 int ownO = _cJob[i] == JobOperate && _cFor[i] >= 0 ? m.BOperate[_cFor[i]] : -1;
-                // the seat the player gave them, or the post their worker number keeps them at (Staff.cs), comes first, whatever the plant waits
-                // on and however full it is (the others make room); only a worn or broken life support part takes them off it (PickLifeRepair)
+                // the seat the player gave them, or the post their worker number keeps them at (Staff.cs), comes first while it has something to
+                // do, however full it is (the others make room); only a worn or broken life support part takes them off it (PickLifeRepair)
                 int seat = SeatOf(i);
                 bool named = seat >= 0;
                 if (!named && PostOf(i) < 0 && _cSite[i] < 0) GapFor(i);   // an open place somebody just left
                 if (!named) seat = SitePostOf(i) >= 0 ? -1 : PostOf(i);
-                // the night shift of a machine that runs alone keeps nobody there: they are up, and take its visits as they come due (PickPlant). An open place
-                // is left while there is nothing to do in it; the player's own seat is not. Relieved by the other shift, both are free till bed
-                bool keep = seat >= 0 && m.BOperate[seat] is var so && !RunsAlone(so) && PlaceOpenTo(i, seat, named) && (named || PlaceCalls(so, true)) && !Relieved(i, so);
+                // the night shift of a machine that runs alone keeps nobody there: they are up, and take its visits as they come due (PickPlant). A place is
+                // left while there is nothing to do in it. An open one is then anybody's; the one the player gave stays theirs, and they are called back to it
+                // (SeatsCallBack). Relieved by the other shift, both are free till bed
+                bool keep = seat >= 0 && m.BOperate[seat] is var so && !RunsAlone(so) && PlaceOpenTo(i, seat, named) && (named ? OwnSeatCalls(so, _cJob[i] == JobOperate && _cFor[i] == seat) : PlaceCalls(so, true)) && !Relieved(i, so);
                 // what a site waits for is made before anybody takes an open place on another (PickMaker); a place the player gave comes first
-                int maker = !named && seat < 0 && _cSite[i] < 0 && _siteGap | SitePostOf(i) >= 0 && !(SitePostOf(i) is var sp and >= 0 && FirstSite(sp)) ? PickMaker(i, ownO, AllWork(i)) : -1;
+                int maker = (named ? !keep : seat < 0) && _cSite[i] < 0 && _siteGap | SitePostOf(i) >= 0 && !(SitePostOf(i) is var sp and >= 0 && FirstSite(sp)) ? PickMaker(i, ownO, AllWork(i)) : -1;
                 if (maker >= 0) LeavePost(i);
                 else if (!named && seat < 0 && _cSite[i] < 0 && PostOf(i) < 0) SiteGapFor(i);
                 int mine = SiteOf(i);   // a place on a building site: its crates and its work by turns, before anything else
@@ -337,7 +338,7 @@ public sealed partial class Colony
         }
         if (_cOut[i] != goalOut)
         {
-            int a = m.BAirlock[_cAt[i]] >= 0 && _cPhase[i] == AtPlace && !cut ? m.BAirlock[_cAt[i]] : PickLock(i, goal, t); // at a lock already: that one
+            int a = m.BAirlock[_cAt[i]] >= 0 && _cPhase[i] == AtPlace && !cut && !Holed(_cAt[i]) ? m.BAirlock[_cAt[i]] : PickLock(i, goal, t); // at a lock already: that one, unless it is not open yet (its builder went in through it at -48 °C)
             if (a < 0) { _cOut[i] = goalOut; Leg(i, goal, t); return; } // no airlock at this site: walk straight
             int lockB = m.ABuilding[a];
             if (_cAt[i] != lockB || cut) { Leg(i, lockB, t); return; }
