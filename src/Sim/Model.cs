@@ -139,6 +139,7 @@ internal sealed class Model
     public readonly double[]? NetLooseKg;
     /// <summary>[resource] Nobody is sent to a plant for this feed until so much of it lies there to work on (s at the machine's full rate; spine batch_h): it only trickles in.</summary>
     public readonly double[] ResBatchS;
+    public readonly bool[] ResSideLine;          // nobody waits for it (spine side_line)
     /// <summary>The items with a stock level, who makes them and of what (Stocks.cs).</summary>
     internal readonly StockMap Stocks;
     public readonly int[]? NetWaitNet;             // [net] a net whose makers wait while this other one is low (spine waits_for), -1 none; null if none
@@ -321,6 +322,7 @@ internal sealed class Model
         ResSaved = ResId.Select(r => data.Resources[r].IdAsOf(joined)).ToArray();
         ResKind = ResId.Select(r => data.Resources[r].Kind).ToArray();
         ResBatchS = ResId.Select(r => Spine.StoreTargets.TryGetValue(r, out var t) ? t.BatchH * 3600 : 0).ToArray();
+        ResSideLine = ResId.Select(r => Spine.StoreTargets.TryGetValue(r, out var t) && t.SideLine).ToArray();
         ResSitesLeaveKg = ResId.Select(r => Spine.StoreTargets.TryGetValue(r, out var t) ? t.SitesLeaveKg : 0).ToArray();
         ResMolar = ResId.Select(r => data.Resources[r].MolarMass).ToArray();
         ResIsKit = ResId.Select(r => data.Resources[r].IsKit).ToArray();

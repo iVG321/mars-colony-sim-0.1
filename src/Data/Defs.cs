@@ -308,6 +308,8 @@ public sealed class StoreTarget
     public double DrainUnlessKg;
     /// <summary>How many hours' work of it must lie there (over drain_to_kg, where it has one) before crew are sent to a plant for it.</summary>
     public double BatchH;
+    /// <summary>It is worked off as it comes and nobody waits for it: a machine with none of it is no shortage.</summary>
+    public bool SideLine;
 }
 
 /// <summary>spine.json heat: the setpoints every air volume is held to, and the bands that pay for them.</summary>

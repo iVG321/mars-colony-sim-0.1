@@ -23,6 +23,23 @@ public sealed partial class Colony
     /// <summary>A crop's fill lights in a band under their building's: they take power nobody else wants (CutSnap.Spare).</summary>
     bool SpareLamps(int demand) => M.DKind[demand] == 0 && M.DConv[demand] is var c && M.CCrop[c] && M.ConvBand[c] > M.BBand[M.DOwner[demand]];
 
+    /// <summary>A recipe without its material (res) that holds up nothing the player wants (CutSnap.Spare): it only works off what others leave, or all it makes has a stock level and
+    /// no site waits for it, nor did the player mark it first or set a level it is under.</summary>
+    bool NobodyWaits(int demand, int res)
+    {
+        var m = M;
+        if (m.DKind[demand] != 0 || res == m.ResPower || m.DConv[demand] is not (var c and >= 0)) return false;
+        if (m.ResSideLine[res]) return true;
+        bool any = false;
+        for (int x = m.COutStart[c]; x < m.COutStart[c] + m.COutCount[c]; x++)
+        {
+            if (m.COutNet[x] is not (var n and >= 0) || m.ResSideLine[m.NetRes[n]]) continue;
+            if (m.Stocks.OfNet[n] < 0 || SitesShort(n) || (IsFirst(n) || !double.IsNaN(Plan.KeepOf(m.ResId[m.NetRes[n]]))) && _netLevel[n] < _stockTo[n] - KitEps) return false;
+            any = true;
+        }
+        return any;
+    }
+
     /// <summary>Per building, the band a bump moves it from: its machines' lowest (a workshop is industry, whatever band warms its room; a greenhouse is
     /// food, whatever band its fill lights wait in), or -1 when all of it is life support, locked on top.</summary>
     int[] BumpBase()
@@ -246,9 +263,10 @@ public sealed partial class Colony
         {
             var c = _r.Cuts[k];
             if (m.ResKind[m.NetRes[c.Net]] == ResourceKind.Data) continue;   // calls and results wait their turn: LinkSnap tells it
+            int lacks = m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net];
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
                 c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null)
-                { Spare = SpareLamps(c.Demand) && m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net] == m.ResPower, StepAt = StepOf(c, out double back), BackAt = back });
+                { Spare = SpareLamps(c.Demand) && lacks == m.ResPower || NobodyWaits(c.Demand, lacks), StepAt = StepOf(c, out double back), BackAt = back });
         }
 
         var stores = new List<StoreSnap>();

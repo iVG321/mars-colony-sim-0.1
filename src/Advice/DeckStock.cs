@@ -67,7 +67,7 @@ public static partial class Deck
             bool none = here < perS * s.TickS;
             if (none) lacks ??= r;
             string w = Why.Res(b.Labels, r);
-            takes.Add(new TileInput(r, Cap(w), d.Picture, $"{Cap(w)}: {Amount(perS * 3600 / Math.Max(1e-9, hour))} for a kilo of {word}\n{Kg1(here)} here" + (Maker(s, data, b, r) is { } maker ? $", {maker} makes it" : ""), none));
+            takes.Add(new TileInput(r, Cap(w), d.Picture, $"{Cap(w)}: {Amount(perS * 3600 / Math.Max(1e-9, hour))} for a kilo of {word}\n{Kg1(here)} here" + (Maker(s, data, b, r) is { } maker ? $", {maker} makes it" : data.Resources[r].Tip is { Length: > 0 } from ? "\n" + from : ""), none));
         }
         string source = takes.FirstOrDefault(t => t.Item != "power") is { } main ? Low(main.Name) : "waste";
         double power = run.In.Where(x => x.Resource == "power").Sum(x => x.PerS);

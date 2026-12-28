@@ -11,7 +11,7 @@ public sealed record CutSnap(
     double AskedPerS, double GotPerS, CutWhy Reason, CutWhy Cause, string? LimitResource)
 {
     /// <summary>An extra its building does not count on: a crop's fill lights sit in a lower band than the building, for power nobody else wants. Going
-    /// without that power is their ordinary night, no shortage.</summary>
+    /// without that power is their ordinary night, no shortage. Nor is a bench without its material while nobody waits for what it makes (LimitResource is not power).</summary>
     public bool Spare { get; init; }
     /// <summary>The base's battery is at this cut's step: the share of it that is kept from the band, and whether it is back over it (then the band waits a little more, up to BackAt). NaN: some other cut.</summary>
     public double StepAt { get; init; } = double.NaN;

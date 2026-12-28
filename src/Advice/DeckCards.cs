@@ -28,10 +28,11 @@ public static partial class Deck
         string Noted(string line) => note.Length == 0 ? line : (line.EndsWith('.') || line.Length == 0 ? line : line + ".") + " " + note;
         if (b.Work != null) { var site = Site(s, b, data, f); return site with { Why = Noted(site.Why) }; }
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
-        var tiles = TileColumn(s, data, b, cuts);
-        string why = Why.Starved(b, s, data) ?? Why.PlantShort(b, cuts) ?? Why.Line(b, cuts);
+        var said = s.Cuts.Where(c => c.BuildingId == b.Id && !(c.Spare && OfPower(c))).ToList();   // and a bench that waits though nobody minds: the words say so, no light does
+        var tiles = TileColumn(s, data, b, said);
+        string why = Why.Starved(b, s, data) ?? Why.PlantShort(b, said) ?? Why.Line(b, said);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
-        if (PlantBrief(tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, cuts) != null) (why, lone) = (brief, false);
+        if (PlantBrief(tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, said) != null) (why, lone) = (brief, false);
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
         if (b.Lock != null && cuts.Count == 0 && why == "Running") why = "Running. The crew climb into the suits from indoors, so the dust stays out and the air stays in.";
