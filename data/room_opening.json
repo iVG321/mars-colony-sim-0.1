@@ -45,7 +45,9 @@
 
   "frost": {
     "full_c": -45,
-    "clear_c": 10,
+    "clear_c": 4,
+    "inside": { "deck_m": 0.6, "walls_m": 0.42, "corners_m": 0.85, "thick": 0.8, "colour": [0.86, 0.88, 0.90] },
+    "_inside": "Seen with the roof off (Ivo, 28 Dec 2026: only whitish rime in the corners and along the walls, the furniture clear; it had covered everything in wavy blue, like water): how far it reaches at its coldest over the deck, up the walls and out of the corners, and how thick it gets. The numbers are Claude's.",
     "_about": "A room at the first temperature is white with it, at the second it is all gone: just before the hatches open."
   },
 

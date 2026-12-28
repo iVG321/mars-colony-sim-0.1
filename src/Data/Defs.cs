@@ -96,7 +96,7 @@ public sealed class SpecialDef
 
 /// <summary>Header: the ring (m) no other footprint may enter. All: against anything; Rooms: against any pressurised room it does not dock to
 /// (the strip people and a rover pass along its wall); Homes: against a building people sleep in; Same: against another of the same kind
-/// (a rotor's wake). The gap two buildings need is the larger of their rings.</summary>
+/// (a rotor's wake). The gap two buildings need is the larger of their rings; two pressurised rooms need none (they are joined to one base, and only may not overlap).</summary>
 public sealed record Clearance(double All, double Homes, double Same)
 {
     public double Rooms { get; init; }
@@ -107,7 +107,7 @@ public sealed record Clearance(double All, double Homes, double Same)
     public double NearM { get; init; }
     /// <summary>What two buildings keep between them.</summary>
     public static double Between(BuildingDef a, BuildingDef b, bool sameKind)
-        => a.Clearance.NearKinds.Contains(b.Id) ? a.Clearance.NearM : b.Clearance.NearKinds.Contains(a.Id) ? b.Clearance.NearM
+        => a.Pressurised && b.Pressurised ? 0 : a.Clearance.NearKinds.Contains(b.Id) ? a.Clearance.NearM : b.Clearance.NearKinds.Contains(a.Id) ? b.Clearance.NearM
             : Math.Max(a.Clearance.Against(b, sameKind), b.Clearance.Against(a, sameKind));
     public double Largest => Math.Max(Math.Max(All, Rooms), Math.Max(Homes, Same));
     public double Against(BuildingDef other, bool sameKind)
@@ -294,8 +294,8 @@ public sealed class StoreTarget
     public KeepRule? Keep;
     /// <summary>The drain target holds back only converters that vent (a relief valve); one that carries the resource on into another net runs at any level.</summary>
     public bool DrainVentsOnly;
-    /// <summary>Reserve floor per band index (share of the net's capacity a band may not draw it under), or null: the battery's kind of floor, for a store.</summary>
-    public double[]? ReserveFloor;
+    /// <summary>Per band index: what stays in the net's stores for each person who lives there, out of that band's reach (kg); null: nothing.</summary>
+    public double[]? KeepPerPersonKg;
     /// <summary>Fill target per band index (share of the net's capacity), NaN where the band keeps fill_to: makers in a lower band stop
     /// short, so the life support makers (the water recycler) always have room. Null if none.</summary>
     public double[]? FillToFracByBand;
@@ -324,6 +324,14 @@ public sealed class HeatRules
     public required double CoolAboveK { get; init; }
     /// <summary>How long the comfort heater takes to make up a room's last bit under the comfort floor (s).</summary>
     public required double CatchUpS { get; init; }
+    /// <summary>A room nobody is in, sleeps in or works in at night cools to this (K), and is at ReadyK again when the crew get up, reckoned with this share of its heater.</summary>
+    public required double EmptyNightK { get; init; }
+    public required double EmptyNightHeaterShare { get; init; }
+    public required double EmptyNightReadyK { get; init; }
+    /// <summary>So long after that (h) it may still be a degree under ReadyK before anything calls it cool.</summary>
+    public required double EmptyNightCatchUpH { get; init; }
+    /// <summary>A room switched off is only kept free of frost (K).</summary>
+    public required double OffFloorK { get; init; }
 }
 
 /// <summary>spine.json wear: when a part counts as worn, what it gives then, and when a panel wants cleaning.</summary>
@@ -372,6 +380,8 @@ public sealed class Spine
     /// <summary>A band resting at its floor draws on the battery again this share over it (spine battery.resume_over); the most any band keeps in a field building's own battery (battery.alone_floor).</summary>
     public double ResumeOver { get; init; }
     public double AloneFloor { get; init; }
+    /// <summary>Per band: under this share of its capacity the battery charges before the band gets any of what is being made (spine battery.charge_first; 0: never).</summary>
+    public required double[] ChargeFirst { get; init; }
     /// <summary>A machine that went dark at its step starts again once there is power for this share of what it wants (battery.start_share).</summary>
     public double StartShare { get; init; }
     /// <summary>A machine so long without power is left by its open places' people, and they come back once it could have run so long (battery.dark_leave_h, dark_back_h; s).</summary>
@@ -863,6 +873,8 @@ public sealed class HintsDef
     public IReadOnlyDictionary<string, string> FullStoreWords { get; init; } = new Dictionary<string, string>();
     /// <summary>Bands whose plants may wait for a material or a worker without a row in what needs you.</summary>
     public IReadOnlyList<string> QuietBands { get; init; } = Array.Empty<string>();
+    /// <summary>Resources the next deck waits on: the card of a plant that makes one says in how many sols the deck has all of it.</summary>
+    public IReadOnlyList<string> DeckWaitsOn { get; init; } = Array.Empty<string>();
     /// <summary>One trouble, one row (Advice/DeckFold.cs): its words by trouble and key; the words that count what follows from it, one and many;
     /// and the words of a death too far off to be counted as one.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> CauseWords { get; init; } = new Dictionary<string, IReadOnlyDictionary<string, string>>();

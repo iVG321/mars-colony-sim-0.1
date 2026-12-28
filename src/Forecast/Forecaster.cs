@@ -110,6 +110,7 @@ public static class Forecaster
         var shortNight = new bool[soles]; var nightMin = new double[soles]; Array.Fill(nightMin, 1.0);
         double tonight = 1; bool dark = false, dawned = false;   // the first night of the run, up to its sunrise
         var made = new double[copy.ResourceIds.Count]; var used = new double[made.Length]; double breathed = 0, tallied = 0;   // the first sol's flows
+        double[] ranS = Array.Empty<double>(); double ranOverS = 0;   // how hard every wear part runs, over the whole run
         double sparesUsed = 0, sparesMade0 = copy.SparesMadeKg;   // repairs come one at a time: their mean over the whole run
         double lowJ = 0, lowS = 0;   // the energy the bands under the homes take in the near nights and days (what a home could take from them)
         int darkMask = (1 << (homeBand + 1)) - 1;
@@ -140,6 +141,7 @@ public static class Forecaster
             minBat = Math.Min(minBat, p.MinBatteryFrac);
             if (sols <= 1 + 1e-9) { copy.Tally(made, used, ref breathed); tallied = sols; }
             sparesUsed += copy.SparesFetchedKg;
+            copy.AddWearRuns(ref ranS, ref ranOverS);
             if (!dawned)
             {
                 if (!copy.SunUp) { dark = true; tonight = Math.Min(tonight, p.MinBatteryFrac); }
@@ -244,6 +246,7 @@ public static class Forecaster
             TempSols = temp, TempWhat = tempWhat, MinHomeK = minK, MaxHomeK = maxK,
             BreakSols = brk, BreakPart = brkPart, BreakBuildingId = brkId, BreakNoSpares = brkNoSpares,
             SparesOutSols = spares ?? (p0.RepairKg > 0 && p0.SparesKg < p0.RepairKg ? 0 : null),
+            SparesLastSols = copy.SparesMadeKg - sparesMade0 <= 1e-6 && copy.SparesLastSols(ranS, ranOverS) is { } last ? horizonSols + last : null,
             SparesStartKg = p0.SparesKg, SparesEndKg = sparesEnd, SparesRepairKg = p0.RepairKg,
             StockOuts = stockOuts, StockTrends = trends,
             GroundName = groundName, GroundOutSols = groundOut, GroundOutInHorizon = groundIn,

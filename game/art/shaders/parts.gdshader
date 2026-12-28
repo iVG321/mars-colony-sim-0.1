@@ -58,6 +58,8 @@ uniform float room_ways = 15.0;      // the sides whose hatch is a hole in the i
 uniform vec4 room_neck = vec4(1000.0, 1.0, 0.0, 0.0);   // w 1: a round vessel on its side; from x on it is y times narrower, its axis at z
 uniform float room_floor = 0.0;      // how much higher than the first base's its deck lies (the sill's heights have it in them)
 uniform float room_hides;
+uniform vec4 room_rime = vec4(0.35, 0.3, 0.55, 0.8);   // frost inside a cold room: how far it reaches out over the deck, up the walls and out of the corners (m), and how thick it gets (data/room_opening.json)
+uniform vec3 room_rime_colour = vec3(0.8);
 uniform float room_fittings;         // 0: nothing hangs under the roof, for the roof that would hold it is cut away
 uniform vec2 room_opens;             // sine of the camera's tilt: from here the last of the roof goes, to here
 uniform vec2 room_turns;             // cosine between the way a wall looks and the way to the camera: from here it sinks, to here
@@ -663,6 +665,7 @@ void fragment() {
 #endif
     if (!display) c *= tint;
     float rime = 0.0;
+    bool inner = false;
 #ifndef SITE
     if (frost > 0.0) {
         bool small = max(abs(fhalf.x), abs(fhalf.y)) < 1.0;           // a porthole; a sheet of glass bigger than that is a solar panel
@@ -672,19 +675,34 @@ void fragment() {
         if (abs(vsurface - 0.56) < 0.015 && own_light && !section) rime = iced_pane();
         else if (tag.w == HULL && !section) rime = max(rime, iced_hull(vec3(room_half.xy, room_up.y), up) * (1.0 - 0.6 * soil));
         else if (own_light || section) {
-            // inside, seen with the roof off: the cut edge white all along, the walls furred over, the deck white from the walls inward, a crust on what stands about
+            // inside, seen with the roof off: rime along the foot of the walls and out of the corners, over the deck and up the walls; what stands about stays clear (Ivo, 2026-12-28)
             float ragged = noise(mpos.xz * 2.1 + mpos.y * 1.7) * 0.6 + noise(mpos.xz * 7.0 + mpos.y * 5.0) * 0.4;
-            vec2 in_ = deep_in(mpos.xz, 0.0);
-            float off = room_shape.x > 1.5 ? in_.x : min(in_.x, in_.y);
-            float want = section ? frost * 1.6 - ragged * 0.7 : abs(vsurface - 0.30) < 0.015 ? frost * (0.5 + 2.2 * ragged) - off : frost * (tag.w == LINER ? 1.15 : 0.6 + 0.5 * up) - ragged;
-            rime = smoothstep(-0.10, 0.14, want);
+            vec2 in_ = max(deep_in(mpos.xz, 0.0), vec2(0.0));
+            float near_ = room_shape.x > 1.5 ? in_.x : min(in_.x, in_.y), corner = room_shape.x > 1.5 ? 9.0 : max(in_.x, in_.y);   // to the nearest wall, and to the one across from it
+            bool deck = abs(vsurface - 0.30) < 0.015;
+            float off = deck ? near_ : min(max(mpos.y - room_floor, 0.0), corner * room_rime.y / room_rime.z);
+            float reach = frost * (deck ? room_rime.x : room_rime.y) * (0.35 + 1.3 * ragged) + (deck ? frost * room_rime.z * (1.0 - smoothstep(0.0, 2.5 * room_rime.z, corner)) : 0.0);
+            inner = true;
+            rime = section || !(deck || tag.w == LINER) ? 0.0 : (1.0 - smoothstep(0.25, 1.0, off / max(reach, 0.001))) * room_rime.w;
         }
 #endif
+#ifdef ROOM
+        if (inner) {      // dry and white, thinning out into single crystals
+            float fine = 1.0 - smoothstep(0.006, 0.03, mpp);
+            vec2 at_ = abs(mnrm.y) > 0.7 ? mpos.xz : vec2(mpos.x + mpos.z, mpos.y);
+            float crystals = mix(0.5, noise(at_ * 95.0) * 0.6 + noise(at_ * 41.0) * 0.4, fine);
+            rime *= mix(1.0, smoothstep(0.0, 0.45, rime + 0.75 * crystals - 0.45), 0.85);
+            c = mix(c, room_rime_colour * (0.88 + 0.24 * crystals), rime);
+            rough = mix(rough, 0.9, rime); metal *= 1.0 - rime; glass *= 1.0 - rime;
+        } else
+#endif
+        {
         vec2 grain = vec2(mpos.x + mpos.z, mpos.y + mpos.z * 0.6);
         float feather = mix(0.55, noise(grain * vec2(9.0, 26.0) + noise(grain * 7.0) * 3.0), 1.0 - smoothstep(0.03, 0.12, mpp)) * 0.65 + noise(grain * 1.9 + 7.0) * 0.35;
         c *= 1.0 - 0.45 * smoothstep(0.0, 0.35, rime) * (1.0 - smoothstep(0.35, 0.8, rime));   // wet, right at its edge
         c = mix(c, mix(vec3(0.24, 0.50, 0.76), vec3(0.58, 0.79, 0.95), smoothstep(0.15, 0.75, feather)), smoothstep(0.25, 0.8, rime) * 0.94);
         rough = mix(rough, 0.75, rime); metal *= 1.0 - rime; glass *= 1.0 - rime;
+        }
     }
 #endif
     float heat = 0.0;

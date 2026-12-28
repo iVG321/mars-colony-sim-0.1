@@ -141,7 +141,7 @@ public static partial class Deck
         bool forIt = c.JobFor == b.Id && c.Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Rest);
         bool at = forIt && c.AtId == b.Id && c.Doing != CrewDoing.Walking;
         bool fetching = forIt && c.Job == CrewJob.Haul;
-        bool helps = b.Work != null && !forIt && c.JobFor != null && c.Job is CrewJob.Operate or CrewJob.Haul or CrewJob.Build or CrewJob.Repair or CrewJob.Spares or CrewJob.Tend or CrewJob.Drive;   // the site has nothing for them now
+        bool helps = (b.Work != null || Own(c, b)) && !forIt && c.JobFor != null && c.Job is CrewJob.Operate or CrewJob.Haul or CrewJob.Build or CrewJob.Repair or CrewJob.Spares or CrewJob.Tend or CrewJob.Drive;   // their place has nothing for them now
         var (state, word) = c.Doing == CrewDoing.Sleeping ? (SeatIs.Asleep, "asleep")
             : fetching ? (SeatIs.Working, "carrying") : at ? (SeatIs.Working, b.Work != null && c.Job == CrewJob.Go ? "waiting" : "working") : forIt ? (SeatIs.Coming, "on the way")
             : helps ? (SeatIs.Break, "helps out")
@@ -151,7 +151,7 @@ public static partial class Deck
         string now = $"{FirstName(c.Name)}, {(state == SeatIs.Working && word is "working" ? "for now" : word)}";
         if (lent) return new Seat(state, "Anyone", now, tip + "Here for now, by their own choice\nClick the face: go to them. Click the words or the plus: give the place to somebody for good. Right click: close it", who, "staff:close:" + b.Id, c.Index, "seat:" + b.Id);
         if (Own(c, b))
-            return new Seat(state, c.Name, word, tip + (b.Work != null ? "You gave them this place until it stands. While it waits for material they help elsewhere" : "You gave them this place: they come back to it after meals and sleep") + "\nClick: go to them. Right click: open the place to anyone again", who, $"unseat:{c.Index}:{b.Id}", c.Index);
+            return new Seat(state, c.Name, word, tip + (b.Work != null ? "You gave them this place until it stands. While it waits for material they help elsewhere" : "You gave them this place: they come back to it after meals and sleep. While it has nothing to do they help elsewhere, and it stays theirs") + "\nClick: go to them. Right click: open the place to anyone again", who, $"unseat:{c.Index}:{b.Id}", c.Index);
         if (c.PostId == b.Id)
             return night ? new Seat(state, "Anyone", now, tip + "On the night shift, picked by the colony. The two shifts take over from each other here, and whoever is done helps elsewhere till bed\nClick: go to them. Right click: no night shift any more", who, "night:" + b.Id, c.Index, Moon: true)
                 : new Seat(state, "Anyone", now, tip + "Here for now: when they go to eat or sleep the next spare one steps in\nClick the face: go to them. Click the words or the plus: give the place to somebody for good. Right click: close it", who, "staff:close:" + b.Id, c.Index, "seat:" + b.Id);

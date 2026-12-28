@@ -394,13 +394,13 @@ public sealed partial class Colony
         var m = M;
         _orders.Clear();
         Plan.TakePending(_orders, _time / m.SolS);
-        List<LayoutEntry>? layout = null;
+        List<LayoutEntry>? layout = null; List<string>? rooms = null;
         foreach (var o in _orders)
         {
             if (o is EvaOrder eva)
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
-            if (o is PlaceOrder or CancelOrder || o is DismantleOrder down && ReadyToDismantle(down)) BuildOrder(o, layout ??= Entries());
+            if (o is PlaceOrder or CancelOrder || o is DismantleOrder down && ReadyToDismantle(down)) BuildOrder(o, layout ??= Entries(), ref rooms);
             if (o is FitOrder fo) FitOrderTaken(fo, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is DepotOrder dpo) DepotBuy(dpo);
@@ -415,10 +415,27 @@ public sealed partial class Colony
             if (o is TroubleOrder tr) TroubleOrderTaken(tr);
         }
         PrioritiesFromPlan();
-        if (layout != null) Relayout(layout);
+        if (layout != null) Relayout(layout, rooms);
         SeatsFromPlan();
         PostsFromPlan();
+        SeatsCallBack();
         FirstFromPlan();
+    }
+
+    /// <summary>What the stores of net n keep from band b for everybody who lives at its site (kg; spine store_targets keep_per_person_kg).</summary>
+    double KeptForCrewKg(int n, int b)
+    {
+        if (M.NetKeepEachKg == null || M.NetKeepEachKg[n * M.Bands + b] is not (> 0 and var each)) return 0;
+        if (_sitePeople.Length != M.SiteId.Length) CountPeople();
+        return each * _sitePeople[M.NetSite[n]];
+    }
+
+    [NotSaved] int[] _sitePeople = Array.Empty<int>();   // the living at each site, counted every tick
+
+    void CountPeople()
+    {
+        if (_sitePeople.Length != M.SiteId.Length) _sitePeople = new int[M.SiteId.Length]; else Array.Clear(_sitePeople);
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i]) _sitePeople[_home[i]]++;
     }
 
     /// <summary>The solver's question for this tick, from the state as it stands. Changes nothing but the question (and the generators' W).</summary>
@@ -450,6 +467,7 @@ public sealed partial class Colony
 
         // nets for the solver
         int B = m.Bands;
+        CountPeople();
         for (int n = 0; n < m.NetCount; n++)
         {
             _p.Free[n] = 0;
@@ -459,7 +477,7 @@ public sealed partial class Colony
             _p.EffIn[n] = m.NetEffIn[n]; _p.EffOut[n] = m.NetEffOut[n];
             _p.StoreOut[n] = energy ? 0 : double.PositiveInfinity;
             _p.StoreIn[n] = 0;
-            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? BatteryFloor(n, b) : m.NetFloor?[n * B + b] ?? 0;
+            for (int b = 0; b < B; b++) _p.Floor[n * B + b] = energy ? BatteryFloor(n, b) : _p.StoreCap[n] > 0 ? Math.Min(1, KeptForCrewKg(n, b) / _p.StoreCap[n]) : 0;
         }
         for (int i = 0; i < m.StoreCount; i++)
         {
@@ -483,6 +501,7 @@ public sealed partial class Colony
             int b = m.GBuilding[g];
             _genWBy[g] = 0; _genWasteW[g] = 0; _genCapped[g] = false;
             // a home closed up keeps the panel on its roof running; one switched off does not
+            if (m.BState[b] != LayoutEntry.Standing) continue;   // coming down
             if (_bOff[b] && (StoredAt(b) < 0 || Plan.IsOff(m.BId[b])) || Broken(m.GWear[g])) continue;
             double w = m.GLaw[g] switch
             {
@@ -504,6 +523,10 @@ public sealed partial class Colony
             _genWBy[g] = w;
             if (m.NetOwner[m.GNet[g]] < 0) _genW += w;   // the base's own: an outpost's panels light nothing here
         }
+
+        if (_p.Charge.Length < m.NetCount * B) _p.Charge = new double[m.NetCount * B];   // a copy for the forecast comes without it
+        for (int n = 0; n < m.NetCount; n++)
+            for (int b = 0; b < B; b++) _p.Charge[n * B + b] = m.ResKind[m.NetRes[n]] == ResourceKind.Energy ? ChargesFirst(n, b) : 0;
 
         // converter wants, from store targets (old keep lines) and room
         Array.Clear(_fillRate); Array.Clear(_drainRate);

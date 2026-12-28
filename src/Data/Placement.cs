@@ -9,7 +9,7 @@ public readonly record struct Footprint(string Id, string Kind, double X, double
     public string? Field { get; init; }
 }
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, NotOver, Yard, InYard, NoGround }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, NotOver, Yard, InYard, NoGround, LockDoor }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
 /// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
@@ -56,8 +56,8 @@ public readonly record struct LevelWork(double Z, double SoilM3, int Rocks, doub
 /// <summary>
 /// The clearance rule, read from the HEADER only (no per-kind code). Every kind has a clearance ring (Clearance: against anything,
 /// against pressurised rooms, against homes, against its own kind); the gap two footprints need is the larger of their two rings. Two
-/// exceptions: buildings whose docks meet may touch there, and that pair is exempt from the rings; panels of one row group turned the same
-/// way keep the row's own gaps (Clearance.Row). A pressurised kind must dock to
+/// exceptions: pressurised rooms keep no gap between them, only the ground before an airlock's outer door stays clear (DoorGround), and
+/// buildings whose docks meet may touch there; panels of one row group turned the same way keep the row's own gaps (Clearance.Row). A pressurised kind must dock to
 /// a pressurised building (its air joins theirs), unless it is the first room. Footprints never overlap.
 /// Turns are clockwise in degrees, any angle; gaps are measured on the turned shape (TurnedBox), not on an upright box round it. x east,
 /// y north, metres.
@@ -180,6 +180,9 @@ public static class Placement
             // vehicles back out of a pad's mouth and turn there: neither may close the other's yard
             if (yard.Ok && InYard(d, x, y, rot, it)) yard = new PlaceCheck(PlaceProblem.Yard, o.Id, o.Kind, YardM(d), 0);
             if (yard.Ok && InYard(od, o.X, o.Y, o.Rot, me)) yard = new PlaceCheck(PlaceProblem.InYard, o.Id, o.Kind, YardM(od), 0);
+            // the crew go out and come in by it: no room before an airlock's outer door
+            if (yard.Ok && d.Pressurised && od.Pressurised && ((DoorGround(d, x, y, rot)?.GapTo(it).Overlap ?? false) || (DoorGround(od, o.X, o.Y, o.Rot)?.GapTo(me).Overlap ?? false)))
+                yard = new PlaceCheck(PlaceProblem.LockDoor, o.Id, o.Kind, (LockDoor(d) ? d : od).Clearance.All, 0);
             bool same = o.Kind == kind;
             double need = Clearance.Between(d, od, same);
             if (Row(d, rot, od, o.Rot) is { } row) (need, gap) = InRow(row, rot, x - o.X, y - o.Y, d, od, o.Rot);
@@ -214,6 +217,19 @@ public static class Placement
         if (yard <= 0) return null;
         var (cx, cy) = Turn(0, -(d.FootprintD + yard) / 2, rot);
         return TurnedBox.Of(x + cx, y + cy, d.FootprintW / 2, yard / 2, rot);
+    }
+
+    static bool LockDoor(BuildingDef d) => d.Special?.Kind == "airlock" && d.Docks.Count > 0;
+
+    /// <summary>The ground before an airlock's outer door, across from the hatch it docks by, as deep as its ring; null for anything else.</summary>
+    static TurnedBox? DoorGround(BuildingDef d, double x, double y, double rot)
+    {
+        if (!LockDoor(d)) return null;
+        var p = d.Docks[0];
+        double deep = d.Clearance.All / 2;
+        bool alongX = Math.Abs(p.Nx) > Math.Abs(p.Ny);
+        var (cx, cy) = Turn(-p.Nx * (d.FootprintW / 2 + deep), -p.Ny * (d.FootprintD / 2 + deep), rot);
+        return TurnedBox.Of(x + cx, y + cy, alongX ? deep : d.FootprintW / 2, alongX ? d.FootprintD / 2 : deep, rot);
     }
 
     static bool SameTurn(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360)) < 0.01;
@@ -385,6 +401,20 @@ public static class Placement
         foreach (var at in DockSpots(data, kind, rot, others))
             if (Check(data, kind, at.X, at.Y, rot, others).Ok) list.Add(at);
         return list;
+    }
+
+    /// <summary>The same with the spots that fail and why: what the ghost marks grey. A hatch with a room on it already is left out.</summary>
+    public static List<(double X, double Y, double PortX, double PortY, PlaceCheck Check)> DockChecks(GameData data, string kind, double rot, IReadOnlyList<Footprint> others)
+    {
+        var taken = new Dictionary<(int, int), int>();   // hatches by the half metre: two on one spot are joined
+        foreach (var o in others)
+            if (data.Buildings.TryGetValue(o.Kind, out var od) && od.Fit == null)
+                foreach (var q in Docks(od, o.X, o.Y, o.Rot)) { var at = Spot(q.X, q.Y); taken[at] = taken.GetValueOrDefault(at) + 1; }
+        var list = new List<(double, double, double, double, PlaceCheck)>();
+        foreach (var at in DockSpots(data, kind, rot, others))
+            if (taken.GetValueOrDefault(Spot(at.PortX, at.PortY)) <= 1) list.Add((at.X, at.Y, at.PortX, at.PortY, Check(data, kind, at.X, at.Y, rot, others)));
+        return list;
+        static (int, int) Spot(double x, double y) => ((int)Math.Round(x * 2), (int)Math.Round(y * 2));
     }
 
     /// <summary>Every spot where one of the kind's docks meets one of another building's face to face, whatever else is in the way.</summary>

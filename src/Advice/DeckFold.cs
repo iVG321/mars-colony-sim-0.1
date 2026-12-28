@@ -182,6 +182,10 @@ public static partial class Deck
 
     // ---- no spares --------------------------------------------------------------------------------------------------
 
+    /// <summary>In how many sols the spares are gone, and whether that is because nobody makes any. A shop that only rests at its stock level makes them when they are wanted.</summary>
+    static (double? Sols, bool NoneMade) SparesOut(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+        => f?.SparesLastSols is { } last && RestingKg(s, data, Stores(s), "spares") <= 0 ? (f.SparesOutSols ?? last, true) : (f?.SparesOutAtRateSols, false);
+
     static Need SparesRow(List<Need> g, ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         var w = data.Hints.CauseWords["spares"];
@@ -191,11 +195,12 @@ public static partial class Deck
         string then = f is { BreakNoSpares: true, BreakSols: { } b } ? Said(w["then"], ("part", (f.BreakPart ?? "part").ToLowerInvariant()), ("sol", SolDay(s, f.StartSol + b).ToString(Inv)), ("end", BreakThen(f))) : "";
         string title = doom is { Tone: >= Tone.Warning } ? doom.Title : RepairWaits(s) ? w["out"]
             : f is { BreakNoSpares: true, BreakSols: { } at } ? Said(w["soon"], ("sol", SolDay(s, f.StartSol + at).ToString(Inv)))
+            : SparesOut(s, f, data).NoneMade && plan != null ? plan.Title
             : g.FirstOrDefault(n => n != plan && !n.Joins)?.Title ?? plan!.Title;
         var detail = new[] { then, crate == null || s.Earth is not { } e ? "" : Said(w["crate"], ("sols", e.DropSols.ToString("0.0", Inv))), plan?.Detail ?? "" }.Where(x => x.Length > 0);
-        var head = new Need(title, string.Join(". ", detail.Select(Sentence)), Tone.Notice, "spares", null)
+        var head = new Need(title, string.Join(". ", detail.Select(Sentence)), plan?.Tone ?? Tone.Notice, "spares", null)
             { Steps = plan?.Steps ?? Array.Empty<Need>(), Doom = doom is { Tone: >= Tone.Warning }, Press = crate?.Press, Verb = crate?.Verb };
-        return Bind(head, g.Where(n => n != plan && (n != doom || n.Tone >= Tone.Warning)).ToList(), data);   // deaths far off are this same row in other words
+        return Bind(head, g.Where(n => (n != plan || n.Tone >= Tone.Warning) && (n != doom || n.Tone >= Tone.Warning)).ToList(), data);   // deaths far off are this same row in other words
     }
 
     /// <summary>The way to spares made here, as one plan (hints.json spares_route): what still lacks, in order, each with its button. Said when they
@@ -203,9 +208,15 @@ public static partial class Deck
     static Want? SparesNeed(Look at)
     {
         var (s, f, data) = (at.S, at.F, at.Data);
-        double? outIn = RepairWaits(s) ? 0 : f is { BreakNoSpares: true, BreakSols: { } b } ? Math.Min(b, f.SparesOutAtRateSols ?? b) : f?.SparesOutAtRateSols;
+        var (atRate, none) = SparesOut(s, f, data);
+        double? outIn = RepairWaits(s) ? 0 : f is { BreakNoSpares: true, BreakSols: { } b } ? Math.Min(b, atRate ?? b) : atRate;
         if (outIn is not { } sols || sols > data.Hints.SparesPlanSols) return null;
         var w = data.Hints.CauseWords["spares"];
+        // while the list of a first evening lasts, that list leads to the workshop: here only how long they last
+        if (none && StepsOn(s, data) && StepsLeft(at).Any(d => d.Place is { } p && data.Hints.SparesRoute.Any(r => r.Kind == p)))
+            return new Want("steel", null, s.Sol) { Row = "spares", Say = _ => new[] { NoneMade(Array.Empty<Need>()) } };
+        Need NoneMade(IReadOnlyList<Need> steps) => new(sols < 1 ? w["none_out"] : Said(w[sols < 2 ? "none_one" : "none_title"], ("n", Math.Floor(sols).ToString(Inv))), w["none"], sols <= data.Hints.SparesShortSols ? Tone.Warning : Tone.Notice, "spares", null)
+            { Of = "spares", As = "plan", Steps = steps };
         return new Want("steel", null, s.Sol)
         {
             Row = "spares",
@@ -231,6 +242,7 @@ public static partial class Deck
                     if (steps[i] is { Press: { } p, Verb: not null } x && p.StartsWith("place:", StringComparison.Ordinal) && data.Hints.SparesRoute.Any(r => p == "place:" + r.Kind && x.Title != at.Name(r.Kind)))
                         steps[i] = x with { Press = null, Verb = null, Detail = x.Detail + ". " + Said(w["after"], ("kind", KindWord(data, p[6..]))) };
                 steps = steps.OrderBy(x => x.Press == null).ToList();
+                if (none) return new[] { NoneMade(steps) };
                 return new[] { new Need(Said(w["title"], ("sol", SolDay(s, (f?.StartSol ?? s.Sol) + sols).ToString(Inv))), w[steps.Count > 0 ? "way" : "made"], Tone.Notice, "spares", null) { Of = "spares", As = "plan", Steps = steps, Joins = steps.Count == 0 } };
             },
         };

@@ -69,6 +69,32 @@ public static partial class Deck
         return l.Res == null || WhoMakes(s, f, data, l.Res, l.Lack) is not { Length: > 0 } who ? "" : d.Cost.Local.Count > 1 ? $"{Cap(Why.Res(s.Labels, l.Res))}: {Low(who[..1])}{who[1..]}." : who + ".";
     }
 
+    /// <summary>On the card of what makes it (hints.json deck_waits_on): how long until the base's next deck has all of it, with what goes into the deck's panels and has yet to be made. Null: no next deck, or it takes none.</summary>
+    static DeckRow? NextDeckRow(ColonySnapshot s, ForecastSnapshot? f, GameData data, BuildingSnap b)
+    {
+        if (data.Hints.DeckWaitsOn.FirstOrDefault(r => Makes(data.Buildings[b.Kind], r)) is not { } res) return null;
+        if (s.Buildings.FirstOrDefault(h => h.Work == null && h.Beds > 0 && h.Site == b.Site && data.Buildings.Values.Any(d => d.Upgrades == h.Kind && d.Fit == null)) is not { } home) return null;
+        var to = data.Buildings.Values.First(d => d.Upgrades == home.Kind && d.Fit == null);
+        var site = s.Buildings.FirstOrDefault(o => o.Work is { Down: false } && o.Kind == to.Id && Math.Abs(o.X - home.X) < 0.01 && Math.Abs(o.Y - home.Y) < 0.01);
+        if (site == null && s.Tech?.Locks.ContainsKey(to.Id) == true) return null;
+        var st = Stores(s);
+        // what the deck still takes of a material: less what lies at its site or is on the way there
+        double Takes(string r) => to.Cost.Local.TryGetValue(r, out var need) ? Math.Max(0, need - (site?.Work!.Materials.Where(m => m.Resource == r).Sum(m => m.HaveKg + m.CarriedKg) ?? 0)) : 0;
+        double own = Takes(res), inside = 0;
+        foreach (var made in to.Cost.Local.Keys)
+            if (Math.Max(0, Takes(made) - (st.GetValueOrDefault(made)?.Level ?? 0)) is > 0 and var lack
+                && data.Buildings.Values.SelectMany(d => d.Parts).FirstOrDefault(p => p.Type == PartType.Converter && p.Out.Any(q => q.Resource == made) && p.In.Any(q => q.Resource == res)) is { } bench)
+                inside += lack * bench.In.First(q => q.Resource == res).PerSecond / bench.Out.First(q => q.Resource == made).PerSecond;
+        if (!to.Cost.Local.ContainsKey(res)) return null;
+        double lacks = own + inside - (st.GetValueOrDefault(res)?.Level ?? 0), pace = PaceKg(f, res);
+        string tip = own + inside < 0.05 ? $"The {Low(to.Name)} has all the {Why.Res(s.Labels, res)} it takes" : string.Format(Inv, "The {0} takes {1:0.#} kg of {2}{3}. {4:0.#} kg is in store", Low(to.Name), own + inside, Why.Res(s.Labels, res),
+            inside > 0.05 ? string.Format(Inv, ", {0:0.#} of it in the panels still to be made", inside) : "", st.GetValueOrDefault(res)?.Level ?? 0);
+        string says = lacks <= 0.05 ? "enough" : f == null ? "running…" : pace <= LeastPaceKg ? string.Format(Inv, "{0:0.#} kg short", lacks)
+            : string.Format(Inv, "in {0:0} {1}", Math.Max(1, Math.Ceiling(lacks / pace)), lacks <= pace ? "sol" : "sols");
+        return new DeckRow($"{Cap(Why.Res(s.Labels, res))} for the {Low(to.Name)}", says, lacks <= 0.05 ? Tone.Good : f != null && pace <= LeastPaceKg ? Tone.Notice : Tone.Calm,
+            tip + (lacks <= 0.05 || f == null ? "" : pace <= LeastPaceKg ? ", and none is made" : string.Format(Inv, ", and {0:0.0} kg a sol is made", pace)));
+    }
+
     const double LeastPaceKg = 0.05;   // under it nothing is made (display only)
     static double PaceKg(ForecastSnapshot? f, string res) => f?.SolFlows.GetValueOrDefault(res)?.MadeKg ?? 0;
 

@@ -22,7 +22,7 @@ public static class SolverCheck
     static long _since;
     static ulong _at;
 
-    sealed record Net(double Free, double Level, double Cap, double Out, double In, double EffIn, double EffOut, double[] Floor);
+    sealed record Net(double Free, double Level, double Cap, double Out, double In, double EffIn, double EffOut, double[] Floor, double[] Charge);
     sealed record Ask(int Net, int Band, int Conv, double Full, double Min);
     sealed record Case(int Bands, Net[] Nets, Ask[] Asks, double[] Want, int[] Age);
 
@@ -114,13 +114,14 @@ public static class SolverCheck
             if (asked <= 0) asked = scale;
             double free = r.One(4) ? 0 : asked * (r.One(4) ? 1 : r.Next() * 1.5);
             if (r.One(5)) free = asks.Where(a => a.Net == n && r.One(2)).Sum(a => a.Full * (r.One(3) && a.Conv >= 0 ? a.Min : 1));   // to the last drop for some of them
-            var floor = new double[bands];
-            if (r.One(2)) { made[n] = new(free, 0, 0, r.One(2) ? 0 : double.PositiveInfinity, 0, 1, 1, floor); continue; }
+            var floor = new double[bands]; var charge = new double[bands];
+            if (r.One(2)) { made[n] = new(free, 0, 0, r.One(2) ? 0 : double.PositiveInfinity, 0, 1, 1, floor, charge); continue; }
             bool battery = r.One(2);
             double cap = asked * r.Of(0.5, 2, 10, 1000), eff = battery ? r.Of(0.9, 0.95, 1) : 1;
             if (r.One(2)) for (int b = 1; b < bands; b++) floor[b] = Math.Min(1, floor[b - 1] + r.Of(0, 0.1, 0.2, 0.3));
+            if (battery && r.One(2)) { double some = r.One(4) ? free : asked * r.Next(); for (int b = r.Next(bands); b < bands; b++) charge[b] = some; }   // the store charges before these
             double level = cap * (r.One(5) ? 0 : r.One(5) ? 1 : r.One(4) ? floor[r.Next(bands)] : r.Next());
-            made[n] = new(free, level, r.One(8) ? 0 : cap, battery ? asked * r.Of(0, 0.3, 1, 5) : double.PositiveInfinity, battery ? asked * r.Next() : 0, eff, eff, floor);
+            made[n] = new(free, level, r.One(8) ? 0 : cap, battery ? asked * r.Of(0, 0.3, 1, 5) : double.PositiveInfinity, battery ? asked * r.Next() : 0, eff, eff, floor, charge);
         }
         if (r.One(20))   // every band asks a grain more, on a net that has nothing left for it
             for (int n = 0; n < nets; n++)
@@ -136,7 +137,7 @@ public static class SolverCheck
         var min = c.Want.Select((_, k) => Odd(c.Asks.FirstOrDefault(a => a.Conv == k)?.Min ?? 0)).ToArray();   // a converter has one min_load
         return c with
         {
-            Nets = c.Nets.Select(t => new Net(Odd(t.Free), Odd(t.Level), Odd(t.Cap), Odd(t.Out), Odd(t.In), Odd(t.EffIn), Odd(t.EffOut), t.Floor.Select(Odd).ToArray())).ToArray(),
+            Nets = c.Nets.Select(t => new Net(Odd(t.Free), Odd(t.Level), Odd(t.Cap), Odd(t.Out), Odd(t.In), Odd(t.EffIn), Odd(t.EffOut), t.Floor.Select(Odd).ToArray(), t.Charge.Select(Odd).ToArray())).ToArray(),
             Asks = c.Asks.Select(a => a with { Full = Odd(a.Full), Min = a.Conv < 0 ? 0 : min[a.Conv] }).ToArray(), Want = c.Want.Select(Odd).ToArray(),
         };
     }
@@ -148,7 +149,7 @@ public static class SolverCheck
         static double Rate(double v) => v >= 0 ? v : 0;
         return c with
         {
-            Nets = c.Nets.Select(t => new Net(Of(t.Free), Of(t.Level), Of(t.Cap), Rate(t.Out), Rate(t.In), Of(t.EffIn), Of(t.EffOut), t.Floor.Select(Of).ToArray())).ToArray(),
+            Nets = c.Nets.Select(t => new Net(Of(t.Free), Of(t.Level), Of(t.Cap), Rate(t.Out), Rate(t.In), Of(t.EffIn), Of(t.EffOut), t.Floor.Select(Of).ToArray(), t.Charge.Select(Rate).ToArray())).ToArray(),
             Asks = c.Asks.Select(a => a with { Full = Of(a.Full), Min = Of(a.Min) }).ToArray(), Want = c.Want.Select(w => Math.Min(1, Of(w))).ToArray(),
         };
     }
@@ -192,7 +193,7 @@ public static class SolverCheck
             {
                 var t = c.Nets[n];
                 double drawn = Math.Max(0, used[n] - t.Free), over = Math.Max(0, (t.Level - t.Floor[b] * t.Cap) * t.EffOut - drawn), rate = Math.Max(0, t.Out - drawn);
-                pool[n] = Math.Max(0, t.Free - used[n]) + Math.Min(over, rate);
+                pool[n] = Math.Max(0, t.Free - used[n] - t.Charge[b]) + Math.Min(over, rate);
                 double took = 0;
                 for (int d = 0; d < D; d++) if (c.Asks[d].Net == n && c.Asks[d].Band == b) took += r.Grant[d];
                 if (took > pool[n] + Tol * size[n]) return $"band {b} took {took} from net {n}, which had {pool[n]} for it";
@@ -272,7 +273,7 @@ public static class SolverCheck
         {
             var t = c.Nets[nets?[i] ?? i];
             p.Free[i] = t.Free; p.StoreLevel[i] = t.Level; p.StoreCap[i] = t.Cap; p.StoreOut[i] = t.Out; p.StoreIn[i] = t.In; p.EffIn[i] = t.EffIn; p.EffOut[i] = t.EffOut;
-            for (int b = 0; b < c.Bands; b++) p.Floor[i * c.Bands + b] = t.Floor[b];
+            for (int b = 0; b < c.Bands; b++) { p.Floor[i * c.Bands + b] = t.Floor[b]; p.Charge[i * c.Bands + b] = t.Charge[b]; }
         }
         for (int i = 0; i < c.Want.Length; i++) p.ConvWant[i] = c.Want[convs?[i] ?? i];
         for (int i = 0; i < c.Asks.Length; i++)
@@ -301,7 +302,7 @@ public static class SolverCheck
             for (int d = c.Asks.Length - 1; d >= 0; d--) again |= Try(c with { Asks = c.Asks.Where((_, i) => i != d).ToArray() });
             for (int n = c.Nets.Length - 1; n >= 0; n--)
                 if (c.Asks.All(a => a.Net != n)) again |= Try(c with { Nets = c.Nets.Where((_, i) => i != n).ToArray(), Asks = c.Asks.Select(a => a.Net > n ? a with { Net = a.Net - 1 } : a).ToArray() });
-                else if (c.Nets[n].Level > 0) again |= Try(With(n, new Net(c.Nets[n].Free, 0, 0, 0, 0, 1, 1, new double[c.Bands])));
+                else if (c.Nets[n].Level > 0) again |= Try(With(n, new Net(c.Nets[n].Free, 0, 0, 0, 0, 1, 1, new double[c.Bands], new double[c.Bands])));
         }
         for (int n = 0; n < c.Nets.Length; n++) { var t = c.Nets[n]; Try(With(n, t with { Free = Short(t.Free), Level = Short(t.Level), Cap = Short(t.Cap), Out = Short(t.Out), In = Short(t.In) })); }
         for (int d = 0; d < c.Asks.Length; d++) { int at = d; Try(c with { Asks = c.Asks.Select((a, i) => i == at ? a with { Full = Short(a.Full), Min = Short(a.Min) } : a).ToArray() }); }
@@ -318,7 +319,7 @@ public static class SolverCheck
         {
             var t = c.Nets[n];
             s.Append(inv, $"          net {n}: free {t.Free:R}");
-            if (t.Level > 0 || t.Cap > 0) s.Append(inv, $", store {t.Level:R} of {t.Cap:R}, out {t.Out:R}, in {t.In:R}, efficiency {t.EffOut:R}, floors {string.Join(" ", t.Floor.Select(f => f.ToString("R", inv)))}");
+            if (t.Level > 0 || t.Cap > 0) s.Append(inv, $", store {t.Level:R} of {t.Cap:R}, out {t.Out:R}, in {t.In:R}, efficiency {t.EffOut:R}, floors {string.Join(" ", t.Floor.Select(f => f.ToString("R", inv)))}, charges first {string.Join(" ", t.Charge.Select(f => f.ToString("R", inv)))}");
             s.Append('\n');
         }
         for (int d = 0; d < c.Asks.Length; d++)

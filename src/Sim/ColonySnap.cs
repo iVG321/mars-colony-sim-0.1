@@ -155,16 +155,18 @@ public sealed partial class Colony
         for (int i = 0; i < m.StoreCount; i++) if (m.SRes[i] == m.ResSpares) sparesKg += _level[i];
         double perRepair = m.CommonRepairKg;
         var h = m.Spine.Heat;
+        bool morning = LocalHour - _sleepTo is var up && up >= 0 && up < h.EmptyNightCatchUpH;   // the rooms that were empty at night are still warming up
         var volumes = new List<VolumeSnap>(m.VolumeCount);
         var volOf = new VolumeSnap?[m.BuildingCount];
         for (int v = 0; v < m.VolumeCount; v++)
         {
             int b = m.VBuilding[v], site = m.VSite[v];
             bool home = v < _volBeds.Length && _volBeds[v] > 0;   // somebody lives in it: an empty new home warming up is no one's
+            bool off = RoomOff(v), rests = RestsTonight(v);
             var vs = new VolumeSnap(m.BId[b], m.BName[b], m.SiteId[site], _volT[v], _outsideK,
                 _volMachW[v], _volCrewW[v], v < _volBodies.Length ? _volBodies[v] : 0, _volLsW[v], _volLsAsk[v], _volCfW[v], _volCfAsk[v], m.VHeaterW[v],
-                _volLossW[v], _volRadW[v], _volRadWant[v], _volRadCap[v], m.VUA[v], home, h.LifeSupportFloorK, h.ComfortFloorK, h.CoolAboveK)
-                { HeatCapJPerK = m.VCap[v], WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
+                _volLossW[v], _volRadW[v], _volRadWant[v], _volRadCap[v], m.VUA[v], home, LsFloorK(v), off ? LsFloorK(v) : rests ? h.EmptyNightK : morning && !home ? h.EmptyNightReadyK - 1 : h.ComfortFloorK, h.CoolAboveK)
+                { KeptLow = off ? LowHeat.Off : rests ? LowHeat.Night : LowHeat.No, WarmByH = _sleepTo, WarmK = h.EmptyNightReadyK, HeatCapJPerK = m.VCap[v], WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
             volumes.Add(vs); volOf[b] = vs;
         }
         var radOf = new RadiatorSnap?[m.BuildingCount];
@@ -265,7 +267,7 @@ public sealed partial class Colony
             int lacks = m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net];
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
                 c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null)
-                { Spare = SpareLamps(c.Demand) && lacks == m.ResPower || NobodyWaits(c.Demand, lacks), StepAt = StepOf(c, out double back), BackAt = back });
+                { Spare = SpareLamps(c.Demand) && lacks == m.ResPower || NobodyWaits(c.Demand, lacks), StepAt = StepOf(c, out double back, out double charges), BackAt = back, ChargesTo = charges, KeptKg = lacks != m.ResPower && (c.Reason == CutReason.BatteryFloor || c.Cause == CutReason.BatteryFloor) ? KeptForCrewKg(c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net, c.Band) : 0 });
         }
 
         var stores = new List<StoreSnap>();

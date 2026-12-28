@@ -48,7 +48,8 @@ public sealed partial class Colony
         for (int band = 1; band < m.Bands; band++)
             for (int o = 0; o < seats; o++)
             {
-                if (PlantBand(o) != band || LookedAfter(o) || RunsAlone(o)) continue;
+                if (PlantBand(o) != band) continue;
+                if (LookedAfter(o) || RunsAlone(o)) { _oDark[o] = 0; _oNoPower[o] = false; continue; }   // a robot fitted while it stood dark: its visitors must not stay away for good
                 if (HasPower(o, band) is not { } has) continue;
                 _oDark[o] = Math.Clamp(_oDark[o] + (has ? -dt / m.Spine.DarkBackS : dt / m.Spine.DarkLeaveS) * DarkLookTicks, 0, 1);
                 if (_oDark[o] >= 1) _oNoPower[o] = true; else if (_oDark[o] <= 0) _oNoPower[o] = false;
@@ -79,7 +80,7 @@ public sealed partial class Colony
         if (_p.StoreCap[net] > 0 && _netLevel[net] > over * _p.StoreCap[net]) return true;
         ref double used = ref _bandUse[m.NetSite[net] * m.Bands + band];
         double need = least * m.Spine.StartShare * m.Dt;
-        if (_p.Free[net] - used < need) return false;
+        if (_p.Free[net] - used - _p.Charge[net * m.Bands + band] < need) return false;
         used += need;   // spoken for: the next machine looks at what is left
         return true;
     }
