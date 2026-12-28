@@ -59,7 +59,7 @@ public static partial class Deck
                     rows.Add(new UpgradeRow(u, false, Lines(u.Gives), Lines(u.Costs), string.Format(Inv, "the kit from the {0}; {1:0} crew-hours", Low(o.Name), cost.CrewHours * (1 + data.Spine.TeardownShare)), $"refit:{b.Id}:{u.Id}:{o.Id}", $"Move it here from the {Low(o.Name)}", no, false));
                 continue;
             }
-            if (here) { if (!job!.Work!.Down) (press, verb) = ("cancel:" + job.Id, "Call it off"); }
+            if (here) { (press, verb) = ("cancel:" + job!.Id, "Call it off"); no = null; }
             else if (on) { if (!u.Global) (press, verb) = ($"unfit:{b.Id}:{u.Id}", "Take it out"); }
             else
             {

@@ -239,10 +239,14 @@ public sealed partial class Colony
                 if (site[i] < 0 || site[i] >= sites.Id.Length) throw new SaveException("The file is damaged (a building on a site that is not there).");
                 entries.Add(new LayoutEntry(kinds[i], ids[i], site[i], x[i], y[i], rot[i], state[i], null) { Shut = shut[i], Z = z[i], LevelS = levelS[i], Field = field[i], Fits = fits[i] });
             }
-            Colony Shaped(int joined) => new(new Model(data, sites, entries, Strings(saved, "_ventLabels"), oldPads, upAll, joined), sites, entries);
+            Colony Shaped(int joined, bool bare = false) => new(new Model(data, sites, entries, Strings(saved, "_ventLabels"), oldPads, upAll, joined, bare), sites, entries);
+            int wears = Numbers<double>(saved, nameof(_wear)).Length;
+            bool Same(Colony x) => x.Shape == info.Shape && x._wear.Length == wears;
             var c = Shaped(int.MaxValue);
             // made before some buildings got the parts data marks "joined": read it as it was then, and give it the parts below
             bool later = false; int knew = int.MaxValue;
+            // or with something coming down, when that lost its stores and panels the moment it was ordered (before 28 Dec 2026)
+            if (!Same(c) && state.Any(x => x is LayoutEntry.ComingDown or LayoutEntry.Stripping) && Shaped(int.MaxValue, true) is var bareOne && Same(bareOne)) { c = bareOne; later = true; }
             if (c.Shape != info.Shape)
                 foreach (int round in data.Buildings.Values.SelectMany(d => d.Parts).Select(p => p.Joined).Concat(data.Resources.Values.Select(x => x.Joined)).Where(j => j > 0).Distinct().OrderDescending())
                     if (Shaped(round - 1) is var was && was.Shape == info.Shape) { c = was; later = true; knew = round - 1; break; }

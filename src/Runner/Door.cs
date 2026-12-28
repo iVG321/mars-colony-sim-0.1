@@ -415,10 +415,10 @@ public sealed class Door
                 Give(new SwitchOrder(x.Id, x.Off)); return $"{x.Name} switched {(x.Off ? "on" : "off")}";
             }
             case "remove" when b != null:
-                if (b.Work is { Down: false }) { Give(new CancelOrder(b.Id)); return "Called off; its parts go back to the stores"; }
+                if (b.Work != null) { Give(new CancelOrder(b.Id)); return Deck.CancelToast(s, _data, b.Id); }
                 return Deck.DismantleNo(s, b) ?? $"Take {b.Name} down? [keep:{b.Id}] keeps the kit, [strip:{b.Id}] cuts it up";
             case "dismantle": return $"[keep:{rest}] keeps the kit, [strip:{rest}] cuts it up";
-            case "cancel": Give(new CancelOrder(rest)); return "Called off; its parts go back to the stores";
+            case "cancel": Give(new CancelOrder(rest)); return Deck.CancelToast(s, _data, rest);
             case "keep" when p.Length == 3: { if (Deck.StockStep(s, p[1], p[2]) is not { } kg) return "nothing happens"; Give(new KeepOrder(p[2], kg)); return Deck.StockToast(s, p[2], kg); }
             case "keep" or "strip": { if (B(rest) is not { } x) return "gone"; if (Deck.DismantleNo(s, x) is { } no) return no; Give(new DismantleOrder(x.Id, p[0] == "strip")); return Deck.DismantleToast(x, p[0] == "strip"); }
             case "stop" when crew >= 0: if (!s.Colonists[crew].CanStop) return "greyed out: nothing to stop"; Give(new StopOrder(crew)); return Deck.Stopped(new[] { s.Colonists[crew] });

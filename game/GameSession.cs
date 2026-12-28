@@ -714,6 +714,13 @@ public partial class GameSession : Node3D
                 break;
             case "remove":
                 if (b != null && Waits(b)) CancelSites(PickedBuildings(s).Where(Waits).ToList());
+                else if (b is { Work.Down: true })
+                {
+                    var off = PickedBuildings(s).Where(x => x.Work is { Down: true }).ToList();
+                    foreach (var x in off) _live.Order(new CancelOrder(x.Id));
+                    Said?.Invoke(off.Count == 1 ? Deck.CancelToast(s, _data, off[0].Id) : $"Called off; {Deck.ManyNames(off)} stay");
+                    _hudDirty = true;
+                }
                 else if (Alike != null) AskDismantle(s, PickedBuildings(s));
                 else if (b is { Work: null }) AskDismantle(b);
                 break;
@@ -906,7 +913,7 @@ public partial class GameSession : Node3D
                     }
                     _hudDirty = true;
                 }
-                else if (id.StartsWith("cancel:", StringComparison.Ordinal)) { _live.Order(new CancelOrder(id[7..])); Said?.Invoke("Called off; its parts go back to the stores"); _hudDirty = true; }
+                else if (id.StartsWith("cancel:", StringComparison.Ordinal)) { _live.Order(new CancelOrder(id[7..])); Said?.Invoke(Deck.CancelToast(s, _data, id[7..])); _hudDirty = true; }
                 else if (id.StartsWith("site:", StringComparison.Ordinal))
                 {
                     // HALE-9's offer or the site's own card: the ordinary "drive there", to the site

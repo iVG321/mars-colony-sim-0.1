@@ -71,6 +71,9 @@ internal sealed class Model
     public readonly int[] BTend;        // its tend seat (a standing building with a work seat), -1 if none
     public readonly int[] BOperate;     // its operate seat (a plant run by crew at it), -1 if none
     public int BuildingCount => BId.Length;
+    /// <summary>What this building stores stays in it, and in use, until the crew have it down. Not a room (its air and stores go first), nor one out in the field with nets of its own.</summary>
+    static bool StoresTillDown(BuildingDef def, bool field) => !def.Pressurised && !field;
+    public bool StoresTillDown(int b) => StoresTillDown(BDef[b], BField[b]);
     /// <summary>A standing radiator panel (a heat part that serves another kind).</summary>
     public bool IsPanel(int b) => BState[b] == LayoutEntry.Standing && Data.Buildings[BKind[b]].NearKind != null;
     /// <summary>How many panels generator g's rated output takes; 0 for one with no panel kind (it sheds by its own radiator).</summary>
@@ -309,7 +312,7 @@ internal sealed class Model
     }
 
     /// <param name="keepVents">The vent labels of the model this one replaces, kept first and in order: the ledger's columns outlive the converters.</param>
-    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null, IReadOnlyList<string>? upgrades = null, int joined = int.MaxValue)
+    public Model(GameData data, SitePlan plan, IReadOnlyList<LayoutEntry> layout, IReadOnlyList<string>? keepVents = null, double[]? oldPads = null, IReadOnlyList<string>? upgrades = null, int joined = int.MaxValue, bool bareTeardowns = false)
     {
         UpgradesAll = upgrades ?? Array.Empty<string>();
         Data = data; Spine = data.Spine; Bands = Spine.Bands.Length; Sites = plan;
@@ -470,6 +473,82 @@ internal sealed class Model
                 bSwitch.Add(standing && (def.Special != null || def.Parts.Any(p => p.Type is PartType.Converter or PartType.Generator or PartType.Place)));
                 bAirlock.Add(standing && def.Special?.Kind == "airlock" ? aB.Count : -1);
                 bTend.Add(-1); bOp.Add(-1); bUse.Add(-1); bDock.Add(-1);
+                int storeOrdinal = 0, genOrdinal = 0;
+                void StorePart(PartDef part)
+                {
+                    if (part.Resource == "kits")
+                    {
+                        // a cargo pad: one store per kit, each up to capacity_kg; start "kits:<kind>" counts whole kits
+                        double cap = part.Need("capacity_kg");
+                        for (int kr = 0; kr < ResId.Length; kr++)
+                        {
+                            if (!ResIsKit[kr]) continue;
+                            sKey.Add($"{pb.Id}#{storeOrdinal++}");
+                            sB.Add(b); sR.Add(kr); sN.Add(SiteNet[s, kr]); sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
+                            sVol.Add(0); sLeak.Add(0); sAir.Add(false);
+                            string kind = ResId[kr][4..];
+                            if (pb.Start != null && pb.Start.TryGetValue("kits:" + kind, out var count))
+                            {
+                                double kg = count * data.Buildings[kind].Cost.KitKg;
+                                if (kg > cap) throw new DataException($"{pb.Id}: {count} {kind} kits ({kg} kg) are over its {cap} kg");
+                                startLevels.Add((sN.Count - 1, kg));
+                            }
+                        }
+                        return;
+                    }
+                    int r = R(part.Resource ?? throw new DataException($"{def.Id}: store needs a resource"));
+                    int n = NetOf(r);
+                    if (standing && part.Get("haul_out", 0) > 0) { hsS.Add(sN.Count); hsB.Add(b); }
+                    sKey.Add($"{pb.Id}#{storeOrdinal++}");
+                    int si = sN.Count;
+                    if (ResKind[r] == ResourceKind.Energy)
+                    {
+                        double cap = part.Need("capacity_kwh") * 3.6e6;
+                        double rt = part.Need("round_trip");
+                        sCap.Add(cap); sCh.Add(part.Need("charge_kw") * 1000); sDis.Add(part.Need("discharge_kw") * 1000);
+                        double eff = Math.Sqrt(rt);
+                        if (netEffSet[n] && Math.Abs(netEff[n] - eff) > 1e-12) throw new DataException($"{def.Id}: batteries on one net must share a round trip (M1)");
+                        netEff[n] = eff; netEffSet[n] = true;
+                        sArr[si] = Math.Clamp(part.Get("arrival_charge", data.Spine.BatteryArrivalCharge), 0, 1);
+                        if (pb.Start != null && pb.Start.TryGetValue("power_frac", out var f)) startLevels.Add((si, f * cap));
+                    }
+                    else
+                    {
+                        double cap = data.Resources[ResId[r]].NoLimit ? NoLimitKg
+                            : part.Need(ResKind[r] switch { ResourceKind.Points => "capacity", ResourceKind.Data => "capacity_gb", _ => "capacity_kg" });
+                        sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
+                        if (pb.Start != null && pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
+                        {
+                            if (kg > cap) throw new DataException($"{pb.Id}: start {ResId[r]} {kg} kg is over its {cap} kg");
+                            startLevels.Add((si, kg));
+                        }
+                    }
+                    sB.Add(b); sR.Add(r); sN.Add(n); sVol.Add(0); sLeak.Add(0); sAir.Add(false);
+                }
+                void GeneratorPart(PartDef part)
+                {
+                    gB.Add(b); gN.Add(NetOf(ResPower)); gKey.Add($"{pb.Id}#{genOrdinal++}");
+                    gRad.Add(0); gHub.Add(0); gCp.Add(0); gCi.Add(0); gRt.Add(0); gCo.Add(0);
+                    gTr.Add(0); gRadW.Add(double.PositiveInfinity); gWear.Add(-1); gClean.Add(part.Get("clean_h", 0) * 3600);
+                    if (part.Law == "solar")
+                    {
+                        gL.Add(0); gA.Add(part.Need("area_m2")); gE.Add(part.Need("cell_efficiency")); gD.Add(part.Get("dust_loss_per_sol", 0));
+                        gW.Add(0); gF.Add(0); gRa.Add(0); gLi.Add(double.PositiveInfinity);
+                    }
+                    else if (part.Law == "fission")
+                    {
+                        gL.Add(1); gA.Add(0); gE.Add(0); gD.Add(0);
+                        gW.Add(part.Need("rated_kw") * 1000); gF.Add(part.Get("fade_per_year", 0)); gRa.Add(part.Get("ramp_h", 0) * 3600); gLi.Add(part.Get("life_years", double.PositiveInfinity));
+                    }
+                    else if (part.Law == "wind")
+                    {
+                        gL.Add(2); gA.Add(0); gE.Add(0); gD.Add(0); gW.Add(0); gF.Add(0); gRa.Add(0); gLi.Add(double.PositiveInfinity);
+                        int g = gRad.Count - 1;
+                        gRad[g] = part.Need("rotor_radius_m"); gHub[g] = part.Need("hub_height_m"); gCp[g] = part.Need("power_coefficient");
+                        gCi[g] = part.Need("cut_in_m_s"); gRt[g] = part.Need("rated_m_s"); gCo[g] = part.Need("cut_out_m_s");
+                    }
+                    else throw new DataException($"{def.Id}: unknown generator law '{part.Law}'");
+                }
                 string? useOf = null; IReadOnlyList<string>? opOf = null;
                 if (!standing)
                 {
@@ -503,21 +582,24 @@ internal sealed class Model
                     wSpoil.Add(down ? 0 : def.Cost.SpoilM3 * (def.Cost.SpoilM3 > 0 ? data.Law("regolith_bulk_density") : 0));
                     wSpoilNet.Add(!down && def.Cost.SpoilTo != null ? SiteNet[s, R(def.Cost.SpoilTo)] : -1);
                     wSeats.Add(def.Cost.Crew); wTools.Add(def.Cost.PowerKw * 1000); wDown.Add(down);
-                    // stripped: how worn its parts are decides the spares it gives, so their wear stays on the books. Nothing runs and nobody mends them
-                    if (strip)
-                    {
-                        int nth = 0;
-                        foreach (var wp in def.Parts)
-                            if (wp.Type == PartType.Wear)
+                    // coming down: it runs nothing and nobody mends it, but it is still there till the work is done, and the work can be called off.
+                    // So how worn, dusty and old its parts are stays on the books (stripped, the wear decides the spares it gives), and out of
+                    // doors what it stores stays in it and in use. A room was emptied before the work began
+                    // (bareTeardowns: as saves from before 28 Dec 2026 have it, only the wear of what is stripped: Save.cs)
+                    int nth = 0;
+                    if (down && def.Fit == null)
+                        foreach (var part in def.Parts)
+                            if (part.Type == PartType.Wear && (strip || !bareTeardowns))
                             {
-                                wpB.Add(b); wpKey.Add($"{pb.Id}#w{nth++}"); wpName.Add(wp.Of ?? def.Name);
-                                wpLife.Add(wp.Need("life_run_h") * 3600); wpSp.Add(wp.Get("spares_kg", 0)); wpRep.Add(Math.Max(Dt, wp.Need("repair_h") * 3600));
+                                wpB.Add(b); wpKey.Add($"{pb.Id}#w{nth++}"); wpName.Add(part.Of ?? def.Name);
+                                wpLife.Add(part.Need("life_run_h") * 3600); wpSp.Add(part.Get("spares_kg", 0)); wpRep.Add(Math.Max(Dt, part.Need("repair_h") * 3600));
                             }
-                    }
+                            else if (bareTeardowns) continue;
+                            else if (part.Type == PartType.Generator) GeneratorPart(part);
+                            else if (part.Type == PartType.Store && StoresTillDown(def, field)) StorePart(part);
                     continue;
                 }
                 bWork.Add(-1);
-                int storeOrdinal = 0, genOrdinal = 0;
                 int c0 = cB.Count, g0 = gB.Count;
                 if (def.Special is { Kind: "melt_pool" } mp)
                 {
@@ -544,59 +626,9 @@ internal sealed class Model
                             if (heatPart != null) throw new DataException($"{def.Id}: one heat part per building");
                             heatPart = part;
                             break;
-                        case PartType.Store when part.Resource == "kits":
-                        {
-                            // a cargo pad: one store per kit, each up to capacity_kg; start "kits:<kind>" counts whole kits
-                            double cap = part.Need("capacity_kg");
-                            for (int r = 0; r < ResId.Length; r++)
-                            {
-                                if (!ResIsKit[r]) continue;
-                                int si = sN.Count;
-                                sKey.Add($"{pb.Id}#{storeOrdinal++}");
-                                sB.Add(b); sR.Add(r); sN.Add(SiteNet[s, r]); sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
-                                sVol.Add(0); sLeak.Add(0); sAir.Add(false);
-                                string kind = ResId[r][4..];
-                                if (pb.Start != null && pb.Start.TryGetValue("kits:" + kind, out var count))
-                                {
-                                    double kg = count * data.Buildings[kind].Cost.KitKg;
-                                    if (kg > cap) throw new DataException($"{pb.Id}: {count} {kind} kits ({kg} kg) are over its {cap} kg");
-                                    startLevels.Add((si, kg));
-                                }
-                            }
-                            break;
-                        }
                         case PartType.Store:
-                        {
-                            int r = R(part.Resource ?? throw new DataException($"{def.Id}: store needs a resource"));
-                            int n = NetOf(r);
-                            if (part.Get("haul_out", 0) > 0) { hsS.Add(sN.Count); hsB.Add(b); }
-                            sKey.Add($"{pb.Id}#{storeOrdinal++}");
-                            int si = sN.Count;
-                            if (ResKind[r] == ResourceKind.Energy)
-                            {
-                                double cap = part.Need("capacity_kwh") * 3.6e6;
-                                double rt = part.Need("round_trip");
-                                sCap.Add(cap); sCh.Add(part.Need("charge_kw") * 1000); sDis.Add(part.Need("discharge_kw") * 1000);
-                                double eff = Math.Sqrt(rt);
-                                if (netEffSet[n] && Math.Abs(netEff[n] - eff) > 1e-12) throw new DataException($"{def.Id}: batteries on one net must share a round trip (M1)");
-                                netEff[n] = eff; netEffSet[n] = true;
-                                sArr[si] = Math.Clamp(part.Get("arrival_charge", data.Spine.BatteryArrivalCharge), 0, 1);
-                                if (pb.Start != null && pb.Start.TryGetValue("power_frac", out var f)) startLevels.Add((si, f * cap));
-                            }
-                            else
-                            {
-                                double cap = data.Resources[ResId[r]].NoLimit ? NoLimitKg
-                                    : part.Need(ResKind[r] switch { ResourceKind.Points => "capacity", ResourceKind.Data => "capacity_gb", _ => "capacity_kg" });
-                                sCap.Add(cap); sCh.Add(double.PositiveInfinity); sDis.Add(double.PositiveInfinity);
-                                if (pb.Start != null && pb.Start.TryGetValue(ResId[r] + "_kg", out var kg))
-                                {
-                                    if (kg > cap) throw new DataException($"{pb.Id}: start {ResId[r]} {kg} kg is over its {cap} kg");
-                                    startLevels.Add((si, kg));
-                                }
-                            }
-                            sB.Add(b); sR.Add(r); sN.Add(n); sVol.Add(0); sLeak.Add(0); sAir.Add(false);
+                            StorePart(part);
                             break;
-                        }
                         case PartType.AirVolume:
                         {
                             hasVolume = true;
@@ -686,30 +718,8 @@ internal sealed class Model
                             break;
                         }
                         case PartType.Generator:
-                        {
-                            gB.Add(b); gN.Add(NetOf(ResPower)); gKey.Add($"{pb.Id}#{genOrdinal++}");
-                            gRad.Add(0); gHub.Add(0); gCp.Add(0); gCi.Add(0); gRt.Add(0); gCo.Add(0);
-                            gTr.Add(0); gRadW.Add(double.PositiveInfinity); gWear.Add(-1); gClean.Add(part.Get("clean_h", 0) * 3600);
-                            if (part.Law == "solar")
-                            {
-                                gL.Add(0); gA.Add(part.Need("area_m2")); gE.Add(part.Need("cell_efficiency")); gD.Add(part.Get("dust_loss_per_sol", 0));
-                                gW.Add(0); gF.Add(0); gRa.Add(0); gLi.Add(double.PositiveInfinity);
-                            }
-                            else if (part.Law == "fission")
-                            {
-                                gL.Add(1); gA.Add(0); gE.Add(0); gD.Add(0);
-                                gW.Add(part.Need("rated_kw") * 1000); gF.Add(part.Get("fade_per_year", 0)); gRa.Add(part.Get("ramp_h", 0) * 3600); gLi.Add(part.Get("life_years", double.PositiveInfinity));
-                            }
-                            else if (part.Law == "wind")
-                            {
-                                gL.Add(2); gA.Add(0); gE.Add(0); gD.Add(0); gW.Add(0); gF.Add(0); gRa.Add(0); gLi.Add(double.PositiveInfinity);
-                                int g = gRad.Count - 1;
-                                gRad[g] = part.Need("rotor_radius_m"); gHub[g] = part.Need("hub_height_m"); gCp[g] = part.Need("power_coefficient");
-                                gCi[g] = part.Need("cut_in_m_s"); gRt[g] = part.Need("rated_m_s"); gCo[g] = part.Need("cut_out_m_s");
-                            }
-                            else throw new DataException($"{def.Id}: unknown generator law '{part.Law}'");
+                            GeneratorPart(part);
                             break;
-                        }
                         case PartType.Place when part.Serves is "wash" or "exercise" or "meet":
                             // a room people use in their own time (Leisure.cs): the converter it names runs as far as its spots are taken
                             if (bUse[b] >= 0) throw new DataException($"{def.Id}: one place of use per building");
@@ -1264,7 +1274,7 @@ internal sealed class Model
         }
         for (int g = 0; g < GBuilding.Length; g++)
         {
-            if (GCleanS[g] <= 0 || GDustPerSol[g] <= 0) continue;
+            if (BState[GBuilding[g]] != LayoutEntry.Standing || GCleanS[g] <= 0 || GDustPerSol[g] <= 0) continue;
             jB.Add(GBuilding[g]); jW.Add(-1); jG.Add(g); jSp.Add(0); jWork.Add(Math.Max(Dt, GCleanS[g])); jKey.Add("clean:" + GKey[g]); jBand.Add(Spine.BandIndex(Spine.Wear.CleanBand));
         }
         JBuilding = jB.ToArray(); JWear = jW.ToArray(); JGen = jG.ToArray(); JSparesKg = jSp.ToArray(); JWorkS = jWork.ToArray(); JKey = jKey.ToArray(); JBand = jBand.ToArray();

@@ -394,13 +394,13 @@ public sealed partial class Colony
         var m = M;
         _orders.Clear();
         Plan.TakePending(_orders, _time / m.SolS);
-        List<LayoutEntry>? layout = null;
+        List<LayoutEntry>? layout = null; List<string>? rooms = null;
         foreach (var o in _orders)
         {
             if (o is EvaOrder eva)
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
-            if (o is PlaceOrder or CancelOrder || o is DismantleOrder down && ReadyToDismantle(down)) BuildOrder(o, layout ??= Entries());
+            if (o is PlaceOrder or CancelOrder || o is DismantleOrder down && ReadyToDismantle(down)) BuildOrder(o, layout ??= Entries(), ref rooms);
             if (o is FitOrder fo) FitOrderTaken(fo, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is DepotOrder dpo) DepotBuy(dpo);
@@ -415,7 +415,7 @@ public sealed partial class Colony
             if (o is TroubleOrder tr) TroubleOrderTaken(tr);
         }
         PrioritiesFromPlan();
-        if (layout != null) Relayout(layout);
+        if (layout != null) Relayout(layout, rooms);
         SeatsFromPlan();
         PostsFromPlan();
         FirstFromPlan();
@@ -500,6 +500,7 @@ public sealed partial class Colony
             int b = m.GBuilding[g];
             _genWBy[g] = 0; _genWasteW[g] = 0; _genCapped[g] = false;
             // a home closed up keeps the panel on its roof running; one switched off does not
+            if (m.BState[b] != LayoutEntry.Standing) continue;   // coming down
             if (_bOff[b] && (StoredAt(b) < 0 || Plan.IsOff(m.BId[b])) || Broken(m.GWear[g])) continue;
             double w = m.GLaw[g] switch
             {

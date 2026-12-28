@@ -580,6 +580,7 @@ public static partial class Deck
                 kit.Add(new DeckRow("Spoil", string.Format(Inv, "{0:0.0} of {1:0.0} t", w.SpoilDoneKg / 1000, w.SpoilKg / 1000), Tone.Calm,
                     "The dug ground not put back as cover: it goes into the site's regolith heap as the work goes, and what the heap cannot hold is tipped beside the site"));
         }
+        if (w.Down && b.Stores.Any(x => x.Capacity > 0)) kit.Add(new DeckRow("What it stores", "in use till it is down", Tone.Calm, "It goes on storing until the work is done; then what is in it moves to the others"));
         kit.AddRange(BackRows(s, w));
         var crew = new List<DeckRow>
         {

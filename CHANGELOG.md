@@ -40,6 +40,8 @@
 - Frost in a cold room is white, in the corners and along the walls. The furniture stays clear.
 - Under half full, the battery charges before industry and research get power. A battery at 20% recovers by day.
 - Industry and research leave 100 kg of clean water a person alone, crops 50 kg. The card says how much. Before, it was a share of the tanks, empty ones included.
+- A battery or tank you strip keeps working until the crew have it down. What is in it then moves to the others.
+- Taking a building down can be called off: Keep it, or Del. It stays as it was; a room fills with air again first.
 
 ## v0.2.1 (26 December 2026)
 

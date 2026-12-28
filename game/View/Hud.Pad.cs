@@ -47,7 +47,7 @@ public sealed partial class Hud
                 var (lit, may, says) = Deck.FirstKey(picked);
                 off = new("first", site ? "Build first" : "Do first", "F", many + says, may, lit);
             }
-            var (tip, can) = all && !site ? (many + "take them down. You see what comes back before you say yes", Deck.CanDismantle(s, picked).Count > 0) : standing ? Deck.DismantleLever(s, b, _data) : ("It is coming down already", false);
+            var (tip, can) = all && standing ? (many + "take them down. You see what comes back before you say yes", Deck.CanDismantle(s, picked).Count > 0) : standing ? Deck.DismantleLever(s, b, _data) : ("It is coming down already", false);
             return (card, new DeckKey?[]
             {
                 off,
@@ -56,6 +56,7 @@ public sealed partial class Hud
                 new("up", "Priority up", "PgUp", sel.CanUp ? many + (b.Work != null ? "Up the building queue, past the sites you did not move, and power, materials and people go to it before them" : "One priority up: power, materials and people go to it sooner, and it runs further down the battery") : Deck.NoBandUp(s, b), sel.CanUp),
                 new("down", "Priority down", "PgDn", sel.CanDown ? many + (b.Work != null ? "Down the building queue, behind the sites you did not move, and power, materials and people go to it after them" : "One priority down: power, materials and people go to others first, and it rests sooner when the battery runs low") : b.BumpedBand == null ? "Life support stays on top" : "It is as far down as it goes", sel.CanDown),
                 site ? new("remove", all ? "Cancel sites" : "Cancel site", "Del", many + (all ? "take the sites away" : "Take the site away") + ": its kit, delivered or in the crew's hands, goes back to the cargo pad. Ctrl+Z lays it out again")
+                    : b.Work != null ? new("remove", all ? "Keep them" : "Keep it", "Del", many + Deck.KeepTip(_data, b))
                     : new("remove", "Take down", "Del", tip, can),
             });
         }

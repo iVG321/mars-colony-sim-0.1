@@ -70,7 +70,7 @@ public sealed partial class Colony
     /// <summary>Deposit k is on the player's map: surveyed on foot or found by a rover's radar.</summary>
     bool DepositKnown(int k) => k >= 0 && (k < _depFound.Length && _depFound[k] || k < _depRadar.Length && _depRadar[k]);
 
-    void BuildOrder(Order o, List<LayoutEntry> layout)
+    void BuildOrder(Order o, List<LayoutEntry> layout, ref List<string>? rooms)
     {
         var m = M;
         var data = m.Data;
@@ -94,11 +94,15 @@ public sealed partial class Colony
             }
             case CancelOrder c:
             {
-                int at = layout.FindIndex(e => e.Id == c.BuildingId && e.State == LayoutEntry.UnderWay);
+                int at = layout.FindIndex(e => e.Id == c.BuildingId && e.State != LayoutEntry.Standing);
                 if (at < 0) return;
                 int b = Array.IndexOf(m.BId, c.BuildingId);
                 if (b >= 0 && m.BWork[b] >= 0) ReturnKit(b); // a site placed this same tick has no kit yet
-                layout.RemoveAt(at);
+                if (layout[at].State == LayoutEntry.UnderWay || data.Buildings[layout[at].Kind].Fit != null) { layout.RemoveAt(at); return; }
+                // it was coming down: it stands again as it was, and a room fills from the tanks behind shut hatches, as a new one does
+                bool room = data.Buildings[layout[at].Kind].Pressurised && b >= 0 && m.NetVolume[m.SiteNet[m.BSite[b], m.ResO2]] > 0;
+                layout[at] = layout[at] with { State = LayoutEntry.Standing, Shut = room };
+                if (room) (rooms ??= new()).Add(c.BuildingId);
                 return;
             }
             case DismantleOrder d:   // a room is empty and shut by now (ReadyToDismantle)
@@ -110,8 +114,9 @@ public sealed partial class Colony
                 int b = Array.IndexOf(m.BId, d.BuildingId);
                 if (b < 0) return;
                 if (m.BIndoor[b]) LeaveStored(b);
-                EmptyStores(b);
-                if (data.Buildings[layout[at].Kind].Marked) { layout.RemoveAt(at); return; }   // a spot is cleared at once
+                bool spot = data.Buildings[layout[at].Kind].Marked;   // cleared at once
+                if (spot || !m.StoresTillDown(b)) EmptyStores(b, x => layout.Any(e => e.Id == m.BId[x]));   // else it holds what it holds till it is down (Finish)
+                if (spot) { layout.RemoveAt(at); return; }
                 layout[at] = layout[at] with { State = d.Strip && SalvageDef.HasKit(data, layout[at].Kind) ? LayoutEntry.Stripping : LayoutEntry.ComingDown, Shut = false };
                 return;
             }
@@ -160,8 +165,8 @@ public sealed partial class Colony
         Preview();
     }
 
-    /// <summary>A building coming down gives up what it holds: mass to the other stores on its nets (outside if they are full), charge as loss.</summary>
-    void EmptyStores(int b)
+    /// <summary>A building coming down gives up what it holds to the other stores on its nets that stay: mass goes outside if they are full, charge is lost.</summary>
+    void EmptyStores(int b, Func<int, bool> stays)
     {
         var m = M;
         for (int i = 0; i < m.StoreCount; i++)
@@ -169,20 +174,21 @@ public sealed partial class Colony
             if (m.SBuilding[i] != b || _level[i] == 0) continue;
             double amount = _level[i];
             _level[i] = 0;
-            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) { _eLoss += amount; continue; }
             if (m.ResKind[m.SRes[i]] == ResourceKind.Data) continue; // airtime is not saved up
             int n = m.SNet[i];
             double room = 0;
-            for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++) { int j = m.NetStoreList[k]; if (m.SBuilding[j] != b) room += Math.Max(0, m.SCap[j] - _level[j]); }
+            for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++) { int j = m.NetStoreList[k]; if (Takes(j)) room += Math.Max(0, m.SCap[j] - _level[j]); }
             double put = Math.Min(amount, room);
             if (room > 0)
                 for (int k = m.NetStoreStart[n]; k < m.NetStoreStart[n + 1]; k++)
                 {
                     int j = m.NetStoreList[k];
-                    if (m.SBuilding[j] != b) _level[j] += put * Math.Max(0, m.SCap[j] - _level[j]) / room;
+                    if (Takes(j)) _level[j] += put * Math.Max(0, m.SCap[j] - _level[j]) / room;
                 }
-            if (amount > put) _vented[_spillVent] += amount - put;
+            if (amount <= put) continue;
+            if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) _eLoss += amount - put; else _vented[_spillVent] += amount - put;
         }
+        bool Takes(int j) => m.SBuilding[j] != b && !m.SAir[j] && stays(m.SBuilding[j]);
     }
 
     // ---- the queue ---------------------------------------------------------------------------------------------------------------
@@ -490,6 +496,8 @@ public sealed partial class Colony
                 layout.RemoveAt(at);
             }
         }
+        // last, so nothing paid out above is left in a tank that goes: what they stored moves to the ones that stay
+        foreach (int b in finished) if (m.BState[b] != LayoutEntry.UnderWay && m.BDef[b].Fit == null) EmptyStores(b, x => !finished.Contains(x));
         Relayout(layout, rooms);
         if (air != null) foreach (var (site, res, kg) in air) PutInNet(M.SiteNet[site, res], kg);
         if (again != null) foreach (var (site, up, old) in again) LieReady(site, up, old);
@@ -529,6 +537,8 @@ public sealed partial class Colony
         for (int i = 0; i < m.StoreCount; i++)
         {
             if (m.ResKind[m.SRes[i]] != ResourceKind.Energy || sOld.ContainsKey(m.SKey[i])) continue;
+            // called off while it came down in an older save: its charge was given up then
+            if (Array.IndexOf(old.BId, m.BId[m.SBuilding[i]]) is var was and >= 0 && old.BState[was] is LayoutEntry.ComingDown or LayoutEntry.Stripping) continue;
             double charge = (double.IsNaN(newPacks) ? m.SArrives[i] : newPacks) * m.SCap[i];
             level[i] = charge; _stored0 += charge;
         }
