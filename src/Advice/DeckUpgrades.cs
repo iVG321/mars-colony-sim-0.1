@@ -27,7 +27,7 @@ public static partial class Deck
         var list = new List<DeckRow>();
         if (SlotWords(data, b) is { Length: > 0 } slots) list.Add(new DeckRow("Slots", slots, Tone.Calm, "Upgrades of its own this building takes. Press Upgrades to see them"));
         foreach (var r in rows.Where(r => r.Fitted || r.Job))
-            list.Add(new DeckRow(r.Def.Label, r.Job ? (r.No!.Contains("out") ? "coming out" : "being fitted") : r.Def.Global ? "on all" : "fitted", r.Job ? Tone.Notice : Tone.Good,
+            list.Add(new DeckRow(r.Def.Label, r.Job ? (FitJob(s, data, b)!.Work!.Down ? "coming out" : "being fitted") : r.Def.Global ? "on all" : "fitted", r.Job ? Tone.Notice : Tone.Good,
                 string.Join("\n", r.Gives.Select(x => "Gives " + x).Concat(r.Costs.Select(x => "Costs " + x)))));
         return new DeckColumn("UPGRADES", list);
     }
