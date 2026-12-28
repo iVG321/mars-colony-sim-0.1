@@ -13,7 +13,9 @@ public sealed class OpeningRules
 
     public readonly IReadOnlyDictionary<string, Thing> Things;
     public readonly float NearPx, FarPx, NearM, FarM, Stem, Merge, GapDeg, Empty, BeatS, Low, High, OpenS, HoldS, GoneS, FrostFullC, FrostClearC, WindowsS;
-    public readonly Color Ring, Bolt, Face, Blade, Light;
+    public readonly Color Ring, Bolt, Face, Blade, Light, RimeColour;
+    /// <summary>The frost inside a room: how far it reaches over the deck, up the walls and out of the corners (m), and how thick it gets.</summary>
+    public readonly Vector4 Rime;
 
     public OpeningRules(string dataDir)
     {
@@ -29,6 +31,7 @@ public sealed class OpeningRules
         BeatS = F(still, "beat_s"); Low = F(still, "low"); High = F(still, "high");
         OpenS = F(iris, "open_s"); HoldS = F(iris, "hold_s"); GoneS = F(iris, "gone_s"); Blade = C(iris, "blade"); Light = C(iris, "light");
         FrostFullC = F(frost, "full_c"); FrostClearC = F(frost, "clear_c"); WindowsS = F(root, "windows_s");
+        var rime = Need(frost, "inside"); Rime = new Vector4(F(rime, "deck_m"), F(rime, "walls_m"), F(rime, "corners_m"), F(rime, "thick")); RimeColour = C(rime, "colour");
     }
 
     /// <summary>How thick the frost is on a building: 0 none, 1 all of it. Rooms only.</summary>

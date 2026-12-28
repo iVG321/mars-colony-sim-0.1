@@ -337,7 +337,7 @@ public sealed partial class Colony
         }
         if (_cOut[i] != goalOut)
         {
-            int a = m.BAirlock[_cAt[i]] >= 0 && _cPhase[i] == AtPlace && !cut ? m.BAirlock[_cAt[i]] : PickLock(i, goal, t); // at a lock already: that one
+            int a = m.BAirlock[_cAt[i]] >= 0 && _cPhase[i] == AtPlace && !cut && !Holed(_cAt[i]) ? m.BAirlock[_cAt[i]] : PickLock(i, goal, t); // at a lock already: that one, unless it is not open yet (its builder went in through it at -48 °C)
             if (a < 0) { _cOut[i] = goalOut; Leg(i, goal, t); return; } // no airlock at this site: walk straight
             int lockB = m.ABuilding[a];
             if (_cAt[i] != lockB || cut) { Leg(i, lockB, t); return; }

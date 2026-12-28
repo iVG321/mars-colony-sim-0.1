@@ -175,7 +175,8 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
     }
 
     /// <summary>data/room_opening.json: how cold a room is white with frost, and how long its first lights show.</summary>
-    public OpeningRules? Rules;
+    public OpeningRules? Rules { get => _rules; set => _rules = value; }
+    static OpeningRules? _rules;   // the rooms' materials are made once and kept, with its numbers in them
     readonly Dictionary<string, ulong> _litUp = new(StringComparer.Ordinal);   // rooms whose hatches have just opened, and when (ms)
 
     /// <summary>This room has just opened: its windows show its lights for a while, by day too.</summary>
@@ -685,6 +686,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         m.SetShaderParameter("room_up", new Vector2(room.KneeY, room.TopY));
         m.SetShaderParameter("room_hides", look.RoofHidesM * room.RoofShare); m.SetShaderParameter("room_fill", room.Look != null ? look.RoomFill : 0f);
         m.SetShaderParameter("room_fittings", look.CeilingFittings);
+        if (_rules != null) { m.SetShaderParameter("room_rime", _rules.Rime); m.SetShaderParameter("room_rime_colour", Lin(_rules.RimeColour)); }
         m.SetShaderParameter("room_opens", new Vector2(look.OpenFrom, look.OpenAt));
         m.SetShaderParameter("room_turns", new Vector2(look.TurnsFrom, look.TurnsTo));
         m.SetShaderParameter("room_sill", new Vector3(look.SillM + room.FloorUp, look.FrameM, look.TallM + room.FloorUp)); m.SetShaderParameter("room_floor", room.FloorUp); m.SetShaderParameter("room_line", look.SillLineM);
