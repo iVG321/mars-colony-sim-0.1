@@ -8,7 +8,7 @@ namespace MarsColony.Advice;
 public static partial class Deck
 {
     /// <summary>What is happening, near the top of what needs you.</summary>
-    static IEnumerable<Need> TroubleNeeds(ColonySnapshot s, GameData data) => HoleNeeds(s).Concat(FlareNeeds(s, data));
+    static IEnumerable<Need> TroubleNeeds(ColonySnapshot s, GameData data) => HoleNeeds(s, data).Concat(FlareNeeds(s, data));
 
     /// <summary>Getting ready for the next one: quiet notices with a button, under every other hint.</summary>
     static IEnumerable<Need> TroubleHints(ColonySnapshot s, GameData data)
@@ -18,7 +18,7 @@ public static partial class Deck
 
     // ---- hull punctures -------------------------------------------------------------------------------------------
 
-    static IEnumerable<Need> HoleNeeds(ColonySnapshot s)
+    static IEnumerable<Need> HoleNeeds(ColonySnapshot s, GameData data)
     {
         foreach (var h in s.Holes)
         {
@@ -30,7 +30,7 @@ public static partial class Deck
                         h.Inside > 0 ? $"{Plural(h.Inside, "colonist")} on the way out, then its hatches shut" : "Its hatches are shutting"), h.Inside > 0 ? Tone.Critical : Tone.Warning, "o2", h.BuildingId) { Now = true, Of = "hole" };
                     break;
                 case HolePhase.Shut when h.PatcherIndex < 0 && h.Kits <= 0:
-                    var offer = StockOffer(s, "patch_kit");
+                    var offer = StockOffer(s, data, "patch_kit");
                     bool coming = s.Earth?.Drops.Any(d => !d.Down && d.Item == "patch_kits") == true;
                     yield return new Need($"{h.Name} holed, no patch kit", $"hatches shut, everyone out, {lost}. " + (coming ? "Patch kits are on the way down" : "The workshop makes a kit from half a kilo of polymer" + (offer.Words.Length > 0 ? "; " + offer.Words : "")),
                         Tone.Warning, "o2", h.BuildingId) { Verb = coming ? null : offer.Verb, Press = coming ? null : offer.Press, Now = true, Of = "hole" };
@@ -108,7 +108,7 @@ public static partial class Deck
         if (data.Events.Strikes is not { } d || s.PatchKits < 0 || s.PatchKits >= d.WantKits || s.Sol * s.SolS < d.FirstS - KitLeadSols * s.SolS) return null;
         if (s.Earth?.Drops.Any(x => !x.Down && x.Item == "patch_kits") == true) return null;
         if (s.PatchKits > 0 && s.Buildings.Any(b => b.Kind == "workshop" && b.Work == null) && s.Stores.Any(x => x.Resource == "polymer" && x.Level > d.KitKg)) return null; // the shop makes more by itself
-        var offer = StockOffer(s, "patch_kit");
+        var offer = StockOffer(s, data, "patch_kit");
         if (offer.Press == null) return null;
         return offer.On(new Need(s.PatchKits == 0 ? "No patch kits" : $"{Plural(s.PatchKits, "patch kit")} left", "a micrometeoroid can hole a room; one kit mends one hole, the workshop makes them from polymer", s.PatchKits == 0 ? Tone.Warning : Tone.Notice, "o2", null));
     }

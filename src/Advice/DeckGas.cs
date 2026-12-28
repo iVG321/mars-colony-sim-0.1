@@ -66,7 +66,7 @@ public static partial class Deck
         var maker = data.Hints.GasKinds.FirstOrDefault(k => (kg - coming > sold ? CanStart(s, data, st, k) : CanRaise(s, data, st, k)) && !s.Buildings.Any(b => b.Kind == k && b.Work is not { Down: true }));
         if (maker != null) return new Offer("place:" + maker, "Place " + KindWord(data, maker), $"{(CanRaise(s, data, st, maker) ? "all it takes" : "enough to start")} for {Article(KindWord(data, maker))} is here, and it makes buffer gas from Mars air");
         var lines = e?.Depot.Where(d => d.Resource == "n2_bottled" && d.Left > 0).OrderBy(d => d.Kg).ToList() ?? new List<DepotSnap>();
-        var can = lines.Where(d => DepotRefusal(e!, d) == null).ToList();
+        var can = lines.Where(d => DepotRefusal(s, data, d) == null).ToList();
         if ((can.FirstOrDefault(d => d.Kg >= kg - coming) ?? can.LastOrDefault()) is { } buy)
             return new Offer("depot:" + buy.Item, string.Format(Inv, "Buy {0} · {1}", buy.Label.ToLowerInvariant(), e!.Money(buy.Price)), string.Format(Inv, "the depot sells {0:0} kg, {1:0.0} sols to the pad", buy.Kg, e.DropSols));
         return new Offer(null, null, lines.Count > 0 ? string.Format(Inv, "the depot sells {0:0} kg for {1}", lines[0].Kg, e!.Money(lines[0].Price)) : "the depot has none left");
@@ -132,7 +132,7 @@ public static partial class Deck
         string closable = s.Buildings.FirstOrDefault(b => b.Beds == 0 && b.Room is { Stage: RoomStage.InUse }) is { } spare ? $". Or close up the {Low(spare.Name)}: its air goes back to the tanks" : "";
         var row = offer.On(new Need(string.Format(Inv, waits == 1 ? "{0} waits for {1:0} kg of buffer gas" : waits == 2 ? "{0} and another room wait for {1:0} kg of buffer gas" : "{0} and {2} more rooms wait for {1:0} kg of buffer gas", room.Name, rest, waits - 1), slow, home && s.Earth is { } e && e.Ships.Any(z => z.State != ShipState.Down && z.Seats > e.BunksFree && z.LandSol - s.Sol < data.Hints.BunksLeadSols / 4) ? Tone.Warning : Tone.Notice, "o2", room.Id));
         var line = home && offer.Press?.StartsWith("depot:", StringComparison.Ordinal) == true ? s.Earth!.Depot.First(d => "depot:" + d.Item == offer.Press)
-            : home && offer.Press == null ? s.Earth?.Depot.Where(d => d.Resource == "n2_bottled" && d.Left > 0).OrderBy(d => d.Price).FirstOrDefault(d => DepotRefusal(s.Earth, d) != null) : null;
+            : home && offer.Press == null ? s.Earth?.Depot.Where(d => d.Resource == "n2_bottled" && d.Left > 0).OrderBy(d => d.Price).FirstOrDefault(d => DepotRefusal(s, data, d) != null) : null;
         return (row with { Detail = row.Detail + closable }, line != null ? new Want("gas", line, s.Sol) : null);
     }
 

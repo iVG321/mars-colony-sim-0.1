@@ -97,7 +97,7 @@ public static partial class Deck
         public double Has(string res) => Stock.TryGetValue(res, out var x) ? x.Level : 0;
 
         public DepotSnap? Buyable(IEnumerable<string> items) => S.Earth is not { } e ? null
-            : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(e, d) == null
+            : items.Select(i => e.Depot.FirstOrDefault(d => d.Item == i)).FirstOrDefault(d => d != null && DepotRefusal(S, Data, d) == null
                 && !(d.Item.StartsWith("kit:", StringComparison.Ordinal) && S.Tech is { } tk && tk.Locks.TryGetValue(d.Item[4..], out var dl) && (!dl.NeedsResearch || dl.Kit)));
         public Need Buy(string title, string detail, Tone tone, DepotSnap d, string cell) => new(title, detail, tone, cell, null)
             { Verb = string.Format(Inv, "Buy {0} · {1}", d.Label.ToLowerInvariant(), S.Earth!.Money(d.Price)), Press = "depot:" + d.Item };
@@ -194,7 +194,7 @@ public static partial class Deck
             {
                 if (bunks.BySol > s.Sol || !BedsDue(s, f, at.Data, at.Stock, far)) return One(null);
                 string title = string.Format(Inv, bunks.Short < far.Seats ? "{0} of the {1} crew of sol {2:0} have no bunk" : "The {1} crew of sol {2:0} have no bunks", bunks.Short, far.Seats, far.LandSol);
-                if (bunks.Line is { } home && DepotRefusal(s.Earth!, home) == null && purse.MayBuy("bunks", home.Price))
+                if (bunks.Line is { } home && DepotRefusal(s, at.Data, home) == null && purse.MayBuy("bunks", home.Price))
                     return One(at.Buy(title, "nothing here or in flight adds one in time", Tone.Notice, home, "crew"));
                 if (f?.CrowdedShip == far.Label) return One(null);   // its own row speaks for it (one row, one sol)
                 return One(new Need(title, "nothing here or in flight adds one in time; " + (bunks.Line is { } l ? string.Format(Inv, "saving for the {0}, {1} of {2}", l.Label.ToLowerInvariant(), s.Earth!.Money(Math.Min(s.Earth.MsHeld, l.Price)), s.Earth.Money(l.Price))
@@ -347,7 +347,7 @@ public static partial class Deck
                 if (!calm) return One(null);
                 string title = $"On the crew's minds: {ColonyCause(at.S)}", name = KindWord(at.Data, co.Kind);
                 if (co.Line == null) return One(at.Place(title, $"{AKit(at.Data, co.Kind)} waits on the pad", Tone.Notice, co.Kind, "crew"));
-                return One(DepotRefusal(at.S.Earth!, co.Line) == null && purse.MayBuy("comfort", co.Line.Price) ? at.Buy(title, $"a {name} would ease it; the depot sells the kit", Tone.Notice, co.Line, "crew") : null);
+                return One(DepotRefusal(at.S, at.Data, co.Line) == null && purse.MayBuy("comfort", co.Line.Price) ? at.Buy(title, $"a {name} would ease it; the depot sells the kit", Tone.Notice, co.Line, "crew") : null);
             },
         };
     }
@@ -363,7 +363,7 @@ public static partial class Deck
                 if (!calm) return One(null);
                 string name = Low(ic.Well.Name);
                 if (ic.Line == null) return One(at.Place(ic.Title, $"an {name} on it, with panels beside it, gives water for as long as anyone lives here", Tone.Notice, ic.Well.Id, "water"));
-                return One(DepotRefusal(at.S.Earth!, ic.Line) == null && purse.MayBuy("glacier", ic.Line.Price) ? at.Buy(ic.Title, $"the depot sells an {name}; it wants panels beside it too", Tone.Notice, ic.Line, "water") : null);
+                return One(DepotRefusal(at.S, at.Data, ic.Line) == null && purse.MayBuy("glacier", ic.Line.Price) ? at.Buy(ic.Title, $"the depot sells an {name}; it wants panels beside it too", Tone.Notice, ic.Line, "water") : null);
             },
         };
     }

@@ -170,8 +170,11 @@ public static partial class Deck
             ? $"\nThe Earth half of a {Low(d.Name)}: the crew make the rest here." : "";
 
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
-    public static string? DepotRefusal(EarthSnap e, DepotSnap d) =>
-        e.CutOff ? "Earth cannot hear an order now"
+    public static string? DepotRefusal(ColonySnapshot s, GameData data, DepotSnap d) =>
+        s.Earth is not { } e ? "Earth sells nothing here"
+        // the same answer the sim gives (Sim/Depot.cs): a kit is held back by the tech map, but not one whose Mars-made half alone is still to be researched
+        : d.Item.StartsWith("kit:", StringComparison.Ordinal) && Lock(s, d.Item[4..]) is { } lk && (!lk.NeedsResearch || lk.Kit) ? LockWords(s.Tech!, lk, data)
+        : e.CutOff ? "Earth cannot hear an order now"
         : d.Left <= 0 ? $"The depot has no {d.Label.ToLowerInvariant()} now" + (d.NextSol >= 0 ? string.Format(Inv, "; the ship of sol {0:0} leaves {1}", d.NextSol, d.NextCount) : "")
         : d.Price > e.MsHeld + 1e-9 ? string.Format(Inv, "{0} costs {1}; the account holds {2}. Goals met pay into it (G)", d.Label, e.Money(d.Price), e.Money(e.MsHeld))
         : null;

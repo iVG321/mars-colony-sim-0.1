@@ -830,7 +830,7 @@ public partial class GameSession : Node3D
                     var line = e0?.Depot.FirstOrDefault(d => d.Item == item);
                     if (e0 != null && line != null)
                     {
-                        string? no = Deck.DepotRefusal(e0, line);
+                        string? no = Deck.DepotRefusal(s, _data, line);
                         if (no != null) Said?.Invoke(no);
                         else { _live.Order(new DepotOrder(item)); Said?.Invoke(Deck.DepotBought(s, e0, line)); }
                     }
