@@ -198,7 +198,7 @@ public sealed partial class TerrainLayer : Node3D
         m.SetShaderParameter("frost_colour", ViewStyle.TerrainFrost);
         m.SetShaderParameter("storm_dust", ViewStyle.StormHaze);
         m.SetShaderParameter("storm_wind", ViewStyle.StormWindMps);
-        m.SetShaderParameter("murk_shine", ViewStyle.NightStormDustShine);
+        m.SetShaderParameter("murk_shade", ViewStyle.NightStormDustShade);
     }
 
     float _storm = -1f;

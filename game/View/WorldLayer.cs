@@ -74,8 +74,13 @@ public sealed partial class WorldLayer : Node3D
     }
 
     /// <summary>Haze that scales with the camera's distance (the old view's rule): the focus always sits behind the same thin veil.</summary>
-    public void Haze(float cameraDistanceM) => _env.Environment.FogDensity = ViewStyle.HazeAtFocusClear / Mathf.Max(20f, cameraDistanceM) * 0.5f * (1f + 6f * _dust) * Mathf.Lerp(1f, ViewStyle.NoonHaze, _high)
-        * Mathf.Lerp(1f, ViewStyle.NightStormHaze, _murk);
+    public void Haze(float cameraDistanceM)
+    {
+        var e = _env.Environment;
+        e.FogDensity = ViewStyle.HazeAtFocusClear / Mathf.Max(20f, cameraDistanceM) * 0.5f * (1f + 6f * _dust) * Mathf.Lerp(1f, ViewStyle.NoonHaze, _high) * Mathf.Lerp(1f, ViewStyle.NightStormHaze, _murk);
+        var c = e.FogLightColor.SrgbToLinear();
+        RenderingServer.GlobalShaderParameterSet("veil", new Vector4(c.R, c.G, c.B, e.FogDensity));   // the lamps are drawn over the haze: they need to know what of the picture it is
+    }
 
     float _dust;   // a dust storm's depth now: 0 clear, 1 no sun at all (1 - the snapshot's insolation scalar); a look only
     float _murk;   // a storm in the dark: its depth by night, 0 by day
@@ -215,10 +220,9 @@ public sealed partial class WorldLayer : Node3D
         e.FogLightColor = ViewStyle.NightSkyHorizon.Lerp(ViewStyle.NightStormHorizon, dark).Lerp(dayHorizon, day);
         e.FogSkyAffect = ViewStyle.HazeSkyAffectStorm * _dust;
 
-        // dust in the dark scatters what shines: softer, wider halos round lamps and windows
-        e.GlowIntensity = Mathf.Lerp(GlowClear, ViewStyle.NightStormGlow, _murk);
-        e.GlowHdrThreshold = Mathf.Lerp(GlowFrom, ViewStyle.NightStormGlowFrom, _murk);
-        for (int k = 0; k < _glow.Length; k++) e.SetGlowLevel(k, Mathf.Lerp(_glow[k], ViewStyle.NightStormGlowLevels[k], _murk));
+        // dust in the dark scatters what shines: softer, wider halos round lamps and windows, with the light they have in clear air and no more
+        float same = _glow.Sum() / ViewStyle.NightStormGlowLevels.Sum();
+        for (int k = 0; k < _glow.Length; k++) e.SetGlowLevel(k, Mathf.Lerp(_glow[k], same * ViewStyle.NightStormGlowLevels[k], _murk));
 
         // the reflections are drawn again for each change of the sky's own numbers: once a few steps of the light, not every frame
         if (Mathf.Abs(day - _baked.X) + Mathf.Abs(low - _baked.Y) + Mathf.Abs(_dust - _baked.Z) < 0.01f) return;
@@ -263,6 +267,8 @@ public sealed partial class WorldLayer : Node3D
         // what the ground throws back up: its own colour in the light that falls on it (the soil's, data/stones.json)
         Color a = _sun.LightColor.SrgbToLinear() * (_sun.LightEnergy * toSun.Y), b = _nightLight.LightColor.SrgbToLinear() * (_nightLight.LightEnergy * NightWay.Y);
         RenderingServer.GlobalShaderParameterSet("ground_throw", (Fill + new Vector3(a.R + b.R, a.G + b.G, a.B + b.B)) * Terrain.Soil);
+        Color clear = ViewStyle.NightFill.SrgbToLinear() * NightAmbient, moon = ViewStyle.NightLight.SrgbToLinear() * (NightSun * NightWay.Y);
+        RenderingServer.GlobalShaderParameterSet("ground_clear", new Vector3(clear.R + moon.R, clear.G + moon.G, clear.B + moon.B) * Terrain.Soil);   // the same on a clear night
         // the stars turn about the pole once a sidereal day; Phobos and Deimos on their real orbits
         float lat = Mathf.DegToRad(LatitudeDeg);
         var pole = new Vector3(0, Mathf.Sin(lat), -Mathf.Cos(lat));
@@ -287,6 +293,8 @@ public sealed partial class WorldLayer : Node3D
         RenderingServer.GlobalShaderParameterAdd("shade_now", RenderingServer.GlobalShaderParameterType.Float, 1f);           // how much of its shadows there is: 0 as the sun's give way to the night light's
         RenderingServer.GlobalShaderParameterAdd("dust_blown", RenderingServer.GlobalShaderParameterType.Vec2, Vector2.Zero);
         RenderingServer.GlobalShaderParameterAdd("murk", RenderingServer.GlobalShaderParameterType.Float, 0f);
+        RenderingServer.GlobalShaderParameterAdd("veil", RenderingServer.GlobalShaderParameterType.Vec4, Vector4.Zero);
+        RenderingServer.GlobalShaderParameterAdd("ground_clear", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);   // yard_light.gdshader
         RenderingServer.GlobalShaderParameterAdd("sky_now", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(1, 0, 0, 1));
         RenderingServer.GlobalShaderParameterAdd("ground_throw", RenderingServer.GlobalShaderParameterType.Vec3, Vector3.Zero);   // seat.gdshaderinc
         RenderingServer.GlobalShaderParameterAdd("seat_now", RenderingServer.GlobalShaderParameterType.Float, 1f);

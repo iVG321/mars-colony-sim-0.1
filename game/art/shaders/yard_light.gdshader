@@ -17,9 +17,12 @@ global uniform float night;
 global uniform float murk;
 global uniform vec2 dust_blown;   // how far the storm's dust has blown (m, TerrainLayer.Blow)
 uniform vec2 dust_wind = vec2(9.0, 4.0);
-uniform float dust_shine = 1.5;   // how much more of the light the blowing dust gives back than what lies still, in a storm in the dark
+uniform float dust_shade = 0.45;   // the share of the light a thick streak of blowing dust keeps, in a storm in the dark
+global uniform vec4 veil;          // the haze now: its colour (linear) and how thick (1/m, WorldLayer.Haze)
+global uniform vec3 ground_throw;  // what the plain shows of itself now, and on a clear night (WorldLayer)
+global uniform vec3 ground_clear;
 
-// where the storm's dust is now: the very streaks the ground has (ground.gdshader, storm), so what lights up is what blows
+// where the storm's dust is now: the very streaks the ground has (ground.gdshader, storm), so what dims a lamp is what blows
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -64,6 +67,7 @@ void fragment() {
     vec2 px = 1.0 / VIEWPORT_SIZE;
     vec3 v = seen(SCREEN_UV, INV_PROJECTION_MATRIX);
     vec3 p = (INV_VIEW_MATRIX * vec4(v, 1.0)).xyz;
+    float d_eye = length(v);
     vec2 out_ = (p.xz - middle.xz) / reach;
     float edge = clamp(1.0 - dot(out_, out_), 0.0, 1.0);
     if (edge <= 0.0) discard;
@@ -78,6 +82,15 @@ void fragment() {
     float hood = flood > 0.5 ? 1.0 : 1.0 - 0.7 * smoothstep(-0.1, 1.0, p.y - lamp.y);
     float deep = smoothstep(-1.5, -0.5, p.y - middle.y);
     deep *= mix(1.0, on_things, smoothstep(0.35, 0.9, p.y - middle.y));
-    if (murk > 0.01) deep *= 1.0 + murk * dust_shine * (dust_at(p.xz) - 0.2) * (1.0 - smoothstep(0.3, 1.2, p.y - middle.y));   // it blows low: walls and windows keep still
-    ALBEDO = vec3(1.0) + colour * power * edge * edge * fade * faces * hood * deep;
+    float share = 1.0;
+    if (murk > 0.01) {
+        // a storm in the dark: the picture has the haze in it already, and turning that up made a lamp a bonfire. So: the light this lamp throws on a clear night,
+        // less what the dust on the way to the eye takes, as a share of what is seen here. Never more than without the storm
+        float through = exp(-d_eye * veil.a);
+        const vec3 bright = vec3(0.2126, 0.7152, 0.0722);   // by brightness, not colour by colour: the clear night is blue, and its share of the red would leave the light pink
+        float lit = dot(ground_clear, bright) * through / max(dot(ground_throw * through + veil.rgb * (1.0 - through), bright), 0.0001);
+        share = mix(1.0, min(lit, 1.0), smoothstep(0.0, 0.4, murk));
+        share *= 1.0 - murk * dust_shade * dust_at(p.xz) * (1.0 - smoothstep(0.3, 1.2, p.y - middle.y));   // it blows low: walls and windows keep still
+    }
+    ALBEDO = vec3(1.0) + colour * power * edge * edge * fade * faces * hood * deep * share;
 }
