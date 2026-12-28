@@ -324,6 +324,14 @@ public sealed class HeatRules
     public required double CoolAboveK { get; init; }
     /// <summary>How long the comfort heater takes to make up a room's last bit under the comfort floor (s).</summary>
     public required double CatchUpS { get; init; }
+    /// <summary>A room nobody is in, sleeps in or works in at night cools to this (K), and is at ReadyK again when the crew get up, reckoned with this share of its heater.</summary>
+    public required double EmptyNightK { get; init; }
+    public required double EmptyNightHeaterShare { get; init; }
+    public required double EmptyNightReadyK { get; init; }
+    /// <summary>So long after that (h) it may still be a degree under ReadyK before anything calls it cool.</summary>
+    public required double EmptyNightCatchUpH { get; init; }
+    /// <summary>A room switched off is only kept free of frost (K).</summary>
+    public required double OffFloorK { get; init; }
 }
 
 /// <summary>spine.json wear: when a part counts as worn, what it gives then, and when a panel wants cleaning.</summary>

@@ -1161,7 +1161,8 @@ public static partial class Loader
                 chargeFirst[Array.IndexOf(bands, bandId) is > 0 and var chb ? chb : throw new DataException($"spine.json battery.charge_first: '{bandId}' is no band under the top one")] = Math.Clamp(chf.GetProperty("under").GetDouble(), 0, 1);
         return new Spine
         {
-            Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k"), CatchUpS = V(heat, "comfort_catch_up_min") * 60 },
+            Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k"), CatchUpS = V(heat, "comfort_catch_up_min") * 60,
+                EmptyNightK = V(heat, "empty_night_k"), EmptyNightHeaterShare = V(heat, "empty_night_heater_share"), EmptyNightReadyK = V(heat, "empty_night_ready_k"), EmptyNightCatchUpH = V(heat, "empty_night_catch_up_h"), OffFloorK = V(heat, "off_floor_k") },
             Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),
             Wear = new WearRules { WornBelow = V(wear, "worn_below"), WornOutputAtZero = V(wear, "worn_output_at_zero"), CleanBelow = V(wear, "clean_below"), CleanBand = Str(wear.GetProperty("clean_band"), "value"), CleanFirstOrderSols = V(wear, "clean_first_order_sols") },
             TeardownShare = r.TryGetProperty("construction", out var con) ? Num(con, "teardown_share", 0.5) : 0.5,

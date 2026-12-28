@@ -174,6 +174,10 @@ public sealed record VolumeSnap(string BuildingId, string Name, string Site, dou
     public double WallsSeeK { get; init; } = double.NaN;
     /// <summary>What it takes to warm it by a kelvin (J/K).</summary>
     public double HeatCapJPerK { get; init; }
+    /// <summary>Kept cool on purpose (its floors above are lower then): empty till morning, when it is WarmK again by WarmByH (local clock), or switched off and only kept free of frost.</summary>
+    public LowHeat KeptLow { get; init; }
+    public double WarmByH { get; init; }
+    public double WarmK { get; init; }
     /// <summary>Hours till it is warm enough to move into (the life support floor) at the heat it gets now, or null if it will not get there.</summary>
     public double? WarmInH
     {
@@ -185,6 +189,8 @@ public sealed record VolumeSnap(string BuildingId, string Name, string Site, dou
         }
     }
 }
+
+public enum LowHeat : byte { No, Night, Off }
 
 /// <summary>A machine radiator: the waste heat it shed last tick and the most it can (W). Capped: its machine was held under its output by it.
 /// A plant cooled by panels: how many stand for it and how many its rated output takes (PanelsFull 0: a radiator of its own), and the

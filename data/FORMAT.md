@@ -100,7 +100,8 @@ its card shows what is left in its main product's terms, and the forecast names 
   `heat_capacity_mj_k` sets how fast the room's own temperature moves. `heater_kw` is the room heater: up to `spine.json heat.life_support_floor_k`
   it asks in the **life support** band (`band_of.heating`), from there to `comfort_floor_k` in the **homes** band (`comfort_heat`). An empty
   room still under the life support floor (nobody in it, nobody's bed in it: a home just built, warming up from the ground) asks all of
-  it in the homes band, so its warm-up never takes a lived-in room's life support heat.
+  it in the homes band, so its warm-up never takes a lived-in room's life support heat. A room that is empty at night cools to
+  `empty_night_k` and is at `empty_night_ready_k` again when the crew get up; one switched off is only held at `off_floor_k`.
   `radiator_m2`, `emissivity`, `loop_approach_k` and `pump_kw` are the room's radiator: it sheds heat over `cool_above_k` (Stefan-Boltzmann
   to `radiator_sink_k`), its pump asks in the life support band (`cooling`). Every machine's power lands in its room as heat,
   times the converter's `heat_share` (default 1; an electrolyser keeps `efficiency` as chemistry, so its heat_share is 1 - efficiency),

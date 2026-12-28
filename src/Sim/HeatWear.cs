@@ -152,6 +152,7 @@ public sealed partial class Colony
         double dt = m.Dt;
         _outsideK = outsideK;
         CountBodies();
+        _dawnK = Rates.OutsideK(m.Data, _time / m.SolS, _sleepTo);
         var h = m.Spine.Heat;
         for (int v = 0; v < m.VolumeCount; v++)
         {
@@ -162,12 +163,39 @@ public sealed partial class Colony
             double To(double target) => cap * (target - t) / dt - free; // heater W that lands exactly on the target this tick
             // an empty room still under the life support floor (a home just built warms up from the ground's cold) warms on the homes band:
             // its warm-up must not take a lived-in room's life support heat (HALE-9). Once over the floor, or once anyone is in it, the floor is life support
-            double ls = t < h.LifeSupportFloorK && RoomEmpty(v) ? 0 : Math.Clamp(To(h.LifeSupportFloorK), 0, m.VHeaterW[v]);
-            double cf = Math.Max(0, Math.Clamp(Math.Min(To(h.ComfortFloorK), Math.Max(0, -free) + cap * Math.Max(0, h.ComfortFloorK - t) / h.CatchUpS), 0, m.VHeaterW[v]) - ls);   // the last hundredth of a degree over a while, not in one tick at full power
+            double floor = LsFloorK(v), warm = RoomOff(v) ? floor : RestsTonight(v) ? NightFloorK(v) : h.ComfortFloorK;
+            double ls = t < floor && RoomEmpty(v) ? 0 : Math.Clamp(To(floor), 0, m.VHeaterW[v]);
+            double cf = Math.Max(0, Math.Clamp(Math.Min(To(warm), Math.Max(0, -free) + cap * Math.Max(0, warm - t) / h.CatchUpS), 0, m.VHeaterW[v]) - ls);   // the last hundredth of a degree over a while, not in one tick at full power
             double radCap = m.VRadM2[v] > 0 ? Heat.RadiatorW(m.VEps[v], m.Sigma, m.VRadM2[v], t - m.VApproach[v], m.SinkK) : 0;
             _volLsAsk[v] = ls; _volCfAsk[v] = cf; _volRadCap[v] = radCap;
             _volRadWant[v] = Math.Clamp(-To(h.CoolAboveK), 0, radCap);
         }
+    }
+
+    /// <summary>Room v is switched off and nobody lives in it: it is only kept free of frost. (The site's first home, and one with somebody's bunk, keep their heat.)</summary>
+    bool RoomOff(int v) => M.VBuilding[v] is var b && SwitchedOff(b) && M.SiteHome[M.BSite[b]] != b && !(v < _volBeds.Length && _volBeds[v] > 0);
+
+    /// <summary>What the life support heater holds room v at: a room switched off only over frost while nobody is in it.</summary>
+    double LsFloorK(int v) => RoomOff(v) && RoomEmpty(v) ? M.Spine.Heat.OffFloorK : M.Spine.Heat.LifeSupportFloorK;
+
+    /// <summary>It is night and room v is empty till morning: nobody is in it, sleeps in it or keeps a night shift there. Not a room still filling or holed, nor the site's first home.</summary>
+    bool RestsTonight(int v)
+    {
+        var m = M;
+        int b = m.VBuilding[v];
+        return IsNight(LocalHour) && RoomEmpty(v) && !RoomOff(v) && m.SiteHome[m.BSite[b]] != b && StoredAt(b) < 0 && !Holed(b) && !(m.BOperate[b] is var o and >= 0 && _oNight[o] > 0);
+    }
+
+    [NotSaved] double _dawnK;   // this tick: how cold it is outside when the crew get up
+
+    /// <summary>What an empty room is held at now, at night: low, but never so low that its heater could not have it warm again by the time the crew get up.</summary>
+    double NightFloorK(int v)
+    {
+        var m = M; var h = m.Spine.Heat;
+        double left = ((_sleepTo - LocalHour) % 24 + 24) % 24;   // hours of the local clock
+        double ends = Heat.GroundK(_dawnK, m.GroundMeanK, m.VDamp[v]) + h.EmptyNightHeaterShare * m.VHeaterW[v] / m.VUA[v];   // where it would settle with that much heat
+        if (ends <= h.EmptyNightReadyK) return h.ComfortFloorK;
+        return Math.Clamp(ends - (ends - h.EmptyNightReadyK) * Math.Exp(left / 24 * m.SolS * m.VUA[v] / m.VCap[v]), h.EmptyNightK, h.ComfortFloorK);
     }
 
     double RadPumpAskW(int v) => _volRadCap[v] > 0 ? M.VPumpW[v] * _volRadWant[v] / _volRadCap[v] : 0;

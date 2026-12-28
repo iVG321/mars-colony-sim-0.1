@@ -214,13 +214,13 @@ public static partial class Deck
         // every room's own temperature: the coldest in the cell, all of them in its tip (never an average)
         if (s.Volumes.Count > 0)
         {
-            // shut down by the player (meant to be cold), or a new home nobody has moved into: neither is the room the crew are cold in
+            // shut down by the player (meant to be cold), a new home nobody has moved into, or a room empty tonight: none of them is the room the crew are cold in
             var shut = s.Buildings.Where(b => b.ShutDown || (b.Beds > 0 && b.BedsTaken == 0)).Select(b => b.Id).ToHashSet();
-            var cold = s.Volumes.Where(v => !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
+            var cold = s.Volumes.Where(v => v.KeptLow == LowHeat.No && !shut.Contains(v.BuildingId)).DefaultIfEmpty(s.Volumes[0]).MinBy(v => v.TempK)!;
             var hot = s.Volumes.MaxBy(v => v.TempK)!;
             var tip = new List<DeckRow> { new("Outside air", Cdeg(s.OutsideK)) };
             if (f?.TempSols is { } ts) tip.Insert(0, new DeckRow("Cold or heat harms somebody", ts < 0.05 ? "now" : $"in {Sols(ts)}", Tone.Warning));
-            foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(8)) tip.Add(new DeckRow(v.Name + (s.Volumes.Count(x => x.Name == v.Name) > 1 ? $" ({v.Site})" : ""), Cdeg(v.TempK), TempTone(v.TempK, null)));
+            foreach (var v in s.Volumes.OrderBy(v => v.TempK).Take(8)) tip.Add(new DeckRow(v.Name + (s.Volumes.Count(x => x.Name == v.Name) > 1 ? $" ({v.Site})" : ""), Cdeg(v.TempK) + (v.KeptLow == LowHeat.No ? "" : ", empty"), TempTone(v.TempK, v)));
             if (s.Volumes.Count > 8) tip.Add(new DeckRow($"… and {s.Volumes.Count - 8} more rooms; hottest {hot.Name}", Cdeg(hot.TempK), TempTone(hot.TempK, null)));
             if (f != null) tip.Add(new DeckRow("Forecast homes", double.IsNaN(f.MinHomeK) ? "–" : $"{Cdeg(f.MinHomeK)} to {Cdeg(f.MaxHomeK)}", f.TempSols != null ? Tone.Warning : Tone.Calm));
             cells.Add(new StripCell("temp", "COLDEST ROOM", Num(cold.TempK - 273.15, "0"), "°C", tip));

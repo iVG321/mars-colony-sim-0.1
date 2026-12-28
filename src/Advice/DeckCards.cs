@@ -157,6 +157,10 @@ public static partial class Deck
         if (b.Heat is { } v)
         {
             rows.Add(new DeckRow("Temperature", Why.C(v.TempK), Why.WarmingUp(b) || IsOpening(b) ? Tone.Calm : TempTone(v.TempK, v), HeatTip(v)));
+            if (v.KeptLow == LowHeat.Night)
+                rows.Add(new DeckRow("Empty tonight", $"{Why.C(v.ComfortFloorK)} is enough", Tone.Calm, string.Format(Inv, "Nobody is in it at night, so it cools down by itself and saves the battery. It is {0} again when the crew get up, at {1:00}:00. With a night shift in it, it stays warm", Why.C(v.WarmK), v.WarmByH)));
+            else if (v.KeptLow == LowHeat.Off)
+                rows.Add(new DeckRow("Switched off", $"kept at {Why.C(v.LifeSupportFloorK)}", Tone.Calm, "Only free of frost. Switch it on and it warms up before anyone goes in"));
             if (IsOpening(b) && b.Hole == null && v.TempK < v.LifeSupportFloorK)
                 rows.Add(new DeckRow("Opens at", $"{Why.C(v.LifeSupportFloorK)}, {WarmsIn(v)}", v.WarmInH == null ? Tone.Warning : Tone.Calm, "Its hatches open once it is this warm and its air is in. At the heat it gets now"));
             double got = v.HeaterLsW + v.HeaterComfortW, ask = v.HeaterLsAskW + v.HeaterComfortAskW;
@@ -392,7 +396,7 @@ public static partial class Deck
         var closed = s.Buildings.Where(b => b.Room is { Stage: not RoomStage.InUse }).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
         if (StormColumn(s, f) is { } storm) cols.Add(storm);
         else if (s.Volumes.Count > 0)
-            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.Where(v => !closed.Contains(v.Name)).OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
+            cols.Add(new DeckColumn("COLDEST ROOMS", s.Volumes.Where(v => v.KeptLow == LowHeat.No && !closed.Contains(v.Name)).OrderBy(v => v.TempK).Take(3).Select(v => new DeckRow(v.Name, string.Format(Inv, "{0:0} °C", v.TempK - 273.15), TempTone(v.TempK, null), HeatTip(v)))
                 .Append(new DeckRow("Outside", string.Format(Inv, "{0:0} °C", s.OutsideK - 273.15))).ToList()));
         return cols;
     }
