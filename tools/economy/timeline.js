@@ -340,7 +340,7 @@ function quiet(ev, days, over) {
 }
 /// the slower start's plan for one way to play (timeline-slow.json)
 function slowPlan(S, style) {
-  const on = new Set(S.map.map(b => b.id)), order = [...new Set([...S.lab_order[style].filter(i => on.has(i)), ...S.map.map(b => b.id)])], by = Object.fromEntries(S.map.map(b => [b.id, { ...b, ...S.map_moves?.[b.id] }]));
+  const M = S.only?.[style]?.map || S.map, on = new Set(M.map(b => b.id)), order = [...new Set([...S.lab_order[style].filter(i => on.has(i)), ...M.map(b => b.id)])], by = Object.fromEntries(M.map(b => [b.id, { ...b, ...S.map_moves?.[b.id] }]));
   const boxes = order.map(i => ({ id: 'b_' + i, do: 'lab', job: 'b_' + i, label: by[i].name, can: by[i].can, hours: by[i].hours, lane: 'research', after: ['lab', ...by[i].after.filter(a => on.has(a)).map(a => 'b_' + a), ...(S.only?.[style]?.box_steps?.[i] || S.box_steps[i] || [])] }));
   const builds = [...S.first, ...S.orders[style]].map(id => { const s = { ...S.steps[id], ...S.only?.[style]?.change?.[id] }, at = S.only?.[style]?.at?.[id]; return { id, ...s, ...(at && { at }), after: [...(s.after || []), ...(on.has(s.box) ? ['b_' + s.box] : [])] }; });
   return { ...S, ...S.only?.[style], earn: true, map: undefined, lab_people: S.lab_people[style], lab_first: S.lab_first.includes(style), steps: [...builds, ...boxes], lab: [], off: Object.fromEntries((S.waits || []).map(k => [k, [[0, 1e9]]])) };

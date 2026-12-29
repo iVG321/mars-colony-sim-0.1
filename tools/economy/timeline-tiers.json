@@ -4,19 +4,22 @@
  "end": 100,
  "one_order": 2,
  "names": {
-  "moved": "Last run",
+  "thin": "Thinner",
+  "without": "Last run",
   "with": "With the five",
-  "without": "Without them"
+  "moved": "The run before"
  },
  "lab_people": {
   "moved": 1,
   "with": 1,
-  "without": 1
+  "without": 1,
+  "thin": 1
  },
  "lab_first": [
   "moved",
   "with",
-  "without"
+  "without",
+  "thin"
  ],
  "orders": {
   "moved": [
@@ -194,6 +197,50 @@
    "selfclean",
    "pan4",
    "pan5"
+  ],
+  "thin": [
+   "lab",
+   "rover",
+   "smelter",
+   "wind2",
+   "wind3",
+   "tiles2",
+   "workshop",
+   "quarters",
+   "drill",
+   "melter",
+   "grow",
+   "press",
+   "gadget",
+   "drive",
+   "compost",
+   "dish",
+   "deck",
+   "polymer",
+   "tanks",
+   "common",
+   "gas2",
+   "sun2",
+   "sick",
+   "haul",
+   "bat2",
+   "kitchen",
+   "furnace",
+   "richsite",
+   "tall2",
+   "bunkhouse",
+   "canteen",
+   "gym",
+   "green",
+   "bench2",
+   "pan4",
+   "shelter",
+   "fieldkit",
+   "tall",
+   "sun5",
+   "sun1",
+   "pan5",
+   "pan3"
   ]
  },
  "lab_order": {
@@ -326,6 +373,50 @@
    "kilo",
    "scans",
    "loaf"
+  ],
+  "thin": [
+   "soil",
+   "steel",
+   "ice",
+   "salt",
+   "iron",
+   "fresh",
+   "plastic",
+   "wind",
+   "hard",
+   "living",
+   "gas",
+   "panels",
+   "evening",
+   "glass",
+   "echo",
+   "far",
+   "bricks",
+   "store",
+   "used",
+   "rich",
+   "storm",
+   "cover",
+   "deck2",
+   "wheat",
+   "things",
+   "kitchen",
+   "mast",
+   "scans",
+   "pane",
+   "bones",
+   "green",
+   "home",
+   "sick",
+   "works",
+   "metal",
+   "trips",
+   "sheet",
+   "loaf",
+   "array",
+   "coffee",
+   "kilo",
+   "bench"
   ]
  },
  "only": {
@@ -543,6 +634,507 @@
     },
     "windows": {}
    }
+  },
+  "thin": {
+   "cargo": {
+    "water_tank": 0
+   },
+   "box_steps": {
+    "ice": [
+     "rover"
+    ],
+    "loaf": [
+     "green",
+     "kitchen"
+    ]
+   },
+   "at": {},
+   "change": {
+    "sun1": {
+     "after": [
+      "furnace"
+     ],
+     "n": 2,
+     "price": {
+      "regolith": 100,
+      "glass": 100
+     },
+     "box": "pane"
+    },
+    "sun2": {
+     "n": 2,
+     "price": {
+      "regolith": 100,
+      "glass": 100
+     }
+    },
+    "hood": {
+     "gives": {
+      "in": {
+       "smelter": {
+        "power": 0.7
+       }
+      }
+     }
+    },
+    "arm": {
+     "gives": {
+      "seats": {
+       "workshop": 1
+      },
+      "flow": {
+       "workshop": 0.8
+      }
+     }
+    },
+    "watch": {
+     "gives": {
+      "gen": {
+       "kilopower": 1.1
+      },
+      "desk": 1
+     }
+    },
+    "robobench": {
+     "after": [
+      "gadget"
+     ]
+    },
+    "windows": {},
+    "tanks": {
+     "box": "store"
+    },
+    "common": {
+     "box": "evening"
+    },
+    "haul": {
+     "box": "far"
+    },
+    "shelter": {
+     "box": "cover"
+    },
+    "gym": {
+     "box": "bones"
+    },
+    "gadget": {
+     "box": "things"
+    },
+    "canteen": {
+     "box": "coffee"
+    },
+    "bench2": {
+     "box": "bench"
+    },
+    "fieldkit": {
+     "box": "trips"
+    },
+    "bunkhouse": {
+     "box": "home"
+    },
+    "grow": {
+     "gives": {
+      "lab": -0.25
+     }
+    }
+   },
+   "map": [
+    {
+     "id": "soil",
+     "name": "Martian soil",
+     "can": "use the dirt, because I know what is in it.",
+     "after": [],
+     "hours": 4
+    },
+    {
+     "id": "steel",
+     "name": "First beam",
+     "can": "cast steel I trust to hold a roof up.",
+     "after": [
+      "soil"
+     ],
+     "hours": 8
+    },
+    {
+     "id": "ice",
+     "name": "Safe ice",
+     "can": "drill Mars ice, melt it and drink it.",
+     "after": [
+      "soil"
+     ],
+     "hours": 4
+    },
+    {
+     "id": "salt",
+     "name": "Washed dirt",
+     "can": "rinse the poison out. A green sprout sits on the bench.",
+     "after": [
+      "soil"
+     ],
+     "hours": 8
+    },
+    {
+     "id": "iron",
+     "name": "Iron map",
+     "can": "see on the map where the dirt holds the most iron.",
+     "after": [
+      "steel"
+     ],
+     "hours": 10
+    },
+    {
+     "id": "fresh",
+     "name": "Potato racks",
+     "can": "put something fresh on the table.",
+     "after": [
+      "salt"
+     ],
+     "hours": 10
+    },
+    {
+     "id": "plastic",
+     "name": "Plastic",
+     "can": "make plastic out of air and water.",
+     "after": [
+      "ice"
+     ],
+     "hours": 16
+    },
+    {
+     "id": "wind",
+     "name": "Tall wind",
+     "can": "make power on dark, stormy nights.",
+     "after": [
+      "storm",
+      "steel"
+     ],
+     "hours": 16
+    },
+    {
+     "id": "hard",
+     "name": "High power",
+     "can": "push any machine hard, and watch it wear.",
+     "after": [
+      "steel"
+     ],
+     "hours": 14
+    },
+    {
+     "id": "living",
+     "name": "Compost",
+     "can": "turn what we flush into soil.",
+     "after": [
+      "salt"
+     ],
+     "hours": 8
+    },
+    {
+     "id": "gas",
+     "name": "Buffer gas",
+     "can": "make enough gas to fill a whole deck.",
+     "after": [
+      "plastic"
+     ],
+     "hours": 12
+    },
+    {
+     "id": "panels",
+     "name": "Wall panels",
+     "can": "close a room with walls made here.",
+     "after": [
+      "steel",
+      "plastic"
+     ],
+     "hours": 12
+    },
+    {
+     "id": "evening",
+     "name": "Evenings",
+     "can": "give people a place to sit together.",
+     "after": [
+      "panels"
+     ],
+     "hours": 8,
+     "new": true
+    },
+    {
+     "id": "glass",
+     "name": "Glass",
+     "can": "make my own windows.",
+     "after": [
+      "bricks"
+     ],
+     "hours": 18
+    },
+    {
+     "id": "echo",
+     "name": "Ice echoes",
+     "can": "see which way the big ice lies.",
+     "after": [
+      "ice"
+     ],
+     "hours": 14
+    },
+    {
+     "id": "far",
+     "name": "Far from home",
+     "can": "drive a loaded rover out and back safely.",
+     "after": [
+      "iron"
+     ],
+     "hours": 10,
+     "new": true
+    },
+    {
+     "id": "bricks",
+     "name": "First brick",
+     "can": "press bricks from what the smelter throws away.",
+     "after": [
+      "steel"
+     ],
+     "hours": 12
+    },
+    {
+     "id": "store",
+     "name": "Gas in store",
+     "can": "bank gas and fill a whole room at once.",
+     "after": [
+      "gas"
+     ],
+     "hours": 8,
+     "new": true
+    },
+    {
+     "id": "used",
+     "name": "Used water",
+     "can": "win back most of the water we throw out.",
+     "after": [
+      "ice",
+      "plastic"
+     ],
+     "hours": 12
+    },
+    {
+     "id": "rich",
+     "name": "Rich dirt",
+     "can": "fetch dirt that gives more steel a load.",
+     "after": [
+      "iron"
+     ],
+     "hours": 12
+    },
+    {
+     "id": "storm",
+     "name": "Storm watch",
+     "can": "see how long and how dark a storm will be.",
+     "after": [
+      "soil"
+     ],
+     "hours": 6
+    },
+    {
+     "id": "cover",
+     "name": "Flare cover",
+     "can": "know how much soil stops a solar flare.",
+     "after": [
+      "storm"
+     ],
+     "hours": 10,
+     "new": true
+    },
+    {
+     "id": "deck2",
+     "name": "Second deck",
+     "can": "house eight people under one roof.",
+     "after": [
+      "gas",
+      "panels"
+     ],
+     "hours": 20
+    },
+    {
+     "id": "wheat",
+     "name": "Living soil",
+     "can": "grow wheat in Mars dirt. It stands on the bench.",
+     "after": [
+      "living"
+     ],
+     "hours": 14
+    },
+    {
+     "id": "things",
+     "name": "Own things",
+     "can": "make a cup, a shirt or a toy for somebody.",
+     "after": [
+      "plastic",
+      "glass"
+     ],
+     "hours": 14,
+     "new": true
+    },
+    {
+     "id": "kitchen",
+     "name": "Kitchen",
+     "can": "sit eight people down to a proper dinner.",
+     "after": [
+      "fresh",
+      "panels"
+     ],
+     "hours": 16
+    },
+    {
+     "id": "mast",
+     "name": "Big dish",
+     "can": "hear a flare coming three hours ahead.",
+     "after": [
+      "storm"
+     ],
+     "hours": 12
+    },
+    {
+     "id": "scans",
+     "name": "Rock scans",
+     "can": "send Earth something it will pay for.",
+     "after": [
+      "mast"
+     ],
+     "hours": 12
+    },
+    {
+     "id": "pane",
+     "name": "Panel glass",
+     "can": "roll glass thin enough for a solar panel.",
+     "after": [
+      "glass"
+     ],
+     "hours": 14,
+     "new": true
+    },
+    {
+     "id": "bones",
+     "name": "Strong bones",
+     "can": "keep people strong in light gravity.",
+     "after": [
+      "sick"
+     ],
+     "hours": 10,
+     "new": true
+    },
+    {
+     "id": "green",
+     "name": "Greenhouse",
+     "can": "grow food in sunlight, in our own soil.",
+     "after": [
+      "wheat"
+     ],
+     "hours": 18
+    },
+    {
+     "id": "home",
+     "name": "Shared home",
+     "can": "build a home for eight from Mars alone.",
+     "after": [
+      "deck2",
+      "glass"
+     ],
+     "hours": 20,
+     "new": true
+    },
+    {
+     "id": "sick",
+     "name": "Sick bay",
+     "can": "patch somebody up instead of losing them.",
+     "after": [
+      "panels"
+     ],
+     "hours": 16
+    },
+    {
+     "id": "works",
+     "name": "Steelworks",
+     "can": "make four smelters' worth of steel.",
+     "after": [
+      "array"
+     ],
+     "hours": 20
+    },
+    {
+     "id": "metal",
+     "name": "Metal shop",
+     "can": "run two shops: one for spares, one for building.",
+     "after": [
+      "bricks"
+     ],
+     "hours": 16
+    },
+    {
+     "id": "trips",
+     "name": "Field samples",
+     "can": "bring rocks home without spoiling them.",
+     "after": [
+      "far",
+      "rich"
+     ],
+     "hours": 14,
+     "new": true
+    },
+    {
+     "id": "sheet",
+     "name": "Deep ice",
+     "can": "put the big ice sheet on the map.",
+     "after": [
+      "echo"
+     ],
+     "hours": 18
+    },
+    {
+     "id": "loaf",
+     "name": "First loaf",
+     "can": "bake bread. The whole hab smells of it.",
+     "after": [
+      "kitchen",
+      "green"
+     ],
+     "hours": 8
+    },
+    {
+     "id": "array",
+     "name": "Solar field",
+     "can": "put up 37 panels' worth of power in one go.",
+     "after": [
+      "glass"
+     ],
+     "hours": 18
+    },
+    {
+     "id": "coffee",
+     "name": "Coffee",
+     "can": "roast something that smells like coffee.",
+     "after": [
+      "kitchen"
+     ],
+     "hours": 12,
+     "new": true
+    },
+    {
+     "id": "kilo",
+     "name": "Big reactor",
+     "can": "have the site ready for 40 kW, day and night.",
+     "after": [
+      "works"
+     ],
+     "hours": 20
+    },
+    {
+     "id": "bench",
+     "name": "A bigger lab",
+     "can": "run two studies side by side.",
+     "after": [
+      "glass"
+     ],
+     "hours": 14,
+     "new": true
+    }
+   ]
   }
  },
  "steps": {
@@ -1538,11 +2130,12 @@
  },
  "trust": [
   "None of this is in the game. It is a quick estimate: the slower start with the rows of the tier sheet added, at the prices the game has today unless it says so below. Reactor heat is on.",
+  "Thinner: the lab alone sets the pace there, nothing is held back to a date. Eleven of its boxes are new and their hours are my guess. One person sits at the bench all day until sol 8, then about three quarters of a day. Its share counts steps that stand, out of 164 (166 on the sheet, less the two dropped). What to research first was tuned by trying about three thousand orders, so you won't hit this rhythm by accident.",
   "Costs that are my guesses, because the game doesn't have the thing: dust porch, haul rover, heat-catching smelter, patch and seal bench, mars-built bunk house, self-cleaning field, gadget bench, robotics bench, brick yard: tiles and floors, film line, canteen with coffee, second lab bench, field kit, rich-field dig site. Kitchen and sick bay too. The windows ask for 80 kg of glass and 20 kg of beams. The second lab bench seats one more person, and the rich field gives 40% more steel a load: guesses too.",
-  "Some cheap tiers are held back to a sol of my choice, so they don't all land in one week. In the game something real has to do that, most likely their lab box.",
+  "In the older runs some cheap tiers are held back to a sol of my choice, so they don't all land in one week. In the game something real has to do that, most likely their lab box.",
   "The solar field asks for 4,000 kg of dirt here instead of 5,000: a full 5,000 is all the digger's heap can hold. Its cells, the greenhouse shell, the grow bay shell and the big dish have to come with the ship, in place of its three water tanks. ",
-  "In the two new runs a regolith panel costs 50 kg of furnace glass and 50 kg of dirt: a 2 mm cover, my guess. The game has a 4 mm cover of 100 kg and takes it straight from the dirt. The last run did too.",
-  "The furnace hood, the loading arm and the manned control work as in the game in the two new runs. In the last run they only cost something, so part of the difference comes from that.",
+  "In all but the run before a regolith panel costs 50 kg of furnace glass and 50 kg of dirt: a 2 mm cover, my guess. The game has a 4 mm cover of 100 kg and takes it straight from the dirt. The run before did too.",
+  "The furnace hood, the loading arm and the manned control work as in the game. In the run before they only cost something, so part of the difference comes from that.",
   "Eight people from sol 52. Nobody walks, gets hurt or dies, and the planner never forgets anything: you will be slower."
  ],
  "kinds": {
@@ -1836,6 +2429,114 @@
    "selfclean",
    "more",
    "Never sweep the panels"
+  ]
+ ],
+ "sheet": {
+  "all": {
+   "moved": 166,
+   "with": 166,
+   "without": 166,
+   "thin": 164
+  },
+  "start": 17,
+  "steps": [
+   "drill",
+   "smelter",
+   "workshop",
+   "press",
+   "lab",
+   "quarters",
+   "deck",
+   "gas2",
+   "tanks",
+   "tall",
+   "b_iron",
+   "b_echo",
+   "richsite",
+   "drive",
+   "polymer",
+   "grow",
+   "compost",
+   "furnace",
+   "common",
+   "kitchen",
+   "sick",
+   "shelter",
+   "haul",
+   "sun1",
+   "green",
+   "gym",
+   "gadget",
+   "canteen",
+   "b_loaf",
+   "bench2",
+   "fieldkit",
+   "dish",
+   "bunkhouse",
+   "liner",
+   "hood",
+   "field",
+   "windows",
+   "growbay",
+   "cells",
+   "lamps",
+   "porch",
+   "brine",
+   "robobench",
+   "bricks2",
+   "stack",
+   "quick",
+   "tunnel",
+   "filmline",
+   "film",
+   "selfclean",
+   "arm",
+   "seal",
+   "heatsmelt",
+   "robot",
+   "watch"
+  ]
+ },
+ "later": [
+  [
+   "Furnace hood, solar field, new battery cells",
+   "More of the same: power is enough without them.",
+   "after 100"
+  ],
+  [
+   "Windows, second liner, stacked bunks, dust porch",
+   "Comfort. Nothing else waits for them.",
+   "after 100"
+  ],
+  [
+   "Grow bay, bright lamps",
+   "More food, and the greenhouse is enough for eight.",
+   "after 100"
+  ],
+  [
+   "Brine still, quick seals, brick yard, robotics bench",
+   "Small savings, or nothing needs them yet.",
+   "after 100"
+  ],
+  [
+   "Buried tunnel, film line, dust film, self-cleaning field",
+   "Ran out of plastic last time.",
+   "after 100"
+  ],
+  [
+   "Robot arm, manned reactor control, loading arm",
+   "The loading arm is still your call.",
+   "after 100"
+  ],
+  [
+   "Seal bench, heat-catching smelter",
+   "Off the sheet in this version.",
+   "dropped"
+  ],
+  [
+   "Kept: double gas machine",
+   "Without it the second deck opens at sol 54, after the ship, and the bunk house not at all.",
+   "stays"
   ]
  ],
  "five": [
