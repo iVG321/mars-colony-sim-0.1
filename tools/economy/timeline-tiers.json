@@ -4,89 +4,21 @@
  "end": 100,
  "one_order": 2,
  "names": {
-  "draft": "As drafted",
-  "moved": "Tiers moved"
+  "moved": "Last run",
+  "with": "With the five",
+  "without": "Without them"
  },
  "lab_people": {
-  "draft": 1,
-  "moved": 1
+  "moved": 1,
+  "with": 1,
+  "without": 1
  },
  "lab_first": [
-  "draft",
-  "moved"
+  "moved",
+  "with",
+  "without"
  ],
  "orders": {
-  "draft": [
-   "lab",
-   "rover",
-   "smelter",
-   "sun1",
-   "workshop",
-   "quarters",
-   "drill",
-   "melter",
-   "grow",
-   "press",
-   "polymer",
-   "sun2",
-   "tanks",
-   "shelter",
-   "haul",
-   "drive",
-   "common",
-   "gas2",
-   "sun3",
-   "deck",
-   "hood",
-   "seal",
-   "algae",
-   "liner",
-   "porch",
-   "heatsmelt",
-   "kitchen",
-   "compost",
-   "tall",
-   "furnace",
-   "sick",
-   "sun4",
-   "oxygen",
-   "sun5",
-   "bat2",
-   "brine",
-   "gym",
-   "stack",
-   "film",
-   "field",
-   "green",
-   "dish",
-   "robot",
-   "arm",
-   "gadget",
-   "richsite",
-   "bench2",
-   "fieldkit",
-   "quick",
-   "filmline",
-   "bricks2",
-   "canteen",
-   "lamps",
-   "growbay",
-   "watch",
-   "cells",
-   "metal",
-   "store",
-   "tunnel",
-   "bunkhouse",
-   "deck3",
-   "marslock",
-   "well",
-   "lrover",
-   "robobench",
-   "control",
-   "selfclean",
-   "vault",
-   "pipe"
-  ],
   "moved": [
    "lab",
    "rover",
@@ -135,51 +67,136 @@
    "quick",
    "bunkhouse",
    "tunnel"
+  ],
+  "without": [
+   "lab",
+   "rover",
+   "smelter",
+   "wind2",
+   "wind3",
+   "tiles2",
+   "workshop",
+   "quarters",
+   "drill",
+   "melter",
+   "grow",
+   "press",
+   "polymer",
+   "drive",
+   "hood",
+   "gas2",
+   "common",
+   "richsite",
+   "tall",
+   "shelter",
+   "furnace",
+   "deck",
+   "kitchen",
+   "compost",
+   "tanks",
+   "haul",
+   "sick",
+   "gym",
+   "sun5",
+   "bat2",
+   "green",
+   "field",
+   "sun1",
+   "tall2",
+   "windows",
+   "dish",
+   "bench2",
+   "gadget",
+   "growbay",
+   "cells",
+   "lamps",
+   "canteen",
+   "fieldkit",
+   "porch",
+   "brine",
+   "stack",
+   "robobench",
+   "sun2",
+   "bunkhouse",
+   "quick",
+   "bricks2",
+   "liner",
+   "pan3",
+   "tunnel",
+   "filmline",
+   "film",
+   "selfclean",
+   "pan4",
+   "pan5"
+  ],
+  "with": [
+   "lab",
+   "rover",
+   "smelter",
+   "wind2",
+   "wind3",
+   "tiles2",
+   "workshop",
+   "quarters",
+   "drill",
+   "melter",
+   "grow",
+   "arm",
+   "press",
+   "polymer",
+   "seal",
+   "drive",
+   "hood",
+   "gas2",
+   "common",
+   "richsite",
+   "tall",
+   "shelter",
+   "furnace",
+   "heatsmelt",
+   "deck",
+   "kitchen",
+   "compost",
+   "tanks",
+   "haul",
+   "sick",
+   "gym",
+   "sun5",
+   "bat2",
+   "green",
+   "field",
+   "robot",
+   "sun1",
+   "tall2",
+   "windows",
+   "dish",
+   "watch",
+   "bench2",
+   "gadget",
+   "growbay",
+   "cells",
+   "lamps",
+   "canteen",
+   "fieldkit",
+   "porch",
+   "brine",
+   "stack",
+   "robobench",
+   "sun2",
+   "bunkhouse",
+   "quick",
+   "bricks2",
+   "liner",
+   "pan3",
+   "tunnel",
+   "filmline",
+   "film",
+   "selfclean",
+   "pan4",
+   "pan5"
   ]
  },
  "lab_order": {
-  "draft": [
-   "soil",
-   "steel",
-   "ice",
-   "salt",
-   "iron",
-   "storm",
-   "fresh",
-   "bricks",
-   "plastic",
-   "hard",
-   "panels",
-   "used",
-   "gas",
-   "living",
-   "echo",
-   "deck2",
-   "kitchen",
-   "rich",
-   "wind",
-   "glass",
-   "sheet",
-   "wheat",
-   "sick",
-   "oxygen",
-   "robots",
-   "array",
-   "mast",
-   "green",
-   "dust",
-   "cells",
-   "tunnel",
-   "lock",
-   "metal",
-   "deck3",
-   "works",
-   "lrover",
-   "well",
-   "loaf",
-   "vault",
-   "pipe"
-  ],
   "moved": [
    "soil",
    "steel",
@@ -221,6 +238,94 @@
    "well",
    "pipe",
    "oxygen"
+  ],
+  "with": [
+   "soil",
+   "steel",
+   "ice",
+   "salt",
+   "iron",
+   "storm",
+   "fresh",
+   "bricks",
+   "plastic",
+   "hard",
+   "panels",
+   "used",
+   "gas",
+   "living",
+   "echo",
+   "deck2",
+   "kitchen",
+   "rich",
+   "wind",
+   "glass",
+   "sheet",
+   "wheat",
+   "sick",
+   "green",
+   "array",
+   "mast",
+   "cells",
+   "works",
+   "lrover",
+   "metal",
+   "dust",
+   "tunnel",
+   "lock",
+   "deck3",
+   "robots",
+   "vault",
+   "well",
+   "pipe",
+   "oxygen",
+   "kilo",
+   "scans",
+   "loaf"
+  ],
+  "without": [
+   "soil",
+   "steel",
+   "ice",
+   "salt",
+   "iron",
+   "storm",
+   "fresh",
+   "bricks",
+   "plastic",
+   "hard",
+   "panels",
+   "used",
+   "gas",
+   "living",
+   "echo",
+   "deck2",
+   "kitchen",
+   "rich",
+   "wind",
+   "glass",
+   "sheet",
+   "wheat",
+   "sick",
+   "green",
+   "array",
+   "mast",
+   "cells",
+   "works",
+   "lrover",
+   "metal",
+   "dust",
+   "tunnel",
+   "lock",
+   "deck3",
+   "robots",
+   "vault",
+   "well",
+   "pipe",
+   "oxygen",
+   "kilo",
+   "scans",
+   "loaf"
   ]
  },
  "only": {
@@ -252,6 +357,191 @@
       "furnace"
      ]
     }
+   }
+  },
+  "with": {
+   "cargo": {
+    "water_tank": 0
+   },
+   "box_steps": {
+    "loaf": [
+     "green",
+     "kitchen"
+    ]
+   },
+   "at": {
+    "tanks": 19,
+    "haul": 26,
+    "shelter": 30,
+    "compost": 24,
+    "richsite": 28,
+    "gym": 49,
+    "dish": 57,
+    "windows": 60,
+    "bench2": 63,
+    "growbay": 66,
+    "gadget": 70,
+    "cells": 68,
+    "lamps": 73,
+    "canteen": 77,
+    "fieldkit": 84,
+    "porch": 75,
+    "brine": 80,
+    "stack": 92,
+    "robobench": 82,
+    "quick": 96,
+    "bricks2": 87,
+    "filmline": 96,
+    "film": 96,
+    "liner": 90,
+    "tunnel": 96,
+    "arm": 14,
+    "seal": 22,
+    "heatsmelt": 38,
+    "robot": 55,
+    "watch": 61
+   },
+   "change": {
+    "sun1": {
+     "after": [
+      "furnace"
+     ],
+     "n": 2,
+     "price": {
+      "regolith": 100,
+      "glass": 100
+     }
+    },
+    "sun2": {
+     "n": 2,
+     "price": {
+      "regolith": 100,
+      "glass": 100
+     }
+    },
+    "hood": {
+     "gives": {
+      "in": {
+       "smelter": {
+        "power": 0.7
+       }
+      }
+     }
+    },
+    "arm": {
+     "gives": {
+      "seats": {
+       "workshop": 1
+      },
+      "flow": {
+       "workshop": 0.8
+      }
+     }
+    },
+    "watch": {
+     "gives": {
+      "gen": {
+       "kilopower": 1.1
+      },
+      "desk": 1
+     }
+    },
+    "robobench": {
+     "after": [
+      "gadget"
+     ]
+    },
+    "windows": {}
+   }
+  },
+  "without": {
+   "cargo": {
+    "water_tank": 0
+   },
+   "box_steps": {
+    "loaf": [
+     "green",
+     "kitchen"
+    ]
+   },
+   "at": {
+    "tanks": 19,
+    "haul": 26,
+    "shelter": 30,
+    "compost": 24,
+    "richsite": 28,
+    "gym": 49,
+    "dish": 57,
+    "windows": 60,
+    "bench2": 63,
+    "growbay": 66,
+    "gadget": 70,
+    "cells": 68,
+    "lamps": 73,
+    "canteen": 77,
+    "fieldkit": 84,
+    "porch": 75,
+    "brine": 80,
+    "stack": 92,
+    "robobench": 82,
+    "quick": 96,
+    "bricks2": 87,
+    "filmline": 96,
+    "film": 96,
+    "liner": 90,
+    "tunnel": 96
+   },
+   "change": {
+    "sun1": {
+     "after": [
+      "furnace"
+     ],
+     "n": 2,
+     "price": {
+      "regolith": 100,
+      "glass": 100
+     }
+    },
+    "sun2": {
+     "n": 2,
+     "price": {
+      "regolith": 100,
+      "glass": 100
+     }
+    },
+    "hood": {
+     "gives": {
+      "in": {
+       "smelter": {
+        "power": 0.7
+       }
+      }
+     }
+    },
+    "arm": {
+     "gives": {
+      "seats": {
+       "workshop": 1
+      },
+      "flow": {
+       "workshop": 0.8
+      }
+     }
+    },
+    "watch": {
+     "gives": {
+      "gen": {
+       "kilopower": 1.1
+      },
+      "desk": 1
+     }
+    },
+    "robobench": {
+     "after": [
+      "gadget"
+     ]
+    },
+    "windows": {}
    }
   }
  },
@@ -1074,6 +1364,67 @@
    ],
    "at": 52,
    "again": true
+  },
+  "windows": {
+   "do": "build",
+   "kind": "windows",
+   "lane": "people",
+   "price": {
+    "glass": 80,
+    "beams": 20
+   },
+   "after": [
+    "furnace",
+    "deck"
+   ],
+   "guess": true,
+   "tier": [
+    "Main Hab",
+    "+",
+    2
+   ]
+  },
+  "pan3": {
+   "do": "build",
+   "kind": "regolith_panel",
+   "lane": "industry",
+   "n": 2,
+   "price": {
+    "regolith": 100,
+    "glass": 100
+   },
+   "after": [
+    "sun2"
+   ],
+   "again": true
+  },
+  "pan4": {
+   "do": "build",
+   "kind": "regolith_panel",
+   "lane": "industry",
+   "n": 2,
+   "price": {
+    "regolith": 100,
+    "glass": 100
+   },
+   "after": [
+    "pan3"
+   ],
+   "again": true
+  },
+  "pan5": {
+   "do": "build",
+   "kind": "regolith_panel",
+   "lane": "industry",
+   "n": 2,
+   "price": {
+    "regolith": 100,
+    "glass": 100
+   },
+   "after": [
+    "pan4"
+   ],
+   "again": true
   }
  },
  "new_kinds": {
@@ -1177,15 +1528,21 @@
    "crew_hours": 12,
    "crew": 2,
    "kw": 0
+  },
+  "windows": {
+   "name": "Windows in the hab and the quarters",
+   "crew_hours": 14,
+   "crew": 2,
+   "kw": 0
   }
  },
  "trust": [
-  "None of this is in the game. It is a quick estimate: the slower start with the rows of the tier sheet added, each at the price it has in the game today. Reactor heat is on.",
-  "Costs that are my guesses, because the game doesn't have the thing: dust porch, haul rover, heat-catching smelter, patch and seal bench, control room, mars-built bunk house, self-cleaning field, gadget bench, robotics bench, brick yard: tiles and floors, film line, canteen with coffee, second lab bench, field kit, long rover, rich-field dig site. Kitchen and sick bay too. The second lab bench seats one more person, and the rich field gives 40% more steel a load: guesses too.",
-  "In 'Tiers moved' some cheap tiers are held back to a sol of my choice, so they don't all land in one week. In the game something real has to do that, most likely their lab box.",
-  "The solar field asks for 4,000 kg of dirt here instead of 5,000: a full 5,000 is all the digger's heap can hold. Its cells, the greenhouse shell, the grow bay shell and the big dish have to come with the ship, in place of its three water tanks. In 'As drafted' the ship brings its water.",
-  "Regolith panels cost dirt here, as in the game. A real glass cover weighs 100 kg a panel, and the furnace would need about eight sols for one.",
-  "A storage yard is missing from the sheet. The workshop holds 500 kg of beams and 300 kg of panels, so the vault can't be paid without one.",
+  "None of this is in the game. It is a quick estimate: the slower start with the rows of the tier sheet added, at the prices the game has today unless it says so below. Reactor heat is on.",
+  "Costs that are my guesses, because the game doesn't have the thing: dust porch, haul rover, heat-catching smelter, patch and seal bench, mars-built bunk house, self-cleaning field, gadget bench, robotics bench, brick yard: tiles and floors, film line, canteen with coffee, second lab bench, field kit, rich-field dig site. Kitchen and sick bay too. The windows ask for 80 kg of glass and 20 kg of beams. The second lab bench seats one more person, and the rich field gives 40% more steel a load: guesses too.",
+  "Some cheap tiers are held back to a sol of my choice, so they don't all land in one week. In the game something real has to do that, most likely their lab box.",
+  "The solar field asks for 4,000 kg of dirt here instead of 5,000: a full 5,000 is all the digger's heap can hold. Its cells, the greenhouse shell, the grow bay shell and the big dish have to come with the ship, in place of its three water tanks. ",
+  "In the two new runs a regolith panel costs 50 kg of furnace glass and 50 kg of dirt: a 2 mm cover, my guess. The game has a 4 mm cover of 100 kg and takes it straight from the dirt. The last run did too.",
+  "The furnace hood, the loading arm and the manned control work as in the game in the two new runs. In the last run they only cost something, so part of the difference comes from that.",
   "Eight people from sol 52. Nobody walks, gets hurt or dies, and the planner never forgets anything: you will be slower."
  ],
  "kinds": {
@@ -1239,168 +1596,290 @@
    ]
   }
  },
- "moves": [
+ "opens": [
   [
-   "sun1",
-   "Regolith panels",
-   "tier 1, sol 5 in the last run",
-   "Too early, says Ivo. My pick: they wait for the glass furnace. Two more landed wind turbines and six more landed tiles carry the start."
+   "press",
+   "new",
+   "Turn the slag heap into bricks"
   ],
   [
-   "shelter",
-   "Radiation shelter",
-   "tier 0 of homes",
-   "Ivo pointed at this one. My pick: crew quarters becomes tier 0, the shelter is a one-off building next to the ladder."
-  ],
-  [
-   "richsite",
-   "Rich-field dig site",
-   "sols 52 to 100",
-   "Earlier. It turns the Iron map into something you see: more steel per load."
-  ],
-  [
-   "deck3",
-   "Third deck",
-   "after 100",
-   "560 kg of beams and panels and 108 kg of plastic, for beds nobody needs before 16 people."
-  ],
-  [
-   "control",
-   "Control room",
-   "after 100",
-   "Comes with the third deck."
-  ],
-  [
-   "vault",
-   "Bermed vault",
-   "after 100",
-   "1.1 t of beams and panels. The steelworks makes that possible."
-  ],
-  [
-   "marslock",
-   "Mars airlock",
-   "after 100",
-   "600 kg of beams and panels for a second door."
-  ],
-  [
-   "well",
-   "Ice well",
-   "after 100",
-   "The tanks are full. Eight people and the plastic plant use a few kilos a sol, one drill makes far more."
-  ],
-  [
-   "pipe",
-   "Water pipeline",
-   "after 100",
-   "Goes with the ice well."
-  ],
-  [
-   "oxygen",
-   "Oxygen unit",
-   "after 100",
-   "Smelter, plastic plant and greenhouse give off more oxygen than eight people breathe."
-  ],
-  [
-   "algae",
-   "Algae tanks",
-   "after 100",
-   "4 kW taken from the smelter while the pantry is full."
-  ],
-  [
-   "metal",
-   "Metal shop",
-   "after 100",
-   "One workshop keeps up until the steelworks stands."
-  ],
-  [
-   "steelworks",
-   "Steelworks and 40 kW reactor",
-   "stays after 100",
-   "Together they open every big one above."
-  ],
-  [
-   "lrover",
-   "Long rover",
-   "after 100",
-   "250 kg of steel. A good first job for the steelworks."
-  ],
-  [
-   "film",
-   "Dust-shedding film",
-   "after 100",
-   "40 kg of plastic, two weeks of the plant."
-  ],
-  [
-   "selfclean",
-   "Self-cleaning field",
-   "after 100",
-   "Needs the film."
-  ],
-  [
-   "filmline",
-   "Film line",
-   "after 100",
-   "Makes film nobody asks for yet."
-  ],
-  [
-   "robobench",
-   "Robotics bench",
-   "after 100",
-   "Needs robots worth making first."
-  ],
-  [
-   "stack",
-   "Stacked bunks",
-   "after 100",
-   "There are beds to spare until the third crew."
-  ],
-  [
-   "liner",
-   "Sandbags and second liner",
-   "after 100",
-   "22 kg of plastic. The reactor already keeps the hab warm."
-  ],
-  [
-   "heatsmelt",
-   "Heat-catching smelter",
-   "drop",
-   "The reactor heats everything already, so there is nothing left to warm."
-  ],
-  [
-   "robot",
-   "Robot arm on the digger",
-   "drop",
-   "The machines run by themselves in this version."
+   "polymer",
+   "new",
+   "Make plastic: seals, liners, wall panels"
   ],
   [
    "arm",
-   "Loading arm",
-   "drop",
-   "Same reason."
+   "more",
+   "One worker is enough in the workshop, it makes a fifth less"
   ],
   [
-   "watch",
-   "Manned reactor control",
-   "drop",
-   "A bit more power for somebody's whole shift."
+   "hood",
+   "more",
+   "The same steel for 30% less power"
   ],
   [
-   "porch",
-   "Dust porch",
-   "drop or after 100",
-   "Nothing gets visibly better."
+   "drive",
+   "new",
+   "Push the smelter to high, and pay in wear"
+  ],
+  [
+   "tanks",
+   "new",
+   "Save up gas and fill a whole room at once"
+  ],
+  [
+   "common",
+   "new",
+   "Evenings together"
+  ],
+  [
+   "gas2",
+   "more",
+   "Buffer gas two and a half times faster"
   ],
   [
    "seal",
-   "Patch and seal bench",
-   "drop",
-   "The workshop makes patch kits today."
+   "more",
+   "Patch kits at their own bench"
+  ],
+  [
+   "b_echo",
+   "more",
+   "Find richer ice for the same drill"
+  ],
+  [
+   "compost",
+   "new",
+   "Start making soil"
+  ],
+  [
+   "haul",
+   "new",
+   "Carry loads and work far from home"
+  ],
+  [
+   "richsite",
+   "new",
+   "Choose where to dig, more steel a load"
+  ],
+  [
+   "shelter",
+   "new",
+   "Sit out a solar flare"
+  ],
+  [
+   "tall",
+   "new",
+   "Add night power from your own steel, as often as you like"
+  ],
+  [
+   "furnace",
+   "new",
+   "Make glass"
+  ],
+  [
+   "heatsmelt",
+   "more",
+   "Nothing: the reactor already warms every room"
+  ],
+  [
+   "kitchen",
+   "new",
+   "Dinners together"
+  ],
+  [
+   "sick",
+   "new",
+   "Patch somebody up instead of losing them"
+  ],
+  [
+   "sun1",
+   "new",
+   "Make your own solar panels"
+  ],
+  [
+   "deck",
+   "new",
+   "Take in the next four people"
+  ],
+  [
+   "gym",
+   "new",
+   "Keep bodies strong for work outside"
+  ],
+  [
+   "green",
+   "new",
+   "Grow food on sunlight"
+  ],
+  [
+   "field",
+   "more",
+   "37 panels in one, the biggest jump in power"
+  ],
+  [
+   "robot",
+   "more",
+   "Nothing yet: the digger runs by itself here"
+  ],
+  [
+   "dish",
+   "new",
+   "See a flare coming three hours ahead"
+  ],
+  [
+   "windows",
+   "more",
+   "A view outside, better mood"
+  ],
+  [
+   "watch",
+   "more",
+   "A little more power for one person's whole shift"
+  ],
+  [
+   "bench2",
+   "new",
+   "Two discoveries at once"
+  ],
+  [
+   "growbay",
+   "more",
+   "More beds, safe in a flare"
+  ],
+  [
+   "cells",
+   "more",
+   "Twice the battery on the same ground"
+  ],
+  [
+   "gadget",
+   "new",
+   "People own things: cups, clothes, tools"
+  ],
+  [
+   "lamps",
+   "more",
+   "More food on short days"
+  ],
+  [
+   "b_loaf",
+   "new",
+   "A party: the first bread baked on Mars"
+  ],
+  [
+   "porch",
+   "more",
+   "Less dust indoors"
+  ],
+  [
+   "canteen",
+   "new",
+   "Friendships: who sits with whom"
+  ],
+  [
+   "brine",
+   "more",
+   "Win back thrown-out water"
+  ],
+  [
+   "robobench",
+   "more",
+   "Make robots, but nothing needs one yet"
+  ],
+  [
+   "fieldkit",
+   "new",
+   "Expeditions that bring back surprises"
   ],
   [
    "bricks2",
-   "Brick yard",
-   "after 100",
-   "Looks only. Nice later."
+   "more",
+   "Paved paths, looks finished"
+  ],
+  [
+   "bunkhouse",
+   "new",
+   "The first home built on Mars, room for eight more"
+  ],
+  [
+   "stack",
+   "more",
+   "More beds, less comfort"
+  ],
+  [
+   "liner",
+   "more",
+   "Warmer nights"
+  ],
+  [
+   "quick",
+   "more",
+   "Shorter trips through the lock"
+  ],
+  [
+   "tunnel",
+   "new",
+   "Walk between homes without a suit"
+  ],
+  [
+   "filmline",
+   "more",
+   "Makes film for the two below"
+  ],
+  [
+   "film",
+   "more",
+   "Hardly ever sweep the panels"
+  ],
+  [
+   "selfclean",
+   "more",
+   "Never sweep the panels"
+  ]
+ ],
+ "five": [
+  [
+   "Loading arm",
+   "Frees about 5 hours a sol before the ship, when hands are shortest. The workshop makes a fifth less, so the bunk house slips past sol 100.",
+   "keep"
+  ],
+  [
+   "Patch and seal bench",
+   "Costs next to nothing, the bunk house comes 3 sols later. The workshop makes patch kits already.",
+   "drop"
+  ],
+  [
+   "Heat-catching smelter",
+   "The solar field comes 5 sols later, the bunk house 6. The reactor already warms every room.",
+   "drop"
+  ],
+  [
+   "Robot arm on the digger",
+   "Costs nothing and does nothing, as long as machines run by themselves.",
+   "after 100"
+  ],
+  [
+   "Manned reactor control",
+   "0.8 kW more for 6 hours of work a sol and 80 kg of spares. The bunk house comes 3 sols later.",
+   "after 100"
+  ]
+ ],
+ "over": [
+  [
+   "Quick seals",
+   "12 kg of plastic, it just misses sol 100.",
+   "after 100"
+  ],
+  [
+   "Buried tunnel",
+   "22 kg of plastic and 1,200 kg of bricks. It joins dug homes, and those come later.",
+   "after 100"
+  ],
+  [
+   "Film line, dust film, self-cleaning field",
+   "60 kg of plastic for the films alone, about 20 sols of the plant.",
+   "after 100"
   ]
  ]
 }
