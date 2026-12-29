@@ -1,61 +1,270 @@
 {
-  "about": "The slower start: a design experiment for the timeline page (Ivo, 29 Dec 2026: 'a cadence where it would take 3-6 sols for the next new thing to unlock'). NOT IN THE GAME. Nothing has a date. Every step has a price in goods the standing machines made, paid the moment it is there, then it is built as quickly as today. lane: what it is a choice between. after: what must stand first. orders: three ways to play, top first; a thing higher up saves its goods, so one lower down can't take them.",
-  "steps": {
-    "tiles":     { "do": "build", "kind": "solar_tile", "n": 4, "lane": "start" },
-    "battery":   { "do": "build", "kind": "battery_bank", "lane": "start" },
-    "digger":    { "do": "build", "kind": "regolith_digger", "lane": "start" },
-    "turbine":   { "do": "build", "kind": "wind_turbine", "lane": "start" },
-    "oxygen":    { "do": "build", "kind": "oxygen_unit", "lane": "people", "price": { "steel": 40 }, "after": ["deck"] },
-    "gas":       { "do": "build", "kind": "atmosphere_processor", "lane": "start" },
-    "smelter":   { "do": "build", "kind": "smelter", "lane": "industry", "price": { "regolith": 4500 }, "after": ["digger"] },
-    "rover":     { "do": "survey", "lane": "industry", "price": { "steel": 10 }, "after": ["smelter"] },
-    "drill":     { "do": "build", "kind": "ice_drill", "lane": "industry", "price": { "steel": 25 }, "after": ["rover"] },
-    "melter":    { "do": "build", "kind": "ice_melter", "lane": "industry", "after": ["drill"] },
-    "workshop":  { "do": "build", "kind": "workshop", "lane": "industry", "price": { "steel": 80 }, "after": ["melter"] },
-    "press":     { "do": "build", "kind": "brick_press", "lane": "industry", "price": { "slag": 1500, "beams": 35 }, "after": ["workshop"] },
-    "polymer":   { "do": "build", "kind": "polymer_plant", "lane": "industry", "price": { "bricks": 150, "beams": 40 }, "after": ["press"] },
-    "furnace":   { "do": "build", "kind": "glass_furnace", "lane": "industry", "price": { "bricks": 250, "beams": 40 }, "after": ["press"] },
-    "quarters":  { "do": "build", "kind": "crew_quarters", "lane": "people", "price": { "beams": 45, "glass": 15 }, "after": ["workshop"] },
-    "wash":      { "do": "build", "kind": "wash_station", "lane": "people", "price": { "beams": 30, "water_clean": 300 }, "after": ["workshop", "melter"] },
-    "common":    { "do": "build", "kind": "common_room", "lane": "people", "price": { "beams": 45, "glass": 15 }, "after": ["quarters"] },
-    "gym":       { "do": "build", "kind": "gym", "lane": "people", "price": { "beams": 45, "water_clean": 200 }, "after": ["common"] },
-    "deck":      { "do": "build", "kind": "base_t2", "lane": "people", "price": { "beams": 45, "panels": 30, "glass": 40, "polymer": 8, "water_clean": 600 }, "after": ["quarters", "polymer"] },
-    "lab":       { "do": "build", "kind": "science_lab", "lane": "research", "price": { "steel": 50, "water_clean": 100 }, "after": ["workshop"] },
-    "r_blocks":  { "do": "lab", "job": "reg", "hours": 20, "lane": "research", "price": { "slag": 300, "water_clean": 100 }, "after": ["lab"] },
-    "sun":       { "do": "build", "kind": "regolith_panel", "n": 8, "lane": "research", "price": { "regolith": 3000, "beams": 40 }, "after": ["r_blocks"] },
-    "r_gas":     { "do": "lab", "job": "n2", "hours": 20, "lane": "research", "price": { "steel": 30, "water_clean": 100 }, "after": ["lab"] },
-    "gas2":      { "do": "build", "kind": "atmosphere_processor_mk2", "lane": "research", "price": { "steel": 40, "polymer": 3 }, "after": ["r_gas", "polymer"] },
-    "r_tune":    { "do": "lab", "job": "tune", "hours": 25, "lane": "research", "price": { "beams": 20, "water_clean": 100 }, "after": ["lab"] },
-    "drive":     { "do": "fit", "fit": "hard_drive", "kind": "polymer_plant", "lane": "research", "price": { "beams": 35 }, "after": ["r_tune", "polymer"] }
+ "about": "The slower start: a design experiment for the timeline page. NOT IN THE GAME. Ivo, 29 Dec 2026: 'most of the initial buildings should be landed already on normal difficulty. The real cost is erecting it and filling it up with air + power maintenance.' So a landed kit costs work, air, power and upkeep; only what did not land has a price in goods (price, today's amounts). lane: what it is a choice between. after: what must stand first. orders: four ways to play, top first; a thing higher up saves its goods, air and power. power_share: a sensible player waits until the power made covers this much less than everything flat out (1.3: machines get about three quarters); 99 = ignores the warning. work_times: today's crew hours for a landed kit, times this. upkeep_h: hours a sol each standing thing takes. waits: stands but does not run before the landing.",
+ "steps": {
+  "tiles": { "do": "build", "kind": "solar_tile", "lane": "start", "n": 4 },
+  "battery": { "do": "build", "kind": "battery_bank", "lane": "start" },
+  "turbine": { "do": "build", "kind": "wind_turbine", "lane": "start" },
+  "digger": { "do": "build", "kind": "regolith_digger", "lane": "start" },
+  "gas": { "do": "build", "kind": "atmosphere_processor", "lane": "start" },
+  "smelter": {
+   "do": "build",
+   "kind": "smelter",
+   "lane": "industry",
+   "price": { "regolith": 1500 },
+   "after": [ "digger" ]
   },
-  "orders": {
-    "industry": ["press", "polymer", "furnace", "lab", "r_blocks", "sun", "r_tune", "drive", "quarters", "wash", "r_gas", "gas2", "common", "deck", "gym", "oxygen"],
-    "people": ["wash", "quarters", "common", "press", "polymer", "furnace", "deck", "oxygen", "gym", "lab", "r_blocks", "sun", "r_gas", "gas2", "r_tune", "drive"],
-    "mix": ["wash", "lab", "press", "r_blocks", "sun", "quarters", "polymer", "common", "furnace", "deck", "oxygen", "gym", "r_gas", "gas2", "r_tune", "drive"]
+  "rover": {
+   "do": "survey",
+   "lane": "industry",
+   "after": [ "digger" ]
   },
-  "heat": 1,
-  "days": 60,
-  "trust": [
-    "None of this is in the game. It is the same quick estimate as today's timeline with another build list on top: every thing has a price in goods your machines made, and it is built as quickly as today once that is paid.",
-    "Three assumptions carry it. Machines run by themselves with a short visit (only the workshop and the lab need somebody), which is where you were heading on 28 Dec, so the robotics kits have no job here. The reactor heats the rooms. And the air plant comes before industry when power is short.",
-    "Mood is rough. The sols each need starts to hurt and how much it costs are my picks, not measured. It slows building, the workshop and the lab, and somebody under 30% stays in bed for a sol.",
-    "The builders here never forget anything and always follow the list. You will be slower, so read the sols as the quickest version."
-  ],
-  "alone": 1,
-  "rates": { "workshop": { "beams": 0.6 } },
-  "bands": { "atmosphere_processor": "food", "atmosphere_processor_mk2": "food" },
-  "first": ["tiles", "battery", "digger", "turbine", "gas", "smelter", "rover", "drill", "melter", "workshop"],
-  "names": { "industry": "Industry only", "people": "People first", "mix": "A mix" },
-  "keep": { "spares": 40, "beams": 300, "panels": 40, "bricks": 1500 },
-  "mood": {
-    "base": 0.72, "bonus": 0.2, "bonus_from": 8, "bonus_gone": 12, "moves_per_sol": 0.25, "spread": [0.07, 0.02, -0.03, -0.08],
-    "needs": [
-      { "name": "Washing", "from": 10, "full": 14, "costs": 0.18, "gives": 0.05, "met_by": ["wash_station"] },
-      { "name": "Company", "from": 20, "full": 25, "costs": 0.14, "gives": 0.05, "met_by": ["common_room"] },
-      { "name": "Room to live", "from": 28, "full": 33, "costs": 0.12, "gives": 0.03, "met_by": ["crew_quarters", "base_t2"] },
-      { "name": "Evenings", "from": 38, "full": 43, "costs": 0.1, "gives": 0.03, "met_by": ["gym"] }
-    ],
-    "speed": [[0, 0.5], [0.2, 0.6], [0.4, 0.8], [0.6, 1], [0.8, 1.15], [1, 1.2]],
-    "day_off_under": 0.3, "day_off_gives": 0.12
+  "drill": {
+   "do": "build",
+   "kind": "ice_drill",
+   "lane": "industry",
+   "after": [ "rover" ]
+  },
+  "melter": {
+   "do": "build",
+   "kind": "ice_melter",
+   "lane": "industry",
+   "after": [ "drill" ]
+  },
+  "workshop": {
+   "do": "build",
+   "kind": "workshop",
+   "lane": "industry",
+   "after": [ "smelter" ]
+  },
+  "press": {
+   "do": "build",
+   "kind": "brick_press",
+   "lane": "industry",
+   "after": [ "smelter" ]
+  },
+  "polymer": {
+   "do": "build",
+   "kind": "polymer_plant",
+   "lane": "industry",
+   "after": [ "press", "melter" ]
+  },
+  "furnace": {
+   "do": "build",
+   "kind": "glass_furnace",
+   "lane": "industry",
+   "price": { "beams": 40, "bricks": 150 },
+   "after": [ "press", "workshop" ]
+  },
+  "sun1": {
+   "do": "build",
+   "kind": "regolith_panel",
+   "lane": "industry",
+   "n": 8,
+   "price": { "regolith": 1200 },
+   "after": [ "digger" ]
+  },
+  "sun2": {
+   "do": "build",
+   "kind": "regolith_panel",
+   "lane": "industry",
+   "n": 8,
+   "price": { "regolith": 1200 },
+   "after": [ "sun1" ]
+  },
+  "sun3": {
+   "do": "build",
+   "kind": "regolith_panel",
+   "lane": "industry",
+   "n": 8,
+   "price": { "regolith": 1200 },
+   "after": [ "sun2" ]
+  },
+  "sun4": {
+   "do": "build",
+   "kind": "regolith_panel",
+   "lane": "industry",
+   "n": 8,
+   "price": { "regolith": 1200 },
+   "after": [ "sun3" ]
+  },
+  "steelline": {
+   "do": "build",
+   "kind": "steelworks",
+   "lane": "industry",
+   "price": { "beams": 250, "bricks": 1200, "regolith": 4000 },
+   "any_power": true,
+   "prize": "industry",
+   "after": [ "press", "workshop" ]
+  },
+  "quarters": {
+   "do": "build",
+   "kind": "crew_quarters",
+   "lane": "people",
+   "after": [ "digger" ]
+  },
+  "wash": {
+   "do": "build",
+   "kind": "wash_station",
+   "lane": "people",
+   "after": [ "digger" ]
+  },
+  "common": {
+   "do": "build",
+   "kind": "common_room",
+   "lane": "people",
+   "after": [ "quarters" ]
+  },
+  "gym": {
+   "do": "build",
+   "kind": "gym",
+   "lane": "people",
+   "after": [ "common" ]
+  },
+  "deck": {
+   "do": "build",
+   "kind": "base_t2",
+   "lane": "people",
+   "price": { "beams": 60, "panels": 40, "glass": 40, "polymer": 8 },
+   "after": [ "quarters", "polymer", "workshop" ]
+  },
+  "oxygen": {
+   "do": "build",
+   "kind": "oxygen_unit",
+   "lane": "people",
+   "after": [ "deck" ]
+  },
+  "lab": {
+   "do": "build",
+   "kind": "science_lab",
+   "lane": "research",
+   "after": [ "digger" ]
+  },
+  "r_gas": {
+   "do": "lab",
+   "job": "n2",
+   "hours": 40,
+   "lane": "research",
+   "after": [ "lab" ]
+  },
+  "gas2": {
+   "do": "build",
+   "kind": "atmosphere_processor_mk2",
+   "lane": "research",
+   "price": { "steel": 60, "polymer": 5 },
+   "after": [ "r_gas", "polymer" ]
+  },
+  "r_tune": {
+   "do": "lab",
+   "job": "tune",
+   "hours": 60,
+   "lane": "research",
+   "after": [ "lab" ]
+  },
+  "drive": {
+   "do": "fit",
+   "fit": "hard_drive",
+   "kind": "smelter",
+   "lane": "research",
+   "after": [ "r_tune", "workshop" ],
+   "price": { "beams": 45 }
+  },
+  "r_wind": {
+   "do": "lab",
+   "job": "wind",
+   "hours": 40,
+   "lane": "research",
+   "after": [ "lab" ]
+  },
+  "tall": {
+   "do": "build",
+   "kind": "wind_turbine_tall",
+   "lane": "research",
+   "price": { "beams": 300 },
+   "after": [ "r_wind", "workshop" ]
+  },
+  "r_ice": {
+   "do": "lab",
+   "job": "rich_ice",
+   "hours": 120,
+   "lane": "research",
+   "after": [ "r_tune", "r_gas" ],
+   "label": "Where the rich ice is",
+   "prize": "research"
   }
+ },
+ "orders": {
+  "industry": [ "smelter", "sun1", "workshop", "press", "sun2", "sun3", "steelline", "wash", "rover", "drill", "melter", "polymer", "sun4", "quarters", "common", "furnace", "lab", "r_tune", "drive", "r_gas", "gas2", "deck", "gym", "oxygen", "r_wind", "tall", "r_ice" ],
+  "people": [ "wash", "quarters", "smelter", "common", "sun1", "workshop", "gym", "sun2", "press", "rover", "drill", "melter", "polymer", "deck", "sun3", "oxygen", "lab", "r_gas", "gas2", "furnace", "sun4", "r_tune", "drive", "r_wind", "tall", "steelline", "r_ice" ],
+  "research": [ "lab", "r_gas", "smelter", "sun1", "r_tune", "r_ice", "wash", "workshop", "press", "sun2", "quarters", "rover", "drill", "melter", "drive", "polymer", "gas2", "common", "deck", "r_wind", "furnace", "gym", "oxygen", "sun3", "sun4", "tall", "steelline" ],
+  "mix": [ "smelter", "wash", "sun1", "workshop", "lab", "press", "sun2", "quarters", "r_gas", "rover", "drill", "melter", "polymer", "sun3", "common", "gas2", "deck", "r_tune", "gym", "drive", "sun4", "oxygen", "furnace", "r_wind", "tall", "r_ice", "steelline" ]
+ },
+ "heat": 1,
+ "days": 60,
+ "trust": [ "None of this is in the game. It is the same quick estimate as today's timeline with another build list. What landed costs work, air, power and upkeep. What didn't land costs the goods it costs today.", "My guesses that carry it: putting up a landed kit takes 3 times today's hours, every machine and room wants half an hour of looking after a sol, and the lab jobs are several times longer. Nothing is bought from orbit: the wash station, common room, gym and the solar panel frames moved into the landing crates, and all extra buffer gas comes from your own air plant.", "Machines run by themselves, except the workshop and the lab. The reactor heats the rooms. The air plant comes before industry when power is short.", "The player here waits for power before the next machine. The button at the top shows somebody who ignores the warning.", "The big steelworks only has to stand when the ship lands. It draws 20 kW, so it can't run before the next reactor.", "Mood is rough: when each need starts to hurt, and how much, are my picks. The builders never forget anything, so you will be slower." ],
+ "alone": 1,
+ "bands": { "atmosphere_processor": "food", "atmosphere_processor_mk2": "food" },
+ "first": [ "tiles", "battery", "turbine", "digger", "gas" ],
+ "names": { "industry": "Industry", "people": "People", "research": "Research", "mix": "A mix" },
+ "keep": { "spares": 40, "beams": 300, "panels": 40, "bricks": 1500 },
+ "mood": {
+  "base": 0.72,
+  "bonus": 0.2,
+  "bonus_from": 8,
+  "bonus_gone": 12,
+  "moves_per_sol": 0.25,
+  "spread": [ 0.07, 0.02, -0.03, -0.08 ],
+  "needs": [
+   {
+    "name": "Washing",
+    "from": 10,
+    "full": 14,
+    "costs": 0.18,
+    "gives": 0.05,
+    "met_by": [ "wash_station" ]
+   },
+   {
+    "name": "Company",
+    "from": 20,
+    "full": 25,
+    "costs": 0.14,
+    "gives": 0.05,
+    "met_by": [ "common_room" ]
+   },
+   {
+    "name": "Room to live",
+    "from": 28,
+    "full": 33,
+    "costs": 0.12,
+    "gives": 0.03,
+    "met_by": [ "crew_quarters", "base_t2" ]
+   },
+   {
+    "name": "Evenings",
+    "from": 38,
+    "full": 43,
+    "costs": 0.1,
+    "gives": 0.03,
+    "met_by": [ "gym" ]
+   }
+  ],
+  "speed": [
+   [ 0, 0.5 ],
+   [ 0.2, 0.6 ],
+   [ 0.4, 0.8 ],
+   [ 0.6, 1 ],
+   [ 0.8, 1.15 ],
+   [ 1, 1.2 ]
+  ],
+  "day_off_under": 0.3,
+  "day_off_gives": 0.12,
+  "prize_over": 0.8,
+  "prize_sols": 8
+ },
+ "lab_first": [ "research" ],
+ "waits": [ "steelworks" ],
+ "work_times": 3,
+ "upkeep_h": { "machine": 0.5, "room": 0.5, "power": 0.1 },
+ "power_share": 1.3,
+ "sites_at_once": 1,
+ "builders": 0.6
 }

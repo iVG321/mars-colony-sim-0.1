@@ -21,7 +21,7 @@ the crew body), so it cannot drift from the game. The tool is `tools/economy` (a
 its view settings are in `tools/economy/economy.json`).
 
 Double-click `timeline-view.bat` for the colony timeline (`.economy/timeline.html`): sols 0 to 100 of what gets built, opens and runs, every value changeable on the page.
-Nothing changed there is written to `data/`. The build order is `tools/economy/timeline-plan.json`, the quick estimate `tools/economy/timeline.js`. The slower start on the same page (a design try-out, not in the game) has its prices, orders and rough mood in `tools/economy/timeline-slow.json`.
+Nothing changed there is written to `data/`. The build order is `tools/economy/timeline-plan.json`, the quick estimate `tools/economy/timeline.js`. The slower start on the same page (a design try-out, not in the game) has its work, air, power, orders and rough mood in `tools/economy/timeline-slow.json`.
 
 Double-click `tech-map-view.bat` for the draft of the new tech map (`tools/tech-map/index.html`): a plan to push around, not what the game does today.
 Both pages remember your changes in your browser, and save them to a file or load one.

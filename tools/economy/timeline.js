@@ -18,7 +18,7 @@ const LEVERS = {
   heat_pipe: 0,        // 1: the reactor's waste heat warms the main hab and all rooms joined to it. NOT IN THE GAME YET (find 56)
   heat_arrives: 0.7,   // share of that heat that reaches the rooms: Claude's guess
 };
-const KG = 1e-6, VISIT = 0.05, BUILDERS = 0.6;   // slower start only: a machine that runs by itself costs a short visit a shift (guess); share of the hands paid sites get first (guess)
+const KG = 1e-6;
 
 function simulate(D, plan, L, days) {
   const N = D.slots, dtH = D.sol_h / N, T = Math.round(days * N), K = D.kinds, start = D.start, P0 = start.sites[0].buildings;
@@ -77,7 +77,7 @@ function simulate(D, plan, L, days) {
   const bench = b => b.kind === 'workshop' || b.kind === 'metal_shop' || b.kind === 'supply_works';
   const machine = b => b.k.seats > 0 && b.kind !== 'science_lab';
   const byKind = {}; // hours run, for the bars
-  let t = 0, waterLab = 0; const sick = [];
+  let t = 0, waterLab = 0; const sick = []; let made1 = 0, happy = 0, prize = null;
   const sky = (table, sol, h) => { const a = Math.min(table.length - 2, Math.floor(sol / D.sky_step)), f = Math.min(1, sol / D.sky_step - a); return table[a][h] * (1 - f) + table[a + 1][h] * f; };
 
   for (t = 0; t < T; t++) {
@@ -101,8 +101,9 @@ function simulate(D, plan, L, days) {
     const day = hour >= 7 && hour < 20; let glad = 1, away = 0;
     if (M) { [glad, away] = feel(sol, h === 0); }
     people = day ? (crew - away) * L.pace * glad : 0;
+    if (E) { made1 = 0; const q = Math.min(N, t); for (let i = t - q; i < t; i++) made1 += series.makes[i] / q; if (!q) made1 = makes; }
     let left = people, building = 0, atLab = 0, atPlant = 0;
-    const missing = {}, saved = {}; let steelHeld = 0;
+    const missing = {}, saved = {}; let steelHeld = 0, upkeep = 0, powerHeld = 0;
     // sites: which start, what they get
     let working = 0; for (const s of steps) if (s.st === 'build' && !s.why) working++;   // one that waits for material holds nobody up
     for (const s of steps) {
@@ -131,26 +132,33 @@ function simulate(D, plan, L, days) {
       s.st = 'build'; s.from = sol; s.why = ''; working++;
       s.need = {}; for (const r in def.cost) s.need[r] = def.cost[r] * s.n; s.hours = def.crew_hours * s.n; s.men = def.crew * (s.n > 1 ? Math.min(s.n, 4) : 1); s.tools = def.tools_kw;
     }
-    // the slower start: a thing is on offer once what it hangs on stands; the first on the list saves up, and is paid and started the moment its goods are there
+    // the slower start: a thing is on offer once what it hangs on stands. It starts when its goods (only what did not land), its air and the power to run it are there and the crew has a free pair of hands for a site
     function earn(s, sol) {
-      const first = (s.after || []).find(i => E[i] && E[i].st !== 'done'); if (first) { s.why = 'first ' + (E[first].kind ? K[E[first].kind].name : E[first].do === 'lab' ? nodeName(E[first].job) : 'the ice'); return; }
-      if (s.offer == null) { s.offer = sol; if (s.price) say(sol, 'unlock', titleOf(s), s.id); }
+      const first = (s.after || []).find(i => E[i] && E[i].st !== 'done'); if (first) { s.why = 'first ' + (E[first].kind ? K[E[first].kind].name : E[first].do === 'lab' ? E[first].label || nodeName(E[first].job) : 'the ice'); return; }
+      if (s.offer == null) { s.offer = sol; const d = s.do === 'build' ? K[s.kind] : null; s.asks = { h: s.hours || (d ? d.crew_hours * s.n * (d.kit_kg >= 100 ? plan.work_times : 1) : s.do === 'fit' ? fitOf(s.fit).crew_hours : 0), air: airOf(d), kw: d ? loadOf(d) - (d.upgrades ? loadOf(K[d.upgrades]) : 0) : 0 }; if (s.lane !== 'start') say(sol, 'unlock', titleOf(s), s.id); }
       const price = s.price || {}, short = [], have = r => (stock[r] || 0) - (r === 'water_clean' ? 100 * crew : 0) - (saved[r] || 0);
+      const k = s.do === 'build' ? K[s.kind] : null, air = airOf(k), draws = k ? loadOf(k) - (k.upgrades ? loadOf(K[k.upgrades]) : 0) : 0;
       for (const r in price) if (have(r) < price[r] - KG) short.push(r);
-      if (short.length) { for (const r of short) missing[r] = (missing[r] || 0) + price[r] - Math.max(0, have(r)); for (const r in price) saved[r] = (saved[r] || 0) + price[r]; if (short.includes('steel') && !missing.beams && !missing.panels) steelHeld = saved.steel; s.why = short.map(label).join(', '); return; }
+      const noAir = air > KG && stock.n2_bottled - 5 - (saved.n2_bottled || 0) < air;
+      if (short.length || noAir) { for (const r of short) missing[r] = (missing[r] || 0) + price[r] - Math.max(0, have(r)); for (const r in price) saved[r] = (saved[r] || 0) + price[r]; if (air > 0) saved.n2_bottled = (saved.n2_bottled || 0) + air; if (short.includes('steel') && !missing.beams && !missing.panels) steelHeld = saved.steel; s.why = [...short.map(label), ...(noAir ? ['air to fill it'] : [])].join(', '); return; }
+      if (!s.any_power && draws > 0 && drawn() + draws + powerHeld > made1 * plan.power_share) { powerHeld += draws; s.why = 'power'; return; }
+      if (s.do !== 'survey' && s.do !== 'lab' && working >= plan.sites_at_once) { s.why = 'hands'; return; }
       for (const r in price) stock[r] -= price[r];
-      if (Object.keys(price).length) say(sol, 'earned', titleOf(s), s.id);
-      s.paid = sol; s.from = sol; s.why = '';
+      s.paid = sol; s.from = sol; s.why = ''; say(sol, 'earned', titleOf(s), s.id);
       if (s.do === 'survey') { s.st = 'survey'; return; } if (s.do === 'lab') { s.st = 'lab'; return; }
-      const def = s.do === 'fit' ? fitOf(s.fit) : K[s.kind]; s.st = 'build'; s.need = {}; s.got = {}; s.hours = def.crew_hours * s.n; s.men = def.crew * (s.n > 1 ? Math.min(s.n, 4) : 1); s.tools = def.tools_kw; working++;
+      const def = s.do === 'fit' ? fitOf(s.fit) : k; s.st = 'build'; s.need = {}; s.got = {}; s.hours = def.crew_hours * s.n * (k && k.kit_kg >= 100 ? plan.work_times : 1); s.men = def.crew * (s.n > 1 ? Math.min(s.n, 4) : 1); s.tools = def.tools_kw; working++;
     }
-    function titleOf(s) { return s.do === 'survey' ? 'The rover goes looking for ice' : s.do === 'lab' ? 'Research: ' + nodeName(s.job) : s.do === 'fit' ? fitOf(s.fit).name + ': ' + K[s.kind].name : (s.n > 1 ? s.n + ' x ' : '') + K[s.kind].name; }
+    function airOf(k) { return k?.volume_m3 ? Math.max(0, k.volume_m3 - (k.upgrades ? K[k.upgrades].volume_m3 : 0)) * D.air_n2_kg_m3 : 0; }
+    // what a building draws round the clock, roughly: a machine flat out, a bench a third of the time, a room its cabin systems and (without reactor heat) its heaters
+    function loadOf(k) { const kw = k.conv.filter(c => c.law === 'fixed' || Object.keys(c.out).length).map(c => c.in.power || 0), most = Math.max(0, ...kw); if (k.name === K.base_t1.name) return 3.1; if (k.name === K.base_t2.name) return 4.5 + (L.heat_pipe ? 0 : 1.4); return (k.ua_w_k ? (k.seats ? most * .35 : k.conv.filter(c => /cabin|keep|table/i.test(c.name)).reduce((a, c) => a + c.in.power, 0)) + (L.heat_pipe ? 0 : k.ua_w_k * .06) : k.gen ? 0 : most * (k.conv.some(c => c.out.o2_bottled && c.law === 'co2_electrolysis') ? .3 : 1)); }
+    function drawn() { return open.reduce((a, b) => a + (b.k.gen || plan.off?.[b.kind] ? 0 : loadOf(b.k)), 0) + steps.reduce((a, s) => a + ((s.st === 'build' || s.st === 'air') && s.do === 'build' && !s.any_power ? loadOf(K[s.kind]) - (K[s.kind].upgrades ? loadOf(K[K[s.kind].upgrades]) : 0) : 0), 0); }
+    function titleOf(s) { return s.do === 'survey' ? 'The rover goes looking for ice' : s.do === 'lab' ? 'Research: ' + (s.label || nodeName(s.job)) : s.do === 'fit' ? fitOf(s.fit).name + ': ' + K[s.kind].name : (s.n > 1 ? s.n + ' x ' : '') + K[s.kind].name; }
     // mood, ROUGH: each need starts to hurt at its sol unless what meets it stands; it changes the speed of all work, and somebody really fed up stays in bed for a sol
     function feel(sol, morning) {
       let to = M.base + M.bonus * (1 - ramp(sol, M.bonus_from, M.bonus_gone)); for (const n of M.needs) to += n.met_by.some(has) ? n.gives : -n.costs * ramp(sol, n.from, n.full);
       const speed = v => { const p = M.speed; let i = 1; while (i < p.length - 1 && v > p[i][0]) i++; const [a, b] = [p[i - 1], p[i]]; return b[1] + (Math.min(v, 1) - b[0]) * (b[1] - a[1]) / (b[0] - a[0]); }; let sum = 0, off = 0;
       for (const m of moods) { m.v += (Math.max(0, Math.min(1, to + m.x)) - m.v) * M.moves_per_sol / N; if (morning) { m.off = m.v < M.day_off_under ? 1 : 0; if (m.off) { m.v += M.day_off_gives; sick.push(sol); } } if (m.off) off++; sum += speed(m.v); }
-      rec('mood', moods.reduce((a, m) => a + m.v, 0) / moods.length); rec('glad', sum / moods.length); return [sum / moods.length, off * crew / moods.length];
+      const v = moods.reduce((a, m) => a + m.v, 0) / moods.length; rec('mood', v); if (morning && sol > M.needs[1].from) { happy = v >= M.prize_over ? happy + 1 : 0; if (happy >= M.prize_sols && prize == null) { prize = sol; say(sol, 'prize', 'A happy crew'); } } rec('glad', sum / moods.length); return [sum / moods.length, off * crew / moods.length];
     }
     function ramp(x, a, b) { return Math.max(0, Math.min(1, (x - a) / (b - a))); }
     function fitOf(id) { const u = D.fits[id]; if (!u) return null; const c = u.build_cost, cost = {}; for (const r in c) if (r.endsWith('_kg')) cost[r.slice(0, -3)] = c[r]; return { cost, crew_hours: c.crew_hours, crew: c.crew, tools_kw: c.power_kw || 0, unlock: u.unlock, from_earth: u.from_earth, name: u.label }; }
@@ -181,8 +189,9 @@ function simulate(D, plan, L, days) {
     function waterKept(band) { const w = targets.water_clean; return w?.keep_per_person_kg ? (w.keep_per_person_kg[band] ?? 0) * crew : (cap.water_clean || 0) * (w?.reserve_floor?.[band] ?? 0); }
     // one person makes what a site lacks first (Walk.cs PickMaker), then whoever is kept at the lab bench, then the sites, then the other plants share
     for (const p of plants) p.hands = 0;
-    if (E) { for (const p of plants) if (p.alone) { const x = Math.min(left, VISIT); left -= x; atPlant += x; } sites(left * BUILDERS); }   // the slower start: a paid site gets its builders first, so building stays quick
-    for (const p of plants) if (!p.robot && !p.alone && missing[p.goal]) { const x = Math.min(1, p.seats, left); p.hands = x; left -= x; atPlant += x; }
+    if (E && day) { let h = 0; for (const b of open) if (!plan.off?.[b.kind]) h += b.k.volume_m3 ? plan.upkeep_h.room : b.k.gen || b.k.kwh ? plan.upkeep_h.power : machine(b) || b.k.makes.length ? plan.upkeep_h.machine : 0; const x = Math.min(left * .8, h / (13 * D.sol_h / 24)); left -= x; upkeep = x; sites(left * plan.builders); }   // the slower start: everything that stands wants looking after, every sol; then the site, then the benches
+    const kept = E && plan.lab_first && steps.some(s => s.st === 'lab') ? Math.min(1, left) : 0;   // research first: the lab's person sits down before the workshop's
+    for (const p of plants) if (!p.robot && !p.alone && missing[p.goal]) { const x = Math.min(1, p.seats, left - kept); p.hands = x; left -= x; atPlant += x; }
     const job = has('science_lab') && open.some(b => b.kind === 'science_lab' && !(b.opens > sol)) ? nextJob() : null;
     function nextJob() { const j = lab.find(x => x.st !== 'done' && ready(x)); return j && sol >= (j.at || 0) ? j : null; }
     function ready(j) { if (j.step) return j.step.st === 'lab'; if (j.job.startsWith('exp:')) { const x = T1.experiments[j.job.slice(4)]; if (!x) return false; if (x.core) return steps.some(s => s.do === 'survey' && s.st === 'done') || !steps.some(s => s.do === 'survey'); if ((x.requires || []).includes('comms')) return has('comms_mast'); return treeOk(j.job); } return !!T1.nodes[j.job]?.research && treeOk('node:' + j.job); }
@@ -248,7 +257,7 @@ function simulate(D, plan, L, days) {
     function add(r, kg) { const x = Math.min(kg, Math.max(0, (cap[r] ?? 1e9) - (stock[r] || 0))); stock[r] = (stock[r] || 0) + x; made[r] = (made[r] || 0) + kg; if (firstMade[r] == null && made[r] >= 1) { firstMade[r] = sol; if (!['o2_bottled', 'scrap', 'slag', 'compost'].includes(r)) say(sol, 'first', 'First ' + label(r), r); } }
     function plantRuns(p, g) { const b = p.b; g *= p.gear[0]; b.run = Math.max(b.run, g); for (const i in p.cv.in) if (i !== 'power') stock[i] = Math.max(0, (stock[i] || 0) - p.cv.in[i] * g * dtH); for (const o in p.cv.out) add(o, p.cv.out[o] * g * dtH); }
     function labRuns(g) {
-      const x = job.job.startsWith('exp:') ? T1.experiments[job.job.slice(4)] : T1.nodes[job.job].research; if (job.st === 'wait') { job.st = 'on'; job.from = sol; }
+      const x = job.job.startsWith('exp:') ? T1.experiments[job.job.slice(4)] : T1.nodes[job.job]?.research || { lab_hours: job.step.hours, label: job.step.label }; if (job.st === 'wait') { job.st = 'on'; job.from = sol; }
       job.prog += atLab * g * dtH; if (x.water_lost_kg) stock.water_clean -= x.water_lost_kg * Math.min(1, atLab * g * dtH / x.lab_hours);
       if (job.prog >= (job.step?.hours || x.lab_hours)) { if (job.step) { job.step.st = 'done'; job.step.end = job.step.open = sol; } job.st = 'done'; job.end = sol; done[job.job] = true; if (x.points) money += x.points; say(sol, 'lab', 'Lab: ' + (T1.tree[job.job.startsWith('exp:') ? job.job : 'node:' + job.job]?.label || x.label || x.name), 'lab:' + job.job); }
     }
@@ -293,12 +302,12 @@ function simulate(D, plan, L, days) {
     // ---- the picture
     rec('solar', solar); rec('wind', wind); rec('fission', fission); rec('makes', makes); rec('battery', kwh > 0 ? battery / kwh : 0); rec('short', short);
     rec('heat', electric); rec('piped', piped); rec('machines', machines + tools); rec('living', Math.max(0, used - machines - electric - tools));
-    rec('p_build', building); rec('p_plant', atPlant); rec('p_lab', atLab); rec('p_free', Math.max(0, people - building - atPlant - atLab)); rec('crew', crew); rec('money', money);
+    rec('p_build', building); rec('p_plant', atPlant); rec('p_lab', atLab); if (E) { rec('p_upkeep', upkeep); rec('spare', made1 - drawn()); } rec('p_free', Math.max(0, people - building - atPlant - atLab - upkeep)); rec('crew', crew); rec('money', money);
     for (const r of ['steel', 'beams', 'panels', 'bricks', 'polymer', 'glass', 'spares', 'n2_bottled', 'water_clean', 'o2_bottled', 'regolith', 'food', 'slag']) rec('s_' + r, stock[r] || 0);
     const seen = {}; for (const b of open) seen[b.kind] = Math.max(seen[b.kind] || 0, b.run || 0); for (const k in seen) if (K[k].shows) rec('r_' + k, seen[k]);
   }
   for (const s of steps) if (s.st !== 'done' && !s.why) s.why = 'still going';
-  return { steps, lab, ev, series, N, T, days, stock, made, crew, money, free, sick, quiet: quiet(ev, days, E ? 6 : 2) };
+  return { steps, lab, ev, series, N, T, days, stock, made, crew, money, free, sick, prize, quiet: quiet(ev, days, E ? 6 : 2) };
 }
 
 /// the stretches in which nothing new happens: nothing opens, stands, lands or is found for more than two sols (six in the slower start, which means to be slow)
@@ -308,5 +317,5 @@ function quiet(ev, days, over) {
   return q;
 }
 /// the slower start's plan for one way to play (timeline-slow.json)
-const slowPlan = (S, style) => ({ ...S, earn: true, steps: [...S.first, ...S.orders[style]].map(id => ({ id, ...S.steps[id] })), lab: [], off: {} });
+const slowPlan = (S, style) => ({ ...S, earn: true, lab_first: (S.lab_first || []).includes(style), steps: [...S.first, ...S.orders[style]].map(id => ({ id, ...S.steps[id] })), lab: [], off: Object.fromEntries((S.waits || []).map(k => [k, [[0, 1e9]]])) });
 if (typeof module !== 'undefined') module.exports = { simulate, LEVERS, quiet, slowPlan };
