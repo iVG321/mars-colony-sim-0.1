@@ -88,7 +88,7 @@ function simulate(D, plan, L, days) {
     if (!landed && sol >= L.landing_sol) {
       landed = true; const bunks = open.reduce((a, b) => a + b.k.bunks, 0), seats = Math.max(0, Math.min(L.landing_people, bunks - crew));
       crew += seats; say(sol, 'land', seats ? seats + ' people land' : 'Ship lands, no free beds');
-      const c = (Array.isArray(D.founding) ? D.founding[0] : D.founding).cargo;
+      const c = { ...(Array.isArray(D.founding) ? D.founding[0] : D.founding).cargo, ...plan.cargo };
       for (const k in c) if (k.startsWith('kit:')) kits[k.slice(4)] = (kits[k.slice(4)] || 0) + c[k]; else { const it = D.catalogue[k]; if (it?.resource) stock[it.resource] = (stock[it.resource] || 0) + it.kg * c[k]; }
       stock.food += seats * 250;
     }
@@ -103,7 +103,7 @@ function simulate(D, plan, L, days) {
     people = day ? (crew - away) * L.pace * glad : 0;
     if (E) { made1 = 0; const q = Math.min(N, t); for (let i = t - q; i < t; i++) made1 += series.makes[i] / q; if (!q) made1 = makes; }
     let left = people, building = 0, atLab = 0, atPlant = 0;
-    const missing = {}, saved = {}; let steelHeld = 0, upkeep = 0, powerHeld = 0;
+    const missing = {}, saved = {}; let asking = 0, steelHeld = 0, upkeep = 0, powerHeld = 0;
     // sites: which start, what they get
     let working = 0; for (const s of steps) if (s.st === 'build' && !s.why) working++;   // one that waits for material holds nobody up
     for (const s of steps) {
@@ -140,7 +140,7 @@ function simulate(D, plan, L, days) {
       const k = s.do === 'build' ? K[s.kind] : null, air = airOf(k), draws = k ? loadOf(k) - (k.upgrades ? loadOf(K[k.upgrades]) : 0) : 0;
       for (const r in price) if (have(r) < price[r] - KG) short.push(r);
       const noAir = air > KG && stock.n2_bottled - 5 - (saved.n2_bottled || 0) < air;
-      if (short.length || noAir) { for (const r of short) missing[r] = (missing[r] || 0) + price[r] - Math.max(0, have(r)); for (const r in price) saved[r] = (saved[r] || 0) + price[r]; if (air > 0) saved.n2_bottled = (saved.n2_bottled || 0) + air; if (short.includes('steel') && !missing.beams && !missing.panels) steelHeld = saved.steel; s.why = [...short.map(label), ...(noAir ? ['air to fill it'] : [])].join(', '); return; }
+      if (short.length || noAir) { if (!plan.one_order || asking++ < plan.one_order) for (const r of short) missing[r] = (missing[r] || 0) + price[r] - Math.max(0, have(r)); for (const r in price) saved[r] = (saved[r] || 0) + price[r]; if (air > 0) saved.n2_bottled = (saved.n2_bottled || 0) + air; if (short.includes('steel') && !missing.beams && !missing.panels) steelHeld = saved.steel; s.why = [...short.map(label), ...(noAir ? ['air to fill it'] : [])].join(', '); return; }
       if (!s.any_power && draws > 0 && (plan.settings ? least() + leastOf(k) - (k.upgrades ? leastOf(K[k.upgrades]) : 0) : drawn() + draws) + powerHeld > made1 * plan.power_share) { powerHeld += plan.settings ? leastOf(k) : draws; s.why = 'power'; return; }
       if (s.do !== 'survey' && s.do !== 'lab' && working >= plan.sites_at_once) { s.why = 'hands'; return; }
       for (const r in price) stock[r] -= price[r];
@@ -185,7 +185,7 @@ function simulate(D, plan, L, days) {
         return r; };
       b.why = '';
       const list = b.k.makes;
-      if (bench(b)) { const first = list.map(c => ({ c, r: Object.keys(c.out)[0] })).filter(x => wants(x.c)); const line = E && Object.keys(missing), rank = x => (missing[x.r] ? (E ? line.indexOf(x.r) / 10 - (x.r === 'beams' ? 0 : x.r === 'panels' ? 1 : x.r === 'spares' ? 2 : 3) : 0) : 10) + (x.r === 'beams' ? 0 : x.r === 'panels' ? 1 : x.r === 'spares' ? 2 : 3); first.sort((p, q) => rank(p) - rank(q)); if (first.length) { cv = first[0].c; goal = first[0].r; b.why = ''; } }
+      if (bench(b)) { const first = list.map(c => ({ c, r: Object.keys(c.out)[0] })).filter(x => { b.rest = 0; x.ok = wants(x.c); return x.ok || plan.one_order && b.rest === 4; }); const line = E && Object.keys(missing), rank = x => (missing[x.r] ? (E ? line.indexOf(x.r) / 10 - (x.r === 'beams' ? 0 : x.r === 'panels' ? 1 : x.r === 'spares' ? 2 : 3) : 0) : 10) + (x.r === 'beams' ? 0 : x.r === 'panels' ? 1 : x.r === 'spares' ? 2 : 3); first.sort((p, q) => rank(p) - rank(q)); b.rest = first.length && !first[0].ok ? 4 : 0; if (first.length && !b.rest) { cv = first[0].c; goal = first[0].r; b.why = ''; } }
       else for (const c of list) { const r = wants(c); if (r) { cv = c; goal = r; b.why = ''; break; } }
       if (!cv) { if (!b.rest) b.rest = 3; continue; }
       b.rest = 0;
@@ -294,12 +294,14 @@ function simulate(D, plan, L, days) {
     stock.water_clean = Math.min(cap.water_clean, Math.max(0, stock.water_clean + (dirty * 0.935 - C.water_kg_d * crew / 24) * dtH)); stock.food -= C.food_kg_d * crew / 24 * dtH;
     stock.o2_bottled = Math.max(0, (stock.o2_bottled || 0) - 0.5 * breath * dtH); stock.n2_bottled = Math.max(0, stock.n2_bottled - L.gas_loss_kg / N);
     // ---- what got finished
+    // what a tier changes besides standing there (timeline-tiers.json): more out of a machine, fewer hands at it, one more at the lab bench
+    function gives(s) { const g = s.gives; if (!g) return; for (const k in g.out) for (const c of K[k].conv) for (const o in g.out[k]) if (c.out[o]) c.out[o] *= g.out[k][o]; for (const k in g.seats) K[k].seats = g.seats[k]; if (g.lab) plan.lab_people += g.lab; }
     for (const s of steps) {
       if (s.st === 'survey' && sol - s.from >= L.survey_sols) { s.st = 'done'; s.end = s.open = sol; say(sol, 'found', 'Ice found', s.id); }
       if (s.st === 'drop' && sol >= s.lands) { const it = D.catalogue[s.item]; s.st = 'done'; s.end = s.open = sol; stock[it.resource] = (stock[it.resource] || 0) + it.kg; cap[it.resource] = Math.max(cap[it.resource] || 0, stock[it.resource]); }
       if (s.st === 'build' && s.prog >= s.hours - KG && Object.keys(s.need).every(r => (s.got[r] || 0) >= s.need[r] - KG)) {
         s.built = sol;
-        if (s.do === 'fit') { (fits[s.kind] = fits[s.kind] || []).push(s.fit); s.st = 'done'; s.end = s.open = sol; say(sol, 'fit', fitOf(s.fit).name + ': ' + K[s.kind].name, s.id); continue; }
+        if (s.do === 'fit') { (fits[s.kind] = fits[s.kind] || []).push(s.fit); gives(s); s.st = 'done'; s.end = s.open = sol; say(sol, 'fit', fitOf(s.fit).name + ': ' + K[s.kind].name, s.id); continue; }
         const k = K[s.kind], old = k.upgrades ? open.find(b => b.kind === k.upgrades) : null;
         s.gas = !k.volume_m3 ? 0 : Math.max(0, (k.volume_m3 - (old ? old.k.volume_m3 : 0)) * D.air_n2_kg_m3) * s.n; s.gasGot = 0; s.st = k.volume_m3 ? 'air' : 'open'; s.warm = sol + (k.volume_m3 ? L.warm_sols : 0);
       }
@@ -308,7 +310,7 @@ function simulate(D, plan, L, days) {
         const k = K[s.kind];
         for (let i = 0; i < s.n; i++) {
           if (k.upgrades) { const j = open.findIndex(b => b.kind === k.upgrades); if (j >= 0) { const o = open[j]; open.splice(j, 1); addCap(o.kind, -1); if (fits[o.kind]) fits[s.kind] = fits[o.kind]; } }
-          stand(s.kind, sol, s.id); if (k.kwh) battery += k.kwh * 0.5;
+          stand(s.kind, sol, s.id); gives(s); if (k.kwh) battery += k.kwh * 0.5;
         }
         s.st = 'done'; s.end = s.built; s.open = sol; say(sol, 'open', (s.n > 1 ? s.n + ' x ' : '') + k.name, s.id);
       }
@@ -340,9 +342,11 @@ function quiet(ev, days, over) {
 function slowPlan(S, style) {
   const on = new Set(S.map.map(b => b.id)), order = [...new Set([...S.lab_order[style].filter(i => on.has(i)), ...S.map.map(b => b.id)])], by = Object.fromEntries(S.map.map(b => [b.id, { ...b, ...S.map_moves?.[b.id] }]));
   const boxes = order.map(i => ({ id: 'b_' + i, do: 'lab', job: 'b_' + i, label: by[i].name, can: by[i].can, hours: by[i].hours, lane: 'research', after: ['lab', ...by[i].after.filter(a => on.has(a)).map(a => 'b_' + a), ...(S.box_steps[i] || [])] }));
-  const builds = [...S.first, ...S.orders[style]].map(id => { const s = S.steps[id]; return { id, ...s, after: [...(s.after || []), ...(on.has(s.box) ? ['b_' + s.box] : [])] }; });
-  return { ...S, earn: true, map: undefined, lab_people: S.lab_people[style], lab_first: S.lab_first.includes(style), steps: [...builds, ...boxes], lab: [], off: Object.fromEntries((S.waits || []).map(k => [k, [[0, 1e9]]])) };
+  const builds = [...S.first, ...S.orders[style]].map(id => { const s = { ...S.steps[id], ...S.only?.[style]?.change?.[id] }, at = S.only?.[style]?.at?.[id]; return { id, ...s, ...(at && { at }), after: [...(s.after || []), ...(on.has(s.box) ? ['b_' + s.box] : [])] }; });
+  return { ...S, ...S.only?.[style], earn: true, map: undefined, lab_people: S.lab_people[style], lab_first: S.lab_first.includes(style), steps: [...builds, ...boxes], lab: [], off: Object.fromEntries((S.waits || []).map(k => [k, [[0, 1e9]]])) };
 }
+/// the tier sheet on top of the slower start: its own steps, orders and new buildings, the rest as it is there
+const tierSpec = (S, T) => ({ ...S, ...T, steps: Object.fromEntries([...new Set([...Object.keys(S.steps), ...Object.keys(T.steps)])].map(k => [k, { ...S.steps[k], ...T.steps[k] }])), new_kinds: { ...S.new_kinds, ...T.new_kinds }, kinds: { ...S.kinds, ...T.kinds }, mood: { ...S.mood, ...T.mood }, map_moves: { ...S.map_moves, ...T.map_moves }, keep: { ...S.keep, ...T.keep } });
 /// what the slower start changes in a building (timeline-slow.json, kinds; docked: rooms whose wall against the next one loses a tenth of what it does today, dock_w_k off for the two sides together): the service module is the wash station with the small oxygen and buffer gas machines in it
 const slowKinds = (S, K) => { for (const k in S.new_kinds || {}) { const { kw, ...own } = S.new_kinds[k]; K[k] = { ...structuredClone(K.common_room), volume_m3: 0, ua_w_k: 0, heater_kw: 0, cap_kwh_k: 0, place_kw: 0, kit_kg: 0, node: '', cost: {}, conv: [{ name: 'Lights and machines', law: 'fixed', band: 'homes', in: { power: kw }, out: {} }], ...own }; } for (const k of S.docked || []) K[k].ua_w_k = Math.max(K[k].ua_w_k * .4, K[k].ua_w_k - S.dock_w_k); for (const k in S.kinds || {}) { const { borrow, ...own } = S.kinds[k]; Object.assign(K[k], own); for (const b of borrow || []) for (const c of K[b].conv) if (c.in.power) K[k].conv.push(structuredClone(c)); } };
-if (typeof module !== 'undefined') module.exports = { simulate, LEVERS, quiet, slowPlan, slowKinds };
+if (typeof module !== 'undefined') module.exports = { simulate, LEVERS, quiet, slowPlan, slowKinds, tierSpec };
