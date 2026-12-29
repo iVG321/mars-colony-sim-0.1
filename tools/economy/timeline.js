@@ -77,7 +77,7 @@ function simulate(D, plan, L, days) {
   const bench = b => b.kind === 'workshop' || b.kind === 'metal_shop' || b.kind === 'supply_works';
   const machine = b => b.k.seats > 0 && b.kind !== 'science_lab';
   const made4 = b => machine(b) || !b.k.seats && !b.k.gen && !b.k.volume_m3 && b.k.conv.some(c => Object.keys(c.out).some(o => ['o2_bottled', 'n2_bottled', 'water_clean', 'food', 'compost'].includes(o)) && !c.in.water_dirty);
-  let t = 0, waterLab = 0; const sick = []; let worn = 0, lacks = {}, made1 = 0, happy = 0, prize = null;
+  let t = 0, waterLab = 0, desk = 0; const sick = []; let worn = 0, lacks = {}, made1 = 0, happy = 0, prize = null;
   const sky = (table, sol, h) => { const a = Math.min(table.length - 2, Math.floor(sol / D.sky_step)), f = Math.min(1, sol / D.sky_step - a); return table[a][h] * (1 - f) + table[a + 1][h] * f; };
 
   for (t = 0; t < T; t++) {
@@ -100,7 +100,7 @@ function simulate(D, plan, L, days) {
     // ---- hands
     const day = hour >= 7 && hour < 20; let glad = 1, away = 0;
     if (M) { [glad, away] = feel(sol, h === 0); }
-    people = day ? (crew - away) * L.pace * glad : 0;
+    people = day ? (crew - away - desk) * L.pace * glad : 0;   // desk: somebody who sits at a control desk all day
     if (E) { made1 = 0; const q = Math.min(N, t); for (let i = t - q; i < t; i++) made1 += series.makes[i] / q; if (!q) made1 = makes; }
     let left = people, building = 0, atLab = 0, atPlant = 0;
     const missing = {}, saved = {}; let asking = 0, steelHeld = 0, upkeep = 0, powerHeld = 0;
@@ -295,7 +295,7 @@ function simulate(D, plan, L, days) {
     stock.o2_bottled = Math.max(0, (stock.o2_bottled || 0) - 0.5 * breath * dtH); stock.n2_bottled = Math.max(0, stock.n2_bottled - L.gas_loss_kg / N);
     // ---- what got finished
     // what a tier changes besides standing there (timeline-tiers.json): more out of a machine, fewer hands at it, one more at the lab bench
-    function gives(s) { const g = s.gives; if (!g) return; for (const k in g.out) for (const c of K[k].conv) for (const o in g.out[k]) if (c.out[o]) c.out[o] *= g.out[k][o]; for (const k in g.seats) K[k].seats = g.seats[k]; if (g.lab) plan.lab_people += g.lab; }
+    function gives(s) { const g = s.gives; if (!g) return; for (const w of ['in', 'out']) for (const k in g[w]) for (const c of K[k].conv) for (const o in g[w][k]) if (c[w][o]) c[w][o] *= g[w][k][o]; for (const k in g.flow) for (const c of K[k].conv) for (const o of [c.in, c.out]) for (const q in o) if (q !== 'power') o[q] *= g.flow[k]; for (const k in g.gen) K[k].gen.kw *= g.gen[k]; for (const k in g.seats) K[k].seats = g.seats[k]; if (g.lab) plan.lab_people += g.lab; desk += g.desk || 0; }
     for (const s of steps) {
       if (s.st === 'survey' && sol - s.from >= L.survey_sols) { s.st = 'done'; s.end = s.open = sol; say(sol, 'found', 'Ice found', s.id); }
       if (s.st === 'drop' && sol >= s.lands) { const it = D.catalogue[s.item]; s.st = 'done'; s.end = s.open = sol; stock[it.resource] = (stock[it.resource] || 0) + it.kg; cap[it.resource] = Math.max(cap[it.resource] || 0, stock[it.resource]); }
@@ -341,7 +341,7 @@ function quiet(ev, days, over) {
 /// the slower start's plan for one way to play (timeline-slow.json)
 function slowPlan(S, style) {
   const on = new Set(S.map.map(b => b.id)), order = [...new Set([...S.lab_order[style].filter(i => on.has(i)), ...S.map.map(b => b.id)])], by = Object.fromEntries(S.map.map(b => [b.id, { ...b, ...S.map_moves?.[b.id] }]));
-  const boxes = order.map(i => ({ id: 'b_' + i, do: 'lab', job: 'b_' + i, label: by[i].name, can: by[i].can, hours: by[i].hours, lane: 'research', after: ['lab', ...by[i].after.filter(a => on.has(a)).map(a => 'b_' + a), ...(S.box_steps[i] || [])] }));
+  const boxes = order.map(i => ({ id: 'b_' + i, do: 'lab', job: 'b_' + i, label: by[i].name, can: by[i].can, hours: by[i].hours, lane: 'research', after: ['lab', ...by[i].after.filter(a => on.has(a)).map(a => 'b_' + a), ...(S.only?.[style]?.box_steps?.[i] || S.box_steps[i] || [])] }));
   const builds = [...S.first, ...S.orders[style]].map(id => { const s = { ...S.steps[id], ...S.only?.[style]?.change?.[id] }, at = S.only?.[style]?.at?.[id]; return { id, ...s, ...(at && { at }), after: [...(s.after || []), ...(on.has(s.box) ? ['b_' + s.box] : [])] }; });
   return { ...S, ...S.only?.[style], earn: true, map: undefined, lab_people: S.lab_people[style], lab_first: S.lab_first.includes(style), steps: [...builds, ...boxes], lab: [], off: Object.fromEntries((S.waits || []).map(k => [k, [[0, 1e9]]])) };
 }
