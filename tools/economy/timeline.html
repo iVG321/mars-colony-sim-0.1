@@ -8,6 +8,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fffaf8,#271e1a);--ink:light-dark(#1a1817,#f6ebe6);--soft:light-dark(#6b5a54,#b9a69e);--line:light-dark(#ecd0c7,#43342d);--teal:light-dark(#0d7680,#4fc0c9);--claret:light-dark(#990f3d,#ff7fa3);--was:light-dark(#b9a49c,#75625a);--storm:light-dark(#f3b9a2,#5a3323);--quiet:light-dark(#f8ddd4,#33251f);
 --c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#d9cbc5,#55463f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
 header,main{padding-inline:max(16px,2.5vw);max-width:1500px;margin:auto}
@@ -28,7 +29,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding-bot
 .scroll{overflow-x:auto;overscroll-behavior-x:contain}
 svg{display:block;font:13px "Libre Franklin",system-ui,sans-serif}svg text{fill:var(--ink)}
 .row{cursor:pointer}.row:hover .hit,.row.on .hit{fill:var(--quiet)}.row:focus-visible{outline:none}.row:focus-visible .hit{stroke:var(--claret);stroke-width:2}
-.leg{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;padding-inline:12px}.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--k);vertical-align:-1px}
+.leg{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px;padding-inline:12px}.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;background:var(--k);border:2px solid var(--b,var(--k));vertical-align:-1px}
 .small{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 8px;padding-inline:12px}.small b{font-size:14px}.small em{font-style:normal;color:var(--soft);font-size:13px;float:right}
 aside{position:sticky;top:12px;background:var(--card);border-radius:8px;max-height:calc(100vh - 24px);overflow:auto;padding:14px}
 aside h2{font-size:21px;line-height:1.15}aside h3{font-size:14px;margin:16px 0 4px;color:var(--soft);font-weight:600}
@@ -37,6 +38,9 @@ aside h2{font-size:21px;line-height:1.15}aside h3{font-size:14px;margin:16px 0 4
 .f button{padding:0;font-size:20px}.f input{width:100%;min-height:44px;font:600 16px "Libre Franklin",sans-serif;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .f.ch input{border-color:var(--claret);border-width:2px}
 .new{background:var(--storm);border-radius:6px;padding:8px 10px;font-size:14px;margin:8px 0}
+.read{margin:8px 12px 4px;padding-top:8px;border-top:2px solid var(--ink)}.read .top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}.read .top button{padding:0;font-size:20px}.read .top b{font-size:20px}
+dl{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 10px;margin:8px 0;font-size:16px;line-height:1.35}dt{color:var(--soft);font-size:14px;line-height:1.55}dt::before{content:"";display:inline-block;width:10px;height:10px;box-sizing:border-box;border-radius:50%;margin-right:6px;background:var(--k);border:2px solid var(--b,var(--k))}dd{margin:0}dd.built{font-weight:600}
+summary{min-height:44px;padding:12px;cursor:pointer;font-weight:600;font-size:15px}#ua{padding-inline:12px}#ua h3{font-size:16px;margin:12px 0 0;border-top:1px solid var(--line);padding-top:8px}
 textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
 #x{display:none;float:right}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0 0;top:auto;max-height:56vh;border-radius:14px 14px 0 0;box-shadow:0 -6px 30px #0005;z-index:5;transform:translateY(101%);visibility:hidden}aside.up{transform:none;visibility:visible}#x{display:block}main{padding-bottom:58vh}}
@@ -53,11 +57,11 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;backgr
 </header>
 <main><div id="board">
 <section class="lane"><h2>What you build</h2><p class="soft">Tap a row to change its values. Solid is building, dashed is waiting, the thin line after it is how hard it runs. The diamond is the sol it stood in your colony, on the rules from before 28 Dec.</p><div class="bar" id="first" style="padding-inline:12px;margin:8px 0"></div><div class="scroll"><svg id="g"></svg></div></section>
-<section class="lane"><h2>What opens, and the quiet stretches</h2><p class="soft">Each dot is something new: a building you may now place, a find, a first. Shaded: more than two sols with nothing new. Tap a sol to read it.</p><div class="scroll"><svg id="u"></svg></div></section>
+<section class="lane"><h2>What opens, and the quiet stretches</h2><p class="soft">Shaded: more than two sols with nothing new. Tap near a stack, or step through with the arrows.</p><div class="leg" id="ul"></div><div class="scroll"><svg id="u"></svg></div><div class="read" id="ur" aria-live="polite"></div><details><summary>Read every sol</summary><div id="ua"></div></details></section>
 <section class="lane"><h2>Research</h2><div class="scroll"><svg id="r"></svg></div></section>
 <section class="lane"><h2>Power, average of each sol (kW)</h2><div class="leg" id="pl"></div><div class="scroll"><svg id="p"></svg></div></section>
 <section class="lane"><h2>Battery at its lowest each sol (%)</h2><p class="soft">Machines stop drawing on it under the upper line, homes under the lower one.</p><div class="scroll"><svg id="b"></svg></div></section>
-<section class="lane"><h2>People's hands, hours of real work a sol</h2><div class="leg" id="hl"></div><div class="scroll"><svg id="h"></svg></div></section>
+<section class="lane"><h2>People's hands, hours of real work a sol</h2><div class="leg" id="hl"></div><p class="soft">Tap a sol to see what they are building. Waiting: started, but short of material or hands.</p><div class="scroll"><svg id="h"></svg></div><div class="read" id="hr"></div></section>
 <section class="lane"><h2>In stock (kg)</h2><div class="small" id="s"></div></section>
 <section class="lane"><h2>How far to trust it</h2><div style="padding-inline:12px" id="trust"></div></section>
 </div>
@@ -100,6 +104,20 @@ function go() { cancelAnimationFrame(frame); frame = requestAnimationFrame(() =>
 const setTo = (p, v) => { const g = p.startsWith('step.') ? stepGame(p) : get(GAME, p); if (v === g || Number.isNaN(v)) delete st.e[p]; else st.e[p] = v; };
 const stepGame = p => { const [, id, f] = p.split('.'); return [...GAME.plan.steps, ...st.added].find(x => x.id === id)?.[f] ?? (f === 'n' ? 1 : 0); };
 
+// ---- one sol in words: what stands, what is being built, what may be placed
+let solAt = null, byHand = false;
+const LISTS = [['Built', 'var(--teal)', 'var(--teal)', 'Built and open'], ['Being built', 'var(--c4)', 'var(--c4)', ''], ['Waiting', 'transparent', 'var(--c4)', ''], ['Lab result', 'var(--c3)', 'var(--c3)', 'Lab result'], ['Also', 'var(--claret)', 'var(--claret)', 'A find, a first, a landing'], ['Can now place', 'transparent', 'var(--c1)', 'You may now place it, nobody has built it']];
+function names(d) {
+  const e = now.ev.filter(q => Math.floor(q.sol) === d), of = f => e.filter(f).map(q => q.text);
+  const site = now.steps.filter(s => s.do !== 'buy' && s.do !== 'survey' && s.from < d + 1 && !((s.built ?? s.end ?? s.open) < d + 1)), at = s => (s.on[d] || 0) > .3, busy = site.filter(at).map(title), idle = site.filter(s => !at(s)).map(title);
+  const got = [of(q => q.type === 'open' || q.type === 'fit'), busy, idle, of(q => q.type === 'lab').map(t => t.replace(/^Lab: /, '')), of(q => !['open', 'fit', 'lab', 'unlock'].includes(q.type)), of(q => q.type === 'unlock')];
+  return got.some(a => a.length) ? `<dl>${LISTS.map((l, i) => got[i].length ? `<dt style="--k:${l[1]};--b:${l[2]}">${l[0]}</dt><dd${i ? '' : ' class="built"'}>${esc(got[i].join(', '))}</dd>` : '').join('')}</dl>` : '<p class="soft">Nothing new, and no building site is open.</p>';
+}
+const reader = (d, days) => { const go = k => days ? (k < 0 ? days.filter(q => q < d).pop() : days.find(q => q > d)) : d + k >= 0 && d + k < DAYS ? d + k : undefined, b = (k, t, l) => `<button data-go="${go(k) ?? ''}" aria-label="${l}"${go(k) == null ? ' disabled' : ''}>${t}</button>`;
+  return `<div class="top">${b(-1, '‹', 'Earlier')}<b>Sol ${d}</b>${b(1, '›', 'Later')}</div>${names(d)}${d >= 46 ? '<p class="soft">From sol 46 on the build order is my guess.</p>' : ''}`; };
+const busiest = by => +Object.keys(by).reduce((a, d) => +d > 40 && by[d].length > (by[a]?.length || 0) ? d : a, -1);
+const here = (w, h) => `<rect x="${X(w)(solAt)}" y="0" width="${Math.max(3, X(w)(1) - X(w)(0))}" height="${h - 16}" fill="var(--ink)" opacity=".22"/>`;
+
 // ---- drawing
 const W = () => Math.max(300, document.querySelector('.scroll').clientWidth) * (wide ? 3 : 1), PAD = 10;
 const X = w => s => PAD + s / DAYS * (w - 2 * PAD);
@@ -130,8 +148,14 @@ function draw() {
   // unlocks
   const by = {}; for (const e of now.ev) (by[Math.floor(e.sol)] ??= []).push(e); const most = Math.max(...Object.values(by).map(a => a.length)), UH = Math.min(most, 14) * 9 + 46; o = axis(w, UH);
   let ql = -99; for (const [a, z] of now.quiet) { o += `<rect x="${x(a)}" y="0" width="${x(z) - x(a)}" height="${UH - 16}" fill="var(--c2)" opacity=".22"/>`; if (z - a > 4 && x(z) - x(a) > 24) o += `<text x="${(x(a) + x(z)) / 2}" y="16" text-anchor="middle" font-weight="600">${Math.round(z - a)}</text>`; }
-  const col = { unlock: 'var(--c1)', open: 'var(--teal)', lab: 'var(--c3)', fit: 'var(--teal)' };
-  for (const d in by) { by[d].slice(0, 14).forEach((e, i) => o += `<circle cx="${x(+d + .5)}" cy="${UH - 24 - i * 9}" r="4" fill="${col[e.type] || 'var(--claret)'}"/>`); o += `<rect class="row" data-sol="${d}" x="${x(+d)}" y="0" width="${x(1) - x(0)}" height="${UH}" fill="transparent"><title>${esc('Sol ' + d + ': ' + by[d].map(e => (e.type === 'unlock' ? 'can build ' : '') + e.text).join(', '))}</title></rect>`; }
+  if (solAt == null || !by[solAt] && !byHand) solAt = busiest(by);
+  o += here(w, UH);
+  const col = { open: 'var(--teal)', fit: 'var(--teal)', lab: 'var(--c3)' }, rank = e => e.type === 'open' || e.type === 'fit' ? 0 : e.type === 'unlock' ? 3 : e.type === 'lab' ? 1 : 2;
+  for (const d in by) [...by[d]].sort((a, b) => rank(a) - rank(b)).slice(0, 14).forEach((e, i) => o += `<circle cx="${x(+d + .5)}" cy="${UH - 24 - i * 9}" r="${e.type === 'unlock' ? 3 : 4}" fill="${e.type === 'unlock' ? 'var(--card)' : col[e.type] || 'var(--claret)'}"${e.type === 'unlock' ? ' stroke="var(--c1)" stroke-width="1.75"' : ''}/>`);
+  $('ul').innerHTML = LISTS.filter(l => l[3]).map(l => `<span style="--k:${l[1]};--b:${l[2]}">${l[3]}</span>`).join('');
+  const days = Object.keys(by).map(Number);
+  $('ur').innerHTML = reader(solAt, days); $('ua').innerHTML = days.map(d => `<h3>Sol ${d}</h3>${names(d)}`).join('');
+  $('hr').innerHTML = reader(solAt, null);
   svg('u', w, UH, o);
   // research
   const RL = w > 900 ? 4 : 6; o = axis(w, RL * 28 + 24); const jobs = now.lab.filter(j => j.from != null);
@@ -141,7 +165,7 @@ function draw() {
   // power, battery, hands
   const line = (a, y) => a.map((v, i) => (i ? 'L' : 'M') + x(i + .5).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
   const stack = (id, parts, h, over, legend) => { const cols = parts.map(q => day(now, q[0])), tot = cols[0].map((_, i) => cols.reduce((a, c) => a + c[i], 0)), oldT = ch ? parts.map(q => day(was, q[0])).reduce((a, c) => a.map((v, i) => v + c[i])) : null, ov = over && day(now, over[0]), max = Math.max(...tot, ...(ov || [0]), ...(oldT || [0]), 1) * 1.08, y = v => h - 18 - v / max * (h - 26);
-    let q = axis(w, h, 0), base = tot.map(() => 0); const st2 = max > 40 ? 20 : max > 15 ? 5 : 2; for (let v = st2; v < max; v += st2) q += `<text x="2" y="${y(v) + 4}" style="fill:var(--soft)">${v}</text><line x1="22" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`;
+    let q = axis(w, h, 0) + (id === 'h' ? here(w, h) : ''), base = tot.map(() => 0); const st2 = max > 40 ? 20 : max > 15 ? 5 : 2; for (let v = st2; v < max; v += st2) q += `<text x="2" y="${y(v) + 4}" style="fill:var(--soft)">${v}</text><line x1="22" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`;
     parts.forEach((p, k) => { const up = base.map((b, i) => b + cols[k][i]); q += `<path d="${line(up, y)}${base.map((b, i) => [b, i]).reverse().map(([b, i]) => 'L' + x(i + .5).toFixed(1) + ' ' + y(b).toFixed(1)).join('')}Z" fill="${p[2]}" stroke="var(--card)" stroke-width="1"/>`; base = up; });
     if (oldT) q += `<path d="${line(oldT, y)}" fill="none" stroke="var(--was)" stroke-width="2" stroke-dasharray="5 3"/>`; if (ov) q += `<path d="${line(ov, y)}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
     svg(id, w, h, q); $(legend).innerHTML = [...parts, ...(over ? [over] : [])].map(p => `<span style="--k:${p[2]}">${p[1]}</span>`).join('') + (ch ? '<span style="--k:var(--was)">used before your changes</span>' : ''); };
@@ -173,7 +197,6 @@ function side() {
   const a = $('side'), active = document.activeElement?.id, keep = a.scrollTop; F = []; let h = `<button id="x">Close</button>`;
   const s = now.steps.find(q => q.id === pick);
   if (pick === 'copy') h += copyBox();
-  else if (pick?.startsWith('sol:')) { const d = +pick.slice(4), e = now.ev.filter(q => Math.floor(q.sol) === d); h += `<h2>Sol ${d}</h2>` + e.map(q => `<p>${q.type === 'unlock' ? 'You may now build: ' : q.type === 'open' ? 'Opens: ' : ''}${esc(q.text)}</p>`).join(''); }
   else if (pick === 'colony') h += `<h2>Colony, storm, crew</h2><h3>Reactor heat to the rooms</h3><p class="new">Not in the game yet. Waste heat goes to the main hab and every room joined to it, electric heaters fill the rest.</p>` + field('L.heat_pipe', 'Switched on (0 or 1)', '', { step: 1, min: 0, max: 1 }) + field('L.heat_arrives', 'Share of the heat that arrives', '', { max: 1 }) + field('kinds.kilopower.gen.heat_ratio', 'Heat per kW of power, Kilopower', 'kW')
     + `<h3>What you land with (kg)</h3>` + (() => { const B = GAME.start.sites[0].buildings; return B.map((b, i) => Object.keys(b.start || {}).filter(k => k.endsWith('_kg')).map(k => field(`start.sites.0.buildings.${i}.start.${k}`, name(k.slice(0, -3)) + (b.kind === 'cargo_pad' ? ', on the pad' : ', in the hab'))).join('')).join(''); })()
     + `<h3>The world</h3>` + field('L.storm_sol', 'First storm starts', 'sol') + field('storm.hold_sols', 'Storm at full strength', 'sols') + field('storm.peak_insolation', 'Sunlight left in it') + field('L.landing_sol', 'Ship lands', 'sol') + field('L.landing_people', 'People on it', '', { step: 1 })
@@ -192,7 +215,7 @@ function side() {
     if (s.do === 'buy') h += field(`depot.stock.${s.item}.price`, 'Price', '$M') + field(`catalogue.${s.item}.kg`, 'How much', 'kg') + field('depot.drop_sols', 'On its way', 'sols');
     if (s.do === 'build') h += kindFields(s.kind);
     h += reset();
-  } else h += `<h2>Tap anything</h2><p>Every row, research box and dot opens here with its own numbers: the game's value beside yours. Nothing you change touches the game.</p><h3>Add a building to the plan</h3><div class="bar"><select id="add" aria-label="Building to add">${Object.keys(GAME.kinds).filter(k => GAME.kinds[k].crew_hours > 0).sort((a, b) => GAME.kinds[a].name.localeCompare(GAME.kinds[b].name)).map(k => `<option value="${k}">${esc(GAME.kinds[k].name)}</option>`).join('')}</select><button id="plus">Add it</button></div>`;
+  } else h += `<h2>Tap anything</h2><p>Every row and research box opens here with its own numbers: the game's value beside yours. Nothing you change touches the game.</p><h3>Add a building to the plan</h3><div class="bar"><select id="add" aria-label="Building to add">${Object.keys(GAME.kinds).filter(k => GAME.kinds[k].crew_hours > 0).sort((a, b) => GAME.kinds[a].name.localeCompare(GAME.kinds[b].name)).map(k => `<option value="${k}">${esc(GAME.kinds[k].name)}</option>`).join('')}</select><button id="plus">Add it</button></div>`;
   a.innerHTML = h; a.classList.toggle('up', !!pick); a.scrollTop = keep; if (active && $(active) && a.contains($(active))) $(active).focus({ preventScroll: true });
 }
 const reset = () => `<div class="bar"><button data-reset="1">Reset this one</button></div>`;
@@ -211,7 +234,10 @@ function copyText() { const l = Object.keys(st.e).map(p => `${nice(p)}: ${num(p.
 const copyBox = () => `<h2>My changes</h2><p class="soft">Send me the whole text to talk about it, or paste it here on your other device and press Load.</p><textarea id="txt">${esc(copyText())}</textarea><div class="bar"><button id="cp">Copy</button><button id="ld">Load</button></div><p id="msg" class="soft"></p>`;
 
 // ---- hands on
-$('board').addEventListener('click', e => { const k = e.target.closest('[data-kind]'); if (k) { pick = 'kind:' + k.dataset.kind; draw(); $('side').scrollTop = 0; return; } const r = e.target.closest('.row'); if (r) { pick = r.dataset.id || 'sol:' + r.dataset.sol; draw(); $('side').scrollTop = 0; } });
+$('board').addEventListener('click', e => { const k = e.target.closest('[data-kind]'); if (k) { pick = 'kind:' + k.dataset.kind; draw(); $('side').scrollTop = 0; return; } const b = e.target.closest('[data-go]'), v = e.target.closest('#u, #h');
+  if (b || v) { if (b) solAt = +b.dataset.go; else { const q = v.getBoundingClientRect(), d = Math.max(0, Math.min(DAYS - 1, Math.floor((e.clientX - q.left - PAD) / (q.width - 2 * PAD) * DAYS))); solAt = v.id === 'h' ? d : now.ev.reduce((a, n) => Math.abs(Math.floor(n.sol) - d) < Math.abs(a - d) ? Math.floor(n.sol) : a, 1e6); } byHand = true;
+    const home = b && b.closest('.read').id, k = b && [...b.parentNode.children].indexOf(b); draw(); if (home) $(home).querySelectorAll('.top > *')[k].focus({ preventScroll: true }); return; }
+  const r = e.target.closest('.row'); if (r) { pick = r.dataset.id; draw(); $('side').scrollTop = 0; } });
 $('board').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const r = e.target.closest('.row'); if (r) { e.preventDefault(); pick = r.dataset.id; draw(); $('side').querySelector('input,button')?.focus(); } } });
 const clampF = (f, v) => Math.min(f.max ?? 1e9, Math.max(f.min ?? 0, v));
 $('side').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
@@ -228,6 +254,7 @@ $('side').addEventListener('change', e => { const i = e.target.dataset?.i; if (i
 $('pipe').onclick = () => change(() => setTo('L.heat_pipe', st.e['L.heat_pipe'] ? 0 : 1));
 $('colony').onclick = () => { pick = 'colony'; draw(); }; $('copy').onclick = () => { pick = 'copy'; draw(); };
 $('undo').onclick = () => { if (past.length) { st = JSON.parse(past.pop()); go(); } }; $('reset').onclick = () => change(() => st = { e: {}, order: null, added: [], gone: [] });
+if (location.protocol !== 'file:') $('tofile').hidden = $('fromfile').hidden = true;   // files are for the copy in the game folder
 $('tofile').onclick = () => { const a = document.createElement('a'), d = new Date(), z = n => String(n).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ page: 'timeline', ...st }, null, 1)], { type: 'application/json' })); a.download = `timeline-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999); $('filemsg').textContent = 'Saved with your downloads as ' + a.download + '.'; };
 $('fromfile').onclick = () => $('file').click();
 $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const n = JSON.parse(await f.text()); if (n.page !== 'timeline') throw 0; change(() => { st = take(n); pick = null; }); $('filemsg').textContent = `Loaded ${f.name}. Undo brings back what you had.`; } catch { $('filemsg').textContent = "That file isn't a saved timeline. Nothing changed."; } };
