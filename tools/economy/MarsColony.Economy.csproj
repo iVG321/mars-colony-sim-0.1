@@ -15,7 +15,7 @@
   <ItemGroup>
     <None Include="economy.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="page.html" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="timeline.html;timeline.js;timeline-plan.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="timeline.html;timeline.js;timeline-plan.json;timeline-slow.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

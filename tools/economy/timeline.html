@@ -43,11 +43,16 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 10px;margin:8p
 summary{min-height:44px;padding:12px;cursor:pointer;font-weight:600;font-size:15px}#ua{padding-inline:12px}#ua h3{font-size:16px;margin:12px 0 0;border-top:1px solid var(--line);padding-top:8px}
 textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
 #x{display:none;float:right}
+.seg{display:flex;gap:0;margin:14px 0 8px;max-width:560px}.seg button{flex:1;border-radius:0;padding:0 6px;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.3}th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}thead th{border:0;font-size:14px;color:var(--soft);font-weight:600}tbody th{font-weight:400}td{font-weight:600}td.on,th.on{background:var(--quiet)}.tab{padding-inline:12px}
 @media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}aside{position:fixed;inset:auto 0 0 0;top:auto;max-height:56vh;border-radius:14px 14px 0 0;box-shadow:0 -6px 30px #0005;z-index:5;transform:translateY(101%);visibility:hidden}aside.up{transform:none;visibility:visible}#x{display:block}main{padding-bottom:58vh}}
 @media(prefers-reduced-motion:no-preference){aside{transition:transform .18s}}
 </style></head><body>
 <header>
 <h1 id="say">Colony timeline</h1>
+<div class="seg" id="mode" role="group" aria-label="Which start"><button data-mode="today">Today's game</button><button data-mode="slow">Slower start</button></div>
+<div class="seg" id="style" role="group" aria-label="How you play it"></div>
+<p id="modetext" class="soft"></p>
 <div class="keys" id="keys"></div>
 <div class="bar">
 <button id="pipe" aria-pressed="false">Reactor heat (not in the game yet)</button>
@@ -56,13 +61,17 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;backgr
 <p id="filemsg" class="soft" role="status"></p>
 </header>
 <main><div id="board">
-<section class="lane"><h2>What you build</h2><p class="soft">Tap a row to change its values. Solid is building, dashed is waiting, the thin line after it is how hard it runs. The diamond is the sol it stood in your colony, on the rules from before 28 Dec.</p><div class="bar" id="first" style="padding-inline:12px;margin:8px 0"></div><div class="scroll"><svg id="g"></svg></div></section>
-<section class="lane"><h2>What opens, and the quiet stretches</h2><p class="soft">Shaded: more than two sols with nothing new. Tap near a stack, or step through with the arrows.</p><div class="leg" id="ul"></div><div class="scroll"><svg id="u"></svg></div><div class="read" id="ur" aria-live="polite"></div><details><summary>Read every sol</summary><div id="ua"></div></details></section>
+<section class="lane slow"><h2>Three ways to play it, up to the ship on sol 52</h2><div class="tab" id="three"></div></section>
+<section class="lane"><h2>What you build</h2><p class="soft today">Tap a row to change its values. Solid is building, dashed is waiting, the thin line after it is how hard it runs. The diamond is the sol it stood in your colony, on the rules from before 28 Dec.</p><p class="soft slow">Tap a row to change its price. Dashed is on offer while you save up for it, solid is building, the thin line after it is how hard it runs.</p><div class="leg slow" id="gl"></div><div class="bar" id="first" style="padding-inline:12px;margin:8px 0"></div><div class="scroll"><svg id="g"></svg></div></section>
+<section class="lane"><h2>What opens, and the quiet stretches</h2><p class="soft">Shaded: more than <span id="qn">two</span> sols with nothing new. Tap near a stack, or step through with the arrows.</p><div class="leg" id="ul"></div><div class="scroll"><svg id="u"></svg></div><div class="read" id="ur" aria-live="polite"></div><details><summary>Read every sol</summary><div id="ua"></div></details></section>
 <section class="lane"><h2>Research</h2><div class="scroll"><svg id="r"></svg></div></section>
+<section class="lane slow"><h2>Mood, rough (%)</h2><p class="soft">Average of the four. Under the line somebody stays in bed. A need stops hurting once what it asks for stands.</p><div class="scroll"><svg id="m"></svg></div><div class="tab" id="mt"></div></section>
+<section class="lane"><h2>Do the machines keep running?</h2><p class="soft">Sols each one worked, of the sols it stood, up to sol 52, and how hard on average (100% is flat out).<span class="slow"> Today's game has no reactor heat in it, and you switched some machines off yourself.</span></p><div class="tab" id="runs"></div></section>
 <section class="lane"><h2>Power, average of each sol (kW)</h2><div class="leg" id="pl"></div><div class="scroll"><svg id="p"></svg></div></section>
 <section class="lane"><h2>Battery at its lowest each sol (%)</h2><p class="soft">Machines stop drawing on it under the upper line, homes under the lower one.</p><div class="scroll"><svg id="b"></svg></div></section>
 <section class="lane"><h2>People's hands, hours of real work a sol</h2><div class="leg" id="hl"></div><p class="soft">Tap a sol to see what they are building. Waiting: started, but short of material or hands.</p><div class="scroll"><svg id="h"></svg></div><div class="read" id="hr"></div></section>
 <section class="lane"><h2>In stock (kg)</h2><div class="small" id="s"></div></section>
+<section class="lane slow"><h2>What had to change</h2><p class="soft">What each thing asks for today, and in the slower start.</p><div class="tab" id="diff"></div></section>
 <section class="lane"><h2>How far to trust it</h2><div style="padding-inline:12px" id="trust"></div></section>
 </div>
 <aside id="side" aria-live="polite"></aside></main>
@@ -72,9 +81,11 @@ textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;backgr
 <script>{
 const RAW = /*DATA*/null;
 const $ = i => document.getElementById(i), esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const DAYS = 100, GAME = structuredClone(RAW); GAME.L = { ...LEVERS }; // a step keeps its name when the plan around it changes, so saved values stay with their building
-{ const n = {}; GAME.plan.steps.forEach((s, i) => { const k = [s.do, s.fit, s.kind || s.item].filter(Boolean).join('-'); s.was = 's' + i; s.id = k + '-' + (n[k] = (n[k] || 0) + 1); }); }
-const KEY = 'colony-timeline-1';
+let DAYS = 100; const TODAY = structuredClone(RAW), S = TODAY.slow; TODAY.L = { ...LEVERS }; delete TODAY.slow; // a step keeps its name when the plan around it changes, so saved values stay with their building
+{ const n = {}; TODAY.plan.steps.forEach((s, i) => { const k = [s.do, s.fit, s.kind || s.item].filter(Boolean).join('-'); s.was = 's' + i; s.id = k + '-' + (n[k] = (n[k] || 0) + 1); }); }
+const slowGame = y => { const g = structuredClone(TODAY); g.plan = structuredClone(slowPlan(S, y)); g.L.heat_pipe = S.heat; return g; };
+const KEYS = { today: 'colony-timeline-1', slow: 'colony-timeline-slow-1' }, EMPTY = () => ({ e: {}, order: null, added: [], gone: [] }), LANE = { industry: ['Industry', 'var(--c2)'], people: ['Base and people', 'var(--c1)'], research: ['Research', 'var(--c3)'], start: ['From the crates', 'var(--soft)'] };
+let mode = 'slow', style = 'mix', GAME = TODAY, orders = {}; const slow = () => mode === 'slow';
 let st = { e: {}, order: null, added: [], gone: [] }, past = [], pick = null, wide = false, was, now, cur = null, frame = 0;
 const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o), put = (o, p, v) => { const k = p.split('.'), l = k.pop(); const a = k.reduce((a, x) => a[x] ??= {}, o); a[l] = v; };
 const num = x => x == null ? '' : +(+x).toPrecision(4) + '', sol = x => x == null ? 'not by sol ' + DAYS : 'sol ' + Math.floor(x);
@@ -83,39 +94,46 @@ const name = r => r === 'power' ? 'Power' : GAME.names[r] || r;
 function take(n) {
   const old = Object.fromEntries(GAME.plan.steps.map(s => [s.was, s.id])), id = i => old[i] || i, arr = x => Array.isArray(x) ? x : [], added = arr(n.added).filter(a => /^a\d+$/.test(a?.id) && GAME.kinds[a.kind]).map(a => ({ do: 'build', kind: a.kind, n: +a.n || 1, id: a.id }));
   const real = new Set([...GAME.plan.steps, ...added].map(s => s.id)), e = {};
-  for (const p in n.e || {}) { const v = n.e[p], k = p.split('.'); if (typeof v !== 'number' || !isFinite(v)) continue; if (k[0] === 'step') { k[1] = id(k[1]); if (real.has(k[1])) e[k.join('.')] = v; } else if (get(GAME, k.slice(0, -1).join('.')) != null) e[p] = v; }
+  for (const p in n.e || {}) { const v = n.e[p], k = p.split('.'); if (typeof v !== 'number' || !isFinite(v)) continue; if (k[0] === 'step') { k[1] = id(k[1]); if (real.has(k[1]) && (k.length === 3 || k[2] === 'price')) e[k.join('.')] = v; } else if (get(GAME, k.slice(0, -1).join('.')) != null) e[p] = v; }
   return { e, order: n.order ? arr(n.order).map(id).filter(i => real.has(i)) : null, added, gone: arr(n.gone).map(id).filter(i => real.has(i)) };
 }
-try { st = take(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+// which start is on the page: each keeps its own changes, the three ways to play share theirs, only the order is kept for each
+function show(m, y) { mode = m; style = y; GAME = slow() ? slowGame(style) : TODAY; DAYS = slow() ? S.days : 100; let n = {}; try { n = JSON.parse(localStorage.getItem(KEYS[mode]) || '{}') || {}; } catch {} orders = slow() && n.orders || {}; st = take(slow() ? { ...n, order: orders[style] } : n); past = []; was = null; pick = null; solAt = null; byHand = false; try { localStorage.setItem('colony-timeline-view', mode + ' ' + style); } catch {} }
+const kept = () => { if (!slow()) return st; orders[style] = st.order; return { ...st, mode, style, orders }; };
+function load(n) { const m = n.mode === 'slow' ? 'slow' : 'today', y = S.orders[n.style] ? n.style : style, before = JSON.stringify(st); if (m !== mode || slow() && y !== style) show(m, y); else past.push(before); if (slow()) { orders = n.orders || {}; n = { ...n, order: orders[style] }; } st = take(n); pick = null; go(); }
 function world(s) {
   const d = structuredClone(GAME);
-  for (const a of s.added) d.plan.steps.push({ ...a });
-  for (const p in s.e) { const m = p.match(/^step\.([^.]+)\.(.+)$/); if (m) { const x = d.plan.steps.find(q => q.id === m[1]); if (x) x[m[2]] = s.e[p]; } else put(d, p, s.e[p]); }
+  for (const a of s.added) d.plan.steps.push(slow() ? { ...a, lane: 'industry', price: { ...GAME.kinds[a.kind].cost } } : { ...a });
+  for (const p in s.e) { const m = p.match(/^step\.([^.]+)\.(.+)$/); if (m) { const x = d.plan.steps.find(q => q.id === m[1]); if (x) put(x, m[2], s.e[p]); } else put(d, p, s.e[p]); }
   if (s.order) d.plan.steps.sort((a, b) => at(s.order, a.id) - at(s.order, b.id));
   d.plan.steps = d.plan.steps.filter(x => !s.gone.includes(x.id));
   return d;
 }
-const startKinds = [...new Set(GAME.start.sites[0].buildings.map(b => b.kind))].filter(k => { const d = GAME.kinds[k]; return d && (d.conv.length || d.gen || d.kwh || d.ua_w_k); });
+const startKinds = [...new Set(TODAY.start.sites[0].buildings.map(b => b.kind))].filter(k => { const d = TODAY.kinds[k]; return d && (d.conv.length || d.gen || d.kwh || d.ua_w_k); });
 const at = (o, id) => { const i = o.indexOf(id); return i < 0 ? 1e6 : i; };
 const run = s => { const d = world(s); return { ...simulate(d, d.plan, d.L, DAYS), d }; };
 const changed = () => Object.keys(st.e).length + st.added.length + st.gone.length + (st.order ? 1 : 0) > 0;
 function change(f) { past.push(JSON.stringify(st)); if (past.length > 60) past.shift(); f(); go(); }
-function go() { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { now = run(st); was = was || run({ e: {}, added: [], gone: [], order: null }); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} draw(); }); }
+function go() { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { now = run(st); was = was || run({ e: {}, added: [], gone: [], order: null }); try { localStorage.setItem(KEYS[mode], JSON.stringify(kept())); } catch {} draw(); }); }
 const setTo = (p, v) => { const g = p.startsWith('step.') ? stepGame(p) : get(GAME, p); if (v === g || Number.isNaN(v)) delete st.e[p]; else st.e[p] = v; };
-const stepGame = p => { const [, id, f] = p.split('.'); return [...GAME.plan.steps, ...st.added].find(x => x.id === id)?.[f] ?? (f === 'n' ? 1 : 0); };
+const stepGame = p => { const [, id, ...f] = p.split('.'), s = [...GAME.plan.steps, ...st.added].find(x => x.id === id); return get(s || {}, f.join('.')) ?? (f[0] === 'n' ? 1 : 0); };
 
 // ---- one sol in words: what stands, what is being built, what may be placed
 let solAt = null, byHand = false;
 const LISTS = [['Built', 'var(--teal)', 'var(--teal)', 'Built and open'], ['Being built', 'var(--c4)', 'var(--c4)', ''], ['Waiting', 'transparent', 'var(--c4)', ''], ['Lab result', 'var(--c3)', 'var(--c3)', 'Lab result'], ['Also', 'var(--claret)', 'var(--claret)', 'A find, a first, a landing'], ['Can now place', 'transparent', 'var(--c1)', 'You may now place it, nobody has built it']];
 function names(d) {
   const e = now.ev.filter(q => Math.floor(q.sol) === d), of = f => e.filter(f).map(q => q.text);
-  const site = now.steps.filter(s => s.do !== 'buy' && s.do !== 'survey' && s.from < d + 1 && !((s.built ?? s.end ?? s.open) < d + 1)), at = s => (s.on[d] || 0) > .3, busy = site.filter(at).map(title), idle = site.filter(s => !at(s)).map(title);
-  const got = [of(q => q.type === 'open' || q.type === 'fit'), busy, idle, of(q => q.type === 'lab').map(t => t.replace(/^Lab: /, '')), of(q => !['open', 'fit', 'lab', 'unlock'].includes(q.type)), of(q => q.type === 'unlock')];
+  const site = now.steps.filter(s => s.do !== 'buy' && s.do !== 'survey' && s.do !== 'lab' && s.from < d + 1 && !((s.built ?? s.end ?? s.open) < d + 1)), at = s => (s.on[d] || 0) > .3, busy = site.filter(at).map(title), idle = site.filter(s => !at(s)).map(title);
+  const got = [of(q => q.type === 'open' || q.type === 'fit'), busy, idle, of(q => q.type === 'lab').map(t => t.replace(/^Lab: /, '')), of(q => !['open', 'fit', 'lab', 'unlock', 'earned'].includes(q.type)), slow() ? [] : of(q => q.type === 'unlock')];
+  if (slow()) return `<dl>${LISTS.map((l, i) => got[i].length ? `<dt style="--k:${l[1]};--b:${l[2]}">${l[0]}</dt><dd${i ? '' : ' class="built"'}>${esc(got[i].join(', '))}</dd>` : '').join('')}${offers(d)}</dl>`;
   return got.some(a => a.length) ? `<dl>${LISTS.map((l, i) => got[i].length ? `<dt style="--k:${l[1]};--b:${l[2]}">${l[0]}</dt><dd${i ? '' : ' class="built"'}>${esc(got[i].join(', '))}</dd>` : '').join('')}</dl>` : '<p class="soft">Nothing new, and no building site is open.</p>';
 }
+// the slower start: what you could be saving up for that sol, one line a lane
+const offers = d => ['industry', 'people', 'research'].map(l => { const a = now.steps.filter(s => s.lane === l && s.price && s.offer < d + 1 && !(s.paid < d + 1)); return a.length ? `<dt style="--k:transparent;--b:${LANE[l][1]}">${LANE[l][0]}</dt><dd>On offer: ${a.map(s => esc(title(s)) + ' <span class="soft">(' + priceOf(s) + ')</span>').join(', ')}</dd>` : ''; }).join('');
+const priceOf = s => Object.entries(s.price || {}).filter(q => q[1] > 0).map(([r, v]) => `${num(v)} kg ${name(r).toLowerCase()}`).join(', ') || 'free';
 const reader = (d, days) => { const go = k => days ? (k < 0 ? days.filter(q => q < d).pop() : days.find(q => q > d)) : d + k >= 0 && d + k < DAYS ? d + k : undefined, b = (k, t, l) => `<button data-go="${go(k) ?? ''}" aria-label="${l}"${go(k) == null ? ' disabled' : ''}>${t}</button>`;
-  return `<div class="top">${b(-1, '‹', 'Earlier')}<b>Sol ${d}</b>${b(1, '›', 'Later')}</div>${names(d)}${d >= 46 ? '<p class="soft">From sol 46 on the build order is my guess.</p>' : ''}`; };
-const busiest = by => +Object.keys(by).reduce((a, d) => +d > 40 && by[d].length > (by[a]?.length || 0) ? d : a, -1);
+  return `<div class="top">${b(-1, '‹', 'Earlier')}<b>Sol ${d}</b>${b(1, '›', 'Later')}</div>${names(d)}${d >= 46 && !slow() ? '<p class="soft">From sol 46 on the build order is my guess.</p>' : ''}`; };
+const busiest = by => +Object.keys(by).reduce((a, d) => +d > (slow() ? 10 : 40) && by[d].length > (by[a]?.length || 0) ? d : a, -1);
 const here = (w, h) => `<rect x="${X(w)(solAt)}" y="0" width="${Math.max(3, X(w)(1) - X(w)(0))}" height="${h - 16}" fill="var(--ink)" opacity=".22"/>`;
 
 // ---- drawing
@@ -126,7 +144,7 @@ function axis(w, h, top = 0) { const x = X(w), S = now.d.storm, L = now.d.L, a =
   for (let i = 0; i <= DAYS; i += step) o += `<line x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${h - 16}" stroke="var(--line)"/><text x="${Math.min(w - 12, Math.max(12, x(i)))}" y="${h - 3}" text-anchor="middle" style="fill:var(--soft)">${i}</text>`;
   return o + `<line x1="${x(L.landing_sol)}" x2="${x(L.landing_sol)}" y1="0" y2="${h - 16}" stroke="var(--claret)" stroke-width="2" stroke-dasharray="2 3"/>`; }
 const svg = (id, w, h, html) => { const e = $(id); e.setAttribute('width', w); e.setAttribute('height', h); e.setAttribute('viewBox', `0 0 ${w} ${h}`); e.innerHTML = html; };
-const title = s => s.do === 'fit' ? GAME.fits[s.fit].label + ' on the ' + GAME.kinds[s.kind].name.toLowerCase() : s.do === 'buy' ? 'Buy: ' + GAME.catalogue[s.item].label : s.do === 'survey' ? 'Find ice' : (s.n > 1 ? s.n + ' x ' : '') + GAME.kinds[s.kind].name;
+const title = s => s.do === 'lab' ? 'Research: ' + jobName(s.job) : s.do === 'fit' ? GAME.fits[s.fit].label + ' on the ' + GAME.kinds[s.kind].name.toLowerCase() : s.do === 'buy' ? 'Buy: ' + GAME.catalogue[s.item].label : s.do === 'survey' ? 'Find ice' : (s.n > 1 ? s.n + ' x ' : '') + GAME.kinds[s.kind].name;
 const ends = s => s.built ?? s.end;
 function draw() {
   const w = W(), x = X(w), ch = changed();
@@ -135,24 +153,24 @@ function draw() {
   now.steps.forEach((s, i) => {
     const y = top + i * R, m = y + R / 2, old = was.steps.find(q => q.id === s.id), e = s.open ?? DAYS; let g = `<rect class="hit" x="0" y="${y}" width="${w}" height="${R}" fill="transparent"/>`;
     if (ch && old) { const a = old.from ?? DAYS, z = ends(old) ?? DAYS; g += `<rect x="${x(a)}" y="${m - 9}" width="${Math.max(2, x(z) - x(a))}" height="18" rx="4" fill="none" stroke="var(--was)" stroke-width="1.5"/>`; }
-    for (const [a, z, why, k] of s.spans) { if (why === 'your start date' || (k === 'wait' && a < (s.at || 0)) || (k === 'wait' && why === 'its turn')) continue;
-      g += why ? `<line x1="${x(a)}" x2="${Math.max(x(z), x(a) + 1)}" y1="${m}" y2="${m}" stroke="var(--c2)" stroke-width="2" stroke-dasharray="3 3"/>` : k !== 'wait' ? `<rect x="${x(a)}" y="${m - 6}" width="${Math.max(3, x(z) - x(a))}" height="12" rx="3" fill="${k === 'air' ? 'var(--c1)' : s.do === 'survey' || k === 'drop' ? 'var(--c4)' : 'var(--teal)'}"/>` : ''; }
-    if (s.open != null && s.do !== 'survey' && s.do !== 'buy') { const rr = s.do === 'fit' ? null : now.series['r_' + s.kind]; if (rr) { const n = now.N; for (let d = Math.ceil(e); d < DAYS; d++) { let q = 0; for (let j = 0; j < n; j++) q += rr[d * n + j] / n; if (q > .01) g += `<rect x="${x(d)}" y="${m + 7 - q * 5}" width="${x(1) - x(0) + .3}" height="${Math.max(1, q * 5)}" fill="var(--c3)"/>`; } } }
+    for (const [a, z, why, k] of s.spans) { if (why === 'your start date' || (k === 'wait' && slow() && (!s.price || !why || why.startsWith('first '))) || (k === 'wait' && a < (s.at || 0)) || (k === 'wait' && why === 'its turn')) continue;
+      g += why ? `<line x1="${x(a)}" x2="${Math.max(x(z), x(a) + 1)}" y1="${m}" y2="${m}" stroke="${slow() ? LANE[s.lane]?.[1] : 'var(--c2)'}" stroke-width="2" stroke-dasharray="3 3"/>` : k !== 'wait' ? `<rect x="${x(a)}" y="${m - 6}" width="${Math.max(3, x(z) - x(a))}" height="12" rx="3" fill="${slow() ? LANE[s.lane]?.[1] : k === 'air' ? 'var(--c1)' : s.do === 'survey' || k === 'drop' ? 'var(--c4)' : 'var(--teal)'}"/>` : ''; }
+    if (s.open != null && s.do !== 'survey' && s.do !== 'buy' && s.do !== 'lab') { const rr = s.do === 'fit' ? null : now.series['r_' + s.kind]; if (rr) { const n = now.N; for (let d = Math.ceil(e); d < DAYS; d++) { let q = 0; for (let j = 0; j < n; j++) q += rr[d * n + j] / n; if (q > .01) g += `<rect x="${x(d)}" y="${m + 7 - q * 5}" width="${x(1) - x(0) + .3}" height="${Math.max(1, q * 5)}" fill="${slow() ? 'var(--soft)' : 'var(--c3)'}"/>`; } } }
     if (s.real != null) g += `<path d="M${x(s.real)} ${m - 6}l5 6l-5 6l-5 -6z" fill="var(--card)" stroke="var(--ink)" stroke-width="1.5"/>`;
     const last = Math.max(s.open ?? 0, s.real != null ? s.real + 1 : 0), lab = title(s), stuck = s.open == null ? ', ' + (s.why || 'not done') : '', len = (lab + stuck).length * 6.9;
-    const right = x(last || DAYS) + 8 + len < w && s.open != null, first = s.spans.find(q => !(q[2] === 'your start date' || q[2] === 'its turn'))?.[0] ?? DAYS, lx = right ? x(last) + 8 : Math.max(4 + len, Math.min(x(Math.min(first, old && ch ? old.from ?? DAYS : DAYS, s.from ?? DAYS)) - 8, w - 4));
+    const right = x(last || DAYS) + 8 + len < w && s.open != null, first = s.spans.find(q => !(q[2] === 'your start date' || q[2] === 'its turn' || slow() && q[2].startsWith('first ')))?.[0] ?? DAYS, lx = right ? x(last) + 8 : Math.max(4 + len, Math.min(x(Math.min(first, old && ch ? old.from ?? DAYS : DAYS, s.from ?? DAYS)) - 8, w - 4));
     g += `<text x="${lx}" y="${m + 4}" text-anchor="${right ? 'start' : 'end'}" style="paint-order:stroke;stroke:var(--card);stroke-width:4px${s.guess ? ';fill:var(--soft)' : ''}">${esc(lab)}<tspan style="fill:var(--claret)">${esc(stuck)}</tspan></text>`;
     o += `<g class="row${pick === s.id ? ' on' : ''}" tabindex="0" role="button" data-id="${s.id}" aria-label="${esc(lab)}, ${s.open != null ? 'opens ' + sol(s.open) : 'not open'}">${g}</g>`;
   });
   svg('g', w, H, o);
   // unlocks
-  const by = {}; for (const e of now.ev) (by[Math.floor(e.sol)] ??= []).push(e); const most = Math.max(...Object.values(by).map(a => a.length)), UH = Math.min(most, 14) * 9 + 46; o = axis(w, UH);
+  const by = {}; for (const e of now.ev) if (e.type !== 'earned') (by[Math.floor(e.sol)] ??= []).push(e); const most = Math.max(...Object.values(by).map(a => a.length)), UH = Math.min(most, 14) * 9 + 46; o = axis(w, UH);
   let ql = -99; for (const [a, z] of now.quiet) { o += `<rect x="${x(a)}" y="0" width="${x(z) - x(a)}" height="${UH - 16}" fill="var(--c2)" opacity=".22"/>`; if (z - a > 4 && x(z) - x(a) > 24) o += `<text x="${(x(a) + x(z)) / 2}" y="16" text-anchor="middle" font-weight="600">${Math.round(z - a)}</text>`; }
   if (solAt == null || !by[solAt] && !byHand) solAt = busiest(by);
   o += here(w, UH);
   const col = { open: 'var(--teal)', fit: 'var(--teal)', lab: 'var(--c3)' }, rank = e => e.type === 'open' || e.type === 'fit' ? 0 : e.type === 'unlock' ? 3 : e.type === 'lab' ? 1 : 2;
   for (const d in by) [...by[d]].sort((a, b) => rank(a) - rank(b)).slice(0, 14).forEach((e, i) => o += `<circle cx="${x(+d + .5)}" cy="${UH - 24 - i * 9}" r="${e.type === 'unlock' ? 3 : 4}" fill="${e.type === 'unlock' ? 'var(--card)' : col[e.type] || 'var(--claret)'}"${e.type === 'unlock' ? ' stroke="var(--c1)" stroke-width="1.75"' : ''}/>`);
-  $('ul').innerHTML = LISTS.filter(l => l[3]).map(l => `<span style="--k:${l[1]};--b:${l[2]}">${l[3]}</span>`).join('');
+  $('ul').innerHTML = LISTS.filter(l => l[3]).map(l => `<span style="--k:${l[1]};--b:${l[2]}">${slow() && l[0] === 'Can now place' ? 'New on offer' : l[3]}</span>`).join('');
   const days = Object.keys(by).map(Number);
   $('ur').innerHTML = reader(solAt, days); $('ua').innerHTML = days.map(d => `<h3>Sol ${d}</h3>${names(d)}`).join('');
   $('hr').innerHTML = reader(solAt, null);
@@ -160,7 +178,7 @@ function draw() {
   // research
   const RL = w > 900 ? 4 : 6; o = axis(w, RL * 28 + 24); const jobs = now.lab.filter(j => j.from != null);
   jobs.forEach((j, i) => { const y = 4 + i % RL * 28, nx = jobs[i + RL], t = jobName(j.job), room = Math.floor(((nx ? x(nx.from) : w) - x(j.end ?? DAYS) - 6) / 7);
-    o += `<g class="row${pick === 'lab:' + j.job ? ' on' : ''}" tabindex="0" role="button" data-id="lab:${j.job}" aria-label="${esc(t)}"><rect class="hit" x="${x(j.from)}" y="${y}" width="${Math.max(24, (nx ? x(nx.from) : w) - x(j.from))}" height="26" fill="transparent"/><rect x="${x(j.from)}" y="${y + 6}" width="${Math.max(4, x(j.end ?? DAYS) - x(j.from))}" height="14" rx="3" fill="var(--c3)"/><text x="${x(j.end ?? DAYS) + 4}" y="${y + 18}">${esc(room < 2 ? '' : t.length > room ? t.slice(0, room - 1) + '…' : t)}</text><title>${esc(t + ', ' + sol(j.end))}</title></g>`; });
+    o += `<g class="row${pick === (j.step ? j.step.id : 'lab:' + j.job) ? ' on' : ''}" tabindex="0" role="button" data-id="${j.step ? j.step.id : 'lab:' + j.job}" aria-label="${esc(t)}"><rect class="hit" x="${x(j.from)}" y="${y}" width="${Math.max(24, (nx ? x(nx.from) : w) - x(j.from))}" height="26" fill="transparent"/><rect x="${x(j.from)}" y="${y + 6}" width="${Math.max(4, x(j.end ?? DAYS) - x(j.from))}" height="14" rx="3" fill="var(--c3)"/><text x="${x(j.end ?? DAYS) + 4}" y="${y + 18}">${esc(room < 2 ? '' : t.length > room ? t.slice(0, room - 1) + '…' : t)}</text><title>${esc(t + ', ' + sol(j.end))}</title></g>`; });
   svg('r', w, RL * 28 + 24, o);
   // power, battery, hands
   const line = (a, y) => a.map((v, i) => (i ? 'L' : 'M') + x(i + .5).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
@@ -177,17 +195,57 @@ function draw() {
   const list = [['s_steel', 'Steel'], ['s_beams', 'Beams'], ['s_bricks', 'Bricks'], ['s_polymer', 'Polymer'], ['s_panels', 'Panels'], ['s_glass', 'Glass'], ['s_n2_bottled', 'Buffer gas'], ['s_water_clean', 'Clean water'], ['money', "Money ($M)"]];
   $('s').innerHTML = list.map(([k, t]) => { const a = day(now, k, 'end'), b = day(was, k, 'end'), m = Math.max(...a, ...b, 1), w2 = 220, h = 60, xx = i => i / (DAYS - 1) * w2, y = v => h - 2 - v / m * (h - 8), l = q => q.map((v, i) => (i ? 'L' : 'M') + xx(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(''); return `<div><b>${t}</b><em>most ${Math.round(m)}</em><svg viewBox="0 0 ${w2} ${h}" width="100%" height="${h}" preserveAspectRatio="none"><line x1="0" x2="${w2}" y1="${h - 1}" y2="${h - 1}" stroke="var(--line)"/>${ch ? `<path d="${l(b)}" fill="none" stroke="var(--was)" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>` : ''}<path d="${l(a)}" fill="none" stroke="var(--c1)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`; }).join('');
   $('first').innerHTML = '<span class="soft" style="align-self:center">There from sol 0:</span>' + startKinds.map(k => `<button data-kind="${k}" aria-pressed="${pick === 'kind:' + k}">${esc(GAME.kinds[k].name)}</button>`).join('');
-  head(ch); side();
-  $('undo').disabled = !past.length; $('reset').disabled = !ch; $('pipe').setAttribute('aria-pressed', !!st.e['L.heat_pipe']); $('zoom').setAttribute('aria-pressed', wide);
+  extras(ch); head(ch); side();
+  $('undo').disabled = !past.length; $('reset').disabled = !ch; $('pipe').setAttribute('aria-pressed', !!now.d.L.heat_pipe); $('zoom').setAttribute('aria-pressed', wide);
 }
 const jobName = j => { const id = j.startsWith('exp:') ? j : 'node:' + j; return GAME.tech.tree[id]?.label || GAME.tech.nodes[j]?.label || j; };
 function head(ch) {
   const opens = (r, k) => r.steps.find(s => s.kind === k && s.do === 'build')?.open, longest = r => r.quiet.reduce((a, q) => q[1] - q[0] > a[1] - a[0] ? q : a, [0, 0]), low = r => day(r, 'battery', 'min').filter(v => v < r.d.spine.floor.homes).length, quietAll = r => r.quiet.reduce((a, q) => a + q[1] - q[0], 0), heat = r => day(r, 'heat').reduce((a, v) => a + v, 0) / DAYS;
   const q = longest(now), d = opens(now, 'base_t2');
+  if (slow()) {
+    const c = cadence(now); $('say').textContent = `${S.names[style]}: something new to build every ${c.mean.toFixed(1)} sols.`;
+    const item = (t, f, u = '') => { const a = f(now), b = f(was), s = v => v == null ? 'not by ' + DAYS : (typeof v === 'number' && v % 1 ? v.toFixed(1) : v) + u; return `<div>${t}<b>${s(a)}</b><i>${ch && s(a) !== s(b) ? 'was ' + s(b) : '&nbsp;'}</i></div>`; }, low = r => Math.round(day(r, 'mood', 'min').slice(0, 52).reduce((a, v) => Math.min(a, v), 1) * 100);
+    $('keys').innerHTML = item('Longest wait for the next one', r => +cadence(r).most.toFixed(1), ' sols') + item('Second deck opens, sol', r => { const v = opens(r, 'base_t2'); return v == null ? v : Math.floor(v); }) + item('Lowest mood', low, '%') + item('Sols somebody stayed in bed', r => r.sick.length) + item('Things built by sol 10', r => builtBy(r, 10)) + item('In today\'s game by sol 10', () => builtBy(today(), 10));
+    return;
+  }
   $('say').textContent = `Second deck opens ${sol(d)}. Longest quiet stretch: sols ${Math.floor(q[0])} to ${Math.floor(q[1])}.`;
   const item = (t, f, u = '') => { const a = f(now), b = f(was), s = v => v == null ? 'not by ' + DAYS : (Math.abs(v) < 10 && v % 1 ? v.toFixed(1) : Math.round(v)) + u; return `<div>${t}<b>${s(a)}</b><i>${ch && s(a) !== s(b) ? 'was ' + s(b) : '&nbsp;'}</i></div>`; };
   const fl = v => v == null ? v : Math.floor(v), first = k => r => r.ev.find(e => e.type === 'first' && e.id === k)?.sol;
   $('keys').innerHTML = item('First steel, sol', r => fl(first('steel')(r))) + item('Second deck, sol', r => fl(opens(r, 'base_t2'))) + item('Glass furnace, sol', r => fl(opens(r, 'glass_furnace'))) + item('Quiet sols of ' + DAYS, quietAll) + item('Room heaters, kW', heat) + item('Nights battery under a third', low);
+}
+
+// ---- the slower start: the three ways side by side, the needs, who keeps running, the prices
+let todayRun = null, ways = {}, waysFor = '', later = 0;
+const today = () => todayRun ??= simulate(structuredClone(TODAY), structuredClone(TODAY.plan), TODAY.L, 60);
+const builtBy = (r, d) => r.steps.filter(s => s.do === 'build' && s.open <= d).length;
+// sols between one thing you can pay for and the next, up to the landing: buildings only, research and the ice drill's melter don't count
+function cadence(r) { const a = [0, ...r.steps.filter(s => s.do !== 'lab' && s.price && s.paid <= 52).map(s => s.paid).sort((p, q) => p - q)], g = a.slice(1).map((v, i) => v - a[i]); return { mean: (a[a.length - 1] || 0) / Math.max(1, g.length), most: Math.max(0, ...g, 52 - a[a.length - 1]) }; }
+function extras(ch) {
+  for (const e of document.querySelectorAll('.slow')) e.hidden = !slow(); for (const e of document.querySelectorAll('.today')) e.hidden = slow();
+  for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.mode === mode); $('style').hidden = !slow(); $('style').innerHTML = Object.keys(S.names).map(y => `<button data-style="${y}" aria-pressed="${y === style}">${S.names[y]}</button>`).join('');
+  $('modetext').textContent = slow() ? 'A design try-out, not in the game. Every new thing is paid with what your machines made, so nothing has a date. Your changes here are kept apart from the ones on today\'s game.' : 'The game as it is now, built in the order you played it.';
+  $('qn').textContent = slow() ? 'six' : 'two'; $('trust').innerHTML = (slow() ? S : TODAY.plan).trust.map(t => `<p>${esc(t)}</p>`).join('');
+  runs(); if (!slow()) return;
+  $('gl').innerHTML = ['industry', 'people', 'research', 'start'].map(l => `<span style="--k:${LANE[l][1]}">${LANE[l][0]}</span>`).join('');
+  // mood
+  const w = W(), h = 130, x = X(w), M = now.d.plan.mood, y = v => h - 18 - v * (h - 26), l = r => day(r, 'mood').map((v, i) => (i ? 'L' : 'M') + x(i + .5).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
+  svg('m', w, h, axis(w, h) + `<line x1="${PAD}" x2="${w - PAD}" y1="${y(M.day_off_under)}" y2="${y(M.day_off_under)}" stroke="var(--claret)" stroke-dasharray="4 3"/><text x="${PAD}" y="${y(M.day_off_under) - 3}">${Math.round(M.day_off_under * 100)}</text><text x="${PAD}" y="${y(1) + 12}">100</text>` + (ch ? `<path d="${l(was)}" fill="none" stroke="var(--was)" stroke-width="2" stroke-dasharray="5 3"/>` : '') + `<path d="${l(now)}" fill="none" stroke="var(--c1)" stroke-width="2"/>`);
+  $('mt').innerHTML = `<table><thead><tr><th>Need</th><th>Starts to hurt</th><th>Answered by</th></tr></thead><tbody>${M.needs.map(n => { const s = now.steps.filter(q => n.met_by.includes(q.kind) && q.open != null).sort((a, b) => a.open - b.open)[0]; return `<tr><th>${n.name}</th><td>sol ${num(n.from)}</td><td>${s ? esc(GAME.kinds[s.kind].name) + ', sol ' + Math.floor(s.open) : 'nobody'}</td></tr>`; }).join('')}</tbody></table>`;
+  // prices
+  $('diff').innerHTML = `<table><thead><tr><th></th><th>Today</th><th>Slower</th></tr></thead><tbody>${now.steps.filter(s => s.price).map(s => { const k = s.do === 'build' ? TODAY.kinds[s.kind] : null, c = k ? Object.fromEntries(Object.entries(k.cost).map(([r, v]) => [r, v * (s.n || 1)])) : {}, res = s.do === 'lab' ? TODAY.tech.nodes[s.job].research.lab_hours + ' h in the lab' : s.do === 'fit' ? priceOf({ price: Object.fromEntries(Object.entries(TODAY.fits[s.fit].build_cost).filter(q => q[0].endsWith('_kg')).map(([r, v]) => [r.slice(0, -3), v])) }) : priceOf({ price: c }) === 'free' ? 'only its kit' : priceOf({ price: c }); return `<tr><th>${esc(title(s))}</th><td>${res}</td><td>${s.do === 'lab' ? num(s.hours) + ' h, ' : ''}${priceOf(s)}</td></tr>`; }).join('')}<tr><th>Workshop, beams an hour</th><td>${num(beams(TODAY))} kg</td><td>${num(beams(TODAY) * GAME.plan.rates.workshop.beams)} kg</td></tr></tbody></table>`;
+  // the other two ways are run after the picture is up
+  const key = JSON.stringify([st.e, st.added, st.gone, orders]); if (key !== waysFor) { waysFor = key; ways = {}; } ways[style] = sum(now); three(); clearTimeout(later); if (Object.keys(ways).length < 3) later = setTimeout(others, 250);
+}
+const beams = g => g.kinds.workshop.conv.find(c => c.out.beams).out.beams;
+function others() { const g = GAME, y = style, o = st.order; for (const k of Object.keys(S.names)) if (!ways[k]) { GAME = slowGame(k); style = k; const d = world({ ...st, order: orders[k] || null }); ways[k] = sum(simulate(d, d.plan, d.L, DAYS)); } GAME = g; style = y; st.order = o; three(); }
+const sum = r => { const n = r.N, m = r.series.mood.slice(0, 52 * n), beds = r.steps.filter(s => s.open <= 52 && (s.kind === 'crew_quarters' || s.kind === 'base_t2')), c = cadence(r), run = r.series.r_smelter || []; let steel = 0; for (let i = 0; i < 52 * n; i++) steel += (run[i] || 0) / n * 24.66; return { c, built: r.steps.filter(s => s.price && s.open <= 52).length, deck: r.steps.find(s => s.id === 'deck')?.open, beds: beds.length ? Math.min(...beds.map(s => s.open)) : null, mood: Math.min(...m), sick: r.sick.filter(s => s < 52).length, steel }; };
+function three() {
+  const K = Object.keys(S.names), row = (t, f) => `<tr><th>${t}</th>${K.map(k => `<td${k === style ? ' class="on"' : ''}>${ways[k] ? f(ways[k]) : '…'}</td>`).join('')}</tr>`, by = v => v == null || v > 52 ? 'not in time' : 'sol ' + Math.floor(v);
+  $('three').innerHTML = `<table><thead><tr><th></th>${K.map(k => `<th${k === style ? ' class="on"' : ''}>${S.names[k]}</th>`).join('')}</tr></thead><tbody>${row('New things standing, research too', q => q.built)}${row('Something new to build every', q => q.c.mean.toFixed(1) + ' sols')}${row('Longest wait', q => q.c.most.toFixed(1) + ' sols')}${row('Beds for the next four', q => by(q.beds))}${row('Second deck', q => by(q.deck))}${row('Lowest mood', q => Math.round(q.mood * 100) + '%')}${row('Sols somebody stayed in bed', q => q.sick)}${row('Steel made', q => Math.round(q.steel) + ' kg')}</tbody></table>`;
+}
+function runs() {
+  const of = r => { const n = r.N, o = {}; for (const k of ['regolith_digger', 'smelter', 'ice_drill', 'ice_melter', 'workshop', 'brick_press', 'polymer_plant', 'glass_furnace', 'atmosphere_processor', 'oxygen_unit']) { const s = r.steps.find(q => q.kind === k && q.do === 'build'), a = r.series['r_' + k], b = k === 'atmosphere_processor' ? r.series.r_atmosphere_processor_mk2 : null; if (!a || !(s?.open < 51)) continue; const from = Math.ceil(s.open); let ran = 0, all = 0; for (let d = from; d < 52; d++) { let q = 0; for (let i = 0; i < n; i++) q += Math.max(a[d * n + i] || 0, b?.[d * n + i] || 0) / n; all += q; if (q > .05) ran++; } o[k] = [ran, 52 - from, all / (52 - from)]; } return o; };
+  const a = of(now), t = slow() ? of(today()) : null, cell = q => q ? `${q[0]} of ${q[1]}<br><span class="soft">at ${Math.round(q[2] * 100)}%</span>` : 'not built'; $('runs').innerHTML = `<table><thead><tr><th></th><th>${slow() ? 'Slower start' : 'Sols it ran'}</th>${t ? "<th>Today's game</th>" : ''}</tr></thead><tbody>${Object.keys({ ...a, ...t }).map(k => `<tr><th>${esc(TODAY.kinds[k].name)}</th><td>${cell(a[k])}</td>${t ? `<td>${cell(t[k])}</td>` : ''}</tr>`).join('')}</tbody></table>`;
 }
 
 // ---- one node's values
@@ -198,6 +256,7 @@ function side() {
   const s = now.steps.find(q => q.id === pick);
   if (pick === 'copy') h += copyBox();
   else if (pick === 'colony') h += `<h2>Colony, storm, crew</h2><h3>Reactor heat to the rooms</h3><p class="new">Not in the game yet. Waste heat goes to the main hab and every room joined to it, electric heaters fill the rest.</p>` + field('L.heat_pipe', 'Switched on (0 or 1)', '', { step: 1, min: 0, max: 1 }) + field('L.heat_arrives', 'Share of the heat that arrives', '', { max: 1 }) + field('kinds.kilopower.gen.heat_ratio', 'Heat per kW of power, Kilopower', 'kW')
+    + (slow() ? `<h3>The slower start's own values</h3>` + field('plan.alone', 'Machines run by themselves (0 or 1)', '', { step: 1, min: 0, max: 1, mine: 1 }) + field('plan.rates.workshop.beams', "Workshop's beams, times today's", '', { mine: 1 }) + `<h3>Mood, rough</h3>` + field('plan.mood.base', 'Mood with nothing wrong (0 to 1)', '', { mine: 1, max: 1 }) + field('plan.mood.bonus', '"Just landed" bonus', '', { mine: 1, max: 1 }) + field('plan.mood.bonus_from', 'Bonus starts to fade', 'sol', { mine: 1, step: 1 }) + field('plan.mood.bonus_gone', 'Bonus is gone', 'sol', { mine: 1, step: 1 }) + GAME.plan.mood.needs.map((n, i) => field(`plan.mood.needs.${i}.from`, n.name + ': starts to hurt', 'sol', { mine: 1, step: 1 }) + field(`plan.mood.needs.${i}.costs`, n.name + ': how much it costs', '', { mine: 1, max: 1 })).join('') : '')
     + `<h3>What you land with (kg)</h3>` + (() => { const B = GAME.start.sites[0].buildings; return B.map((b, i) => Object.keys(b.start || {}).filter(k => k.endsWith('_kg')).map(k => field(`start.sites.0.buildings.${i}.start.${k}`, name(k.slice(0, -3)) + (b.kind === 'cargo_pad' ? ', on the pad' : ', in the hab'))).join('')).join(''); })()
     + `<h3>The world</h3>` + field('L.storm_sol', 'First storm starts', 'sol') + field('storm.hold_sols', 'Storm at full strength', 'sols') + field('storm.peak_insolation', 'Sunlight left in it') + field('L.landing_sol', 'Ship lands', 'sol') + field('L.landing_people', 'People on it', '', { step: 1 })
     + `<h3>Battery: who stops when (share left)</h3>` + ['homes', 'food', 'industry', 'research'].map(b => field('spine.floor.' + b, GAME.spine.bands[b])).join('')
@@ -210,7 +269,8 @@ function side() {
     h += `<h2>${esc(title(s))}</h2><p>${s.open != null ? 'Opens ' + sol(s.open) : 'Not open by sol ' + DAYS + ': ' + esc(s.why)}${(() => { const o = was.steps.find(q => q.id === s.id); return o && (o.open | 0) !== (s.open | 0) ? ', was ' + sol(o.open) : ''; })()}.${s.real != null ? ' In your colony: sol ' + Math.floor(s.real) + '.' : s.guess ? ' My guess for what comes next.' : ''}</p>`;
     const w = {}; for (const q of s.spans) if (q[2] && q[2] !== 'your start date') w[q[2]] = (w[q[2]] || 0) + q[1] - q[0]; const why = Object.entries(w).filter(q => q[1] > .2).sort((a, b) => b[1] - a[1]).slice(0, 4); if (why.length) h += `<p class="soft">Waited for ${why.map(q => esc(q[0]) + ' (' + q[1].toFixed(1) + ' sols)').join(', ')}</p>`;
     h += `<div class="bar"><button data-mv="-1">Build earlier</button><button data-mv="1">Build later</button><button data-rm="1">Take out</button></div>` + field(`step.${s.id}.at`, 'Not before sol', '', { mine: 1, step: 1 }) + (s.do === 'build' ? field(`step.${s.id}.n`, 'How many', '', { mine: 1, step: 1, min: 1 }) : '');
-    if (s.do === 'fit') { const b = 'fits.' + s.fit + '.build_cost.'; h += '<h3>Costs</h3>' + Object.keys(GAME.fits[s.fit].build_cost).filter(k => k.endsWith('_kg')).map(k => field(b + k, name(k.slice(0, -3)), 'kg')).join('') + field(b + 'crew_hours', 'Work', 'h'); }
+    if (slow() && s.price) h += '<h3>What it costs you</h3>' + Object.keys(s.price).map(k => field(`step.${s.id}.price.${k}`, name(k), 'kg', { mine: 1 })).join('') + (s.do === 'lab' ? field(`step.${s.id}.hours`, 'Hours at the bench', 'h', { mine: 1 }) : '');
+    if (s.do === 'fit' && !slow()) { const b = 'fits.' + s.fit + '.build_cost.'; h += '<h3>Costs</h3>' + Object.keys(GAME.fits[s.fit].build_cost).filter(k => k.endsWith('_kg')).map(k => field(b + k, name(k.slice(0, -3)), 'kg')).join('') + field(b + 'crew_hours', 'Work', 'h'); }
     if (s.do === 'survey') h += field('L.survey_sols', 'Takes', 'sols');
     if (s.do === 'buy') h += field(`depot.stock.${s.item}.price`, 'Price', '$M') + field(`catalogue.${s.item}.kg`, 'How much', 'kg') + field('depot.drop_sols', 'On its way', 'sols');
     if (s.do === 'build') h += kindFields(s.kind);
@@ -221,7 +281,7 @@ function side() {
 const reset = () => `<div class="bar"><button data-reset="1">Reset this one</button></div>`;
 function kindFields(k) {
   const d = GAME.kinds[k], b = 'kinds.' + k + '.'; let h = '<h3>To build it</h3>';
-  for (const r in d.cost) h += field(b + 'cost.' + r, name(r), 'kg'); h += field(b + 'crew_hours', 'Work', 'h') + field(b + 'crew', 'Its own crew', '', { step: 1, min: 1 }) + (d.price != null ? field(b + 'price', 'Kit from Earth', '$M') : '');
+  if (!slow()) for (const r in d.cost) h += field(b + 'cost.' + r, name(r), 'kg'); h += field(b + 'crew_hours', 'Work', 'h') + field(b + 'crew', 'Its own crew', '', { step: 1, min: 1 }) + (d.price != null && !slow() ? field(b + 'price', 'Kit from Earth', '$M') : '');
   d.conv.forEach((c, i) => { const io = [...Object.keys(c.in).map(r => ['in', r]), ...Object.keys(c.out).map(r => ['out', r])]; if (!io.length) return; h += `<h3>${esc(c.name)}</h3>` + io.map(([w, r]) => field(`${b}conv.${i}.${w}.${r}`, (w === 'in' ? 'Uses ' : 'Makes ') + name(r).toLowerCase(), r === 'power' ? 'kW' : 'kg an hour')).join(''); });
   let m = ''; if (d.seats) m += field(b + 'seats', 'People to run it flat out', '', { step: 1, min: 1 });
   if (d.gen) m += d.gen.law === 'fission' ? field(b + 'gen.kw', 'Makes power', 'kW') + field(b + 'gen.heat_ratio', 'Heat thrown away per kW', 'kW') : field(b + 'gen.times', "Output, times the game's", '', { def: 1 });
@@ -229,8 +289,8 @@ function kindFields(k) {
   return h + (m ? '<h3>Itself</h3>' + m : '');
 }
 function paths() { const p = new Set(F.map(f => f.p)); return Object.keys(st.e).filter(k => p.has(k)); }
-function nice(p) { const q = p.split('.'); if (q[0] === 'kinds') { const k = GAME.kinds[q[1]]; return k.name + (q[2] === 'conv' ? `, ${k.conv[q[3]].name}: ${q[4] === 'in' ? 'uses' : 'makes'} ${name(q[5]).toLowerCase()}` : ': ' + (q[2] === 'cost' ? 'costs ' + name(q[3]).toLowerCase() : q.slice(2).join(' ').replace(/_/g, ' '))); } if (q[0] === 'step') { const s = [...GAME.plan.steps, ...st.added].find(x => x.id === q[1]); return 'Plan, ' + (s ? title({ ...s, n: 1 }) : q[1]) + ': ' + (q[2] === 'at' ? 'not before sol' : 'how many'); } if (q[0] === 'start') return 'Land with ' + name(q[5].slice(0, -3)).toLowerCase(); return q.join(' ').replace(/_/g, ' '); }
-function copyText() { const l = Object.keys(st.e).map(p => `${nice(p)}: ${num(p.startsWith('step.') ? stepGame(p) : get(GAME, p) ?? 0)} -> ${num(st.e[p])}   [${p}]`); if (st.added.length) l.push('Added: ' + st.added.map(title).join(', ')); if (st.gone.length) l.push('Taken out: ' + st.gone.map(i => { const s = [...GAME.plan.steps, ...st.added].find(x => x.id === i); return s ? title(s) : i; }).join(', ')); if (st.order) l.push('Order changed'); return (l.join('\n') || 'Nothing changed yet') + '\n\n' + JSON.stringify(st); }
+function nice(p) { const q = p.split('.'); if (q[0] === 'kinds') { const k = GAME.kinds[q[1]]; return k.name + (q[2] === 'conv' ? `, ${k.conv[q[3]].name}: ${q[4] === 'in' ? 'uses' : 'makes'} ${name(q[5]).toLowerCase()}` : ': ' + (q[2] === 'cost' ? 'costs ' + name(q[3]).toLowerCase() : q.slice(2).join(' ').replace(/_/g, ' '))); } if (q[0] === 'step') { const s = [...GAME.plan.steps, ...st.added].find(x => x.id === q[1]); return 'Plan, ' + (s ? title({ ...s, n: 1 }) : q[1]) + ': ' + (q[2] === 'at' ? 'not before sol' : q[2] === 'price' ? 'costs ' + name(q[3]).toLowerCase() : q[2] === 'hours' ? 'hours at the bench' : 'how many'); } if (q[0] === 'start') return 'Land with ' + name(q[5].slice(0, -3)).toLowerCase(); return q.join(' ').replace(/_/g, ' '); }
+function copyText() { const l = Object.keys(st.e).map(p => `${nice(p)}: ${num(p.startsWith('step.') ? stepGame(p) : get(GAME, p) ?? 0)} -> ${num(st.e[p])}   [${p}]`); if (st.added.length) l.push('Added: ' + st.added.map(title).join(', ')); if (st.gone.length) l.push('Taken out: ' + st.gone.map(i => { const s = [...GAME.plan.steps, ...st.added].find(x => x.id === i); return s ? title(s) : i; }).join(', ')); if (st.order) l.push('Order changed'); return (l.join('\n') || 'Nothing changed yet') + '\n\n' + JSON.stringify(kept()); }
 const copyBox = () => `<h2>My changes</h2><p class="soft">Send me the whole text to talk about it, or paste it here on your other device and press Load.</p><textarea id="txt">${esc(copyText())}</textarea><div class="bar"><button id="cp">Copy</button><button id="ld">Load</button></div><p id="msg" class="soft"></p>`;
 
 // ---- hands on
@@ -248,18 +308,19 @@ $('side').addEventListener('click', e => { const b = e.target.closest('button');
   if (b.dataset.reset) return change(() => { for (const p of paths()) delete st.e[p]; });
   if (b.id === 'plus') { const kind = $('add').value, id = 'a' + Date.now(); return change(() => { st.added.push({ do: 'build', kind, n: 1, id }); pick = id; }); }
   if (b.id === 'cp') navigator.clipboard?.writeText($('txt').value).then(() => $('msg').textContent = 'Copied.', () => { $('txt').select(); $('msg').textContent = 'Could not copy by itself: the text is marked, copy it by hand.'; });
-  if (b.id === 'ld') { try { const t = $('txt').value, n = JSON.parse(t.slice(t.lastIndexOf('\n') + 1)); if (!n.e) throw 0; change(() => { st = take(n); pick = null; }); } catch { $('msg').textContent = 'That text has no changes I can read. Paste all of it, the last line too.'; } }
+  if (b.id === 'ld') { try { const t = $('txt').value, n = JSON.parse(t.slice(t.lastIndexOf('\n') + 1)); if (!n.e) throw 0; load(n); } catch { $('msg').textContent = 'That text has no changes I can read. Paste all of it, the last line too.'; } }
 });
 $('side').addEventListener('change', e => { const i = e.target.dataset?.i; if (i == null) return; const v = parseFloat(e.target.value.replace(',', '.')); if (Number.isNaN(v)) return side(); change(() => setTo(F[i].p, clampF(F[i], v))); });
-$('pipe').onclick = () => change(() => setTo('L.heat_pipe', st.e['L.heat_pipe'] ? 0 : 1));
+$('pipe').onclick = () => change(() => setTo('L.heat_pipe', now.d.L.heat_pipe ? 0 : 1));
 $('colony').onclick = () => { pick = 'colony'; draw(); }; $('copy').onclick = () => { pick = 'copy'; draw(); };
 $('undo').onclick = () => { if (past.length) { st = JSON.parse(past.pop()); go(); } }; $('reset').onclick = () => change(() => st = { e: {}, order: null, added: [], gone: [] });
 if (location.protocol !== 'file:') $('tofile').hidden = $('fromfile').hidden = true;   // files are for the copy in the game folder
-$('tofile').onclick = () => { const a = document.createElement('a'), d = new Date(), z = n => String(n).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ page: 'timeline', ...st }, null, 1)], { type: 'application/json' })); a.download = `timeline-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999); $('filemsg').textContent = 'Saved with your downloads as ' + a.download + '.'; };
+$('tofile').onclick = () => { const a = document.createElement('a'), d = new Date(), z = n => String(n).padStart(2, '0'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ page: 'timeline', ...kept() }, null, 1)], { type: 'application/json' })); a.download = `timeline-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999); $('filemsg').textContent = 'Saved with your downloads as ' + a.download + '.'; };
 $('fromfile').onclick = () => $('file').click();
-$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const n = JSON.parse(await f.text()); if (n.page !== 'timeline') throw 0; change(() => { st = take(n); pick = null; }); $('filemsg').textContent = `Loaded ${f.name}. Undo brings back what you had.`; } catch { $('filemsg').textContent = "That file isn't a saved timeline. Nothing changed."; } };
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const n = JSON.parse(await f.text()); if (n.page !== 'timeline') throw 0; load(n); $('filemsg').textContent = `Loaded ${f.name}. Undo brings back what you had.`; } catch { $('filemsg').textContent = "That file isn't a saved timeline. Nothing changed."; } };
 $('zoom').onclick = () => { wide = !wide; draw(); };
-$('trust').innerHTML = GAME.plan.trust.map(t => `<p>${esc(t)}</p>`).join('');
+$('mode').onclick = e => { const m = e.target.dataset.mode; if (m && m !== mode) { show(m, style); go(); } }; $('style').onclick = e => { const y = e.target.dataset.style; if (y && y !== style) { show(mode, y); go(); } };
 let seen = 0; const ro = new ResizeObserver(() => { const w = document.querySelector('.scroll').clientWidth; if (w !== seen && now) { seen = w; draw(); } }); ro.observe($('board'));
+{ let v = []; try { v = (localStorage.getItem('colony-timeline-view') || '').split(' '); } catch {} show(v[0] === 'today' ? 'today' : 'slow', S.orders[v[1]] ? v[1] : 'mix'); }
 go();
 }</script></body></html>

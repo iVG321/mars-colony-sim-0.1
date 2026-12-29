@@ -106,7 +106,7 @@ static class Timeline
             ["spine"] = new JsonObject { ["floor"] = spine["battery"]?["reserve_floor"]?.DeepClone(), ["charge_first"] = spine["battery"]?["charge_first"]?.DeepClone(), ["resume_over"] = spine["battery"]?["resume_over"]?.DeepClone(), ["heat"] = spine["heat"]?.DeepClone(), ["bands"] = spine["band_names"]?.DeepClone(), ["targets"] = spine["store_targets"]?.DeepClone() },
             ["crew"] = crew, ["storm"] = (events["dust_storms"] as JsonArray)?[0]?.DeepClone(), ["fits"] = upgrades["upgrades"]?.DeepClone(),
             ["names"] = new JsonObject(d.Resources.Values.Where(r => !r.IsKit).Select(r => KeyValuePair.Create(r.Id, (JsonNode?)r.Name))),
-            ["start"] = Raw("scenarios", "start_4crew.json"), ["plan"] = JsonNode.Parse(File.ReadAllText(planPath)),
+            ["start"] = Raw("scenarios", "start_4crew.json"), ["plan"] = JsonNode.Parse(File.ReadAllText(planPath)), ["slow"] = JsonNode.Parse(File.ReadAllText(planPath.Replace("timeline-plan", "timeline-slow"))),
         };
         return root.ToJsonString();
     }
