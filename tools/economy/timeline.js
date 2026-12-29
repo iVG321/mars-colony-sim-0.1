@@ -37,7 +37,7 @@ function simulate(D, plan, L, days) {
   const kwhCap = () => open.reduce((a, b) => a + b.k.kwh, 0);
   battery = kwhCap();
   const H = D.spine.heat, first = D.spine.charge_first; let charging = false;   // both missing in data from before 28 Dec: the old rules
-  const steps = plan.steps.map((s, i) => ({ ...s, i, id: s.id || i, n: s.n || 1, st: 'wait', prog: 0, got: {}, why: '', spans: [] }));
+  const steps = plan.steps.map((s, i) => ({ ...s, i, id: s.id || i, n: s.n || 1, st: 'wait', prog: 0, got: {}, why: '', spans: [], on: {} }));
   const lab = plan.lab.map((s, i) => ({ ...s, i, prog: 0, st: 'wait' }));
   for (const k in K) if (!K[k].makes) K[k].makes = K[k].conv.filter(c => c.law === 'fixed' && Object.keys(c.out).length && !/relief|crucible|conveyor|scrap f|feed|valve/i.test(c.name)), K[k].shows = K[k].conv.some(c => c.law !== 'receiver' && Object.keys(c.out).length);
   const T1 = D.tech, tierOf = {};
@@ -163,7 +163,7 @@ function simulate(D, plan, L, days) {
       let most = 1; for (const r in s.need) most = Math.min(most, (s.got[r] || 0) / s.need[r]);
       if (s.prog >= most * s.hours - KG) { s.why = Object.keys(s.need).filter(r => s.need[r] - (s.got[r] || 0) > KG).map(label).join(', '); continue; }
       s.why = ''; const x = Math.min(4, left), speed = Math.min(x, s.men) + Math.max(0, x - s.men) * L.helpers;
-      s.prog = Math.min(most * s.hours, s.prog + speed * dtH * stormSlow); s.work = true; left -= x; building += x;
+      s.prog = Math.min(most * s.hours, s.prog + speed * dtH * stormSlow); s.work = true; s.on[Math.floor(sol)] = (s.on[Math.floor(sol)] || 0) + x * dtH; left -= x; building += x;
     }
     const open2 = plants.filter(p => !p.robot && p.hands < p.seats), inBand = p => p.cv.band === 'food' || p.cv.band === 'life_support', seatsWanted = open2.reduce((a, p) => a + (inBand(p) ? 0 : p.seats - p.hands), 0);
     for (const p of open2) if (inBand(p)) { const x = Math.min(p.seats - p.hands, left); p.hands += x; left -= x; atPlant += x; }   // water and food before industry, as the bands go
