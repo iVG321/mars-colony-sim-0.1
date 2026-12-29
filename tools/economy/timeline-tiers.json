@@ -1,0 +1,1406 @@
+{
+ "about": "The tier sheet (29 Dec 2026) played to sol 100 on top of the slower start (timeline-slow.json, a mix). NOT IN THE GAME. tier: family, tier, column on the sheet (1 = sols 10 to 52, 2 = sols 52 to 100). guess: the game has no such thing, so its costs are Claude's guess. gives: what it changes in the sums. orders: the sheet as drafted, and the same tiers moved.",
+ "days": 100,
+ "end": 100,
+ "one_order": 2,
+ "names": {
+  "draft": "As drafted",
+  "moved": "Tiers moved"
+ },
+ "lab_people": {
+  "draft": 1,
+  "moved": 1
+ },
+ "lab_first": [
+  "draft",
+  "moved"
+ ],
+ "orders": {
+  "draft": [
+   "lab",
+   "rover",
+   "smelter",
+   "sun1",
+   "workshop",
+   "quarters",
+   "drill",
+   "melter",
+   "grow",
+   "press",
+   "polymer",
+   "sun2",
+   "tanks",
+   "shelter",
+   "haul",
+   "drive",
+   "common",
+   "gas2",
+   "sun3",
+   "deck",
+   "hood",
+   "seal",
+   "algae",
+   "liner",
+   "porch",
+   "heatsmelt",
+   "kitchen",
+   "compost",
+   "tall",
+   "furnace",
+   "sick",
+   "sun4",
+   "oxygen",
+   "sun5",
+   "bat2",
+   "brine",
+   "gym",
+   "stack",
+   "film",
+   "field",
+   "green",
+   "dish",
+   "robot",
+   "arm",
+   "gadget",
+   "richsite",
+   "bench2",
+   "fieldkit",
+   "quick",
+   "filmline",
+   "bricks2",
+   "canteen",
+   "lamps",
+   "growbay",
+   "watch",
+   "cells",
+   "metal",
+   "store",
+   "tunnel",
+   "bunkhouse",
+   "deck3",
+   "marslock",
+   "well",
+   "lrover",
+   "robobench",
+   "control",
+   "selfclean",
+   "vault",
+   "pipe"
+  ],
+  "moved": [
+   "lab",
+   "rover",
+   "smelter",
+   "wind2",
+   "wind3",
+   "tiles2",
+   "workshop",
+   "quarters",
+   "drill",
+   "melter",
+   "grow",
+   "press",
+   "polymer",
+   "drive",
+   "gas2",
+   "common",
+   "shelter",
+   "tall",
+   "furnace",
+   "sun1",
+   "sun2",
+   "deck",
+   "compost",
+   "tanks",
+   "haul",
+   "kitchen",
+   "gym",
+   "sick",
+   "sun5",
+   "bat2",
+   "green",
+   "field",
+   "tall2",
+   "dish",
+   "bench2",
+   "richsite",
+   "gadget",
+   "growbay",
+   "cells",
+   "lamps",
+   "hood",
+   "canteen",
+   "fieldkit",
+   "brine",
+   "quick",
+   "bunkhouse",
+   "tunnel"
+  ]
+ },
+ "lab_order": {
+  "draft": [
+   "soil",
+   "steel",
+   "ice",
+   "salt",
+   "iron",
+   "storm",
+   "fresh",
+   "bricks",
+   "plastic",
+   "hard",
+   "panels",
+   "used",
+   "gas",
+   "living",
+   "echo",
+   "deck2",
+   "kitchen",
+   "rich",
+   "wind",
+   "glass",
+   "sheet",
+   "wheat",
+   "sick",
+   "oxygen",
+   "robots",
+   "array",
+   "mast",
+   "green",
+   "dust",
+   "cells",
+   "tunnel",
+   "lock",
+   "metal",
+   "deck3",
+   "works",
+   "lrover",
+   "well",
+   "loaf",
+   "vault",
+   "pipe"
+  ],
+  "moved": [
+   "soil",
+   "steel",
+   "ice",
+   "salt",
+   "iron",
+   "storm",
+   "fresh",
+   "bricks",
+   "plastic",
+   "hard",
+   "panels",
+   "used",
+   "gas",
+   "living",
+   "echo",
+   "deck2",
+   "kitchen",
+   "rich",
+   "wind",
+   "glass",
+   "sheet",
+   "wheat",
+   "sick",
+   "green",
+   "array",
+   "mast",
+   "cells",
+   "loaf",
+   "works",
+   "lrover",
+   "metal",
+   "dust",
+   "tunnel",
+   "lock",
+   "deck3",
+   "robots",
+   "vault",
+   "well",
+   "pipe",
+   "oxygen"
+  ]
+ },
+ "only": {
+  "moved": {
+   "cargo": {
+    "water_tank": 0
+   },
+   "at": {
+    "tanks": 19,
+    "haul": 26,
+    "shelter": 29,
+    "compost": 24,
+    "gym": 49,
+    "dish": 61,
+    "gadget": 57,
+    "bench2": 65,
+    "cells": 73,
+    "growbay": 69,
+    "hood": 60,
+    "canteen": 75,
+    "fieldkit": 79,
+    "brine": 82,
+    "quick": 85,
+    "tunnel": 88
+   },
+   "change": {
+    "sun1": {
+     "after": [
+      "furnace"
+     ]
+    }
+   }
+  }
+ },
+ "steps": {
+  "liner": {
+   "do": "fit",
+   "fit": "second_liner",
+   "kind": "base_t1",
+   "lane": "people",
+   "price": {
+    "regolith": 2000,
+    "panels": 20,
+    "polymer": 22
+   },
+   "after": [
+    "workshop",
+    "polymer"
+   ],
+   "tier": [
+    "Main Hab",
+    "0+",
+    1
+   ]
+  },
+  "shelter": {
+   "do": "build",
+   "kind": "storm_bunker",
+   "lane": "people",
+   "after": [
+    "digger"
+   ],
+   "tier": [
+    "New homes",
+    "0",
+    1
+   ]
+  },
+  "porch": {
+   "do": "build",
+   "kind": "dust_porch",
+   "lane": "people",
+   "price": {
+    "panels": 30,
+    "polymer": 10
+   },
+   "after": [
+    "workshop",
+    "polymer"
+   ],
+   "guess": true,
+   "tier": [
+    "Airlocks",
+    "1",
+    1
+   ]
+  },
+  "tanks": {
+   "do": "build",
+   "kind": "gas_tank_farm",
+   "lane": "research",
+   "after": [
+    "wash"
+   ],
+   "tier": [
+    "Buffer gas",
+    "2",
+    1
+   ]
+  },
+  "hood": {
+   "do": "fit",
+   "fit": "furnace_hood",
+   "kind": "smelter",
+   "lane": "industry",
+   "price": {
+    "beams": 20,
+    "bricks": 150
+   },
+   "after": [
+    "workshop",
+    "press"
+   ],
+   "tier": [
+    "Smelter",
+    "0+",
+    1
+   ]
+  },
+  "heatsmelt": {
+   "do": "build",
+   "kind": "heat_smelter",
+   "lane": "industry",
+   "price": {
+    "beams": 40
+   },
+   "after": [
+    "hood"
+   ],
+   "guess": true,
+   "tier": [
+    "Smelter",
+    "1",
+    1
+   ]
+  },
+  "seal": {
+   "do": "build",
+   "kind": "seal_bench",
+   "lane": "industry",
+   "price": {
+    "beams": 20,
+    "polymer": 10
+   },
+   "after": [
+    "polymer"
+   ],
+   "guess": true,
+   "tier": [
+    "Plastic",
+    "1",
+    1
+   ]
+  },
+  "algae": {
+   "do": "build",
+   "kind": "algae_tanks",
+   "lane": "people",
+   "after": [
+    "wash"
+   ],
+   "tier": [
+    "Food vats",
+    "0",
+    1
+   ]
+  },
+  "haul": {
+   "do": "build",
+   "kind": "haul_rover",
+   "lane": "industry",
+   "after": [
+    "rover"
+   ],
+   "tier": [
+    "Rovers",
+    "1",
+    1
+   ]
+  },
+  "brine": {
+   "do": "fit",
+   "fit": "brine_still",
+   "kind": "base_t1",
+   "lane": "people",
+   "price": {
+    "beams": 30,
+    "polymer": 5
+   },
+   "after": [
+    "workshop",
+    "polymer"
+   ],
+   "box": "used",
+   "tier": [
+    "Main Hab",
+    "1+",
+    2
+   ]
+  },
+  "deck3": {
+   "do": "build",
+   "kind": "base_t3",
+   "lane": "people",
+   "price": {
+    "beams": 280,
+    "panels": 280,
+    "glass": 80,
+    "polymer": 108
+   },
+   "after": [
+    "deck"
+   ],
+   "box": "deck3",
+   "tier": [
+    "Main Hab",
+    "2",
+    2
+   ]
+  },
+  "control": {
+   "do": "build",
+   "kind": "control_room",
+   "lane": "people",
+   "price": {
+    "panels": 30,
+    "glass": 20
+   },
+   "after": [
+    "deck3"
+   ],
+   "guess": true,
+   "tier": [
+    "Main Hab",
+    "3",
+    2
+   ]
+  },
+  "stack": {
+   "do": "fit",
+   "fit": "bunk_stack",
+   "kind": "crew_quarters",
+   "lane": "people",
+   "price": {
+    "beams": 30,
+    "polymer": 10
+   },
+   "after": [
+    "quarters",
+    "workshop"
+   ],
+   "tier": [
+    "New homes",
+    "1+",
+    2
+   ]
+  },
+  "bunkhouse": {
+   "do": "build",
+   "kind": "bunk_house",
+   "lane": "people",
+   "price": {
+    "beams": 200,
+    "panels": 200,
+    "glass": 60,
+    "polymer": 30
+   },
+   "after": [
+    "deck"
+   ],
+   "guess": true,
+   "tier": [
+    "New homes",
+    "2",
+    2
+   ]
+  },
+  "vault": {
+   "do": "build",
+   "kind": "habitat_vault",
+   "lane": "people",
+   "price": {
+    "beams": 560,
+    "panels": 560,
+    "glass": 160,
+    "bricks": 3000,
+    "polymer": 66
+   },
+   "after": [
+    "bunkhouse",
+    "store"
+   ],
+   "box": "vault",
+   "tier": [
+    "New homes",
+    "3",
+    2
+   ]
+  },
+  "tunnel": {
+   "do": "build",
+   "kind": "passage_buried",
+   "lane": "people",
+   "price": {
+    "beams": 50,
+    "panels": 50,
+    "bricks": 1200,
+    "polymer": 22
+   },
+   "after": [
+    "quarters",
+    "workshop"
+   ],
+   "box": "tunnel",
+   "tier": [
+    "New homes",
+    "3+",
+    2
+   ]
+  },
+  "marslock": {
+   "do": "build",
+   "kind": "airlock_mars",
+   "lane": "people",
+   "price": {
+    "beams": 360,
+    "panels": 240,
+    "glass": 20,
+    "polymer": 24,
+    "bricks": 1200
+   },
+   "after": [
+    "porch"
+   ],
+   "box": "lock",
+   "tier": [
+    "Airlocks",
+    "2",
+    2
+   ]
+  },
+  "quick": {
+   "do": "fit",
+   "fit": "quick_seals",
+   "kind": "airlock",
+   "lane": "people",
+   "price": {
+    "panels": 50,
+    "polymer": 12
+   },
+   "after": [
+    "workshop",
+    "polymer"
+   ],
+   "tier": [
+    "Airlocks",
+    "2+",
+    2
+   ]
+  },
+  "well": {
+   "do": "build",
+   "kind": "ice_well",
+   "lane": "industry",
+   "after": [
+    "haul"
+   ],
+   "box": "well",
+   "at": 52,
+   "tier": [
+    "Water",
+    "2",
+    2
+   ]
+  },
+  "pipe": {
+   "do": "build",
+   "kind": "ice_pipeline",
+   "lane": "industry",
+   "price": {
+    "steel": 1600,
+    "beams": 200,
+    "spares": 40
+   },
+   "after": [
+    "well",
+    "store"
+   ],
+   "box": "pipe",
+   "tier": [
+    "Water",
+    "3",
+    2
+   ]
+  },
+  "film": {
+   "do": "fit",
+   "fit": "dust_film",
+   "kind": "solar_tile",
+   "lane": "research",
+   "price": {
+    "beams": 60,
+    "polymer": 40
+   },
+   "after": [
+    "workshop"
+   ],
+   "box": "dust",
+   "tier": [
+    "Solar",
+    "1+",
+    2
+   ]
+  },
+  "field": {
+   "do": "build",
+   "kind": "solar_array",
+   "lane": "industry",
+   "price": {
+    "beams": 100,
+    "regolith": 4000
+   },
+   "after": [
+    "workshop"
+   ],
+   "box": "array",
+   "at": 52,
+   "tier": [
+    "Solar",
+    "2",
+    2
+   ]
+  },
+  "selfclean": {
+   "do": "build",
+   "kind": "self_clean",
+   "lane": "industry",
+   "price": {
+    "glass": 60,
+    "polymer": 20
+   },
+   "after": [
+    "field",
+    "film"
+   ],
+   "guess": true,
+   "tier": [
+    "Solar",
+    "3",
+    2
+   ]
+  },
+  "cells": {
+   "do": "build",
+   "kind": "battery_bank_mk2",
+   "lane": "research",
+   "price": {
+    "spares": 40
+   },
+   "after": [
+    "workshop"
+   ],
+   "box": "cells",
+   "tier": [
+    "Night power",
+    "2+",
+    2
+   ]
+  },
+  "watch": {
+   "do": "fit",
+   "fit": "reactor_watch",
+   "kind": "kilopower",
+   "lane": "industry",
+   "price": {
+    "spares": 80,
+    "bricks": 400
+   },
+   "after": [
+    "press"
+   ],
+   "tier": [
+    "Reactors",
+    "1",
+    2
+   ]
+  },
+  "robot": {
+   "do": "fit",
+   "fit": "robotics_kit",
+   "kind": "regolith_digger",
+   "lane": "industry",
+   "price": null,
+   "after": [
+    "workshop"
+   ],
+   "box": "robots",
+   "tier": [
+    "Digging",
+    "0+",
+    2
+   ]
+  },
+  "richsite": {
+   "do": "build",
+   "kind": "rich_field",
+   "lane": "industry",
+   "price": {
+    "beams": 40
+   },
+   "after": [
+    "haul"
+   ],
+   "box": "rich",
+   "gives": {
+    "out": {
+     "smelter": {
+      "steel": 1.4
+     }
+    }
+   },
+   "guess": true,
+   "tier": [
+    "Digging",
+    "2",
+    2
+   ]
+  },
+  "arm": {
+   "do": "fit",
+   "fit": "loading_arm",
+   "kind": "workshop",
+   "lane": "industry",
+   "price": {
+    "spares": 70
+   },
+   "after": [
+    "workshop"
+   ],
+   "gives": {
+    "seats": {
+     "workshop": 1
+    }
+   },
+   "tier": [
+    "Workshops",
+    "0+",
+    2
+   ]
+  },
+  "gadget": {
+   "do": "build",
+   "kind": "gadget_bench",
+   "lane": "industry",
+   "price": {
+    "beams": 40,
+    "polymer": 10
+   },
+   "after": [
+    "workshop",
+    "polymer"
+   ],
+   "guess": true,
+   "tier": [
+    "Workshops",
+    "1",
+    2
+   ]
+  },
+  "robobench": {
+   "do": "build",
+   "kind": "robot_bench",
+   "lane": "industry",
+   "price": {
+    "steel": 60,
+    "spares": 60,
+    "beams": 40
+   },
+   "after": [
+    "robot"
+   ],
+   "guess": true,
+   "tier": [
+    "Workshops",
+    "3",
+    2
+   ]
+  },
+  "bricks2": {
+   "do": "build",
+   "kind": "brick_yard",
+   "lane": "industry",
+   "price": {
+    "bricks": 400
+   },
+   "after": [
+    "press"
+   ],
+   "guess": true,
+   "tier": [
+    "Kiln",
+    "2",
+    2
+   ]
+  },
+  "filmline": {
+   "do": "build",
+   "kind": "film_line",
+   "lane": "industry",
+   "price": {
+    "beams": 60,
+    "panels": 30
+   },
+   "after": [
+    "seal"
+   ],
+   "guess": true,
+   "tier": [
+    "Plastic",
+    "2",
+    2
+   ]
+  },
+  "green": {
+   "do": "build",
+   "kind": "greenhouse",
+   "lane": "people",
+   "price": {
+    "regolith": 400,
+    "water_clean": 150
+   },
+   "after": [
+    "compost"
+   ],
+   "box": "green",
+   "at": 52,
+   "tier": [
+    "Farm",
+    "1",
+    2
+   ]
+  },
+  "lamps": {
+   "do": "fit",
+   "fit": "bright_lamps",
+   "kind": "greenhouse",
+   "lane": "people",
+   "price": {
+    "beams": 35,
+    "polymer": 5
+   },
+   "after": [
+    "green"
+   ],
+   "tier": [
+    "Farm",
+    "1+",
+    2
+   ]
+  },
+  "growbay": {
+   "do": "build",
+   "kind": "grow_bay",
+   "lane": "people",
+   "price": {
+    "regolith": 600,
+    "water_clean": 220
+   },
+   "after": [
+    "green"
+   ],
+   "box": "wheat",
+   "tier": [
+    "Farm",
+    "2",
+    2
+   ]
+  },
+  "canteen": {
+   "do": "build",
+   "kind": "canteen",
+   "lane": "people",
+   "price": {
+    "bricks": 400,
+    "glass": 20,
+    "polymer": 20
+   },
+   "after": [
+    "kitchen"
+   ],
+   "guess": true,
+   "tier": [
+    "Common room",
+    "2",
+    2
+   ]
+  },
+  "bench2": {
+   "do": "build",
+   "kind": "second_bench",
+   "lane": "research",
+   "price": {
+    "polymer": 15,
+    "glass": 20
+   },
+   "after": [
+    "lab"
+   ],
+   "gives": {
+    "lab": 1
+   },
+   "guess": true,
+   "tier": [
+    "Science lab",
+    "1",
+    2
+   ]
+  },
+  "fieldkit": {
+   "do": "build",
+   "kind": "field_kit",
+   "lane": "research",
+   "price": {
+    "polymer": 10,
+    "spares": 20
+   },
+   "after": [
+    "haul"
+   ],
+   "guess": true,
+   "tier": [
+    "Science lab",
+    "2",
+    2
+   ]
+  },
+  "dish": {
+   "do": "build",
+   "kind": "comms_mast",
+   "lane": "research",
+   "after": [
+    "lab"
+   ],
+   "box": "mast",
+   "at": 52,
+   "tier": [
+    "Radio",
+    "1",
+    2
+   ]
+  },
+  "lrover": {
+   "do": "build",
+   "kind": "long_rover",
+   "lane": "industry",
+   "price": {
+    "beams": 150,
+    "steel": 100
+   },
+   "after": [
+    "haul"
+   ],
+   "box": "lrover",
+   "guess": true,
+   "tier": [
+    "Rovers",
+    "2",
+    2
+   ]
+  },
+  "tall2": {
+   "do": "build",
+   "kind": "wind_turbine_tall",
+   "lane": "research",
+   "price": {
+    "beams": 100
+   },
+   "after": [
+    "tall"
+   ],
+   "again": true
+  },
+  "tall3": {
+   "do": "build",
+   "kind": "wind_turbine_tall",
+   "lane": "research",
+   "price": {
+    "beams": 100
+   },
+   "after": [
+    "tall2"
+   ],
+   "again": true
+  },
+  "wind2": {
+   "do": "build",
+   "kind": "wind_turbine",
+   "lane": "start",
+   "after": [
+    "turbine"
+   ],
+   "again": true
+  },
+  "wind3": {
+   "do": "build",
+   "kind": "wind_turbine",
+   "lane": "start",
+   "after": [
+    "wind2"
+   ],
+   "again": true
+  },
+  "tiles2": {
+   "do": "build",
+   "kind": "solar_tile",
+   "lane": "start",
+   "after": [
+    "tiles"
+   ],
+   "n": 6,
+   "again": true
+  },
+  "store": {
+   "do": "build",
+   "kind": "storage_yard",
+   "lane": "industry",
+   "price": {
+    "beams": 60
+   },
+   "after": [
+    "workshop"
+   ]
+  },
+  "sun5": {
+   "do": "build",
+   "kind": "solar_tile",
+   "lane": "industry",
+   "after": [
+    "tiles"
+   ],
+   "n": 8,
+   "at": 52,
+   "again": true
+  },
+  "bat2": {
+   "do": "build",
+   "kind": "battery_bank",
+   "lane": "industry",
+   "after": [
+    "battery"
+   ],
+   "at": 52,
+   "again": true
+  }
+ },
+ "new_kinds": {
+  "dust_porch": {
+   "name": "Dust porch",
+   "crew_hours": 10,
+   "crew": 2,
+   "kw": 0.1
+  },
+  "haul_rover": {
+   "name": "Haul rover",
+   "crew_hours": 4,
+   "crew": 2,
+   "kw": 0.3
+  },
+  "heat_smelter": {
+   "name": "Heat-catching smelter",
+   "crew_hours": 12,
+   "crew": 2,
+   "kw": 0
+  },
+  "seal_bench": {
+   "name": "Patch and seal bench",
+   "crew_hours": 8,
+   "crew": 1,
+   "kw": 0.2
+  },
+  "control_room": {
+   "name": "Control room",
+   "crew_hours": 16,
+   "crew": 2,
+   "kw": 0.4
+  },
+  "bunk_house": {
+   "name": "Mars-built bunk house",
+   "crew_hours": 40,
+   "crew": 4,
+   "kw": 1.2,
+   "volume_m3": 240,
+   "bunks": 8,
+   "ua_w_k": 36,
+   "heater_kw": 4,
+   "cap_kwh_k": 1.2
+  },
+  "self_clean": {
+   "name": "Self-cleaning field",
+   "crew_hours": 16,
+   "crew": 2,
+   "kw": 0
+  },
+  "gadget_bench": {
+   "name": "Gadget bench",
+   "crew_hours": 12,
+   "crew": 2,
+   "kw": 0.5
+  },
+  "robot_bench": {
+   "name": "Robotics bench",
+   "crew_hours": 16,
+   "crew": 2,
+   "kw": 0.5
+  },
+  "brick_yard": {
+   "name": "Brick yard: tiles and floors",
+   "crew_hours": 16,
+   "crew": 2,
+   "kw": 0.5
+  },
+  "film_line": {
+   "name": "Film line",
+   "crew_hours": 14,
+   "crew": 2,
+   "kw": 0.8
+  },
+  "canteen": {
+   "name": "Canteen with coffee",
+   "crew_hours": 18,
+   "crew": 2,
+   "kw": 0.6
+  },
+  "second_bench": {
+   "name": "Second lab bench",
+   "crew_hours": 10,
+   "crew": 2,
+   "kw": 0.5
+  },
+  "field_kit": {
+   "name": "Field kit",
+   "crew_hours": 6,
+   "crew": 2,
+   "kw": 0
+  },
+  "long_rover": {
+   "name": "Long rover",
+   "crew_hours": 24,
+   "crew": 2,
+   "kw": 0.4
+  },
+  "rich_field": {
+   "name": "Rich-field dig site",
+   "crew_hours": 12,
+   "crew": 2,
+   "kw": 0
+  }
+ },
+ "trust": [
+  "None of this is in the game. It is a quick estimate: the slower start with the rows of the tier sheet added, each at the price it has in the game today. Reactor heat is on.",
+  "Costs that are my guesses, because the game doesn't have the thing: dust porch, haul rover, heat-catching smelter, patch and seal bench, control room, mars-built bunk house, self-cleaning field, gadget bench, robotics bench, brick yard: tiles and floors, film line, canteen with coffee, second lab bench, field kit, long rover, rich-field dig site. Kitchen and sick bay too. The second lab bench seats one more person, and the rich field gives 40% more steel a load: guesses too.",
+  "In 'Tiers moved' some cheap tiers are held back to a sol of my choice, so they don't all land in one week. In the game something real has to do that, most likely their lab box.",
+  "The solar field asks for 4,000 kg of dirt here instead of 5,000: a full 5,000 is all the digger's heap can hold. Its cells, the greenhouse shell, the grow bay shell and the big dish have to come with the ship, in place of its three water tanks. In 'As drafted' the ship brings its water.",
+  "Regolith panels cost dirt here, as in the game. A real glass cover weighs 100 kg a panel, and the furnace would need about eight sols for one.",
+  "A storage yard is missing from the sheet. The workshop holds 500 kg of beams and 300 kg of panels, so the vault can't be paid without one.",
+  "Eight people from sol 52. Nobody walks, gets hurt or dies, and the planner never forgets anything: you will be slower."
+ ],
+ "kinds": {
+  "greenhouse": {
+   "conv": [
+    {
+     "name": "Beds",
+     "law": "fixed",
+     "band": "food",
+     "in": {
+      "power": 0.3,
+      "water_clean": 0.058
+     },
+     "out": {
+      "food": 0.083,
+      "o2_bottled": 0.103
+     }
+    }
+   ]
+  },
+  "grow_bay": {
+   "conv": [
+    {
+     "name": "Beds",
+     "law": "fixed",
+     "band": "food",
+     "in": {
+      "power": 0.45,
+      "water_clean": 0.087
+     },
+     "out": {
+      "food": 0.124,
+      "o2_bottled": 0.155
+     }
+    }
+   ]
+  },
+  "ice_well": {
+   "conv": [
+    {
+     "name": "Well",
+     "law": "fixed",
+     "band": "food",
+     "in": {
+      "power": 0.001
+     },
+     "out": {
+      "water_clean": 10
+     }
+    }
+   ]
+  }
+ },
+ "moves": [
+  [
+   "sun1",
+   "Regolith panels",
+   "tier 1, sol 5 in the last run",
+   "Too early, says Ivo. My pick: they wait for the glass furnace. Two more landed wind turbines and six more landed tiles carry the start."
+  ],
+  [
+   "shelter",
+   "Radiation shelter",
+   "tier 0 of homes",
+   "Ivo pointed at this one. My pick: crew quarters becomes tier 0, the shelter is a one-off building next to the ladder."
+  ],
+  [
+   "richsite",
+   "Rich-field dig site",
+   "sols 52 to 100",
+   "Earlier. It turns the Iron map into something you see: more steel per load."
+  ],
+  [
+   "deck3",
+   "Third deck",
+   "after 100",
+   "560 kg of beams and panels and 108 kg of plastic, for beds nobody needs before 16 people."
+  ],
+  [
+   "control",
+   "Control room",
+   "after 100",
+   "Comes with the third deck."
+  ],
+  [
+   "vault",
+   "Bermed vault",
+   "after 100",
+   "1.1 t of beams and panels. The steelworks makes that possible."
+  ],
+  [
+   "marslock",
+   "Mars airlock",
+   "after 100",
+   "600 kg of beams and panels for a second door."
+  ],
+  [
+   "well",
+   "Ice well",
+   "after 100",
+   "The tanks are full. Eight people and the plastic plant use a few kilos a sol, one drill makes far more."
+  ],
+  [
+   "pipe",
+   "Water pipeline",
+   "after 100",
+   "Goes with the ice well."
+  ],
+  [
+   "oxygen",
+   "Oxygen unit",
+   "after 100",
+   "Smelter, plastic plant and greenhouse give off more oxygen than eight people breathe."
+  ],
+  [
+   "algae",
+   "Algae tanks",
+   "after 100",
+   "4 kW taken from the smelter while the pantry is full."
+  ],
+  [
+   "metal",
+   "Metal shop",
+   "after 100",
+   "One workshop keeps up until the steelworks stands."
+  ],
+  [
+   "steelworks",
+   "Steelworks and 40 kW reactor",
+   "stays after 100",
+   "Together they open every big one above."
+  ],
+  [
+   "lrover",
+   "Long rover",
+   "after 100",
+   "250 kg of steel. A good first job for the steelworks."
+  ],
+  [
+   "film",
+   "Dust-shedding film",
+   "after 100",
+   "40 kg of plastic, two weeks of the plant."
+  ],
+  [
+   "selfclean",
+   "Self-cleaning field",
+   "after 100",
+   "Needs the film."
+  ],
+  [
+   "filmline",
+   "Film line",
+   "after 100",
+   "Makes film nobody asks for yet."
+  ],
+  [
+   "robobench",
+   "Robotics bench",
+   "after 100",
+   "Needs robots worth making first."
+  ],
+  [
+   "stack",
+   "Stacked bunks",
+   "after 100",
+   "There are beds to spare until the third crew."
+  ],
+  [
+   "liner",
+   "Sandbags and second liner",
+   "after 100",
+   "22 kg of plastic. The reactor already keeps the hab warm."
+  ],
+  [
+   "heatsmelt",
+   "Heat-catching smelter",
+   "drop",
+   "The reactor heats everything already, so there is nothing left to warm."
+  ],
+  [
+   "robot",
+   "Robot arm on the digger",
+   "drop",
+   "The machines run by themselves in this version."
+  ],
+  [
+   "arm",
+   "Loading arm",
+   "drop",
+   "Same reason."
+  ],
+  [
+   "watch",
+   "Manned reactor control",
+   "drop",
+   "A bit more power for somebody's whole shift."
+  ],
+  [
+   "porch",
+   "Dust porch",
+   "drop or after 100",
+   "Nothing gets visibly better."
+  ],
+  [
+   "seal",
+   "Patch and seal bench",
+   "drop",
+   "The workshop makes patch kits today."
+  ],
+  [
+   "bricks2",
+   "Brick yard",
+   "after 100",
+   "Looks only. Nice later."
+  ]
+ ]
+}
