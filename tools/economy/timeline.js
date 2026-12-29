@@ -77,7 +77,7 @@ function simulate(D, plan, L, days) {
   const bench = b => b.kind === 'workshop' || b.kind === 'metal_shop' || b.kind === 'supply_works';
   const machine = b => b.k.seats > 0 && b.kind !== 'science_lab';
   const made4 = b => machine(b) || !b.k.seats && !b.k.gen && !b.k.volume_m3 && b.k.conv.some(c => Object.keys(c.out).some(o => ['o2_bottled', 'n2_bottled', 'water_clean', 'food', 'compost'].includes(o)) && !c.in.water_dirty);
-  let t = 0, waterLab = 0, desk = 0; const sick = []; let worn = 0, lacks = {}, made1 = 0, happy = 0, prize = null;
+  let t = 0, waterLab = 0, desk = 0, carrying = 0, outLeft = 1e9; const HL = E && plan.haul, route = {}, hauls = []; const sick = []; let worn = 0, lacks = {}, made1 = 0, happy = 0, prize = null;
   const sky = (table, sol, h) => { const a = Math.min(table.length - 2, Math.floor(sol / D.sky_step)), f = Math.min(1, sol / D.sky_step - a); return table[a][h] * (1 - f) + table[a + 1][h] * f; };
 
   for (t = 0; t < T; t++) {
@@ -102,7 +102,7 @@ function simulate(D, plan, L, days) {
     if (M) { [glad, away] = feel(sol, h === 0); }
     people = day ? (crew - away - desk) * L.pace * glad : 0;   // desk: somebody who sits at a control desk all day
     if (E) { made1 = 0; const q = Math.min(N, t); for (let i = t - q; i < t; i++) made1 += series.makes[i] / q; if (!q) made1 = makes; }
-    let left = people, building = 0, atLab = 0, atPlant = 0;
+    let left = people, building = 0, atLab = 0, atPlant = 0; carrying = 0; if (HL?.out_h && h === 0) outLeft = HL.out_h * HL.out_share * crew;
     const missing = {}, saved = {}; let asking = 0, steelHeld = 0, upkeep = 0, powerHeld = 0;
     // sites: which start, what they get
     let working = 0; for (const s of steps) if (s.st === 'build' && !s.why) working++;   // one that waits for material holds nobody up
@@ -147,6 +147,7 @@ function simulate(D, plan, L, days) {
       s.paid = sol; s.from = sol; s.why = ''; say(sol, 'earned', titleOf(s), s.id);
       if (s.do === 'survey') { s.st = 'survey'; return; } if (s.do === 'lab') { s.st = 'lab'; return; }
       const def = s.do === 'fit' ? fitOf(s.fit) : k; s.st = 'build'; s.need = {}; s.got = {}; s.hours = def.crew_hours * s.n * (k && k.kit_kg >= 100 ? plan.work_times : 1); s.men = def.crew * (s.n > 1 ? Math.min(s.n, 4) : 1); s.tools = def.tools_kw; working++;
+      if (HL) { s.haul = 0; s.hauled = 0; for (const r in price) if (HL.solid.includes(r) && price[r] > KG) bring(s, r, price[r]); if (s.do === 'build' && k.kit_kg * s.n > KG && !k.upgrades) bring(s, 'kits', k.kit_kg * s.n); }
     }
     function airOf(k) { return k?.volume_m3 ? Math.max(0, k.volume_m3 - (k.upgrades ? K[k.upgrades].volume_m3 : 0)) * D.air_n2_kg_m3 : 0; }
     // what a building draws round the clock, roughly: a machine flat out, a bench a third of the time, a room its cabin systems and (without reactor heat) its heaters
@@ -183,7 +184,7 @@ function simulate(D, plan, L, days) {
         const lim = targets[r]?.keep ? Math.max(keepOf(r), (missing[r] || 0)) : (cap[r] || 0) * 0.98; if ((stock[r] || 0) >= Math.min(lim, cap[r] ?? 1e9) - KG && !missing[r]) return null;
         for (const i in c.in) if (i !== 'power') { const back = i === 'steel' ? L.steel_back_kg + steelHeld : i === 'water_clean' ? waterKept(b.k.family === 'food' ? 'food' : 'industry') : 0; if ((stock[i] || 0) - back < c.in[i] * dtH) { b.why = label(i); b.rest = 4; return null; } }
         return r; };
-      b.why = '';
+      b.why = ''; if (HL && unbrought(b.kind)) { b.why = 'a load to be brought'; b.rest = 2; continue; }
       const list = b.k.makes;
       if (bench(b)) { const first = list.map(c => ({ c, r: Object.keys(c.out)[0] })).filter(x => { b.rest = 0; x.ok = wants(x.c); return x.ok || plan.one_order && b.rest === 4; }); const line = E && Object.keys(missing), rank = x => (missing[x.r] ? (E ? line.indexOf(x.r) / 10 - (x.r === 'beams' ? 0 : x.r === 'panels' ? 1 : x.r === 'spares' ? 2 : 3) : 0) : 10) + (x.r === 'beams' ? 0 : x.r === 'panels' ? 1 : x.r === 'spares' ? 2 : 3); first.sort((p, q) => rank(p) - rank(q)); b.rest = first.length && !first[0].ok ? 4 : 0; if (first.length && !b.rest) { cv = first[0].c; goal = first[0].r; b.why = ''; } }
       else for (const c of list) { const r = wants(c); if (r) { cv = c; goal = r; b.why = ''; break; } }
@@ -202,9 +203,29 @@ function simulate(D, plan, L, days) {
     }
     // clean water a band leaves for the crew: so much a head (a share of the tanks before 28 Dec)
     function waterKept(band) { const w = targets.water_clean; return w?.keep_per_person_kg ? (w.keep_per_person_kg[band] ?? 0) * crew : (cap.water_clean || 0) * (w?.reserve_floor?.[band] ?? 0); }
+    // ---- goods that have to be moved (timeline-tiers.json, haul): what a machine eats is owed on its route and brought a load at a time, what a site needs is there before that part of it is built. People take a cart, a haul rover once it stands (with a driver, or by itself once it may and knows the way)
+    function way(r, to) { const id = r + '>' + to, rich = r === 'regolith' && to === 'smelter' && has('rich_field'), key = rich ? 'rich dirt>smelter' : id; return route[key] ??= { id: key, r, to, m: rich ? HL.rich_m : HL.metres[id] ?? HL.metres[r + '>site'] ?? HL.metres[r] ?? 30, owed: 0, trips: 0, kg: 0 }; }
+    function owe(r, to, kg) { if (HL.solid.includes(r) && kg > 0) way(r, to).owed += kg; }
+    function unbrought(kind) { return Object.values(route).some(w => w.to === kind && w.owed > 2 * (w.r === 'regolith' && has('haul_rover') ? HL.rover.kg : HL.cart_kg)); }
+    function bring(s, r, kg) { s.haul += kg; (s.loads ??= []).push({ w: way(r, 'site'), kg }); }
+    function carry() {
+      const self = HL.self && (HL.self.from ? sol >= HL.self.from : true) && has('haul_rover'), wheels = has('haul_rover'); let hands = left * HL.most, rover = wheels ? dtH : 0;
+      const jobs = []; for (const s of steps) if (s.st === 'build' && s.loads) for (const l of s.loads) if (l.kg > KG) jobs.push({ w: l.w, kg: l.kg, done: x => { l.kg -= x; s.hauled += x; } });
+      for (const k in route) { const w = route[k]; if (w.owed >= (HL.small.includes(w.r) ? HL.hand_kg : wheels ? HL.rover.kg * HL.rover.least : HL.cart_kg) || w.on) jobs.push({ w, kg: w.owed, plant: true, done: x => { w.owed -= x; w.on = w.owed > KG; } }); }
+      for (const j of jobs) {
+        const w = j.w, worn = Math.min(1, w.trips / HL.path_trips), v = HL.walk_m_h * (HL.fresh + (HL.worn - HL.fresh) * worn), cartH = kg => (w.m / (HL.walk_m_h * (1 + .25 * worn)) + w.m / v + HL.load_h) / Math.min(HL.cart_kg, Math.max(kg, KG)) ;
+        let kg = j.kg;
+        const R = HL.rover, full = Math.min(R.kg, Math.max(kg, w.big || 0)), can = wheels && (w.big || kg >= R.kg * R.least);
+        if (can && rover > KG) { w.big = Math.max(w.big || 0, Math.min(R.kg, kg)); const load1 = w.big, robot = self && w.trips >= HL.self.trips, clock = (2 * w.m / R.m_h + load1 / R.load_kg_h + load1 / R.unload_kg_h) / load1, man = (robot ? HL.self.hands_h / load1 : clock), x = Math.min(kg, rover / clock, robot ? (man > 0 ? Math.min(hands * dtH, outNow()) / man : 1e9) : Math.min(hands * dtH, outNow()) / man);
+          if (x > 0) { rover -= x * clock; spend(w, x, x * man, load1, robot ? 'self' : 'rover'); j.done(x); kg -= x; battery = Math.max(0, battery - x * w.m * 2 * (R.mass_kg / load1 + .5) * R.kwh_kg_m); } if (kg <= KG) w.big = 0; }
+        else if (hands > KG && !can) { const one = cartH(kg > HL.cart_kg ? HL.cart_kg : Math.max(kg, w.part || 0)); w.part = Math.max(w.part || 0, Math.min(kg, HL.cart_kg)); const x = Math.min(kg, Math.min(hands * dtH, outNow()) / one); if (x > 0) { spend(w, x, x * one, Math.min(HL.cart_kg, w.part), 'cart'); j.done(x); if (kg - x <= KG) w.part = 0; } }
+      }
+      function outNow() { return HL.out_h ? Math.max(0, outLeft) : 1e9; }
+      function spend(w, x, hours, size, how) { const p = hours / dtH; hands -= p; left -= p; carrying += p; outLeft -= hours; w.trips += x / size; w.kg += x; hauls.push([sol, w.id, how, x, hours]); }
+    }
     // one person makes what a site lacks first (Walk.cs PickMaker), then whoever is kept at the lab bench, then the sites, then the other plants share
     for (const p of plants) p.hands = 0;
-    if (E && day) { let h = 0; for (const b of open) if (!plan.off?.[b.kind]) h += b.k.volume_m3 ? plan.upkeep_h.room : b.k.gen || b.k.kwh ? plan.upkeep_h.power : machine(b) || b.k.makes.length ? plan.upkeep_h.machine : 0; const x = Math.min(left * .8, h / (13 * D.sol_h / 24)); left -= x; upkeep = x; sites(left * plan.builders); }   // the slower start: everything that stands wants looking after, every sol; then the site, then the benches
+    if (E && day) { let h = 0; for (const b of open) if (!plan.off?.[b.kind]) h += b.k.volume_m3 ? plan.upkeep_h.room : b.k.gen || b.k.kwh ? plan.upkeep_h.power : machine(b) || b.k.makes.length ? plan.upkeep_h.machine : 0; const x = Math.min(left * .8, h / (13 * D.sol_h / 24)); left -= x; upkeep = x; if (HL) { outLeft -= x * HL.upkeep_out * dtH; carry(); } sites(left * plan.builders); }   // the slower start: everything that stands wants looking after, every sol; then the site, then the benches
     const kept = E && plan.lab_first && steps.some(s => s.st === 'lab') ? Math.min((plan.lab_people || 1) * L.pace * glad, left) : 0;   // research first: the lab's person sits down before the workshop's
     for (const p of plants) if (!p.robot && !p.alone && missing[p.goal]) { const x = Math.min(1, p.seats, left - kept); p.hands = x; left -= x; atPlant += x; }
     const job = has('science_lab') && open.some(b => b.kind === 'science_lab' && !(b.opens > sol)) ? nextJob() : null;
@@ -216,8 +237,9 @@ function simulate(D, plan, L, days) {
     function sites(hands) { for (const s of steps) if (s.st === 'build' && hands > KG) {
       let most = 1; for (const r in s.need) most = Math.min(most, (s.got[r] || 0) / s.need[r]);
       if (s.prog >= most * s.hours - KG) { s.why = Object.keys(s.need).filter(r => s.need[r] - (s.got[r] || 0) > KG).map(label).join(', '); continue; }
+      const part = HL && s.haul ? s.hauled / s.haul : 1; if (s.prog >= part * s.hours - KG) { s.why = 'its goods carried here'; continue; } if (HL && !HL.inside.includes(s.kind) && s.do === 'build' && outLeft <= KG) { s.why = 'time outside'; continue; } most = Math.min(most, part);
       s.why = ''; const x = Math.min(4, hands), speed = Math.min(x, s.men) + Math.max(0, x - s.men) * L.helpers;
-      s.prog = Math.min(most * s.hours, s.prog + speed * dtH * stormSlow); s.work = true; s.on[Math.floor(sol)] = (s.on[Math.floor(sol)] || 0) + x * dtH; left -= x; hands -= x; building += x;
+      s.prog = Math.min(most * s.hours, s.prog + speed * dtH * stormSlow); s.work = true; s.on[Math.floor(sol)] = (s.on[Math.floor(sol)] || 0) + x * dtH; left -= x; hands -= x; building += x; if (HL && !HL.inside.includes(s.kind) && s.do === 'build') outLeft -= x * dtH;
     } }
     const open2 = plants.filter(p => !p.robot && !p.alone && p.hands < p.seats), inBand = p => p.cv.band === 'food' || p.cv.band === 'life_support', seatsWanted = open2.reduce((a, p) => a + (inBand(p) ? 0 : p.seats - p.hands), 0);
     for (const p of open2) if (inBand(p)) { const x = Math.min(p.seats - p.hands, left); p.hands += x; left -= x; atPlant += x; }   // water and food before industry, as the bands go
@@ -261,16 +283,17 @@ function simulate(D, plan, L, days) {
       for (const c of b.k.conv) {
         const r = Object.keys(c.out).find(x => ['o2_bottled', 'n2_bottled', 'water_clean', 'food', 'compost'].includes(x)); if (!r || c.in.water_dirty) continue;
         if ((stock[r] || 0) > (cap[r] || 0) * (r === 'o2_bottled' ? .8 : .97)) { b.rest = 3; continue; }
+        if (HL && unbrought(b.kind)) { b.why = 'a load to be brought'; b.rest = 2; continue; }
         if (Object.keys(c.in).some(i => i !== 'power' && (stock[i] || 0) - (i === 'water_clean' && targets.water_clean?.keep_per_person_kg ? waterKept(c.band) : 0) < c.in[i] * dtH)) { b.why = label(Object.keys(c.in).find(i => i !== 'power')); b.rest = 4; continue; }
         const band = r === 'n2_bottled' ? c.band : r === 'o2_bottled' && stock[r] > 10 * C.o2_kg_d * crew ? 'research' : c.band;
         const lit = c.law === 'crop' && !c.in.power ? Math.min(1, sun / 300) : 1;
-        const G = E && plan.settings && b.set ? plan.gears[b.set] : [1, 1]; b.asked = (b.asked || 0) + (c.in.power || 0) * lit; loads.push({ band, kw: (c.in.power || 0) * lit * G[1], act: g => { g *= G[0]; b.run = g * lit; wearHigh(b, g); for (const i in c.in) if (i !== 'power') stock[i] -= c.in[i] * g * lit * dtH; for (const o in c.out) add(o, c.out[o] * g * lit * dtH); } });
+        const G = E && plan.settings && b.set ? plan.gears[b.set] : [1, 1]; b.asked = (b.asked || 0) + (c.in.power || 0) * lit; loads.push({ band, kw: (c.in.power || 0) * lit * G[1], act: g => { g *= G[0]; b.run = g * lit; wearHigh(b, g); for (const i in c.in) if (i !== 'power') { stock[i] -= c.in[i] * g * lit * dtH; if (HL) owe(i, b.kind, c.in[i] * g * lit * dtH); } for (const o in c.out) add(o, c.out[o] * g * lit * dtH); } });
       }
     }
     if (atLab > 0) loads.push({ band: 'research', kw: 1, act: g => labRuns(g) });
     const tools = steps.reduce((a, s) => a + (s.work ? s.tools : 0), 0); if (tools) load.industry += tools; for (const s of steps) s.work = false;
     function add(r, kg) { const x = Math.min(kg, Math.max(0, (cap[r] ?? 1e9) - (stock[r] || 0))); stock[r] = (stock[r] || 0) + x; made[r] = (made[r] || 0) + kg; if (firstMade[r] == null && made[r] >= 1) { firstMade[r] = sol; if (!['o2_bottled', 'scrap', 'slag', 'compost'].includes(r)) say(sol, 'first', 'First ' + label(r), r); } }
-    function plantRuns(p, g) { const b = p.b; g *= p.gear[0]; b.run = Math.max(b.run, g); wearHigh(b, g); for (const i in p.cv.in) if (i !== 'power') stock[i] = Math.max(0, (stock[i] || 0) - p.cv.in[i] * g * dtH); for (const o in p.cv.out) add(o, p.cv.out[o] * g * dtH); }
+    function plantRuns(p, g) { const b = p.b; g *= p.gear[0]; if (HL) { for (const i in p.cv.in) owe(i, b.kind, p.cv.in[i] * g * dtH); if (p.cv.out.slag) owe('slag', 'slag_heap', p.cv.out.slag * g * dtH); } b.run = Math.max(b.run, g); wearHigh(b, g); for (const i in p.cv.in) if (i !== 'power') stock[i] = Math.max(0, (stock[i] || 0) - p.cv.in[i] * g * dtH); for (const o in p.cv.out) add(o, p.cv.out[o] * g * dtH); }
     function wearHigh(b, g) { if (E && plan.settings && b.set === 'high') { const x = Math.min(stock.spares || 0, (plan.wear[b.kind] || 0) * (1 / plan.high_life - 1) * g / plan.gears.high[0] * dtH); stock.spares -= x; worn += x; } }
     function labRuns(g) {
       const x = job.job.startsWith('exp:') ? T1.experiments[job.job.slice(4)] : T1.nodes[job.job]?.research || { lab_hours: job.step.hours, label: job.step.label }; if (job.st === 'wait') { job.st = 'on'; job.from = sol; }
@@ -321,7 +344,7 @@ function simulate(D, plan, L, days) {
     // ---- the picture
     rec('solar', solar); rec('wind', wind); rec('fission', fission); rec('makes', makes); rec('battery', kwh > 0 ? battery / kwh : 0); rec('short', short);
     rec('heat', electric); rec('piped', piped); rec('machines', machines + tools); rec('living', Math.max(0, used - machines - electric - tools));
-    rec('p_build', building); rec('p_plant', atPlant); rec('p_lab', atLab); if (E) { rec('p_upkeep', upkeep); rec('spare', made1 - drawn()); } rec('p_free', Math.max(0, people - building - atPlant - atLab - upkeep)); rec('crew', crew); rec('money', money);
+    rec('p_build', building); rec('p_plant', atPlant); rec('p_lab', atLab); if (E) { rec('p_upkeep', upkeep); rec('spare', made1 - drawn()); } if (HL) rec('p_haul', carrying); rec('p_free', Math.max(0, people - building - atPlant - atLab - upkeep - carrying)); rec('crew', crew); rec('money', money);
     for (const r of ['steel', 'beams', 'panels', 'bricks', 'polymer', 'glass', 'spares', 'n2_bottled', 'water_clean', 'o2_bottled', 'regolith', 'food', 'slag']) rec('s_' + r, stock[r] || 0);
     const seen = {}; for (const b of open) seen[b.kind] = Math.max(seen[b.kind] || 0, b.run || 0); for (const k in seen) if (K[k].shows) rec('r_' + k, seen[k]);
     // why a production building rests: 1 power, 2 nobody at it, 3 nothing needs what it makes, 4 what it works with has run out
@@ -329,7 +352,7 @@ function simulate(D, plan, L, days) {
     if (E && plan.settings) for (const b of open) if (b.set) rec('set_' + b.kind, b.set === 'saving' ? 1 : b.set === 'sustain' ? 2 : 3);
   }
   for (const s of steps) if (s.st !== 'done' && !s.why) s.why = 'still going';
-  return { steps, lab, ev, series, N, T, days, stock, made, crew, money, free, sick, prize, worn, quiet: quiet(ev, days, E ? 6 : 2) };
+  return { hauls, route, steps, lab, ev, series, N, T, days, stock, made, crew, money, free, sick, prize, worn, quiet: quiet(ev, days, E ? 6 : 2) };
 }
 
 /// the stretches in which nothing new happens: nothing opens, stands, lands or is found for more than two sols (six in the slower start, which means to be slow)
