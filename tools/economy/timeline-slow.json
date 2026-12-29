@@ -1,5 +1,5 @@
 {
- "about": "The slower start: a design experiment for the timeline page. NOT IN THE GAME. Ivo, 29 Dec 2026: landed kits cost work, air and power, not goods; the service module has the small oxygen and buffer gas machines; every production building has three power settings and wears faster on high; building stays quick; no cargo landers; the lab is a discovery that comes before the first use of some crates. map: the tech map's boxes, put in by take-map.js, never by hand. box: what must be found out before this may be built (a box that is gone from the map holds nothing back). goods_box: the same for a material. box_steps: what else a box waits for. lab_order: which box first, for each way to play; the rest follow in the map's order. lab_people: how many sit at the bench. lane: what it is a choice between. after: what must stand first. again: one more of the same, not a new thing. orders: four ways to play, top first. gears: output and power of each setting. power_share: the player places one more thing while everything on power saving still fits in this share of the power made; 99 = ignores the warning. wear: spares an hour of running (data/buildings, wear: spares_kg / life_run_h); only the extra on high is counted, high_life as the Hard drive's. docked, dock_w_k: rooms that lose this much less heat per degree, both sides of the shared wall together (16.5 m2 at U 0.15, nine tenths of it gone). new_kinds: buildings the game doesn't have, guesses. waits: stands but does not run before the landing.",
+ "about": "The slower start: a design experiment for the timeline page. NOT IN THE GAME. Ivo, 29 Dec 2026: landed kits cost work, air and power, not goods; the service module has the small oxygen and buffer gas machines; every production building has three power settings and wears faster on high; building stays quick; no cargo landers; the lab is a discovery that comes before the first use of some crates. map: the tech map's boxes, put in by take-map.js, never by hand. box: what must be found out before this may be built (a box that is gone from the map holds nothing back). goods_box: the same for a material. box_steps: what else a box waits for. lab_order: which box first, for each way to play; the rest follow in the map's order. lab_people: how many sit at the bench. lane: what it is a choice between. after: what must stand first. map_moves: what this try-out changes on the map (a box that comes after another one). unmeasured: buildings whose running the estimate can't tell. again: one more of the same, not a new thing. orders: four ways to play, top first. gears: output and power of each setting. power_share: the player places one more thing while everything on power saving still fits in this share of the power made; 99 = ignores the warning. wear: spares an hour of running (data/buildings, wear: spares_kg / life_run_h); only the extra on high is counted, high_life as the Hard drive's. docked, dock_w_k: rooms that lose this much less heat per degree, both sides of the shared wall together (16.5 m2 at U 0.15, nine tenths of it gone). new_kinds: buildings the game doesn't have, guesses. waits: stands but does not run before the landing.",
  "steps": {
   "tiles": {
    "do": "build",
@@ -21,14 +21,6 @@
    "do": "build",
    "kind": "regolith_digger",
    "lane": "start"
-  },
-  "gas": {
-   "do": "build",
-   "kind": "atmosphere_processor",
-   "lane": "people",
-   "after": [
-    "digger"
-   ]
   },
   "smelter": {
    "do": "build",
@@ -72,7 +64,8 @@
    "lane": "industry",
    "after": [
     "smelter"
-   ]
+   ],
+   "box": "steel"
   },
   "press": {
    "do": "build",
@@ -88,7 +81,6 @@
    "kind": "polymer_plant",
    "lane": "industry",
    "after": [
-    "press",
     "melter"
    ],
    "box": "plastic"
@@ -245,8 +237,7 @@
     "polymer": 5
    },
    "after": [
-    "polymer",
-    "gas"
+    "polymer"
    ],
    "box": "gas"
   },
@@ -269,7 +260,7 @@
    "kind": "wind_turbine_tall",
    "lane": "research",
    "price": {
-    "beams": 300
+    "beams": 100
    },
    "after": [
     "workshop"
@@ -299,8 +290,8 @@
    "kind": "metal_shop",
    "lane": "industry",
    "price": {
-    "beams": 150,
-    "bricks": 600
+    "beams": 75,
+    "bricks": 300
    },
    "after": [
     "workshop"
@@ -338,30 +329,28 @@
    "lab",
    "rover",
    "smelter",
-   "sun1",
    "workshop",
-   "press",
-   "sun2",
-   "sun3",
-   "steelline",
+   "sun1",
    "drill",
    "melter",
+   "press",
    "polymer",
-   "sun4",
-   "gas",
    "quarters",
-   "common",
-   "furnace",
+   "sun2",
    "drive",
+   "common",
    "gas2",
+   "sun3",
    "deck",
-   "kitchen",
-   "sick",
-   "gym",
-   "oxygen",
-   "tall",
+   "furnace",
    "grow",
+   "gym",
+   "sun4",
    "compost",
+   "tall",
+   "kitchen",
+   "oxygen",
+   "sick",
    "metal"
   ],
   "people": [
@@ -369,29 +358,27 @@
    "rover",
    "quarters",
    "smelter",
-   "gas",
-   "common",
    "sun1",
    "workshop",
-   "gym",
-   "sun2",
    "grow",
-   "compost",
-   "press",
    "drill",
    "melter",
+   "common",
    "polymer",
+   "press",
+   "sun2",
+   "compost",
+   "gas2",
+   "gym",
    "deck",
    "kitchen",
    "sick",
    "sun3",
-   "oxygen",
-   "gas2",
    "furnace",
-   "sun4",
-   "drive",
    "tall",
-   "steelline",
+   "drive",
+   "sun4",
+   "oxygen",
    "metal"
   ],
   "research": [
@@ -400,28 +387,26 @@
    "smelter",
    "sun1",
    "workshop",
-   "press",
-   "sun2",
-   "gas",
    "quarters",
    "drill",
    "melter",
-   "drive",
+   "press",
    "polymer",
-   "gas2",
+   "sun2",
    "common",
-   "deck",
-   "kitchen",
-   "sick",
-   "furnace",
-   "gym",
-   "oxygen",
-   "sun3",
-   "sun4",
-   "tall",
-   "steelline",
    "grow",
+   "gas2",
+   "deck",
+   "sun3",
+   "gym",
+   "tall",
+   "drive",
+   "kitchen",
+   "furnace",
    "compost",
+   "sick",
+   "sun4",
+   "oxygen",
    "metal"
   ],
   "mix": [
@@ -430,28 +415,26 @@
    "smelter",
    "sun1",
    "workshop",
-   "gas",
-   "grow",
-   "compost",
-   "press",
-   "sun2",
    "quarters",
    "drill",
    "melter",
+   "grow",
+   "press",
    "polymer",
-   "sun3",
+   "sun2",
+   "drive",
    "common",
    "gas2",
+   "sun3",
    "deck",
-   "kitchen",
-   "sick",
    "gym",
-   "drive",
+   "kitchen",
+   "compost",
+   "tall",
+   "furnace",
+   "sick",
    "sun4",
    "oxygen",
-   "furnace",
-   "tall",
-   "steelline",
    "metal"
   ]
  },
@@ -459,12 +442,14 @@
  "days": 60,
  "trust": [
   "None of this is in the game. It is the same quick estimate as today's timeline with another build list. What landed costs work, air and power. What didn't land costs the goods it costs today. Building takes today's hours.",
-  "The lab boxes and their hours are the ones on the new tech map: 42 boxes, 4 to 20 hours each, all my guesses. One person sits at the bench all day, two when you play research. Only one box is worked on at a time.",
-  "Bricks, plastic, glass, growing food and the second deck wait for their box. Power, air, digger, smelter, workshop, quarters, common room and gym don't. Rich dirt, robots and won-back water count as results, but their effect isn't in the sums.",
+  "The lab boxes and their hours are the ones on the new tech map: 42 boxes, 4 to 20 hours each, all my guesses. One person sits at the bench all day, on one box at a time. Four boxes come later than on the map: First brick after the Iron map, Second deck and Air for eight after Used water, Metal shop after Rich dirt.",
+  "Workshop, bricks, plastic, glass, growing food and the second deck wait for their box. Power, air, digger, smelter, quarters, common room and gym don't. The extra gas machine comes with the Buffer gas box, not from the crates. Rich dirt, robots and won-back water count as results, but their effect isn't in the sums.",
+  "Cheaper here than in the game: the tall turbine takes 100 kg of beams instead of 300, the metal shop 75 kg of beams and 300 kg of bricks instead of 150 and 600. The metal shop still waits until after the ship: four people can't man two shops. The steelworks is out: it draws 20 kW and would stand switched off until the next reactor.",
   "The service module is today's wash station with one small oxygen unit and one small atmosphere processor inside. All extra buffer gas comes from your own machines. The kitchen and the sick bay are not in the game: their costs are my guesses.",
   "Power settings: saving makes half for 40% of the power, high makes 1.4 times as much for 1.8 times the power. The player here sets them every morning. High needs its lab box and the Hard drive upgrade, unless you set it yourself. Only the extra wear of high is counted, in spares.",
-  "Machines run by themselves, except the workshop and the lab. The reactor heats the rooms, and a wall between two docked rooms loses a tenth of what it does today. The big steelworks only has to stand when the ship lands: it draws 20 kW and can't run before the next reactor.",
-  "Mood is rough: when each need starts to hurt, and how much, are my picks. The builders never forget anything, so you will be slower."
+  "Machines run by themselves, except the workshop and the lab. The reactor heats the rooms, and a wall between two docked rooms loses a tenth of what it does today.",
+  "Mood is rough: when each need starts to hurt, and how much, are my picks. The builders never forget anything, so you will be slower.",
+  "A building counts as running on a sol when it did at least 3% of a full sol's work. The composter isn't counted, because the estimate doesn't know how much waste there is."
  ],
  "alone": 1,
  "bands": {},
@@ -485,7 +470,8 @@
   "spares": 40,
   "beams": 300,
   "panels": 40,
-  "bricks": 1500
+  "bricks": 1500,
+  "glass": 200
  },
  "mood": {
   "base": 0.72,
@@ -617,6 +603,9 @@
     "oxygen_unit",
     "atmosphere_processor"
    ]
+  },
+  "atmosphere_processor_mk2": {
+   "upgrades": null
   }
  },
  "wear": {
@@ -646,85 +635,112 @@
   "industry": [
    "soil",
    "steel",
-   "bricks",
    "ice",
+   "iron",
+   "storm",
+   "bricks",
    "plastic",
    "hard",
    "panels",
-   "iron",
-   "rich",
+   "used",
+   "gas",
    "glass",
    "array",
-   "works",
-   "metal",
-   "gas",
    "deck2",
+   "works",
+   "salt",
+   "fresh",
+   "wind",
+   "living",
+   "rich",
+   "kitchen",
    "oxygen",
-   "storm",
-   "wind"
+   "sick",
+   "sheet"
   ],
   "people": [
    "soil",
    "ice",
    "salt",
-   "fresh",
    "steel",
+   "fresh",
+   "storm",
+   "iron",
    "plastic",
    "living",
+   "bricks",
    "panels",
+   "used",
    "gas",
    "deck2",
-   "oxygen",
-   "bricks",
+   "echo",
    "kitchen",
-   "used",
+   "rich",
+   "sick",
+   "sheet",
+   "wind",
    "glass",
-   "sick"
+   "hard",
+   "oxygen"
   ],
   "research": [
    "soil",
    "ice",
    "storm",
-   "echo",
    "steel",
-   "sheet",
+   "echo",
    "iron",
+   "sheet",
    "bricks",
    "salt",
    "plastic",
    "rich",
    "panels",
+   "used",
+   "fresh",
    "gas",
    "deck2",
-   "fresh",
-   "glass",
+   "wheat",
    "living",
-   "wheat"
+   "wind",
+   "kitchen",
+   "hard",
+   "glass",
+   "sick",
+   "oxygen"
   ],
   "mix": [
    "soil",
-   "ice",
    "steel",
+   "ice",
+   "salt",
+   "iron",
+   "storm",
+   "fresh",
    "bricks",
    "plastic",
-   "salt",
-   "fresh",
-   "panels",
-   "gas",
-   "deck2",
-   "glass",
    "hard",
-   "oxygen",
+   "panels",
+   "used",
+   "gas",
+   "living",
    "echo",
+   "deck2",
+   "kitchen",
+   "rich",
+   "wind",
+   "glass",
    "sheet",
-   "array",
-   "works"
+   "wheat",
+   "sick",
+   "oxygen",
+   "robots"
   ]
  },
  "lab_people": {
   "industry": 1,
   "people": 1,
-  "research": 2,
+  "research": 1,
   "mix": 1
  },
  "dock_w_k": 4.5,
@@ -1138,5 +1154,35 @@
    "crew": 2,
    "kw": 0.2
   }
- }
+ },
+ "map_moves": {
+  "bricks": {
+   "after": [
+    "steel",
+    "iron"
+   ]
+  },
+  "deck2": {
+   "after": [
+    "gas",
+    "panels",
+    "used"
+   ]
+  },
+  "metal": {
+   "after": [
+    "bricks",
+    "rich"
+   ]
+  },
+  "oxygen": {
+   "after": [
+    "ice",
+    "used"
+   ]
+  }
+ },
+ "unmeasured": [
+  "composter"
+ ]
 }
