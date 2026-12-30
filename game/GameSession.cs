@@ -908,7 +908,7 @@ public partial class GameSession : Node3D
                 {
                     CloseAsk();
                     if (id.Length == 6) _hud.Dismantle.Show(Deck.StormOffer(s, _data));
-                    else { _live.Order(new StormOrder(id[6..])); Said?.Invoke(Deck.StormToast(id[6..])); }
+                    else { _live.Order(new StormOrder(id[6..], _live.Latest.Sol)); Said?.Invoke(Deck.StormToast(id[6..])); }
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("way:", StringComparison.Ordinal))

@@ -16,7 +16,7 @@ namespace MarsColony.Runner;
 sealed class QuickBot
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    const double OpeningSols = 15, HorizonSols = 10, CheckEveryH = 0.5, SaveEverySols = 10, WildEveryH = 1, BackOnH = 6;
+    const double OpeningSols = 20, HorizonSols = 10, CheckEveryH = 0.5, SaveEverySols = 10, WildEveryH = 1, BackOnH = 6;
     const double ThinkH = 2;   // he looks ahead once a sol, on another thread as in the game; the answer is there by the first look
     static readonly double[] OpeningHours = { 6, 8, 10, 12, 14, 16, 18, 20 }, LaterHours = { 6 };
     const int LaterEvery = 2;   // sols
@@ -126,11 +126,11 @@ sealed class QuickBot
         bool broke = false;
         for (int i = 0; i < MostPresses; i++)
         {
-            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
+            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !(p == "storm:" && n.Title.StartsWith("In the storm", StringComparison.Ordinal)) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "way:" ? "way:" + Way : press == "storm:" ? "storm:" + Keep : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            string said = Press(press == "way:" ? "way:" + Way : press == "storm:" ? "storm:" + (before.BatteryFrac < 0.3 ? "nothing" : Keep) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
             Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} -> {2}: {3}", before.Sol, row.Title, row.Verb, said.Split('\n')[0]));

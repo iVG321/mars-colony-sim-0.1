@@ -76,7 +76,7 @@ public static partial class Deck
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
         if (data != null && b.Work == null && NextTierColumn(s, f, data, b) is { } next) cols.Add(next);
         if (WorkersAt(s, b) is { } who) cols.Add(who);
-        if (TrayColumn(b) is { } trayed) cols.Add(trayed);
+        if (TrayColumn(s, b) is { } trayed) cols.Add(trayed);
         if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
         if (b.Soil is { } soil) cols.Add(new DeckColumn("SOIL", SoilRows(s, soil)));
         if (b.Lock is { } lk)

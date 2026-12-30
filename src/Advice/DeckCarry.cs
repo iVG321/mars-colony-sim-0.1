@@ -17,7 +17,7 @@ public static partial class Deck
     public static string? TrayLine(ColonySnapshot s, BuildingSnap b)
     {
         if (b.Work != null || b.Off || b.Trays.Count == 0) return null;
-        var parts = b.Parts.Where(p => p.Held is HeldWhy.Tray or HeldWhy.Jam).ToList();
+        var parts = b.Parts.Where(p => p.Held is HeldWhy.Jam || p.Held == HeldWhy.Tray && !Unmade(s, p.HeldResource)).ToList();
         if (parts.Count == 0 || b.Parts.Any(p => p.Run > 0 && b.Trays.Any(t => p.Out.Any(o => o.Resource == t.Resource)))) return null;
         var hold = parts.FirstOrDefault(p => p.Held == HeldWhy.Jam) ?? parts[0];
         var tray = b.Trays.FirstOrDefault(t => t.Resource == hold.HeldResource && !t.Loose && t.In == (hold.Held == HeldWhy.Tray));
@@ -34,7 +34,10 @@ public static partial class Deck
         => s.Colonists.FirstOrDefault(c => c.Load is { } l && (into ? l.ToId : l.FromId) == id && s.Buildings.FirstOrDefault(b => b.Id == id)?.Trays.Any(t => t.Resource == res && t.Word == l.Word) == true) is { } c2 ? FirstName(c2.Name) : null;
 
     /// <summary>A building's trays as meters.</summary>
-    static DeckColumn? TrayColumn(BuildingSnap b) => b.Trays.Count == 0 || b.Work != null ? null : new DeckColumn("TRAYS", b.Trays.Select(t => t.Loose
+    /// <summary>Nothing here makes it yet and none lies about: no word about it till something does.</summary>
+    static bool Unmade(ColonySnapshot s, string? res) => !s.Buildings.Any(b => b.Trays.Any(t => t.Resource == res && (!t.In || t.Kg > 0)));
+
+    static DeckColumn? TrayColumn(ColonySnapshot s, BuildingSnap b) => b.Trays.Count == 0 || b.Work != null ? null : new DeckColumn("TRAYS", b.Trays.Where(t => !t.In || !Unmade(s, t.Resource)).Select(t => t.Loose
         ? new DeckRow($"{Cap(t.Word)} lying here", string.Format(Inv, "{0:#,0} kg", t.Kg), Tone.Calm, "In no tray: brought here out of the way, or landed here. Anybody can fetch it")
         : new DeckRow(t.In ? $"{Cap(t.Word)} in front" : $"{Cap(t.Word)} made", string.Format(Inv, "{0:0} of {1:0} kg", t.Kg, t.CapKg) + (t.ComingKg > 0 ? " · more coming" : ""),
             t.In ? t.Kg < 1 ? Tone.Warning : Tone.Calm : t.Kg >= t.CapKg - 1 ? Tone.Warning : Tone.Calm,
@@ -122,6 +125,10 @@ public static partial class Deck
     {
         if (!StormNear(s)) return null;
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6;
+        var now = StormNow(s)!;
+        bool again = s.Sol >= now.StartSol && Math.Floor(s.Sol) > Math.Floor(s.StormKeptSol);
+        double left = Math.Max(0, Math.Ceiling(now.EndSol - s.Sol));
+        if (again && s.StormKeep.Length > 0) return new Need("What gets the battery tonight?", string.Format(Inv, "{0:0}% left, {1:0} {2} of storm to go. Last night it was {3}.", s.BatteryFrac * 100, left, left == 1 ? "sol" : "sols", KeepWord(s.StormKeep)), Tone.Warning, "power", null) { Verb = "Choose", Press = "storm:" };
         return s.StormKeep.Length == 0
             ? new Need("What does the battery pay for in the storm?", string.Format(Inv, "{0:0} kWh and hardly any sun. Not enough for everything. You choose.", kwh), Tone.Warning, "power", null) { Verb = "Choose", Press = "storm:" }
             : s.BatteryFrac < 0.35 && s.StormKeep != "nothing" && s.LoadW > s.GenerationW ? new Need(string.Format(Inv, "Battery {0:0}%. Go on with {1}?", s.BatteryFrac * 100, KeepWord(s.StormKeep)), string.Format(Inv, "{0:0} kWh left, {1:0.0} kW more goes out than comes in. At 10% it stops by itself.", kwh, (s.LoadW - s.GenerationW) / 1000), Tone.Warning, "power", null) { Verb = "Change", Press = "storm:" }
