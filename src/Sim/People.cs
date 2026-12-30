@@ -201,7 +201,7 @@ public sealed partial class Colony
             if (comfort >= 0 || less <= 0) Set(MoodTerm.Comfort, comfort);
             else { Set(MoodTerm.NoBunk, comfort * less1 / less); Set(MoodTerm.Crowded, comfort * less2 / less); Set(MoodTerm.ColdHome, comfort * less3 / less); Set(MoodTerm.ShutIn, comfort * less4 / less); }
             Set(MoodTerm.Company, Felt(i, 4, Pull(4, _nCompany[i])));
-            Set(MoodTerm.Clean, Felt(i, 5, Pull(5, _nClean[i])));
+            if (_time / m.SolS >= CD.Out("wash_from_sol") || _nClean[i] > content) Set(MoodTerm.Clean, Felt(i, 5, Pull(5, _nClean[i])));   // just landed: nobody minds yet
             if (fresh[_home[i]] && _nFood[i] >= content) Set(MoodTerm.FreshFood, Felt(i, 0, freshPull));
             Set(MoodTerm.Storm, Felt(i, 6, feverPull));
             if (_hereS[i] != griefFor) { griefFor = _hereS[i]; grief = Grief(griefFor); }
@@ -258,7 +258,7 @@ public sealed partial class Colony
         }
         for (int i = 0; i < _mood.Length && on < most; i++)
         {
-            if (!_alive[i] || BadDay(i) || _lowS[i] < after || t < _badRest[i] || _cCarry[i] > 0 || Ordered(i) || _cJob[i] is JobPatch or JobShelter or JobDrive) continue;
+            if (!_alive[i] || BadDay(i) || _lowS[i] < after || t < _badRest[i] || Laden(i) || Ordered(i) || _cJob[i] is JobPatch or JobShelter or JobDrive) continue;
             _badTill[i] = t + len; _badDays++; on++;
             if (_cPhase[i] == AtPlace) _cNext[i] = Math.Min(_cNext[i], t); // they put it down now
         }
@@ -277,6 +277,7 @@ public sealed partial class Colony
     {
         double to = _mdNeutral;
         for (int k = 0; k < MoodTerms; k++) to += _moodPull[i * MoodTerms + k];
+        to += PayMood(i);   // too long outside yesterday (Carry.cs)
         return Math.Clamp(to, 0, 1);
     }
 }

@@ -75,5 +75,6 @@ public sealed partial class Colony
     }
 
     /// <summary>How fast a colonist works on their rest: full from work_slow_below up, down a straight line to work_speed_low with none.</summary>
-    double WorkSpeed(int i) => _nSleep[i] >= _slowBelow ? 1 : _slowestWork + (1 - _slowestWork) * _nSleep[i] / _slowBelow;
+    double WorkSpeed(int i) => PaySpeed(i) * RestSpeed(i);
+    double RestSpeed(int i) => _nSleep[i] >= _slowBelow ? 1 : _slowestWork + (1 - _slowestWork) * _nSleep[i] / _slowBelow;
 }

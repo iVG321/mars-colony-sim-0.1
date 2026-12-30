@@ -304,6 +304,7 @@ public sealed partial class Colony
         CopyExpeditions(o);
         CopyComms(o);
         CopyStaff(o);
+        CopyCarry(o);
         Scratch(M);
         // the last tick's question and answer, so a copy shows (and saves) the same picture
         CopyPlain(o._p, _p); CopyPlain(o._r, _r);
@@ -412,6 +413,7 @@ public sealed partial class Colony
             if (o is VehicleMorningOrder wait) TripWaits(wait.VehicleId);
             if (o is SurveyDueOrder due) SurveyDue(due.VehicleId);
             if (o is LabOrder lo) LabOrderTaken(lo);
+            if (o is PushOrder push) PushTaken(push);
             if (o is TroubleOrder tr) TroubleOrderTaken(tr);
         }
         PrioritiesFromPlan();
@@ -528,6 +530,7 @@ public sealed partial class Colony
         for (int n = 0; n < m.NetCount; n++)
             for (int b = 0; b < B; b++) _p.Charge[n * B + b] = m.ResKind[m.NetRes[n]] == ResourceKind.Energy ? ChargesFirst(n, b) : 0;
 
+        PoseCarry();
         // converter wants, from store targets (old keep lines) and room
         Array.Clear(_fillRate); Array.Clear(_drainRate);
         PoseStocks();
@@ -615,6 +618,7 @@ public sealed partial class Colony
                 double light = Rates.LightCap(m.CLight[c], m.CLightK[c], _solarW) * (m.CSoil[c] >= 0 ? _fertile[m.CSoil[c]] : 1);
                 if (light < want) { want = light; held = m.CLight[c] == 1 ? HeldDark : HeldSunlit; heldNet = -1; }
             }
+            if (want > 0 && TrayWant(c, dt, out byte th, out int tnet) <= 0) { want = 0; held = th; heldNet = tnet; }   // skeleton: only what lies in its tray, and only while there is room in the other (Carry.cs)
             double worn = WearFactor(m.CWear[c]); // a worn part gives less, a broken one nothing
             if (worn < want) { want = worn; held = HeldWorn; heldNet = -1; }
             want = Math.Clamp(want, 0, 1);
@@ -688,7 +692,7 @@ public sealed partial class Colony
                     _p.DMin[d] = 0;
                     break;
                 case 5: // a site's material: what the crew waiting at its source can carry, up to the room in its store
-                    _p.DFull[d] = m.MAir[idx] >= 0 ? AirPipeAskKg(idx, dt) : _mWaiting[idx] > 0 ? Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)) : PackAskKg(idx, dt);   // or what a rover packs there for a far site (FieldWork.cs)
+                    _p.DFull[d] = m.MAir[idx] >= 0 ? AirPipeAskKg(idx, dt) : _mWaiting[idx] > 0 ? Math.Min(Math.Min(_mWaiting[idx] * m.MCrate[idx], MatRoom(idx)), SrcKg(idx)) : PackAskKg(idx, dt);   // or what a rover packs there for a far site (FieldWork.cs)
                     _p.DMin[d] = 0;
                     break;
                 case 6: // a volume's heater up to the life support floor: no switch reaches it, only the solver
@@ -768,6 +772,7 @@ public sealed partial class Colony
         {
             double run = _r.ConvRun[c];
             if (run <= 0) continue;
+            TrayRun(c, run, dt);
             if (m.CPool[c] >= 0) run *= Yield(c);   // an ice well's pool has sunk: less water for the same power (Pool.cs)
             for (int k = 0; k < m.COutCount[c]; k++)
             {
@@ -834,6 +839,7 @@ public sealed partial class Colony
             }
         }
         DoseTick(dt);
+        OutsideTick(dt);
 
         // leaks: each air volume loses its share of its own air
         int leakVent = Array.IndexOf(m.VentLabels, "leak");

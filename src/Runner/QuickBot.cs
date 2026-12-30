@@ -28,6 +28,7 @@ sealed class QuickBot
     readonly Random? _wild;
     readonly SortedDictionary<string, (int Times, string First)> _seen = new(StringComparer.Ordinal);
     readonly Queue<string> _last = new();
+    public static bool Skel; int _half = -1;
     readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
@@ -54,6 +55,12 @@ sealed class QuickBot
         foreach (var b in s.Buildings) if (b.Work == null && _stood.Add(b.Id) && s.Sol > 0.05) Console.WriteLine(string.Format(Inv, "  STANDS sol {0:0.0}: {1}", s.Sol, b.Kind));
         double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
         _lastHour = s.LocalHour;
+        if (Skel && (int)(s.Sol * 2) != _half)
+        {
+            _half = (int)(s.Sol * 2);
+            Console.WriteLine(string.Format(Inv, "  TRAYS sol {0:0.0} {1:00}h bat {2:0}% water {3:0}: ", s.Sol, s.LocalHour, s.BatteryFrac * 100, s.Stores.FirstOrDefault(x => x.Resource == "water_clean")?.Level) + string.Join("; ", s.Buildings.Where(b => b.Trays.Count > 0).Select(b => b.Kind + "[" + string.Join(" ", b.Trays.Select(t => (t.Loose ? "loose " : t.In ? ">" : "<") + t.Word + " " + t.Kg.ToString("0", Inv))) + (b.Parts.FirstOrDefault(q => q.Held is HeldWhy.Tray or HeldWhy.Jam) is { } h ? " " + h.Held : "") + "]"))
+                + " | " + string.Join(" ", s.Colonists.Select(c => c.Name[..3] + ":" + c.Doing + (c.Load is { } l ? $"({l.Word} {l.Kg:0})" : "") + $" {c.OutsideH:0.0}/{c.OutsideCapH:0}h" + (c.OutsidePay > 0 ? $" pays {c.OutsidePay:0.0}" : ""))));
+        }
         if (hours >= _checkAt) { _checkAt = hours + CheckEveryH; _checks.Look(s, _door.LastForecast); }
         if (s.Sol >= _saveAt)
         {

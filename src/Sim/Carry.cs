@@ -1,0 +1,365 @@
+using MarsColony.Data;
+using MarsColony.Plan;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Sim;
+
+/// <summary>
+/// SKELETON (30 Dec, thrown away after it is played). Solids are carried (data/carry.json). The stores of a net stay the books: a tray is a share
+/// of what is in them, per building and solid, so no mass is ever made or lost here. An "in" tray lies in front of a machine that eats the solid and
+/// it uses only that; an "out" tray holds what it made till somebody takes it away. What is in no tray and on no cart is loose: it lies at the
+/// solid's own place (LoosePlace). PickCarry is the ONE place that decides who carries what.
+/// </summary>
+public sealed partial class Colony
+{
+    const byte JobCarry = 14;
+    internal const byte HeldTray = 17, HeldJam = 18;
+
+    // ---- state (saved, copied by Clone)
+    string[] _trKey = Array.Empty<string>();      // "building|resource|i" (in) or "|o" (out)
+    double[] _trKg = Array.Empty<double>();
+    double[] _hKg = Array.Empty<double>();        // per colonist: kg on their cart
+    int[] _hRes = Array.Empty<int>();
+    string[] _hFrom = Array.Empty<string>(), _hTo = Array.Empty<string>();
+
+    // ---- scratch, from the model
+    [NotSaved] Model? _trModel;
+    [NotSaved] int[] _trB = Array.Empty<int>(), _trN = Array.Empty<int>();
+    [NotSaved] bool[] _trIn = Array.Empty<bool>();
+    [NotSaved] double[] _trCap = Array.Empty<double>(), _trRate = Array.Empty<double>();
+    [NotSaved] CarrySolid[] _trSolid = Array.Empty<CarrySolid>();
+    [NotSaved] int[] _cInTray = Array.Empty<int>(), _cOutTray = Array.Empty<int>();   // per converter input / output: its tray, -1
+    [NotSaved] CarrySolid?[] _solidOf = Array.Empty<CarrySolid?>();                   // per resource
+
+    CarryDef CD => M.Data.Carry;
+
+    void CopyCarry(Colony o)
+    {
+        _trKey = (string[])o._trKey.Clone(); _trKg = (double[])o._trKg.Clone(); _hKg = (double[])o._hKg.Clone(); _hRes = (int[])o._hRes.Clone();
+        _hFrom = (string[])o._hFrom.Clone(); _hTo = (string[])o._hTo.Clone();
+        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay;
+    }
+
+    void CarrySize()
+    {
+        int n = _alive.Length, had = _hKg.Length;
+        if (had < n)
+        {
+            Array.Resize(ref _hKg, n); Array.Resize(ref _hRes, n); Array.Resize(ref _hFrom, n); Array.Resize(ref _hTo, n);
+            Array.Resize(ref _outH, n); Array.Resize(ref _outPay, n); Array.Resize(ref _outPush, n);
+            for (int i = had; i < n; i++) _hFrom[i] = _hTo[i] = "";
+        }
+        if (ReferenceEquals(_trModel, M)) return;
+        var m = M; _trModel = m;
+        var was = new Dictionary<string, double>(StringComparer.Ordinal);
+        for (int t = 0; t < _trKey.Length; t++) was[_trKey[t]] = _trKg[t];
+        _solidOf = new CarrySolid?[m.ResId.Length];
+        for (int r = 0; r < m.ResId.Length; r++) _solidOf[r] = CD.On && CD.Solids.TryGetValue(m.ResId[r], out var sd) ? sd : null;
+        var key = new List<string>(); var tb = new List<int>(); var tn = new List<int>(); var tin = new List<bool>(); var cap = new List<double>(); var rate = new List<double>(); var sol = new List<CarrySolid>();
+        var at = new Dictionary<string, int>(StringComparer.Ordinal);
+        _cInTray = Enumerable.Repeat(-1, m.CInNet.Length).ToArray(); _cOutTray = Enumerable.Repeat(-1, m.COutNet.Length).ToArray();
+        bool Solid(int b, int n) => n >= 0 && _solidOf[m.NetRes[n]] != null && !m.BField[b] && !m.BRide[b] && m.NetOwner[n] < 0;
+        int Tray(int b, int n, bool isIn)
+        {
+            string k = m.BId[b] + "|" + m.ResId[m.NetRes[n]] + (isIn ? "|i" : "|o");
+            if (at.TryGetValue(k, out int t)) return t;
+            var s = _solidOf[m.NetRes[n]]!;
+            at[k] = t = key.Count; key.Add(k); tb.Add(b); tn.Add(n); tin.Add(isIn); cap.Add(isIn ? s.TrayKg : s.OutKg); rate.Add(0); sol.Add(s);
+            return t;
+        }
+        for (int c = 0; c < m.ConvCount; c++)
+            for (int k = 0; k < m.CInCount[c]; k++)
+                if (m.CInStart[c] + k is var i && Solid(m.CBuilding[c], m.CInNet[i])) { _cInTray[i] = Tray(m.CBuilding[c], m.CInNet[i], true); rate[_cInTray[i]] += m.CInRate[i]; }
+        for (int c = 0; c < m.ConvCount; c++)
+            for (int k = 0; k < m.COutCount[c]; k++)
+                if (m.COutStart[c] + k is var o && Solid(m.CBuilding[c], m.COutNet[o]))
+                {
+                    int b = m.CBuilding[c], on = m.COutNet[o];
+                    bool own = at.TryGetValue(m.BId[b] + "|" + m.ResId[m.NetRes[on]] + "|i", out int mine);   // the crucible's steel drops into the lathe's own tray
+                    _cOutTray[o] = own ? mine : Tray(b, on, false);
+                    if (!own) rate[_cOutTray[o]] += m.COutRate[o];
+                }
+        _trKey = key.ToArray(); _trB = tb.ToArray(); _trN = tn.ToArray(); _trIn = tin.ToArray(); _trCap = cap.ToArray(); _trRate = rate.ToArray(); _trSolid = sol.ToArray();
+        _trKg = new double[_trKey.Length];
+        for (int t = 0; t < _trKey.Length; t++) _trKg[t] = was.GetValueOrDefault(_trKey[t]);
+        // what was in a tray that is gone lies loose now
+    }
+
+    /// <summary>Before the wants: carts of people who are on something else now are put down, and nothing in trays that is not in the books.</summary>
+    void PoseCarry()
+    {
+        CarrySize();
+        var m = M;
+        for (int i = 0; i < _hKg.Length; i++) if (_hKg[i] > 0 && (!_alive[i] || _cJob[i] != JobCarry)) _hKg[i] = 0;
+        for (int t = 0; t < _trKey.Length; t++)
+        {
+            bool first = true;
+            for (int q = 0; q < t && first; q++) first = _trN[q] != _trN[t];
+            if (!first) continue;
+            int n = _trN[t]; double sum = OnCarts(n), level = NetLevelNow(n);
+            for (int q = t; q < _trKey.Length; q++) if (_trN[q] == n) sum += _trKg[q];
+            double over = sum - level;
+            if (over <= 1e-9) continue;
+            foreach (bool isIn in new[] { false, true })
+                for (int q = t; q < _trKey.Length && over > 0; q++)
+                    if (_trN[q] == n && _trIn[q] == isIn) { double x = Math.Min(over, _trKg[q]); _trKg[q] -= x; over -= x; }
+        }
+    }
+
+    double OnCarts(int n)
+    {
+        double s = 0;
+        for (int i = 0; i < _hKg.Length; i++) if (_hKg[i] > 0 && _hRes[i] == M.NetRes[n] && M.SiteNet[_home[i], _hRes[i]] == n) s += _hKg[i];
+        return s;
+    }
+
+    /// <summary>What lies in no tray and on no cart.</summary>
+    double Loose(int n)
+    {
+        double s = NetLevelNow(n) - OnCarts(n);
+        for (int t = 0; t < _trKey.Length; t++) if (_trN[t] == n) s -= _trKg[t];
+        return Math.Max(0, s);
+    }
+
+    /// <summary>Where loose stuff lies: dirt and slag on a slag heap, else by the digger; the rest on the cargo pad.</summary>
+    int LoosePlace(int n)
+    {
+        var m = M; int site = m.NetSite[n];
+        string id = m.ResId[m.NetRes[n]];
+        if (id is "slag" or "regolith")
+            foreach (string kind in id == "slag" ? new[] { "slag_heap", "regolith_digger" } : new[] { "regolith_digger" })
+                for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == kind && m.BSite[b] == site && m.BState[b] == LayoutEntry.Standing) return b;
+        return m.SitePad[site];
+    }
+
+    /// <summary>The tray in which building b keeps what it makes of net n, -1.</summary>
+    int OutTray(int b, int n) { for (int t = 0; t < _trKey.Length; t++) if (!_trIn[t] && _trB[t] == b && _trN[t] == n) return t; return -1; }
+
+    double LiesAt(int b, int n) => (OutTray(b, n) is var t and >= 0 ? _trKg[t] : 0) + (LoosePlace(n) == b ? Loose(n) : 0);
+
+    /// <summary>Takes kg of n from where it lies at b (the tray first).</summary>
+    void TakeAt(int b, int n, double kg)
+    {
+        if (OutTray(b, n) is var t and >= 0) _trKg[t] = Math.Max(0, _trKg[t] - kg);
+    }
+
+    /// <summary>Where a building site's people fetch material k: a carried solid lies in some machine's tray or on the pad, whichever has a load of it.</summary>
+    int Src(int k)
+    {
+        var m = M; int n = m.MNet[k];
+        if (!CD.On || m.MIsKit[k] || n < 0 || m.MSource[k] < 0 || _solidOf.Length == 0 || _solidOf[m.MRes[k]] == null) return m.MSource[k];
+        double load = Math.Min(m.MCrate[k], Math.Max(1, m.MCap[k] - _mHave[k]));
+        int best = LoosePlace(n); double most = best >= 0 ? LiesAt(best, n) : 0;
+        if (most >= load) return best;
+        for (int t = 0; t < _trKey.Length; t++)
+            if (!_trIn[t] && _trN[t] == n && _trKg[t] > most + 1e-6) { most = _trKg[t]; best = _trB[t]; }
+        return best >= 0 ? best : m.MSource[k];
+    }
+
+    double SrcKg(int k) => CD.On && !M.MIsKit[k] && M.MNet[k] >= 0 && _solidOf[M.MRes[k]] != null && Src(k) is var b and >= 0 ? LiesAt(b, M.MNet[k]) : double.PositiveInfinity;
+
+    /// <summary>How far converter c can run on what lies in its trays, and into them.</summary>
+    double TrayWant(int c, double dt, out byte held, out int net)
+    {
+        var m = M; held = HeldNone; net = -1;
+        for (int k = 0; k < m.CInCount[c]; k++)
+            if (_cInTray[m.CInStart[c] + k] is var t and >= 0 && _trKg[t] < m.CInRate[m.CInStart[c] + k] * dt) { held = HeldTray; net = _trN[t]; return 0; }
+        if (CD.Jams)
+            for (int k = 0; k < m.COutCount[c]; k++)
+                if (_cOutTray[m.COutStart[c] + k] is var t and >= 0 && !_trIn[t] && _trCap[t] - _trKg[t] < m.COutRate[m.COutStart[c] + k] * dt) { held = HeldJam; net = _trN[t]; return 0; }
+        return 1;
+    }
+
+    /// <summary>After the solve: what converter c ate comes out of its tray, what it made drops into one.</summary>
+    void TrayRun(int c, double run, double dt)
+    {
+        var m = M;
+        for (int k = 0; k < m.CInCount[c]; k++) if (_cInTray[m.CInStart[c] + k] is var t and >= 0) _trKg[t] = Math.Max(0, _trKg[t] - run * m.CInRate[m.CInStart[c] + k] * dt);
+        for (int k = 0; k < m.COutCount[c]; k++) if (_cOutTray[m.COutStart[c] + k] is var t and >= 0) _trKg[t] = Math.Min(Math.Max(_trCap[t], _trKg[t]), _trKg[t] + run * m.COutRate[m.COutStart[c] + k] * dt);
+    }
+
+    bool Laden(int i) => _cCarry[i] > 0 || i < _hKg.Length && _hKg[i] > 0;
+    double CartKg(int i) => i < _hKg.Length ? _hKg[i] : 0;
+    int B(string id) => id.Length == 0 ? -1 : Array.IndexOf(M.BId, id);
+
+    // ---- who carries what
+
+    const int CarryLife = 0, CarryFeed = 1, CarryClear = 2;
+
+    /// <summary>The next load for colonist i of this rank: life support, then feeding machines, then clearing away (building sites come between the first two: PickJob).
+    /// Only full loads, unless the machine is about to run dry. Returns the job, and notes from where to where.</summary>
+    (byte Job, int For) PickCarry(int i, int rank)
+    {
+        if (!CD.On || _trKey.Length == 0 || FlareHold) return (JobNone, -1);
+        var m = M; int site = _home[i];
+        double best = double.MaxValue; int bFrom = -1, bTo = -1, bRes = -1;
+        for (int t = 0; t < _trKey.Length; t++)
+        {
+            int n = _trN[t], b = _trB[t], r = m.NetRes[n]; var s = _trSolid[t];
+            if (m.BSite[b] != site || rank == CarryClear == _trIn[t] || Holed(b) || m.BState[b] != LayoutEntry.Standing || SpentFor(i, JobCarry, b)) continue;
+            double load = Math.Min(CD.CartKg, s.LoadKg);
+            if (rank == CarryClear)
+            {
+                // a tray four fifths full, of something nobody comes for: off to the heap or the pad
+                int to = LoosePlace(n);
+                if (!CD.Jams || to < 0 || to == b || _trKg[t] < 0.8 * _trCap[t] || m.ResId[r] is "ice" or "regolith" || Coming(b, r, false) > 0 || SpentFor(i, JobCarry, to)) continue;
+                double full = 1 - _trKg[t] / _trCap[t];
+                if (full < best) { best = full; bFrom = b; bTo = to; bRes = r; }
+                continue;
+            }
+            bool life = m.ResId[r] == "ice" && CleanWaterKg() < CD.IceUrgentSols * AliveCount * m.CrewWater * m.SolS;
+            if (life != (rank == CarryLife) || _bOff[b]) continue;
+            double here = _trKg[t] + Coming(b, r, true), room = _trCap[t] - here;
+            bool urgent = here < _trRate[t] * CD.UrgentH * 3600;
+            if (room < load && !urgent) continue;
+            double least = urgent ? Math.Min(CD.ArmKg, load * 0.4) : load;
+            int from = SourceOf(n, b, least);
+            if (from < 0 || SpentFor(i, JobCarry, from)) continue;
+            double empty = here / _trCap[t];
+            if (empty < best) { best = empty; bFrom = from; bTo = b; bRes = r; }
+        }
+        if (bFrom < 0) return (JobNone, -1);
+        _hFrom[i] = m.BId[bFrom]; _hTo[i] = m.BId[bTo]; _hRes[i] = bRes; _hKg[i] = 0;
+        return (JobCarry, bTo);
+    }
+
+    /// <summary>What is on its way to building b (or, with into false, how many are on their way to fetch from it), of resource r.</summary>
+    double Coming(int b, int r, bool into)
+    {
+        double s = 0;
+        for (int i = 0; i < _hKg.Length; i++)
+            if (_alive[i] && _cJob[i] == JobCarry && _hRes[i] == r && (into ? _hTo[i] : _hKg[i] > 0 ? "" : _hFrom[i]) == M.BId[b]) s += into ? Math.Max(_hKg[i], Math.Min(CD.CartKg, _solidOf[r]!.LoadKg)) : 1;
+        return s;
+    }
+
+    /// <summary>Where a load of n for building b lies: the place that has most of it, past what others are on their way for. -1: nowhere has least kg.</summary>
+    int SourceOf(int n, int b, double least)
+    {
+        int from = -1, r = M.NetRes[n]; double most = least - 1e-6;
+        void Try(int at)
+        {
+            if (at < 0 || at == b) return;
+            double kg = LiesAt(at, n) - Coming(at, r, false) * Math.Min(CD.CartKg, _solidOf[r]!.LoadKg);
+            if (kg > most) { most = kg; from = at; }
+        }
+        Try(LoosePlace(n));
+        for (int t = 0; t < _trKey.Length; t++) if (!_trIn[t] && _trN[t] == n) Try(_trB[t]);
+        return from;
+    }
+
+    /// <summary>The carrier's own step where they stand (Walk.cs Think): load the cart, or tip it. True: they stay where they are till _cNext.</summary>
+    bool CarryStep(int i, double t, double tEnd)
+    {
+        if (_cPhase[i] != AtPlace) return false;
+        var m = M; int from = B(_hFrom[i]), to = B(_hTo[i]);
+        void Done() { _hKg[i] = 0; _cJob[i] = JobNone; _cFor[i] = -1; _hFrom[i] = _hTo[i] = ""; }
+        if (to < 0 || from < 0) { Done(); return false; }
+        int r = _hRes[i], n = m.SiteNet[_home[i], r];
+        if (_hKg[i] <= 0 && _cAt[i] == from && _cOut[i] == !m.BIndoor[from])
+        {
+            double lies = LiesAt(from, n);
+            int tray = -1;
+            for (int q = 0; q < _trKey.Length; q++) if (_trIn[q] && _trB[q] == to && _trN[q] == n) tray = q;
+            double kg = Math.Min(CD.CartKg, tray >= 0 ? Math.Min(lies, Math.Max(0, _trCap[tray] - _trKg[tray])) : lies);
+            if (kg < Math.Min(5, _solidOf[r]!.LoadKg)) { Done(); return false; }
+            TakeAt(from, n, kg);
+            _hKg[i] = kg; _cNext[i] = t + CD.LoadS;
+            return true;
+        }
+        if (_hKg[i] > 0 && _cAt[i] == to && _cOut[i] == !m.BIndoor[to])
+        {
+            for (int q = 0; q < _trKey.Length; q++) if (_trIn[q] && _trB[q] == to && _trN[q] == n) { _trKg[q] += _hKg[i]; break; }   // no tray there: it lies loose from now on
+            Done();
+        }
+        return false;
+    }
+
+    int CarryGoal(int i) => B(_hKg[i] > 0 ? _hTo[i] : _hFrom[i]) is var g and >= 0 ? g : HomeOf(i);
+
+    /// <summary>How much slower somebody with a load walks: the most on fresh ground, hardly at all on a worn path (trodden: Roads.cs, 1 on fresh ground).</summary>
+    double LoadedWalk(int i, double trodden)
+    {
+        if (!CD.On || !Laden(i)) return 1;
+        double worn = Math.Clamp((1 / Math.Max(0.1, trodden) - 1) / Math.Max(0.01, VR.Need("walk_road_gain")), 0, 1);
+        return CD.SlowFresh + (CD.SlowWorn - CD.SlowFresh) * worn;
+    }
+
+    // ---- hours outside
+
+    double[] _outH = Array.Empty<double>(), _outPay = Array.Empty<double>();   // hours out since they got up; what they pay for today (hours over, yesterday)
+    bool[] _outPush = Array.Empty<bool>();
+    int _outDay = int.MinValue;
+
+    bool HasShower(int i) { for (int u = 0; u < M.UBuilding.Length; u++) if (M.UServes[u] == Model.UseWash && M.BSite[M.UBuilding[u]] == _home[i]) return true; return false; }
+    /// <summary>A bunk in the base's main hab is a landing bunk: only one in a real home counts.</summary>
+    bool OwnBed(int i) => _bed[i] >= 0 && !M.BKind[_bed[i]].StartsWith("base_", StringComparison.Ordinal);
+
+    double OutCapH(int i)
+    {
+        if (_time / M.SolS < CD.Out("landing_sols")) return CD.Out("landing_h");
+        bool wash = HasShower(i), bed = OwnBed(i);
+        return CD.Out(wash && bed ? "both_h" : wash || bed ? "one_h" : "neither_h");
+    }
+
+    bool Spent(int i) => i < _outH.Length && CD.Outside.Count > 0 && _outH[i] >= OutCapH(i) - CD.Out("walk_home_h") + (_outPush[i] ? CD.Out("push_h") : 0);
+
+    /// <summary>They have had their hours outside, and this work is out there.</summary>
+    bool SpentFor(int i, byte job, int b) => Spent(i) && (job is JobBuild or JobHaul || b < 0 || !M.BIndoor[b]);
+
+    void OutsideTick(double dt)
+    {
+        if (CD.Outside.Count == 0) return;
+        CarrySize();
+        int day = (int)Math.Floor(_time / M.SolS + (M.Data.Law("start_hour") - _sleepTo) / 24);
+        if (day != _outDay)
+        {
+            _outDay = day;
+            for (int i = 0; i < _outH.Length; i++)
+            {
+                double over = _outH[i] - OutCapH(i);
+                _outPay[i] = over > 1 ? Math.Min(CD.Out("pay_max_h"), over) : 0;
+                _outH[i] = 0; _outPush[i] = false;
+            }
+            MoveToRealBeds();
+        }
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _cOut[i] && _cPhase[i] != Riding) _outH[i] += dt / 3600;
+    }
+
+    /// <summary>Whoever sleeps in the main hab moves to a free bunk in a real home, once a sol, as they get up.</summary>
+    void MoveToRealBeds()
+    {
+        var m = M;
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            if (!_alive[i] || _bed[i] < 0 || OwnBed(i)) continue;
+            for (int k = m.SitePlaceStart[_home[i]]; k < m.SitePlaceStart[_home[i] + 1]; k++)
+            {
+                int p = m.SitePlaceList[k], h = m.PBuilding[p];
+                if (m.BKind[h].StartsWith("base_", StringComparison.Ordinal) || SwitchedOff(h) || Holed(h) || m.PVolume[p] is var v && v >= 0 && _volT[v] < 288) continue;
+                int seats = (int)Math.Round(m.PSeats[p]), slot = 0;
+                while (slot < seats && Enumerable.Range(0, _alive.Length).Any(j => _alive[j] && _bed[j] == h && _bedSlot[j] == slot)) slot++;
+                if (slot >= seats) continue;
+                _bed[i] = h; _bedSlot[i] = slot;
+                break;
+            }
+        }
+    }
+
+    double PaySpeed(int i) => i < _outPay.Length ? 1 - CD.Out("pay_speed_per_h") * _outPay[i] : 1;
+    double PayMood(int i) => i < _outPay.Length ? -CD.Out("pay_mood_per_h") * _outPay[i] : 0;
+
+    void PushTaken(PushOrder o) { CarrySize(); for (int i = 0; i < _outPush.Length; i++) if (o.Colonist < 0 || o.Colonist == i) { _outPush[i] = true; _cNext[i] = Math.Min(_cNext[i], _time + M.Dt); } }
+
+    // ---- the picture
+
+    IReadOnlyList<TraySnap> TraysOf(int b)
+    {
+        if (!ReferenceEquals(_trModel, M)) CarrySize();
+        List<TraySnap>? l = null;
+        for (int t = 0; t < _trKey.Length; t++)
+            if (_trB[t] == b) (l ??= new()).Add(new TraySnap(M.ResId[M.NetRes[_trN[t]]], _trSolid[t].Word, _trIn[t], _trKg[t], _trCap[t], (int)(Coming(b, M.NetRes[_trN[t]], _trIn[t]) is var x && _trIn[t] ? x : 0)));
+        for (int r = 0; r < _solidOf.Length; r++)
+            if (_solidOf[r] is { } s && M.SiteNet[M.BSite[b], r] is var n && n >= 0 && LoosePlace(n) == b && Loose(n) is > 0.5 and var kg) (l ??= new()).Add(new TraySnap(M.ResId[r], s.Word, false, kg, 0, 0) { Loose = true });
+        return (IReadOnlyList<TraySnap>?)l ?? Array.Empty<TraySnap>();
+    }
+}

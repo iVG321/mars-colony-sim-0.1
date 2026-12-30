@@ -124,7 +124,7 @@ public sealed partial class Colony
     bool SiteCalls(int w)
     {
         int b = M.WBuilding[w];
-        return !SiteHeld(b) && !FlareHold && !M.BRide[b] && (WorthBuilding(w) || !M.WDown[w] && HaulPick(w, -1) is var k and >= 0 && !SiteHeld(M.MSource[k]));
+        return !SiteHeld(b) && !FlareHold && !M.BRide[b] && (WorthBuilding(w) || !M.WDown[w] && HaulPick(w, -1) is var k and >= 0 && !SiteHeld(Src(k)));
     }
 
     /// <summary>Colonist i can be sent to an open place now: up, with nothing of the player's or of their own body's to see to, and not making what a site waits for.</summary>

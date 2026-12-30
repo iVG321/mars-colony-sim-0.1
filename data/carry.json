@@ -23,7 +23,7 @@
   },
   "outside": {
     "both_h": 10, "one_h": 8, "neither_h": 6, "landing_h": 8, "landing_sols": 2, "advice_h": 8,
-    "push_h": 4,
+    "push_h": 4, "walk_home_h": 0.75,
     "pay_speed_per_h": 0.08, "pay_mood_per_h": 0.05, "pay_max_h": 5,
     "wash_from_sol": 10
   }

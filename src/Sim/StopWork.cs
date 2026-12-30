@@ -34,7 +34,7 @@ public sealed partial class Colony
         return false;
     }
 
-    bool StoppedOff(int i, byte job, int b) => StoppedOff(i, StopKey(job, b));
+    bool StoppedOff(int i, byte job, int b) => job is not (JobRepair or JobDrive) && SpentFor(i, job, b) || StoppedOff(i, StopKey(job, b));
 
     void KeepOff(int i, int key)
     {

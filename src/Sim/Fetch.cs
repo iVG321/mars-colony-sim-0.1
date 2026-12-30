@@ -57,7 +57,7 @@ public sealed partial class Colony
     bool FetchHour => LocalHour >= Tk.FetchHours.From && LocalHour <= Tk.FetchHours.To && !_outsideHold && _flPhase == FlareNone;
 
     /// <summary>May colonist i be sent on it: grown up, well, up and about, on nothing the player gave them and with empty hands.</summary>
-    bool FetchFree(int i) => i >= 0 && i < _alive.Length && _alive[i] && !Child(i) && !Sick(i) && !BadDay(i) && _cCarry[i] <= 0 && _cOrderKind[i] == OrderNone && _cByYou[i] < 0 && _cOrderFor[i] < 0
+    bool FetchFree(int i) => i >= 0 && i < _alive.Length && _alive[i] && !Child(i) && !Sick(i) && !BadDay(i) && !Laden(i) && _cOrderKind[i] == OrderNone && _cByYou[i] < 0 && _cOrderFor[i] < 0
         && _cPhase[i] != Riding && _cJob[i] is not (JobDrive or JobPatch or JobShelter or JobRest) && !NightFor(i, _time);
 
     void FetchSend(int i)

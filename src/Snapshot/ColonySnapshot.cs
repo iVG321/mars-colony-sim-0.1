@@ -108,6 +108,7 @@ public sealed record BuildingSnap(
     public int UseSpots { get; init; }
     public int Using { get; init; }
     public PlaceHold UseHeld { get; init; }
+    public IReadOnlyList<TraySnap> Trays { get; init; } = Array.Empty<TraySnap>();
     /// <summary>Who lives here: those whose bunk it is and, in the base's first home, those who have none. It can be more than Beds.</summary>
     public int BedsTaken { get; init; }
     /// <summary>A home switched off with nobody in it: no heat, no bunks, no repairs till it is switched on.</summary>
@@ -321,7 +322,7 @@ public enum BirthHold : byte { None, Off, Mood, Share, Bunk, Room }
 public enum MoodWord : byte { FedUp, Low, GettingBy, Content, Happy }
 
 /// <summary>The job a colonist is on (what they do it for, whether at it yet or on the way): Go is a player's "go there" with nothing to do there.</summary>
-public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch, Use }
+public enum CrewJob : byte { None, Haul, Build, Tend, Spares, Repair, Operate, Eat, Go, Rest, Drive = 10, Shelter, Patch, Use, Carry }
 
 /// <summary>Why the player's last order to a colonist ended: done, stopped by the player, or why it could not go on.</summary>
 public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, PlantIdle, Gone, Holed, TooYoung, ClosedUp }
@@ -362,6 +363,14 @@ public sealed record CrewMemberSnap(
 {
     /// <summary>Kit in their hands (kg), and the building their job is for (a site, or what they tend).</summary>
     public double CarryKg { get; init; }
+    /// <summary>Skeleton: the load they are on (what, kg on the cart or 0 on the way to it, from where, to where), and their hours outside today.</summary>
+    public LoadSnap? Load { get; init; }
+    public double OutsideH { get; init; }
+    public double OutsideCapH { get; init; }
+    public bool OutsidePushed { get; init; }
+    public double OutsidePay { get; init; }
+    public bool HasShower { get; init; }
+    public bool OwnBed { get; init; }
     public string? JobFor { get; init; }
     /// <summary>They are still loading what they are to carry, where it lay: when (sim s) they are done and walk off. NaN: not loading.</summary>
     public double LoadedS { get; init; } = double.NaN;
@@ -523,7 +532,12 @@ public sealed record CrewMemberSnap(
 
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
-public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil, Kept }
+/// <summary>Skeleton: a load on its way.</summary>
+public sealed record LoadSnap(string Word, double Kg, string FromId, string ToId);
+/// <summary>Skeleton: a tray of solids at a building: in front of it (In) or what it made; ComingKg is on its way to it. Loose: lies here in no tray.</summary>
+public sealed record TraySnap(string Resource, string Word, bool In, double Kg, double CapKg, int ComingKg) { public bool Loose { get; init; } }
+
+public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil, Kept, Tray, Jam }
 
 /// <summary>The finite ground patch a building digs (the icy patch): its name, what digging it yields (resource id), and how much of that
 /// is left in it and was there at the start (kg of the yield, at the digger's own yield per kg dug).</summary>

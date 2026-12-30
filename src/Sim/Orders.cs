@@ -218,7 +218,7 @@ public sealed partial class Colony
             build = left / _wBuilders[w] > Math.Sqrt((x - m.BX[b]) * (x - m.BX[b]) + (y - m.BY[b]) * (y - m.BY[b])) / _walkSpeed;
         }
         int load = m.WDown[w] || build && (_wBuilders[w] == 0 || fetched) ? -1 : HaulPick(w, -1);
-        if (load >= 0 && !SiteHeld(m.MSource[load])) { _mHaulers[load]++; _cMat[i] = load; return (JobHaul, b); }
+        if (load >= 0 && !SiteHeld(Src(load))) { _mHaulers[load]++; _cMat[i] = load; return (JobHaul, b); }
         if (build) { _wBuilders[w]++; return (JobBuild, b); }
         return near && _cAt[i] == b && _cPhase[i] == AtPlace ? (JobGo, b) : (JobNone, -1);
     }
@@ -235,7 +235,7 @@ public sealed partial class Colony
     void Repick(int i)
     {
         if (!_alive[i]) return;
-        if (_cByYou[i] < 0 && _cCarry[i] <= 0 && _cJob[i] is JobBuild or JobHaul or JobOperate or JobTend or JobRepair or JobSpares)
+        if (_cByYou[i] < 0 && !Laden(i) && _cJob[i] is JobBuild or JobHaul or JobOperate or JobTend or JobRepair or JobSpares)
         {
             if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; }
             _cStay[i] = _time;
@@ -449,8 +449,8 @@ public sealed partial class Colony
         int pick = -1; double pickFrac = double.MaxValue;
         for (int q = m.WMatStart[w]; q < m.WMatEnd[w]; q++)
         {
-            if (m.MSource[q] < 0 || Holed(m.MSource[q]) || (from >= 0 && m.MSource[q] != from) || (m.MIsKit[q] && !_mKitOk[q])) continue;
-            double crate = m.MCrate[q], going = (_mHaulers[q] + _mWaiting[q]) * crate;
+            if (m.MSource[q] < 0 || Holed(Src(q)) || (from >= 0 && Src(q) != from) || (m.MIsKit[q] && !_mKitOk[q])) continue;
+            double crate = _solidOf.Length > 0 && !m.MIsKit[q] && _solidOf[m.MRes[q]] is { } sd ? Math.Min(m.MCrate[q], sd.LoadKg) : m.MCrate[q], going = (_mHaulers[q] + _mWaiting[q]) * crate;
             double load = Math.Min(crate, MatRoom(q) - going);
             if (load <= KitEps || ForSiteKg(q) < going + load - KitEps) continue;
             double frac = (_mHave[q] + _mInflight[q] + going) / m.MCap[q];

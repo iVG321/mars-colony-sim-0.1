@@ -45,6 +45,10 @@ public sealed record RestOrder(int Colonist, double AtS = double.NaN) : Order;
 public sealed record GoOrder(int Colonist, double X, double Y, double AtS = double.NaN) : Order;
 /// <summary>Stop what Colonist is doing, an order or work they picked themselves: they put it down, go back to their own day and leave that job till they have slept.</summary>
 public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
+/// <summary>Skeleton: go on outside past their hours today (a colonist's index, -1 for everybody). They pay for it tomorrow.</summary>
+public sealed record PushOrder(int Colonist) : Order;
+/// <summary>Skeleton: what the colony goes for first: "industry", "people" or "lab".</summary>
+public sealed record PathOrder(string Way) : Order;
 /// <summary>Call the panel cleaning off: whoever is at it stops, and nobody takes it up by themselves till they have slept.</summary>
 public sealed record StopCleaningOrder : Order;
 // AtS on the four crew orders above: the sim time on the colonist's walk the player saw them at when they gave it (the view's clock for them).
@@ -172,6 +176,7 @@ public sealed class ColonyPlan
             if (sw.On ? _off.Remove(sw.BuildingId) : _off.Add(sw.BuildingId)) Version++;
             return;
         }
+        if (order is PathOrder way) { _standing.RemoveAll(s => s.Order == PathWord); _standing.Add(new Standing(PathWord, way.Way, 0, double.PositiveInfinity)); return; }
         if (order is BuildFirstOrder bf)
         {
             int had = _standing.RemoveAll(s => s.Order == FirstWord && s.Target == bf.BuildingId);
@@ -290,6 +295,9 @@ public sealed class ColonyPlan
     public bool KeepsSurveying(string vehicleId) => _standing.Exists(s => s.Order == SurveyWord && s.Target == vehicleId);
 
     // the sites to build first are standing orders that are never due, the last given on top: no part of the save's own, so older saves load and older games read these
+    const string PathWord = "path";
+    /// <summary>What the player chose to go for first, "" for nothing yet.</summary>
+    public string Way => _standing.FirstOrDefault(s => s.Order == PathWord)?.Target ?? "";
     const string FirstWord = "first";
     /// <summary>The sites the player wants built first, the one that goes first of all on top.</summary>
     public IEnumerable<string> BuildFirst => _standing.Where(s => s.Order == FirstWord).Select(s => s.Target).Reverse();

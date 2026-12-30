@@ -207,6 +207,7 @@ public sealed partial class Colony
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
                 Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 UseKind = m.BUse[b] >= 0 ? (PlaceUse)(m.UServes[m.BUse[b]] + 1) : PlaceUse.None, UseSpots = m.BUse[b] >= 0 ? m.USeats[m.BUse[b]] : 0, Using = m.BUse[b] >= 0 ? _uAt[m.BUse[b]] : 0, UseHeld = m.BUse[b] >= 0 ? UseHeld(m.BSite[b], m.UServes[m.BUse[b]]) : PlaceHold.None,
+                Trays = TraysOf(b),
                 ViewOpen = m.BOpen[b],
                 Beds = m.BPlace[b] >= 0 ? (int)Math.Round(m.PSeats[m.BPlace[b]]) : 0,
                 BedsTaken = m.BPlace[b] >= 0 ? living[b] : 0,
@@ -227,8 +228,10 @@ public sealed partial class Colony
                 a >= 0 ? m.BId[m.ABuilding[a]] : null)
             {
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
-                LoadedS = _cCarry[i] > 0 && _cPhase[i] == AtPlace && _cFor[i] >= 0 && _cAt[i] != _cFor[i] ? _cNext[i] : double.NaN,
-                CarryKg = _cCarry[i] > 0 ? _cCarry[i] : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
+                LoadedS = Laden(i) && _cPhase[i] == AtPlace && _cFor[i] >= 0 && _cAt[i] != _cFor[i] ? _cNext[i] : double.NaN,
+                OutsideH = i < _outH.Length ? _outH[i] : 0, OutsideCapH = OutCapH(i), OutsidePushed = i < _outPush.Length && _outPush[i], OutsidePay = i < _outPay.Length ? _outPay[i] : 0, HasShower = HasShower(i), OwnBed = OwnBed(i),
+                Load = _cJob[i] == JobCarry && i < _hTo.Length ? new LoadSnap(CD.Word(m.ResId[_hRes[i]]), _hKg[i], _hFrom[i], _hTo[i]) : null,
+                CarryKg = _cCarry[i] > 0 ? _cCarry[i] : CartKg(i) > 0 ? CartKg(i) : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
                 HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !OwnNight(i, _time), ShiftH = _cNight[i] ? _nightShiftH : 0, DoseMsv = _doseMsv[i],
                 DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) * FlareShareOn(i) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * FlareShareOn(i),

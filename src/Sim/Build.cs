@@ -254,7 +254,7 @@ public sealed partial class Colony
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
             int pick = HaulPick(w, -1);
-            if (pick >= 0 && !SiteHeld(m.MSource[pick])) return (JobHaul, w, pick);
+            if (pick >= 0 && !SiteHeld(Src(pick))) return (JobHaul, w, pick);
         }
         return (JobNone, -1, -1);
     }
@@ -309,7 +309,7 @@ public sealed partial class Colony
     /// <summary>Colonist i stands at material k's source, on the right side of the lock, ready for a load.</summary>
     bool AtSource(int i, int k)
     {
-        int src = M.MSource[k];
+        int src = Src(k);
         return src >= 0 && _cPhase[i] == AtPlace && _cAt[i] == src && _cOut[i] == !M.BIndoor[src];
     }
 
@@ -357,7 +357,7 @@ public sealed partial class Colony
     }
 
     /// <summary>What one trip of material k should bring: a full cart, or what the site still lacks if less.</summary>
-    double Load(int k) => Math.Min(M.MCrate[k], Math.Max(0, M.MCap[k] - _mHave[k]));
+    double Load(int k) => Math.Min(_solidOf.Length > 0 && !M.MIsKit[k] && _solidOf[M.MRes[k]] is { } sd ? Math.Min(M.MCrate[k], sd.LoadKg) : M.MCrate[k], Math.Max(0, M.MCap[k] - _mHave[k]));
 
     [NotSaved] readonly Dictionary<int, int> _doneBy = new();   // who finished each work of this tick, till Finish
 
@@ -365,7 +365,7 @@ public sealed partial class Colony
     double MatRoom(int k) => Math.Max(0, M.MCap[k] - _mHave[k] - _mInflight[k]);
 
     /// <summary>What lies in store of a material that its site may take: not what is kept for repairs (spine sites_leave_kg), and never a held up site under a stock level set lower than that.</summary>
-    double ForSiteKg(int k) => NetLevelNow(M.MNet[k]) - (M.ResSitesLeaveKg[M.MRes[k]] is var keep and > 0 && !M.MIsKit[k] && M.MNet[k] >= 0 ? Mark(M.MNet[k], keep) : 0);
+    double ForSiteKg(int k) => Math.Min(SrcKg(k), NetLevelNow(M.MNet[k]) - (M.ResSitesLeaveKg[M.MRes[k]] is var keep and > 0 && !M.MIsKit[k] && M.MNet[k] >= 0 ? Mark(M.MNet[k], keep) : 0));
 
     /// <summary>The apply phase's work step: crates into the hands of those waiting at the pad (what the solver granted), work done at the
     /// seats (as fast as the crew at them and the share of tool power they got). Returns the works that finished.</summary>
@@ -390,6 +390,7 @@ public sealed partial class Colony
                 int k = _cMat[i];
                 if (k < 0 || _mWaiting[k] == 0 || !AtSource(i, k)) continue;
                 _cCarry[i] = _r.Grant[m.MPickup[k]] / _mWaiting[k];
+                if (_cCarry[i] > 0 && !m.MIsKit[k]) TakeAt(_cAt[i], m.MNet[k], _cCarry[i]);
                 if (_cCarry[i] > 0) _cNext[i] = _time + _loadS; // loading the cart, then off to the site
             }
         List<int>? done = null;
