@@ -105,6 +105,7 @@ public static partial class Deck
         int kits = KitsWaiting(s, data, Stores(s), "regolith_panel");
         int up = s.Buildings.Count(b => b.Kind == "regolith_panel" && b.Work == null);
         if (kits == 0 && up > 0 && s.Buildings.All(b => b.Kind != "regolith_panel" || b.Work == null)) return null;
+        int all = Math.Max(data.Carry?.Goal?.Count ?? 0, kits + s.Buildings.Count(b => b.Kind == "regolith_panel"));
         double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
         BuildingSnap? One(string kind) => s.Buildings.FirstOrDefault(b => b.Kind == kind && b.Work == null) ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
         var (dig, smelt, shop) = (One("regolith_digger"), One("smelter"), One("workshop"));
@@ -114,7 +115,7 @@ public static partial class Deck
             : smelt != null ? "Workshop makes frames, of steel. The smelter is going up."
             : dig != null ? "Workshop makes frames, of steel. Steel wants a smelter."
             : "Frames: workshop. Steel: smelter. Iron sand: digger.";
-        return new Need(up == 0 ? $"Goal: frames for {kits + s.Buildings.Count(b => b.Kind == "regolith_panel")} solar panels" : $"Goal: {up} of {kits + s.Buildings.Count(b => b.Kind == "regolith_panel")} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id);
+        return new Need(up == 0 ? $"Goal: frames for {all} solar panels" : $"Goal: {up} of {all} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id);
     }
 
     // ---- the storm: what the battery pays for

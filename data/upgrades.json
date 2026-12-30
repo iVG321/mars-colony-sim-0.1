@@ -122,7 +122,7 @@
       "label": "Furnace hood", "scope": "building", "unlock": "steel",
       "fits": ["smelter", "brick_press"],
       "blurb": "Steel and foil round the hot end: the heat stays in, and every repair starts with taking it apart.",
-      "build_cost": { "beams_kg": 15, "crew_hours": 10, "crew": 2, "power_kw": 0.5 },
+      "build_cost": { "beams_kg": 10, "crew_hours": 10, "crew": 2, "power_kw": 0.5 },
       "gives": [ { "part": "converter", "times": { "power": 0.7 }, "says": "power" } ],
       "costs": [ { "part": "wear", "times": { "repair_h": 2 }, "says": "work in every repair" }, { "part": "wear", "times": { "spares_kg": 1.5 }, "says": "spares in every repair" } ],
       "helps": ["power"], "not_in": ["spares"],

@@ -31,7 +31,7 @@ public sealed class CarryDef
     public IReadOnlyDictionary<string, double> Studies { get; init; } = new Dictionary<string, double>();
     public double Study(string k) => Studies.TryGetValue(k, out var v) ? v : 1;
     public double ShopFromSol { get; init; }
-    public (string Kind, string Good, string Maker)? Goal { get; init; }
+    public (string Kind, string Good, string Maker, int Count)? Goal { get; init; }
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Storm { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     public bool KeptIn(string pick, string kind) => Storm.TryGetValue(pick, out var l) && l.Contains(kind);
     public double Out(string k) => Outside.TryGetValue(k, out var v) ? v : 0;
@@ -51,7 +51,7 @@ public sealed class CarryDef
             On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), EmptyFirst = r.GetProperty("empty_first").GetBoolean(), ClearFree = N(r, "clear_free", 0.8), ClearSoon = N(r, "clear_soon", 0.9), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), LoadS = N(r, "load_min", 10) * 60,
             SlowFresh = N(r, "slow_fresh", 1), SlowWorn = N(r, "slow_worn", 1), UrgentH = N(r, "urgent_h", 6), IceUrgentSols = N(r, "ice_urgent_sols", 25), IceDireSols = N(r, "ice_dire_sols", 8), PartLoad = N(r, "part_load", 0.7), Solids = solids, SelfRun = r.GetProperty("self_run").EnumerateArray().Select(x => x.GetString()!).ToList(),
             Studies = r.TryGetProperty("studies", out var st) ? st.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(), ShopFromSol = N(r, "shop_from_sol", 0),
-            Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!) : null,
+            Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!, g.GetProperty("count").GetInt32()) : null,
             Storm = r.TryGetProperty("storm", out var sm) ? sm.EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.Array).ToDictionary(x => x.Name, x => (IReadOnlyList<string>)x.Value.EnumerateArray().Select(y => y.GetString()!).ToList(), StringComparer.Ordinal) : new Dictionary<string, IReadOnlyList<string>>(),
             Outside = r.GetProperty("outside").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal),
         };

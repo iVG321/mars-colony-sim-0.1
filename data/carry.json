@@ -37,7 +37,7 @@
   "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
   "studies": { "suits_tire": 0.67, "cells_sun": 1.2 },
   "shop_from_sol": 18,
-  "goal": { "kind": "regolith_panel", "good": "beams", "maker": "workshop" },
+  "goal": { "kind": "regolith_panel", "good": "beams", "maker": "workshop", "count": 16 },
   "storm": {
     "note": "What the battery pays for in a storm: these kinds draw it down to the food band's floor (spine.json reserve_floor), everything else that is not life support waits at its own floor",
     "works": ["smelter", "regolith_digger", "workshop"],
