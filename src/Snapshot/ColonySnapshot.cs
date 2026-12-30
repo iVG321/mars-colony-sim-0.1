@@ -792,7 +792,7 @@ public sealed class EarthSnap
 /// <summary>A water deposit the crew have found by surveying: its family ("icy regolith" or "buried glacier"), middle and bounding radius
 /// (world metres), the water share of the material, the cover over it, and the water it holds.</summary>
 public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg)
-{
+{ public int Holes { get; init; } public int HolesWanted { get; init; }
     /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>
     public bool ByRadar { get; init; }
     public double Confidence { get; init; } = 1;

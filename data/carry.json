@@ -8,6 +8,8 @@
   "clear_note": "how full a tray of finished stuff is when somebody with nothing to do takes a load away, and when it goes ahead of the building sites. Nobody is called off a job for it, so with everybody busy it still jams",
   "jams_note": "Ivo has not decided this one. true: a machine whose tray of finished stuff is full stops. false: what does not fit lies in store, no walk needed",
   "self_run": ["regolith_digger", "smelter", "steelworks", "polymer_plant", "polymer_works", "brick_press", "glass_furnace", "ice_drill", "ice_melter", "soil_oven"],
+  "ice_holes": 10,
+  "ice_holes_note": "Ice under a circle is proved by this many short holes, one a person a trip (world.json fog.survey_time each): the effort sets when the drill can go down, no date and no lock",
   "cart_kg": 100,
   "arm_kg": 25,
   "load_min": 10,
@@ -30,9 +32,10 @@
     "glass":    { "tray_kg": 40,  "out_kg": 80, "load_kg": 20, "word": "glass" }
   },
   "tired_note": "SKELETON 18, instead of a daily limit on hours outside. Everybody lands rested (0). tire_per_h: what an hour in a suit adds. A night takes off sleep_base, sleep_bed more in a bed of their own, sleep_wash more with a shower. Past slow_from they work slower, down to slow_most off at 1. At worn_out they stay in until back_out",
+  "suit_water_note": "A suit cools by boiling water off into the thin air: about 3.6 kg a spacewalk (NASA NTRS 20120004284 and its sister papers), suits sized for 7 to 8 h, so 0.45 kg an hour. No recycler gets it back",
   "outside": {
     "tire_per_h": 0.032, "sleep_base": 0.2, "sleep_bed": 0.1, "sleep_wash": 0.08,
-    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "back_out": 0.6, "mood_most": 0.2, "wash_from_sol": 10
+    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "back_out": 0.6, "mood_most": 0.2, "suit_water_kg_h": 0.45, "wash_from_sol": 10
   },
   "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
   "studies": { "suits_tire": 0.67, "cells_sun": 1.2 },
@@ -41,7 +44,7 @@
   "storm": {
     "note": "What the battery pays for in a storm: these kinds draw it down to the food band's floor (spine.json reserve_floor), everything else that is not life support waits at its own floor",
     "works": ["smelter", "regolith_digger", "workshop"],
-    "homes": ["crew_quarters", "wash_station", "common_room"],
+    "homes": ["crew_quarters", "wash_station"],
     "lab": ["science_lab"]
   }
 }

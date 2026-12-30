@@ -76,6 +76,7 @@ public static partial class Deck
             "check" => StopsLeft(s, data, d).Count == 0,
             "clean" => !s.Buildings.Any(b => b.Cleaning != null),
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
+            "radar" => IceToProve(s) != null || CorePending(s) != null || IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),
             "robot" => EarthKit(data) is not { } kit || SetsFree(s, data, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
             "way" => s.Way.Length > 0,
             "fit" => s.Buildings.Any(b => b.Kind == d.Node && b.Work == null && UpgradeRows(s, data, b).Any(r => r.Def.Id == d.Exp && r.Fitted)),
@@ -137,7 +138,7 @@ public static partial class Deck
                 int go = sent ? 0 : CleanTrips(s).Trips.Count(t => t.Who.Doing != CrewDoing.Sleeping);
                 yield return go > 0 ? Do(SendWord(data, go), "clean:", why) : Is(sent ? GoalStep.Going : GoalStep.Wait, null, why);
             }
-            else if (d.Do == "survey")
+            else if (d.Do is "survey" or "radar")
             {
                 var (step, why, verb, press) = IceWay(s, data);
                 yield return press != null ? Do(verb!, press, why) : Is(step, null, why);
@@ -261,7 +262,7 @@ public static partial class Deck
             return CoreAt(s, data, core) is var now && now.Press is { } help && Lock(s, help["place:".Length..]) == null ? (GoalStep.Do, now.Why, now.Verb, help) : (now.Goes ? GoalStep.Going : GoalStep.Wait, now.Why, null, null);
         if (IceToProve(s) is { } f)
             return IceGoers(s, f.X, f.Y, FindReach(s, f)).Count > 0 ? (GoalStep.Going, w["core_out"], null, null)
-                : CoreNo(s, data, f) == null ? (GoalStep.Do, w["found"], SendWord(data, CoreHands(s, data).Count), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
+                : CoreNo(s, data, f) == null ? (GoalStep.Do, f.HolesWanted > 0 ? Said(w["holes"], ("n", f.Holes.ToString(Inv)), ("all", f.HolesWanted.ToString(Inv))) : w["found"], SendWord(data, CoreHands(s, data).Count), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
         if (s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey)) return (GoalStep.Going, w["radar_out"], null, null);
         int left = s.Scout?.NearLeft ?? 0;
         string missed = left == 0 || left == s.Scout!.NearHints ? "" : left == 1 ? w["missed_last"] : Said(w["missed"], ("n", left.ToString(Inv)));

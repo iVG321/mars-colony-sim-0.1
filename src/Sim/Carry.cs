@@ -328,6 +328,8 @@ public sealed partial class Colony
             {
                 _outH[i] += dt / 3600;
                 _outPay[i] = Math.Min(1, _outPay[i] + tire * dt);
+                double boil = CD.Out("suit_water_kg_h") * dt / 3600; int tank = M.SiteNet[_home[i] is var hb && hb >= 0 ? M.BSite[hb] : 0, M.ResWaterClean];
+                if (boil > 0 && tank >= 0 && NetLevelNow(tank) > boil * 2) { TakeFromNet(tank, boil); _vented[Array.IndexOf(M.VentLabels, "airlock")] += boil; }   // a suit cools by boiling water off
                 if (_outPay[i] >= CD.Out("worn_out")) _outPush[i] = true;
             }
     }

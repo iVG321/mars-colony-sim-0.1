@@ -36,7 +36,7 @@ public sealed partial class Colony
     bool NearIceProven { get { for (int k = 0; k < _depFound.Length; k++) if (_depFound[k] && Scout.Deposits[k].Family == MarsColony.World.Scouting.ShallowIce) return true; return false; } }
 
     /// <summary>Has a core pulled now to go to the lab first?</summary>
-    bool CoreAsksLab => Tk.On && !_techAll && !NearIceProven && CoreCheck is { } e && !Known("exp:" + e.Id);
+    bool CoreAsksLab => CD.IceHoles == 0 && Tk.On && !_techAll && !NearIceProven && CoreCheck is { } e && !Known("exp:" + e.Id);
 
     /// <summary>Is there soil in the base already: a core comes up through it, so the soil test needs nobody to walk out.</summary>
     bool SoilIn { get { foreach (var c in Cores()) if (c.At == CoreHome) return true; return Scout.NearPatchW > 0 ? NearIceProven : Array.Exists(_tMade, x => x.StartsWith(CoreMark, StringComparison.Ordinal)); } }

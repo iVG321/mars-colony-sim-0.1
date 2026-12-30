@@ -707,7 +707,7 @@ public static partial class Loader
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
-            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot" or "make" or "research" or "way" or "fit")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test, robot or make");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "radar" or "test" or "robot" or "make" or "research" or "way" or "fit")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test, robot or make");
             if (s.Do == "make" && !buildings.Values.Any(b => b.Parts.Any(p => p.Out.Any(o => o.Resource == s.Make)))) throw new DataException($"steps.json {s.Id}: no building makes '{s.Make}'");
             if (s.Due != null && (s.Place == null || !buildings[s.Place].IsHome || s.Due.LateSols > s.Due.PushSols)) throw new DataException($"steps.json {s.Id}: due is for a home, and late comes after push");
             if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");

@@ -1788,7 +1788,7 @@
       "note": "0.1 crew EVA survey: a colonist who stands at one spot outside for survey_time maps the ground ice within this (a hand-carried ground-penetrating radar or neutron probe sweep). Rovers map a wider strip later"
     },
     "survey_time": {
-      "value": 1,
+      "value": 3,
       "unit": "h",
       "status": "assumption",
       "note": "0.1 crew EVA survey: standing time at one spot before its disc is mapped"
