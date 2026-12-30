@@ -175,6 +175,7 @@ public static class Cards
                 ? $"Their own time: a workout in {jobFor}; it burns more air, food and water" : $"Their own time: a wash in {jobFor}, once a sol or so",
             CrewJob.Eat => "Meal time: three meals a sol at the home's table",
             CrewJob.Build => $"Colony work: {jobFor} is a site with kit to build",
+            CrewJob.Carry => $"Colony work: {jobFor} waits for this load",
             CrewJob.Haul => $"Colony work: {jobFor} needs its kit carried from the pad",
             CrewJob.Operate => $"Colony work: {jobFor} runs only with crew at its seat",
             CrewJob.Repair or CrewJob.Spares => $"Colony work: {jobFor} has a worn part or dust",
