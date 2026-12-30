@@ -13,7 +13,7 @@ public sealed partial class DismantleCard : Control
     readonly Label _lead = Words(14, MetalPaint.InkDim), _after = Words(14, MetalPaint.Ink);
     readonly HBoxContainer _ways = new();
     string _shown = "";
-    const float Way = 330;
+    float Way = 330;   // narrower with five of them side by side
 
     public bool Open => Visible;
 
@@ -49,6 +49,7 @@ public sealed partial class DismantleCard : Control
     {
         _win.Title = card.Title;
         _win.TitleInk = MetalPaint.ToneInk(card.Tone, MetalPaint.Ink);
+        Way = card.Choices.Count > 4 ? 255 : 330;
         float wide = card.Choices.Count * Way + (card.Choices.Count - 1) * 28;
         (_lead.Text, _lead.Visible, _lead.CustomMinimumSize) = (card.Lead, card.Lead.Length > 0, new Vector2(wide, 0));
         (_after.Text, _after.Visible, _after.CustomMinimumSize) = (card.After, card.After.Length > 0, new Vector2(wide, 0));
