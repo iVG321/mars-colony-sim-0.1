@@ -1,97 +1,158 @@
-# The 20-sol skeleton (30 December)
+# The first 18 sols (30 December, branch task/skeleton-18-chain)
 
-A rough, throwaway version of the plan, to play from landing until the first dust storm has passed. Never merged. Saves from before the skeleton do not load. Saves from the first skeleton (6407e61) do. For the four solar kits and the right order of steps, start a new game (normal start).
+A throwaway version to play, not to merge. It saves in its own folder ("Mars Colony Sim SKELETON 18"), so your other saves are safe. Start it with `play.bat`, then New game, Normal start.
 
-## What to look at first
-1. **Sol 1, HALE-9's list (N): "Decide what comes first".** Industry, people or the lab. It changes the order of his steps. You can place anything else whatever you pick.
-2. **Place the digger and the smelter, then watch the ground between them.** Somebody loads an orange cart and pushes it over. Click the smelter: TRAYS on its card fill and empty ("Dirt in front 185 of 600 kg").
-3. **Click a person.** "Hours outside 5.3 of 6". The *Push on* key keeps them out longer. Look at them the next day.
-4. **Build the wash station and the crew quarters**, and see 6 hours become 8, then 10.
-5. **The storm** (sol 12.5 to 18). Everything that makes things rests, to save the battery. That is five quiet sols: is that right, or dull?
+## What the game is now
 
-## Changed in the second pass
-- **Slag goes out before it jams.** With the tray 90% full, the next person looking for work takes a load away, ahead of the building sites. Nobody is called off a job for it, so a busy crew still gets a jam, for hours and not for sols. The slag tray holds 600 kg (was 900).
-- **Four solar kits again (was 10).** See "Power" below.
-- **Lab first** keeps one person at the bench all day, and offers the crew quarters only after the smelter.
-- **Loads:** nobody walks for less than 70% of a load. Only when water is nearly out is ice fetched by the armful.
-- **HALE-9** offers a free lab bench straight away, and no longer sends you to "Martian soil", which leads nowhere useful now.
-- **Plain reasons:** "waiting for tomorrow (nobody has hours left outside)", "They had their 6 hours outside today", "Only 12 kg so far, a load is 18 kg". The day after a push he says "Everybody pays for yesterday" as a quiet line. Before, it was a TROUBLE card about sleep that hid the next step.
-- The lab's card says Running while somebody works there. It said Idle.
+There is always more to do than four people can manage. Machines run by themselves. You decide what the people do first, and what waits.
 
-## Power: why I had needed 10 kits
-HALE-9 offered the oxygen unit around sol 7. It takes 62 kWh a sol, against about 95 for the smelter, and the smelter and the hab already give four people their oxygen. The ten kits paid for it without saying so. The unit is now offered after the workshop, and four kits are enough. Power is tight, as it should be: the smelter gets 80 to 145 kWh a sol before the storm, and wants 166.
+Two lines that never wait for each other:
 
-## What works
-- **Carrying.** Dirt, slag, steel, ice, beams, bricks, plastic and glass are carried. A machine uses only what lies in its own tray. A cart holds 300 kg. A loaded person is slower on fresh ground than on a worn path.
-- **Who carries what** is decided in one place: ice when water is short, then building sites, then feeding machines, then clearing away.
-- **Jams.** A machine with a full output tray stops and says so. Switch: `"jams"` in `data/carry.json`.
-- **Machines run themselves** at full speed. The workshop and the lab still need a person.
-- **The chain:** digger, smelter (1.5 t of dirt in its base), workshop (100 kg of your own steel, and Martian steel researched).
-- **Hours outside:** 8 on the landing sols, then 6, 8 or 10. They come in by themselves. Pushed people are slower and grumpier the next day.
-- **Research:** Martian steel 20 h, Safe water 18 h, Something green 22 h, Plastic 28 h, Storms and flares 24 h. One person at the bench. Setting up the lab takes 20 hours of work.
-- **Why it waits** is on the card and in HALE-9's list: "Regolith smelter: waits for dirt. 1800 kg lies ready, nobody has brought it."
+- **Steel:** digger, smelter, workshop. The workshop makes frames. 16 packs of solar cells lie on the pad without frames, so every 4 kg of frames is one more solar panel.
+- **Water:** the rover finds the ice, people drill 14 test holes on foot, then the ice drill and melter come out of their boxes.
 
-## What the bot got (sol each thing stood)
-Nobody died, no stock went below zero and the books balanced in all three, to sol 21.
+And two smaller ones: **comfort** (shower, then own beds) and **the lab** (one question at a time). All four share only the four people and the power.
 
-| Began with | digger | lab | smelter | wash | quarters | ice drill + melter | workshop | grow module |
-|---|---|---|---|---|---|---|---|---|
-| Industry | 2.0 | 3.1 | 5.1 | 5.1 | 7.0 | 10.0 | 11.1 | 18.3 |
-| People | 3.2 | 6.0 | 6.0 | 3.0 | 4.0 | 11.1 | 12.3 | 19.4 |
-| Lab | 2.2 | 3.0 | 5.0 | 4.1 | 6.4 | 8.3 | 12.4 | 10.3 |
-| Paper plan | | | 6 to 8 | | | 10 to 15 | 11 to 14 | |
+Each thing waits for one thing:
 
-- **The smelter is earlier than on paper** because its kit lies on the pad and four people get it up quickly.
-- **Each way is best at something.** Industry: the workshop. People: shower on sol 3, real beds on sol 4. Lab: ice and water on sol 8, the grow module on sol 10, a plastic plant on sol 15. Its workshop came on sol 12.4, earlier than the 14 you aimed at. In other runs of nearly the same build it was 13.2 and 14.2: it depends on whether the last 25 kg of steel is made before the storm.
-- **Power sets the pace, not carrying.** The smelter wants 6.75 kW and rests whenever the battery is below 66%. It makes 12 to 20 kg of steel on a sol before the storm.
-- The bot is not a good player. It never presses *Push on*.
+| Thing | Waits for |
+|---|---|
+| Smelter | 200 kg of dirt from the digger |
+| Workshop | 40 kg of steel |
+| Solar panel | 4 kg of frames |
+| Battery | 10 kg of frames |
+| Ice drill | 14 holes in the ice |
+| Hood on the smelter | the lab's first steel study (and 10 kg of frames) |
 
-## Rough or missing
-- The cart is made of boxes. The trays are only numbers on the card; nothing lies in front of the machines.
-- On sol 2 people have used up their 6 hours by noon. HALE-9 says so and offers *Push everybody on*. With no lab yet there is nothing to do inside.
-- About one trip outside in twelve is shorter than 45 minutes: a job begun just before lunch, or the walk to the next building to eat. None come from the hours limit.
-- The battery goes down to 33% in the storm. The crew quarters' own systems can cut out for a while there; the bot lost nobody.
-- During the storm people have little to do.
-- The card shows "Waiting: regolith" in one spot and "dirt" in another.
-- HALE-9 still warns about far-off things (CO2 for 12 people, spares by sol 118) in between.
-- The workshop, plastic and storm shelter have hardly been played; plastic and the shelter usually come after sol 20.
-- Only the normal start was tried. The gate to sol 300 was not run, and nothing past sol 21 was looked at.
+## How the 18 sols go
 
-## My guesses (nobody to ask)
-**Things I added to your plan**
-- The oxygen unit comes after the workshop in HALE-9's order. You can place it earlier; it costs steel.
-- **An empty machine gets its first load before the building sites.** Strictly in your order, the new smelter stood empty for three sols because there was always a site to build. Switch: `"empty_first"`.
-- The robotics kits are off the pad, since the machines need nobody now.
-- The ice core no longer has to go through the lab.
+- **Sol 0-1:** check-ups, digger, shower or lab. HALE-9 asks what comes first: industry, people or the lab.
+- **Sol 1-5:** smelter, beds, lab, workshop. Everybody gets tired around sol 4. The rover looks for ice.
+- **Sol 5-10:** first panels, holes in the ice, a second battery, a second smelter if you want one.
+- **Sol 9-12:** drill and melter. Water had been falling every sol; now it climbs.
+- **Sol 12-14:** last batteries and panels. HALE-9 asks what the battery should pay for.
+- **Sol 14-18:** the storm, 15% sunlight. He asks again every sol: the works, warm rooms, the lab, the ice drill, or nothing.
 
-**Hours**
-- The hab's own bunks are landing bunks. Only the crew quarters count as an own bed; people move there by themselves once it is warm.
-- Only time in a suit counts, not riding in a rover. The count starts again when they get up.
-- *Push on* gives up to 4 hours more. Each hour too many costs 8% speed and some mood the next day, 5 hours at most.
-- Without a push, people finish the job in their hands first and can run over by an hour or two. That costs nothing up to 2.5 hours.
-- An order you give a person yourself also goes past the hours. A load already on the cart is brought first.
+## Good first moves
 
-**Carrying**
-- A full load of steel is 25 kg, not 300, or nothing would move for weeks. A machine about to run dry takes 70% of a load.
-- A digger with a full dirt tray is resting, not an alarm. A smelter stops when either its steel or its slag tray is full.
-- Slag with nowhere to go is tipped at the digger.
+1. Send three people to the check-ups and one to the dusty panels. Place the digger.
+2. Pick a way. "People" is the calmest first game.
+3. Place smelter and shower, and send the rover to look for ice.
+4. Workshop as soon as you can. Beds before sol 4.
+5. From sol 3 send two people to the ice each morning, unless something else matters more. That is the choice.
+6. Two extra batteries before sol 14.
 
-**Research**
-- The old boxes sit behind Martian steel and are otherwise as they were.
+Key N opens the rest of HALE-9's list, with the goal and what it still lacks.
 
-All numbers are in `data/carry.json`, `data/tech.json` and `data/steps.json`.
+## What I changed, and why
+
+**Steel**
+- The digger is sized to one smelter: 20 kg of dirt an hour gives 4.8 kg of iron sand and 15.2 kg of leftover dirt. One smelter eats 4.5 kg of sand. If you add a smelter, sand runs short, and that is your own doing.
+- Smelter: 4.5 kg of iron sand becomes 1.5 kg of steel, 0.43 kg of oxygen and 2.57 kg of slag. The card says that the steam is split again, so the hydrogen comes back and the oxygen is yours.
+- Splitting off the iron sand did not make the start worse, so it stays. The leftover dirt weighs down the solar panels (50 kg each). What nobody needs goes back in the pit.
+- The smelter's base takes 200 kg of dirt instead of 1,500.
+- The workshop keeps 120 kg of spare parts, not 200. It was quietly turning half the steel into spares, and that alone caused a dull stretch of four sols.
+
+**Water**
+- Suits cool themselves by boiling water off: 0.45 kg an hour. NASA gives about 3.6 kg a spacewalk; the hours per spacewalk are my division (8 h). Before this the recycler gave nearly everything back, and a drill was pointless.
+- The landing water is 330 kg instead of 600.
+- No lock and no date on the drill. The holes take 3 hours each, so the effort sets the time.
+- The lab no longer has to check the first ice core. That would have tied the water line to the lab.
+
+**People**
+- No limit on hours outside. A day in a suit tires them, a night takes some of it off, their own bed and a shower take off more. Tired people work up to 40% slower and grow grumpy. Worn out, they stay in.
+- Without a shower they feel dirty from sol 3 on, and it gets worse for days.
+
+**Storm**
+- Sol 14 to 18, known from sol 8. The question about the battery comes back every sol.
+- People wipe panels and go on building near the base during the storm. Before, they sat inside.
+- The drill and melter counted as life support and emptied the battery without asking. Now they are your choice.
+
+**Dropped or moved after sol 18:** common room, gas, oxygen unit, plastic, glass, greenhouse, buying from Earth, the limit on outside hours, regolith bags as a goal.
+
+## What the bot got
+
+The sol each thing stood. The bot does what HALE-9 says at once, so you will be slower.
+
+| | Industry | People | Lab |
+|---|---|---|---|
+| Shower | 1.4 | 1.4 | 2.4 |
+| Beds | 2.4 | 2.1 | 4.4 |
+| Lab | 3.3 | 3.3 | 1.4 |
+| Smelter | 1.5 | 2.4 | 2.1 |
+| Workshop | 4.1 | 5.1 | 4.2 |
+| First panel | 5.4 | 6.3 | 5.5 |
+| 16th panel | 13.3 | 13.6 | 14.1 |
+| Second smelter | 8.0 | 9.0 | 8.4 |
+| Ice drill | 9.1 | 9.4 | 9.3 |
+| Extra batteries | 8.2, 10.4, 14.0 | 8.3, 11.4, 14.3 | 9.0, 11.4, 15.1 |
+| Lab studies started by sol 18 | 2 | 3 | 5 |
+| Lowest battery in the storm | 10% | 46% | 46% |
+| Longest stretch with nothing finished or to decide | 0.7 sols | 0.7 sols | 0.9 sols |
+
+All three: nobody dead, no negative stock, books balanced every tick, saves load back the same (checked at sol 10 and 20).
+
+**Machines standing still, hours up to sol 18** (the two smelters and the two diggers are counted together):
+
+| | Industry | People | Lab |
+|---|---|---|---|
+| Smelter: no power, or resting | 403 | 373 | 366 |
+| Digger: no power, or resting | 290 | 198 | 189 |
+| Workshop: nobody at the bench | 202 | 180 | 220 |
+| Workshop: no steel | 40 | 26 | 26 |
+| Lab: nobody at the bench | 330 | 317 | 295 |
+
+Machines rest mostly at night, to save the battery. The workshop and the lab stand still because all four people are busy elsewhere. That is the pinned idea working.
+
+## The extra checks
+
+**Is there more to do than four people can do?** On most sols yes: the crew is fully busy and 2 to 8 jobs wait at any time by day (building sites, benches, carrying, ice holes, dusty panels, tired people). You choose with HALE-9's list, "build first" and seats. The sols where it is not true, in hours idle out of about 45:
+
+| Sol | Industry | People | Lab | Why |
+|---|---|---|---|---|
+| 0 | 6 | 6 | 6 | the first evening, few sites yet |
+| 3-5 | 3, 15, 3 | 6, 10, 13 | 0, 2, 6 | tired people inside, no bench to sit at yet |
+| 15-17 | 27, 32, 21 | 10, 13, 7 | 14, 20, 3 | the storm, too little power for the benches |
+
+I fixed part of it: ice holes fill sols 3 to 8, and panel wiping and building go on in the storm. Industry's idle storm is its own bill: it spent the battery on the first night. It is still the weakest part.
+
+**Playing badly on purpose** (no shower, no spare battery, no water line, everything on the works). It builds faster at first: 16 panels by sol 11. Then the crew sits at 50 to 85% tired from sol 3 to 11, mood ends at 0.50 instead of 0.77, and the battery hits 10% in the storm, so beds, workshop and lab go dark. Nobody dies and it can go on. Warnings on the list at sol 7: worn out, everybody tired, water runs dry. At sol 15: battery, water.
+
+**How long the landing water lasts without a drill:** 32 sols in the bot's run. On busy days it falls by about 25 kg a sol. HALE-9 gives the number from sol 2 and warns again under 80 kg. With 15 kg left the suits run dry: people tire twice as fast, get thirsty and come in by themselves. Nobody had died by sol 48. Only your own order keeps somebody out past that point.
+
+**Drill and melter in the storm:** they draw about 3 kW. The battery's low is 21% with them on and 44% with nothing on. They bring about 85 kg more water over the storm.
+
+## Weak, or not checked
+
+- No person has played it. The bot obeys at once.
+- The three openings end up close together by sol 14. The order and the feeling differ, the result hardly does.
+- Nobody dies by sol 20, however badly it is played. The bad games I ran were slow and grumpy, not deadly.
+- The bot's drill stands at sol 9, a little before your 10 to 12. A person should land in that window.
+- The digger stands 40 m from the base so carrying shows, but I only saw that in still pictures.
+- 14 holes means about seven clicks on "Send 2 people". It may feel repetitive.
+- After sol 18 everything opens at once. I did not tune that.
+- I did not run the merge gate (this never merges) and did not measure frame times.
+- Suit water, tiredness, dirt and storm dust are tuned by me, not measured on Mars.
+
+## Pictures
+
+Not in git, in this checkout:
+- `scratch/s18/shots/out/f8.png` sol 8, the goal and the storm warning
+- `scratch/s18/shots/out/f14b.png` sol 14, the storm's question
+- `scratch/s18/shots/out/s15b.png` sol 15, inside the storm (taken a few versions earlier, same look)
 
 ## Architecture shortcuts (do not copy)
-- Trays are a second record beside the solver's stores. The shared stock stays the books; a tray only limits what a machine may use, outside the solver's own rules.
-- Carts move shares between trays without the solver knowing.
-- `self_run` in `data/carry.json` overrides the seats in the building data.
-- The choice of industry, people or lab is kept as a standing order in the plan.
-- The code names dirt, ice and slag, and the hab's name, directly.
-- All of this applies to every start, not only the normal one.
 
-## Checks
-- Played like a newcomer: only HALE-9's buttons, all three ways to sol 5, and industry first from sol 11 into the storm. That was through the text door, which shows the game's own words, with looks at the screen on sols 2, 3, 4 and 13.
-- *Push on* tried: 12 hours outside instead of about 8, and four slower people the next day.
-- Builds and starts. Saves load back the same and run on the same (checked to sol 14). Three saves made with 6407e61 (sols 3, 9 and 13) load and ran on for six to ten sols with everybody alive.
-- Looked at in the running game: a cart being pushed, trays part full, the waiting lines, the three-way choice.
-- Jams, with a tiny slag tray (340 kg): one jam of 11 hours in 21 sols. With the real tray the bot never got one.
+- Tiredness, suit water and trays live in `src/Sim/Carry.cs`, beside the solver, not in it.
+- What two lab studies do is read by id in code (`node:suits`, `node:cells`).
+- The storm choice, and the sol it was given, is kept as a standing order in the plan.
+- The hole count is a text mark in the save (`hole:K:N`).
+- Some kinds and goods are named in code: `regolith_panel`, `beams`, `iron_sand`, `workshop`, `smelter`.
+- Advice hides Earth's shop and the later hints until sol 18 by data, not by a rule of the game.
+- The bot has ways to play badly (`--way bad`, `worse`, `dry`, `rooms`) written into it.
+
+## Where the ideas come from
+
+- Factorio: give production a purpose early ([FFF 241](https://factorio.com/blog/post/fff-241), [FFF 284](https://cf-www.factorio.com/blog/post/fff-284)). Hence the solar cells without frames.
+- Frostpunk: the storm as the test you prepare for ([PC Gamer](https://www.pcgamer.com/frostpunk-developers-on-hope-misery-and-the-ultimately-terrifying-book-of-laws), [Inven Global](https://www.invenglobal.com/articles/6528/igc-2018-empathize-with-numbers-the-process-of-frostpunk-scenario-writing)). Hence a choice every sol of the storm.
+- Suit water: [NASA paper 20120004284](https://ntrs.nasa.gov/api/citations/20120004284/downloads/20120004284.pdf). I read it through search results, not in full.
