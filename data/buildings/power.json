@@ -37,7 +37,7 @@
       "source": "Kilopower-class fission unit. Rated 8 kWe (lever; was 6.7): 1.4 x the 4-crew base's life support peak (5.57 kW: scrubber 1.0, recycler 0.743, O2 generator 2.0, cabin systems 0.72, airlock 0.1 + pump 1.0). At 6.7 a base with every landing kit up sat on an empty battery each night; at 10 it never dipped below three quarters. Kilopower designs span 1 to 10 kWe (NASA Kilopower project). Fade, ramp and life from old devices.json kilopower (fade placeholder, 6 h ramp placeholder, 10-year life NTRS 20220004670)"
     },
     "parts": [
-      { "part": "generator", "law": "fission", "rated_kw": 8, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
+      { "part": "generator", "law": "fission", "rated_kw": 7, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
       { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 25, "emissivity": 0.9, "loop_k": 390,
         "note": "Thermal ratio 4.33 (NASA Kilopower 43.3 kWth / 10 kWe; old kilopower.thermal_ratio): 26.6 kW of waste heat at 8 kWe. Radiator: the old unit's 390 K coated panels (emissivity 0.9), sized here at 25 m2 to shed 27 kW to the 210 K sky. Its output is capped at what the radiator can shed" },
       { "part": "wear", "life_run_h": 87600, "spares_kg": 120, "repair_h": 16, "note": "Pumps, Stirling convertors and controls: ten years of running (the fission law's own service life). Three spares, placeholder" }
@@ -134,10 +134,10 @@
       "footprint": [3, 2],
       "clearance": { "all": 3, "rooms": 20, "row": { "group": "battery", "side": 3, "end": 3 } },
       "ports": ["power"],
-      "build_cost": { "kit_kg": 250, "crates": 2, "crew_hours": 4, "crew": 1, "power_kw": 0.2 },
+      "build_cost": { "kit_kg": 250, "crates": 2, "beams_kg": 10, "crew_hours": 4, "crew": 1, "power_kw": 0.2 },
       "build_note": "Kit 250 kg (old devices.json battery_bank mass, 200 Wh/kg at pack level); 4 crew-hours (old scenario build_time, placeholder)",
       "menu": "power",
-      "blurb": "50 kWh more for the nights. Each band may draw it down to its floor.",
+      "blurb": "50 kWh more for the nights and the storm. The cells came from Earth, the rack is ours: 10 kg of frames.",
       "unlock": "power",
       "model": "battery_bank",
       "source": "old devices.json battery_bank: 50 kWh usable, 10 kW in and out, 90% round trip, split as sqrt on charge and on discharge (placeholders)"
@@ -256,7 +256,7 @@
       "build_cost": { "earth_part": "Solar cell pack",
         "kit_kg": 6,
         "crates": 1,
-        "beams_kg": 6,
+        "beams_kg": 4,
         "regolith_kg": 50,
         "crew_hours": 2,
         "crew": 1,

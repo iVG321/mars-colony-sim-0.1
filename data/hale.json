@@ -53,7 +53,7 @@
     "breath_one": "{who} is short of breath{where}", "breath_two": "{who} are short of breath{where}", "breath_many": "{n} people are short of breath, {who} the worst",
     "thirst_one": "{who} is badly thirsty", "thirst_two": "{who} are badly thirsty", "thirst_many": "{n} people are badly thirsty, {who} the worst",
     "hunger_one": "{who} is badly hungry", "hunger_two": "{who} are badly hungry", "hunger_many": "{n} people are badly hungry, {who} the worst",
-    "pays_one": "{who} pays for yesterday", "pays_two": "{who} pay for yesterday", "pays_many": "Everybody pays for yesterday",
+    "pays_one": "{who} is tired", "pays_two": "{who} are tired", "pays_many": "Everybody is tired",
     "tired_one": "{who} is worn out", "tired_two": "{who} are worn out", "tired_many": "{n} people are worn out, {who} the most",
     "in": " in the {place}",
     "room_cold": "It is {temp} in the {place}", "room_hot": "It is {temp} in the {place}",

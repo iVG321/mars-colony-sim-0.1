@@ -1136,7 +1136,7 @@ public sealed class TechNodeDef
     /// <summary>The building kinds whose header unlock names this node, in data order.</summary>
     public IReadOnlyList<string> Kinds { get; set; } = Array.Empty<string>();
     /// <summary>Nothing builds it and nothing lights it: a node the game does not have yet (old rule: drawn dark, "not in the game yet").</summary>
-    public bool Future => Kinds.Count == 0 && LitBy.Count == 0;
+    public bool Future => Kinds.Count == 0 && LitBy.Count == 0 && Research == null;
 }
 
 /// <summary>A lab experiment (data/tech.json experiments): bench time (s), clean water it draws over its run and the part of it lost (kg),

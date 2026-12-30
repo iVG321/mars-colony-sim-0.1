@@ -65,7 +65,7 @@ public static partial class Deck
     static int StepUp(Look at, string kind) => at.S.Buildings.Count(b => b.Work == null && Counts(at.Data, b.Kind, kind));
 
     /// <summary>How many of the list's buildings are being raised now, but for this kind (its panels count as one) and those that only wait for what is still being made.</summary>
-    static int StepSites(ColonySnapshot s, GameData data, string but) => s.Buildings.Where(b => b.Kind != but && b.Work is { Down: false } w && Supplied(w) && data.Steps.Steps.Any(d => d.Place == b.Kind)).Select(b => b.Kind).Distinct().Count();
+    static int StepSites(ColonySnapshot s, GameData data, string but) => s.Buildings.Where(b => b.Kind != but && b.Work is { Down: false } w && (Supplied(w) || data.Buildings[b.Kind].Cost.Local.Any(l => l.Key == data.Carry.Goal?.Good)) && data.Steps.Steps.Any(d => d.Place == b.Kind)).Select(b => b.Kind).Distinct().Count();
 
     static bool StepDone(Look at, StepDef d)
     {
@@ -78,6 +78,7 @@ public static partial class Deck
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
             "robot" => EarthKit(data) is not { } kit || SetsFree(s, data, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
             "way" => s.Way.Length > 0,
+            "fit" => s.Buildings.Any(b => b.Kind == d.Node && b.Work == null && UpgradeRows(s, data, b).Any(r => r.Def.Id == d.Exp && r.Fitted)),
             "research" => s.Tech!.Nodes.FirstOrDefault(x => x.Id == d.Node) is not { } rn || rn.Known,
             "make" => s.Stocks.Any(x => x.Resource == d.Make && x.EverMade),
             _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending,
@@ -93,7 +94,7 @@ public static partial class Deck
         foreach (var d in StepsLeft(at))
         {
             bool upToHere = all;
-            all &= d.Place != null && at.Placed.GetValueOrDefault(d.Place) >= StepNeed(s, d);
+            all &= d.Place == null || at.Placed.GetValueOrDefault(d.Place) >= StepNeed(s, d);
             var g = new GoalSnap(StepMark + d.Id, d.Label, 0, GoalState.Open, double.NaN, 0, 1, "");
             GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
             GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
@@ -148,6 +149,12 @@ public static partial class Deck
                 string job = "node:" + d.Node, lab = s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id ?? "";
                 var why = s.Tech!.Nodes.First(x => x.Id == d.Node).Research;
                 yield return why == LabWhy.Running ? Is(GoalStep.Going, lab) : why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:" + job, d.Why) : Is(GoalStep.Later);
+            }
+            else if (d.Do == "fit")
+            {
+                var on = s.Buildings.FirstOrDefault(b => b.Kind == d.Node && b.Work == null);
+                var fit = on == null ? null : UpgradeRows(s, data, on).FirstOrDefault(r => r.Def.Id == d.Exp);
+                yield return fit == null ? Is(GoalStep.Later) : fit.Job ? Is(GoalStep.Going, on!.Id) : fit is { No: null, Press: { } fp } ? Do(d.Verb ?? d.Label, fp, d.Why) : Is(GoalStep.Later);
             }
             else if (d.Do == "make")
             {

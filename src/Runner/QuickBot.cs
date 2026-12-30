@@ -28,7 +28,7 @@ sealed class QuickBot
     readonly Random? _wild;
     readonly SortedDictionary<string, (int Times, string First)> _seen = new(StringComparer.Ordinal);
     readonly Queue<string> _last = new();
-    public static bool Skel; public static string Way = "industry", Keep = "workshop"; int _half = -1;
+    public static bool Skel; public static string Way = "industry", Keep = "works"; int _half = -1;
     readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
@@ -51,7 +51,7 @@ sealed class QuickBot
 
     double _eAt = double.NaN; int _eDay; readonly Dictionary<string, double> _kwh = new(), _jamH = new();
     readonly Dictionary<int, (bool Out, double At, double H, string Jobs)> _tripAt = new(); int _trips;
-    double _low = 1; int _loads; readonly HashSet<int> _laden = new(); readonly Dictionary<string, double> _still = new();
+    double _low = 1, _high; int _loads; readonly HashSet<int> _laden = new(); readonly Dictionary<string, double> _still = new();
     int _twoH; readonly HashSet<string> _carried = new();
 
     /// <summary>Every few ticks.</summary>
@@ -76,7 +76,7 @@ sealed class QuickBot
             foreach (var d in s.PowerDraws) { string k = s.Buildings.FirstOrDefault(b => b.Id == d.BuildingId)?.Kind + (d.Heating ? "+heat" : ""); _kwh[k] = _kwh.GetValueOrDefault(k) + d.GotW * dtH / 1000; }
             // jams: hours a finished tray stood full, and why each person is where they are when they come in early
             foreach (var b in s.Buildings) if (b.Kind != "regolith_digger" && b.Parts.Any(q => q.Held == HeldWhy.Jam)) _jamH[b.Kind] = _jamH.GetValueOrDefault(b.Kind) + dtH;
-            _low = Math.Min(_low, s.BatteryFrac);
+            _low = Math.Min(_low, s.BatteryFrac); _high = Math.Max(_high, s.BatteryFrac);
             foreach (var c in s.Colonists) { bool has = c.Load is { Kg: > 0 }; if (has && !_laden.Contains(c.Index)) { _loads++; _laden.Add(c.Index); } else if (!has) _laden.Remove(c.Index); }
             foreach (var b in s.Buildings) if (b.Work == null && b.Kind is "regolith_digger" or "smelter" or "workshop" or "science_lab" && !b.Parts.Any(q => q.Run > 0 && q.Out.Count + q.In.Count > 0 && q.Name is not ("Backfill" or "O2 relief valve" or "Keep-alive")))
             {
@@ -88,9 +88,9 @@ sealed class QuickBot
                 _eDay = (int)s.Sol;
                 Console.WriteLine(string.Format(Inv, "  KWH to sol {0}: {1:0} kWh: ", _eDay, _kwh.Values.Sum()) + string.Join(" ", _kwh.OrderByDescending(x => x.Value).Where(x => x.Value > 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv))) + " | trips " + _trips + " | jam h: " + string.Join(" ", _jamH.Select(x => x.Key + " " + x.Value.ToString("0.0", Inv))));
                 double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
-                Console.WriteLine(string.Format(Inv, "  DAY {0}: battery low {1:0}% | steel {2:0} frames {3:0} sand {4:0} dirt {5:0} | tired {6} | trips {7} loads {8} | {9} | mood {10:0.00}", _eDay, _low * 100, Kg("steel"), Kg("beams"), Kg("iron_sand"), Kg("regolith"),
-                    string.Join(" ", s.Colonists.Select(c => (c.OutsidePay * 100).ToString("0", Inv) + (c.OutsidePushed ? "!" : ""))), _trips, _loads, string.Join(" ", _still.OrderByDescending(x => x.Value).Where(x => x.Value >= 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv) + "h")), s.Colonists.Average(c => c.Mood)));
-                _low = 1; _loads = 0; _still.Clear();
+                Console.WriteLine(string.Format(Inv, "  DAY {0}: bat {1:0}-{11:0}% | steel {2:0} frames {3:0} sand {4:0} dirt {5:0} | tired {6} | trips {7} loads {8} | {9} | mood {10:0.00}", _eDay, _low * 100, Kg("steel"), Kg("beams"), Kg("iron_sand"), Kg("regolith"),
+                    string.Join(" ", s.Colonists.Select(c => (c.OutsidePay * 100).ToString("0", Inv) + (c.OutsidePushed ? "!" : ""))), _trips, _loads, string.Join(" ", _still.OrderByDescending(x => x.Value).Where(x => x.Value >= 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv) + "h")), s.Colonists.Average(c => c.Mood), _high * 100));
+                _low = 1; _high = 0; _loads = 0; _still.Clear();
                 _kwh.Clear(); _jamH.Clear();
             }
         }

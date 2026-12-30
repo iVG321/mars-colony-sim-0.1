@@ -151,7 +151,7 @@ public static partial class Deck
         bool trouble = loud || stormOn || g.Any(n => n.Tone >= Tone.Warning);
         if (doom == null && head.Press == null && !g.Any(n => n.Press != null && n.Verb != null) && trouble)
         {
-            var offer = PowerOffer(s, data, Stores(s));
+            var offer = s.Sol < data.Carry.ShopFromSol ? new Offer(null, null, stormOn ? "you choose what it pays for" : "framed solar panels and batteries carry the nights") : PowerOffer(s, data, Stores(s));   // skeleton 18: the way out is the opening's own goal
             // the way out first: the card has room for two or three lines, and why it is dark is the lesser half
             head = head with { Detail = offer.Words.Length > 0 ? Cap(offer.Words) + ". " + Cap(head.Detail) : head.Detail, Press = offer.Press, Verb = offer.Verb };
         }
@@ -164,6 +164,7 @@ public static partial class Deck
         if (row.Press == null && trouble)
             row = PowerSite(s, data) is { } up ? row with { BuildingId = up.Id } : row with { Press = "tab:power", Verb = w["look"] };
         // the plants wait for the sun most nights, and there is nothing to press: it is there to read, under everything that is there to do
+        if (s.Sol < data.Carry.ShopFromSol && doom == null && row.Tone > Tone.Notice) row = row with { Tone = Tone.Notice };   // the reactor carries life support by itself: a dark workshop is what the opening is about, no trouble
         return quiet && row.Press == null && !bands.Contains("homes") ? row with { Tone = Tone.Calm } : row;
     }
 

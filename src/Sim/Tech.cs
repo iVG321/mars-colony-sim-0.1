@@ -219,7 +219,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Whether a node has a kind that waits for its research (Mars-made, or an Earth kit it opens): all its research changes.</summary>
-    bool ResearchGains(TechNodeDef n) { foreach (var kn in Tk.KindNeeds.Values) if (kn.Research == n.Id) return true; foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
+    bool ResearchGains(TechNodeDef n) { if (n.Id is "steel" or "cells" or "suits") return true; foreach (var kn in Tk.KindNeeds.Values) if (kn.Research == n.Id) return true; foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
 
     /// <summary>Why a lab job cannot start now, or LabWhy.Ok.</summary>
     LabWhy StartWhy(string job, out string[] missing)

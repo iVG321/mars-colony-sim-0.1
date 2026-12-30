@@ -117,7 +117,7 @@
       "clearance": { "all": 3 },
       "docks": ["w", "e", "n", "s"],
       "ports": ["power", "air"],
-      "build_cost": { "steel_kg": 50, "kit_kg": 1500, "crates": 6, "crew_hours": 20, "crew": 2, "power_kw": 1.0 },
+      "build_cost": { "steel_kg": 40, "kit_kg": 1500, "crates": 6, "crew_hours": 20, "crew": 2, "power_kw": 1.0 },
       "build_note": "Kit 1,500 kg: the old workshop's 1,200 kg pressure shell and its 300 kg fit-out (docs/buildings.md 2.4). 24 crew-hours, placeholder",
       "menu": "industry",
       "blurb": "A small pressurised shop docked to the base: a lathe and mill cut spares from steel, two benches make beams and wall panels to build with, a crucible melts scrap back into steel. Two seats, worked in shirtsleeves.",

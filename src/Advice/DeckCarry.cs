@@ -105,8 +105,8 @@ public static partial class Deck
         double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
         BuildingSnap? One(string kind) => s.Buildings.FirstOrDefault(b => b.Kind == kind && b.Work == null) ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
         var (dig, smelt, shop) = (One("regolith_digger"), One("smelter"), One("workshop"));
-        string next = shop is { Work: null } ? string.Format(Inv, "Frames {0:0} kg, 6 a panel. Steel {1:0} kg.", Kg("beams"), Kg("steel"))
-            : shop != null ? string.Format(Inv, "The workshop makes frames. It wants 50 kg of steel: {0:0} so far.", Kg("steel") + (shop.Work?.Materials.Where(m => m.Resource == "steel").Sum(m => m.HaveKg + m.CarriedKg) ?? 0))
+        string next = shop is { Work: null } ? string.Format(Inv, "Frames {0:0} kg, 4 a panel. Steel {1:0} kg.", Kg("beams"), Kg("steel"))
+            : shop != null ? string.Format(Inv, "The workshop makes frames. It wants 40 kg of steel: {0:0} so far.", Kg("steel") + (shop.Work?.Materials.Where(m => m.Resource == "steel").Sum(m => m.HaveKg + m.CarriedKg) ?? 0))
             : smelt is { Work: null } ? "Frames come from a workshop. Place it. The steel is on its way."
             : smelt != null ? "Workshop makes frames, of steel. The smelter is going up."
             : dig != null ? "Workshop makes frames, of steel. Steel wants a smelter."
@@ -124,25 +124,25 @@ public static partial class Deck
         double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6;
         return s.StormKeep.Length == 0
             ? new Need("What does the battery pay for in the storm?", string.Format(Inv, "{0:0} kWh and hardly any sun. Not enough for everything. You choose.", kwh), Tone.Warning, "power", null) { Verb = "Choose", Press = "storm:" }
+            : s.BatteryFrac < 0.35 && s.StormKeep != "nothing" && s.LoadW > s.GenerationW ? new Need(string.Format(Inv, "Battery {0:0}%. Go on with {1}?", s.BatteryFrac * 100, KeepWord(s.StormKeep)), string.Format(Inv, "{0:0} kWh left, {1:0.0} kW more goes out than comes in. At 10% it stops by itself.", kwh, (s.LoadW - s.GenerationW) / 1000), Tone.Warning, "power", null) { Verb = "Change", Press = "storm:" }
             : new Need("In the storm: " + KeepWord(s.StormKeep), string.Format(Inv, "Battery {0:0}%, {1:0} kWh. The rest waits.", s.BatteryFrac * 100, kwh), Tone.Calm, "power", null) { Verb = "Change", Press = "storm:" };
     }
 
-    static string KeepWord(string keep) => keep switch { "workshop" => "the workshop runs", "homes" => "warm rooms", "lab" => "the lab runs", _ => "save the battery" };
+    static string KeepWord(string keep) => keep switch { "works" => "the works", "homes" => "warm rooms", "lab" => "the lab", _ => "saving the battery" };
 
     /// <summary>The card "storm:" opens.</summary>
     public static DismantleOffer StormOffer(ColonySnapshot s, GameData data)
     {
-        double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
         bool Has(string kind) => s.Buildings.Any(b => b.Kind == kind && b.Work == null);
         var picks = new List<DismantleChoice>();
-        if (Has("workshop")) picks.Add(Pick("storm:workshop", "The workshop", "Frames for the day the sky clears.", "Run the workshop", ("Steel for it", string.Format(Inv, "{0:0} kg", Kg("steel")), "A panel's frame takes 6.3 kg of steel"), ("It takes", "about 3 kW", "While somebody stands at the bench")));
+        if (Has("smelter") || Has("workshop")) picks.Add(Pick("storm:works", "The works", "Digger, smelter and workshop go on. They eat a full battery in seven hours.", "Keep them running", ("It makes", "frames, all storm long", "1.5 kg of steel an hour, and the workshop bends it"), ("It takes", "8 to 10 kW", "More than anything else we have. Watch the battery and change your mind in time")));
         if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds, shower, table. Everybody comes out rested.", "Keep them warm", ("Tired now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.OutsidePay).DefaultIfEmpty(0).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
         if (Has("science_lab")) picks.Add(Pick("storm:lab", "The lab", "A study or two while nobody can go far.", "Run the lab", ("Studies done", (s.Tech?.Nodes.Count(n => n.Known && n.Id is "steel" or "cells" or "suits" or "safe") ?? 0).ToString(Inv), "After the first three: safe water, so the ice drill can go up when the sky clears"), ("It takes", "about 2.5 kW", "Bench, air and heat")));
         picks.Add(Pick("storm:nothing", "Nothing extra", "Everything waits at its own mark. The battery stays the fullest.", "Save the battery", ("It takes", "nothing", "Life support runs whatever you pick")));
         return new DismantleOffer("What does the battery pay for?", "Air, water and heat for the main hab run whatever you pick. One more thing can use the battery down to 10%.", picks, "You can change this at any hour of the storm.", Tone.Calm);
     }
 
-    public static string StormToast(string keep) => keep switch { "workshop" => "The workshop has the battery. Everything else waits.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", _ => "Lights low. We sit on the battery." };
+    public static string StormToast(string keep) => keep switch { "works" => "The works go on. I will watch the battery. So should you.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", _ => "Lights low. We sit on the battery." };
 
     /// <summary>The steps of the way that was chosen take the first of the places all three ways' steps have.</summary>
     static List<StepDef> ByWay(List<StepDef> left, string way)

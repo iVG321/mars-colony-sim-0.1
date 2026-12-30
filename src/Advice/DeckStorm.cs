@@ -40,8 +40,8 @@ public static partial class Deck
         };
         string what = string.Format(Inv, "{0} to {1}, sunlight down to {2:0}%, rovers wait and work outside goes slower{3}. Forecast: {4}",
             SolClock(s, st.StartSol), SolClock(s, st.EndSol), st.PeakInsolation * 100, st.OutsideHold ? " now" : "", StormOutlook(s, f));
-        yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : Tone.Notice, "weather", null)
-            { Event = true, Of = f != null && StormBites(f, data) ? "power" : null, Joins = f is not { StormDeaths: > 0 } };
+        yield return new Need(title, what, f is { StormDeaths: > 0 } ? Tone.Critical : StormNear(s) ? Tone.Notice : Tone.Calm, "weather", null)
+            { Event = StormNear(s), Of = f != null && StormBites(f, data) ? "power" : null, Joins = f is not { StormDeaths: > 0 } };
     }
 
     /// <summary>A storm ahead or on that the battery will not carry (hints.json storm_battery_frac).</summary>
