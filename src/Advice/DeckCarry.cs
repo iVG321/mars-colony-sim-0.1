@@ -136,7 +136,7 @@ public static partial class Deck
             : new Need("In the storm: " + KeepWord(s.StormKeep), string.Format(Inv, "Battery {0:0}%, {1:0} kWh. The rest waits.", s.BatteryFrac * 100, kwh), Tone.Calm, "power", null) { Verb = "Change", Press = "storm:" };
     }
 
-    static string KeepWord(string keep) => keep switch { "works" => "the works", "homes" => "warm rooms", "lab" => "the lab", _ => "saving the battery" };
+    static string KeepWord(string keep) => keep switch { "works" => "the works", "homes" => "warm rooms", "lab" => "the lab", "water" => "the ice drill", _ => "saving the battery" };
 
     /// <summary>The card "storm:" opens.</summary>
     public static DismantleOffer StormOffer(ColonySnapshot s, GameData data)
@@ -146,11 +146,12 @@ public static partial class Deck
         if (Has("smelter") || Has("workshop")) picks.Add(Pick("storm:works", "The works", "Digger, smelter and workshop go on. They eat a full battery in seven hours.", "Keep them running", ("It makes", "frames, all storm long", "1.5 kg of steel an hour, and the workshop bends it"), ("It takes", "8 to 10 kW", "More than anything else we have. Watch the battery and change your mind in time")));
         if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds and a shower. Everybody comes out rested.", "Keep them warm", ("Tired now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.OutsidePay).DefaultIfEmpty(0).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
         if (Has("science_lab")) picks.Add(Pick("storm:lab", "The lab", "A study or two while nobody can go far.", "Run the lab", ("Studies done", (s.Tech?.Nodes.Count(n => n.Known && n.Id is "steel" or "cells" or "suits" or "safe") ?? 0).ToString(Inv), "After the first three: safe water, so the ice drill can go up when the sky clears"), ("It takes", "about 2.5 kW", "Bench, air and heat")));
+        if (Has("ice_drill")) picks.Add(Pick("storm:water", "The ice drill", "Drill and melter go on. The tanks fill while it is dark.", "Keep it drilling", ("Clean water", string.Format(Inv, "{0:0} kg", s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level)), "Nobody works outside for long in a storm, so the suits use little"), ("It takes", "about 3 kW", "All day and all night")));
         picks.Add(Pick("storm:nothing", "Nothing extra", "Everything waits at its own mark. The battery stays the fullest.", "Save the battery", ("It takes", "nothing", "Life support runs whatever you pick")));
         return new DismantleOffer("What does the battery pay for?", "Air, water and heat for the main hab run whatever you pick. One more thing can use the battery down to 10%.", picks, "You can change this at any hour of the storm.", Tone.Calm);
     }
 
-    public static string StormToast(string keep) => keep switch { "works" => "The works go on. I will watch the battery. So should you.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", _ => "Lights low. We sit on the battery." };
+    public static string StormToast(string keep) => keep switch { "works" => "The works go on. I will watch the battery. So should you.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", "water" => "The drill goes on. We will be dry last of all.", _ => "Lights low. We sit on the battery." };
 
     /// <summary>The steps of the way that was chosen take the first of the places all three ways' steps have.</summary>
     static List<StepDef> ByWay(List<StepDef> left, string way)

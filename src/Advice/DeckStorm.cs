@@ -118,7 +118,7 @@ public static partial class Deck
         var rows = new List<DeckRow>
         {
             Row("Battery full", s.BatteryFrac >= 0.95, string.Format(Inv, "{0:0}%", s.BatteryFrac * 100), "The panels make little in a storm: what the battery holds carries the nights. Switch off what can wait"),
-            Row("Panels clean", s.CleaningsOpen == 0, $"{s.CleaningsOpen} dusty", "Nobody cleans panels in a storm, and it lays more dust on them"),
+            Row("Panels clean", s.CleaningsOpen == 0, $"{s.CleaningsOpen} dusty", "The storm lays dust on them every sol. Somebody can go out and wipe them, storm or not"),
         };
         int out1 = s.Vehicles.Count(v => v.Trip is not (VehicleTrip.None or VehicleTrip.Park));
         if (s.Vehicles.Count > 0) rows.Add(Row("Rovers home", out1 == 0, $"{out1} out", "Nobody drives when the storm is thick. Near the base people work on, slower"));

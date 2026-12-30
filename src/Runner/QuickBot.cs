@@ -28,7 +28,30 @@ sealed class QuickBot
     readonly Random? _wild;
     readonly SortedDictionary<string, (int Times, string First)> _seen = new(StringComparer.Ordinal);
     readonly Queue<string> _last = new();
-    public static bool Skel; public static string Way = "industry", Keep = "works"; int _half = -1;
+    public static bool Skel;
+    /// <summary>What a bot that plays badly on purpose never presses: bad has no showers and no spare battery, worse has no beds and no water either.</summary>
+    static bool Skips(string p) => Way switch
+    {
+        "rooms" => p is "place:regolith_digger" or "place:smelter" or "place:workshop",
+        "bad" => p is "place:wash_station" or "place:battery_bank",
+        "worse" => p is "place:wash_station" or "place:battery_bank" or "place:crew_quarters" or "place:ice_drill" or "place:ice_melter" || p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal),
+        _ => false,
+    };
+    readonly Dictionary<string, double> _waits = new(); double _idleH, _workH;
+    /// <summary>Skeleton check: hands with nothing to do against jobs nobody is at, by day.</summary>
+    void Hands(ColonySnapshot s, double dtH)
+    {
+        if (s.LocalHour is < 8 or > 20) return;
+        foreach (var c in s.Colonists) if (c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None) _idleH += dtH; else if (c.Doing is not (CrewDoing.Sleeping or CrewDoing.Eating)) _workH += dtH;
+        void W(string k, double n) { if (n > 0) _waits[k] = _waits.GetValueOrDefault(k) + n * dtH; }
+        W("sites", s.Buildings.Count(b => b.Work is { Down: false } && s.Colonists.All(c => c.JobFor != b.Id)));
+        W("bench", s.Buildings.Count(b => b.Work == null && b.Kind is "workshop" && b.Parts.Any(q => q.Name is "Beam bench" or "Spares lathe" && q.Held == HeldWhy.Crew)));
+        W("lab", s.Buildings.Count(b => b.Work == null && b.Kind is "science_lab" && b.Parts.Any(q => q.Held == HeldWhy.Crew)));
+        W("carry", s.Buildings.Count(b => b.Work == null && b.Trays.Any(t => t.In ? t.CapKg > 0 && t.Kg < t.CapKg * 0.5 && t.ComingKg == 0 && s.Buildings.Any(o => o.Id != b.Id && o.Trays.Any(u => !u.In && u.Resource == t.Resource && u.Kg >= t.LeastKg)) : false)));
+        W("ice", s.Scout is { } sc && sc.Found.Any(f => f.Near && f.ByRadar && f.Holes < f.HolesWanted) && s.Colonists.All(c => !c.ToSpot) ? 1 : 0);
+        W("dust", s.CleaningsOpen); W("repair", s.RepairsOpen);
+        W("tired", s.Colonists.Count(c => c.OutsidePay > 0.5));
+    } public static string Way = "industry", Keep = "works"; int _half = -1;
     readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
@@ -76,6 +99,7 @@ sealed class QuickBot
             foreach (var d in s.PowerDraws) { string k = s.Buildings.FirstOrDefault(b => b.Id == d.BuildingId)?.Kind + (d.Heating ? "+heat" : ""); _kwh[k] = _kwh.GetValueOrDefault(k) + d.GotW * dtH / 1000; }
             // jams: hours a finished tray stood full, and why each person is where they are when they come in early
             foreach (var b in s.Buildings) if (b.Kind != "regolith_digger" && b.Parts.Any(q => q.Held == HeldWhy.Jam)) _jamH[b.Kind] = _jamH.GetValueOrDefault(b.Kind) + dtH;
+            Hands(s, dtH);
             _low = Math.Min(_low, s.BatteryFrac); _high = Math.Max(_high, s.BatteryFrac);
             foreach (var c in s.Colonists) { bool has = c.Load is { Kg: > 0 }; if (has && !_laden.Contains(c.Index)) { _loads++; _laden.Add(c.Index); } else if (!has) _laden.Remove(c.Index); }
             foreach (var b in s.Buildings) if (b.Work == null && b.Kind is "regolith_digger" or "smelter" or "workshop" or "science_lab" && !b.Parts.Any(q => q.Run > 0 && q.Out.Count + q.In.Count > 0 && q.Name is not ("Backfill" or "O2 relief valve" or "Keep-alive")))
@@ -90,6 +114,8 @@ sealed class QuickBot
                 double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
                 Console.WriteLine(string.Format(Inv, "  DAY {0}: bat {1:0}-{11:0}% | steel {2:0} frames {3:0} sand {4:0} dirt {5:0} | tired {6} | trips {7} loads {8} | {9} | mood {10:0.00}", _eDay, _low * 100, Kg("steel"), Kg("beams"), Kg("iron_sand"), Kg("regolith"),
                     string.Join(" ", s.Colonists.Select(c => (c.OutsidePay * 100).ToString("0", Inv) + (c.OutsidePushed ? "!" : ""))), _trips, _loads, string.Join(" ", _still.OrderByDescending(x => x.Value).Where(x => x.Value >= 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv) + "h")), s.Colonists.Average(c => c.Mood), _high * 100));
+                Console.WriteLine(string.Format(Inv, "  HANDS {0}: idle {1:0.0} h, at work {2:0.0} h | jobs waiting, by day {3:0.0}: ", _eDay, _idleH, _workH, _waits.Values.Sum() / 12) + string.Join(" ", _waits.OrderByDescending(x => x.Value).Select(x => x.Key + " " + (x.Value / 12).ToString("0.0", Inv))));
+                _idleH = _workH = 0; _waits.Clear();
                 _low = 1; _high = 0; _loads = 0; _still.Clear();
                 _kwh.Clear(); _jamH.Clear();
             }
@@ -122,15 +148,22 @@ sealed class QuickBot
     void Advice()
     {
         if (_ahead != null) { _door.LastForecast = _ahead.GetAwaiter().GetResult(); _ahead = null; }   // waited for: the run never depends on how fast this machine is
+        if (Way is "bad" or "worse")   // goes round what it will not build: the next step it does like, two sites at a time
+            foreach (var d in _host.Data.Steps.Steps.Where(d => d.Place != null && d.FromSol <= 0 && !Skips("place:" + d.Place)))
+            {
+                var now = _host.Snapshot();
+                if (now.Sol < 0.5 || now.Buildings.Count(b => b.Work != null) >= 2) break;
+                if (now.Buildings.Count(b => b.Kind == d.Place) < Math.Max(1, d.Count)) Press("place:" + d.Place);
+            }
         var done = new Dictionary<string, int>(StringComparer.Ordinal);
         bool broke = false;
         for (int i = 0; i < MostPresses; i++)
         {
-            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !(Way == "rooms" && p is "place:regolith_digger" or "place:smelter" or "place:workshop" && Way == "rooms") && !(p == "storm:" && n.Title.StartsWith("In the storm", StringComparison.Ordinal)) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
+            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !Skips(p) && !(p == "storm:" && n.Title.StartsWith("In the storm", StringComparison.Ordinal)) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way) : press == "storm:" ? "storm:" + (before.BatteryFrac < 0.3 ? "nothing" : Keep) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" ? "industry" : Way) : press == "storm:" ? "storm:" + (before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
             Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} -> {2}: {3}", before.Sol, row.Title, row.Verb, said.Split('\n')[0]));

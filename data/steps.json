@@ -37,7 +37,7 @@
     {"id": "wind", "label": "Place the wind turbine", "verb": "Place wind turbine", "place": "wind_turbine", "why": "Wind works at night. The sun does not."},
     {"id": "steel", "label": "Find out about Martian steel", "verb": "Start on steel", "do": "research", "node": "steel", "why": "Opens a hood for the smelter. Less power.", "after": "lab"},
     {"id": "suits", "label": "Find out about lighter suits", "verb": "Start on suits", "do": "research", "node": "suits", "after": "lab", "why": "A day outside tires them a third less."},
-    {"id": "holes", "label": "Drill holes in the ice", "do": "survey", "why": "The drill comes in a box. It wants ground we are sure of.", "after": "workshop"},
+    {"id": "holes", "label": "Drill holes in the ice", "do": "survey", "why": "The drill comes in a box. It wants ground we are sure of.", "after": "survey"},
     {"id": "drill", "label": "Place the ice drill", "verb": "Place ice drill", "place": "ice_drill", "why": "The ice is down there. This brings it up.", "after": "holes"},
     {"id": "melter", "label": "Place the ice melter", "verb": "Place ice melter", "place": "ice_melter", "why": "Nobody drinks ice. This makes it water.", "after": "drill"},
     {"id": "frames4", "label": "Put the solar cells on frames", "verb": "Place a panel", "place": "regolith_panel", "count": 4, "after": "workshop", "why": "Cells from Earth, frames from us. More power."},

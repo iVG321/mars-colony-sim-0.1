@@ -39,9 +39,9 @@
   "comfort_settle_sols": { "value": 1.5, "unit": "sol", "status": "placeholder", "source": "old needs.comfort.settle" },
   "company_meet_h":    { "value": 2, "unit": "h", "status": "placeholder", "source": "old needs.social.meet_time", "note": "The time constant company comes back with: a meal or free time in a room with someone else who is awake and free" },
   "company_fade_sols": { "value": 3, "unit": "sol", "status": "placeholder", "source": "old needs.social.fade" },
-  "clean_wipes":       { "value": 0.5, "unit": "1", "status": "placeholder", "source": "old needs.hygiene.dry_level is 0.6, which pulled nobody down", "note": "Where cleanness settles on wet wipes at the bunk, all a home offers. A little under `content`, so somewhere to wash is worth building" },
+  "clean_wipes":       { "value": 0.2, "unit": "1", "status": "placeholder", "source": "old needs.hygiene.dry_level is 0.6, which pulled nobody down", "note": "Where cleanness settles on wet wipes at the bunk, all a home offers. A little under `content`, so somewhere to wash is worth building" },
   "clean_dry":         { "value": 0.35, "unit": "1", "status": "placeholder", "source": "old needs.hygiene.no_supplies_level", "note": "And with no water to spare: under thirst_level of water" },
-  "clean_settle_sols": { "value": 1, "unit": "sol", "status": "placeholder", "source": "old needs.hygiene.settle" },
+  "clean_settle_sols": { "value": 3, "unit": "sol", "status": "placeholder", "source": "old needs.hygiene.settle" },
 
   "wash_below":        { "value": 0.75, "unit": "1", "status": "lever", "note": "Somebody this clean or less goes for a wash when they have the time: about once a sol" },
   "wash_below_sparing": { "value": 0.56, "unit": "1", "status": "lever", "source": "old scenario_p0 needs.water_standard survival: no washing water", "note": "Water standard sparing: they let it slide about twice as long. Wet wipes hold everyone at clean_wipes" },
