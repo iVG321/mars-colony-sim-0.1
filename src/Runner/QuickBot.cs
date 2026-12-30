@@ -28,7 +28,7 @@ sealed class QuickBot
     readonly Random? _wild;
     readonly SortedDictionary<string, (int Times, string First)> _seen = new(StringComparer.Ordinal);
     readonly Queue<string> _last = new();
-    public static bool Skel; int _half = -1;
+    public static bool Skel; public static string Way = "industry"; int _half = -1;
     readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
@@ -81,11 +81,11 @@ sealed class QuickBot
         bool broke = false;
         for (int i = 0; i < MostPresses; i++)
         {
-            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
+            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            string said = Press(press == "way:" ? "way:" + Way : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
             Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} -> {2}: {3}", before.Sol, row.Title, row.Verb, said.Split('\n')[0]));

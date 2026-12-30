@@ -899,6 +899,18 @@ public partial class GameSession : Node3D
                     }
                     _hudDirty = true;
                 }
+                else if (id.StartsWith("push:", StringComparison.Ordinal))
+                {
+                    int who = int.Parse(id[5..], System.Globalization.CultureInfo.InvariantCulture);
+                    _live.Order(new PushOrder(who)); Said?.Invoke(Deck.PushToast(s, who)); _hudDirty = true;
+                }
+                else if (id.StartsWith("way:", StringComparison.Ordinal))
+                {
+                    CloseAsk();
+                    if (id.Length == 4) _hud.Dismantle.Show(Deck.WayOffer(s, _data));
+                    else { _live.Order(new PathOrder(id[4..])); Said?.Invoke(Deck.WayToast(id[4..])); }
+                    _hudDirty = true;
+                }
                 else if (id == "robots:")
                 {
                     // HALE-9's step: which machine gets the kit from Earth

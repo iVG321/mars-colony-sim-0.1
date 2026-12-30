@@ -52,6 +52,7 @@ public static partial class Deck
             else if (all[i].Do is not ("check" or "clean")) passed.Add(all[i]);
         }
         left.AddRange(passed);
+        left = ByWay(left, at.S.Way);
         // beds with a date go first once their time has come
         return left.OrderBy(d => DueShip(at.S, d) == null).ToList();
     }
@@ -73,6 +74,7 @@ public static partial class Deck
             "clean" => !s.Buildings.Any(b => b.Cleaning != null),
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
             "robot" => EarthKit(data) is not { } kit || SetsFree(s, data, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
+            "way" => s.Way.Length > 0,
             "research" => s.Tech!.Nodes.FirstOrDefault(x => x.Id == d.Node) is not { } rn || rn.Known,
             "make" => s.Stocks.Any(x => x.Resource == d.Make && x.EverMade),
             _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending,
@@ -133,6 +135,7 @@ public static partial class Deck
                 yield return press != null ? Do(verb!, press, why) : Is(step, null, why);
             }
             else if (d.Do == "robot") yield return Do(d.Verb ?? d.Label, "robots:", RobotWhy(s, data, d));
+            else if (d.Do == "way") yield return Do(d.Verb ?? d.Label, "way:", d.Why);
             else if (d.Do == "research")
             {
                 string job = "node:" + d.Node, lab = s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id ?? "";

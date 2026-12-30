@@ -27,6 +27,7 @@
     {"id": "clean", "label": "Clean the solar panels", "do": "clean", "why": "Months of dust. Now at {pct}% of their best."},
     {"id": "wind", "label": "Place the wind turbine", "verb": "Place wind turbine", "place": "wind_turbine", "why": "Wind works at night. The sun does not."},
     {"id": "battery", "label": "Place a second battery", "verb": "Place battery", "place": "battery_bank", "count": 2, "why": "Hungry machines come next. Store some power."},
+    {"id": "way", "label": "Decide what comes first", "verb": "Choose", "do": "way", "why": "Industry, people or the lab. You choose."},
     {"id": "gas", "label": "Place the buffer gas plant", "verb": "Place gas plant", "place": "atmosphere_processor", "why": "Fills new rooms. It is slow, so start early."},
     {"id": "digger", "label": "Place the digger", "verb": "Place digger", "place": "regolith_digger", "why": "Steel starts as red dirt. This digs it.", "path": "industry"},
     {"id": "smelter", "label": "Place the smelter", "verb": "Place smelter", "place": "smelter", "why": "Red dirt in, steel out.", "path": "industry", "after": "digger"},

@@ -821,6 +821,8 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 
 public sealed class ColonySnapshot
 {
+    /// <summary>Skeleton: what the player goes for first (industry, people, lab), "" for nothing chosen.</summary>
+    public string Way { get; init; } = "";
     /// <summary>The items with a stock level (spine.json store_targets keep), one level each for the whole colony.</summary>
     public IReadOnlyList<StockSnap> Stocks { get; init; } = Array.Empty<StockSnap>();
     /// <summary>What happened to this colony, oldest first.</summary>

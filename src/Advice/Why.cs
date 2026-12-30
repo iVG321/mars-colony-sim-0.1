@@ -258,6 +258,8 @@ public static partial class Why
                     if (alone.SinceH <= alone.SlowH && p.Run >= alone.Best * 0.999) return null;
                     if (alone.SinceH <= alone.SlowH) break;
                     return p.Want <= 1e-9 ? string.Format(Inv, "stopped: nobody has come by for {0:0} hours", Math.Floor(alone.SinceH)) : string.Format(Inv, "at {0:0}%: nobody has come by for {1:0} hours", p.Run * 100, Math.Floor(alone.SinceH));
+                case HeldWhy.Tray: return $"waiting: {Res(L, res)} (nothing in its tray)";
+                case HeldWhy.Jam: return $"stopped: its {Res(L, res)} tray is full";
                 case HeldWhy.Kept: return p.Want <= 1e-9 ? $"waiting: {Res(L, res)} (what is here is for a building site)" : $"working off the {Res(L, res)} as it comes in";
                 case HeldWhy.Crew:
                     if (b.OperateComing > 0 && p.Want <= 1e-9) return "waiting: crew on the way";

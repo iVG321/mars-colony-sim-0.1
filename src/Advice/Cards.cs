@@ -76,6 +76,7 @@ public static class Cards
             CrewDoing.Chore => c.ToSpot ? (c.SurveyShare >= 1 ? "Surveyed this spot for ice (suited): back when the stay is up" : c.SurveyShare >= 0 ? $"Surveying for ice here (suited): {c.SurveyShare * 100:0}%" : "At the spot you sent them to (suited)") : c.Job == CrewJob.Go ? $"At {Name(c.AtId)}, as you said (suited)" : $"Checking {Name(c.AtId)} (suited, outside)",
             CrewDoing.Walking => c.ToSpot && c.Outside ? "Walking to the spot you picked (suited)" : $"Walking to {Name(c.AtId)}" + Purpose(c, jobFor) + (c.Outside ? " (suited)" : ""),
             CrewDoing.WaitingLock => $"In the airlock, waiting for a cycle ({(c.Outside ? "coming in" : "going out")})",
+            CrewDoing.Hauling when Deck.LoadWords(s, c) is { } load => load + (c.Outside ? " (suited)" : ""),
             CrewDoing.Hauling => c.CarryKg > 0
                 ? AtSource(s, c) ? string.Format(Inv, "Loading {0:0} kg of kit onto the cart at {1} for {2} (suited)", c.CarryKg, Name(c.AtId), jobFor)
                     : string.Format(Inv, "Carrying {0:0} kg of kit to {1} (suited)", c.CarryKg, jobFor)

@@ -327,6 +327,7 @@ public static partial class Deck
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
         needs.AddRange(TroubleNeeds(s, data));
         PoolNeeds(s, needs);
+        needs.AddRange(CarryNeeds(s));
         // every room past an alarm line, each by its own temperature (a few by name, the rest counted)
         double coldHarm = data.Crew.Need("cold_harm_k"), hotHarm = data.Crew.Need("hot_harm_k"), coldAlarm = data.Crew.Need("cold_alarm_k"), hotAlarm = data.Crew.Need("hot_alarm_k");
         int tempRows = 0, tempMore = 0, unpowered = 0, unpoweredMore = 0;
@@ -639,11 +640,11 @@ public static partial class Deck
         => c.Doing == CrewDoing.Driving ? s.Vehicles.FirstOrDefault(v => v.Aboard && (v.DriverIndex == c.Index || Array.IndexOf(v.Riders, c.Index) >= 0)) : null;
 
     /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
-    public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {Status(c, s.TimeS)}";
+    public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {LoadWords(s, c) ?? Status(c, s.TimeS)}";
 
     public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
         ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Strip ? "being stripped" : w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor(w.Done * 100))
-        : b.Off ? $"{b.Name} · switched off" : b.Name;
+        : b.Off ? $"{b.Name} · switched off" : TrayLine(s, b) is { } tray ? $"{b.Name} · {tray[..tray.IndexOf('.')].ToLowerInvariant()}" : b.Name;
 
     /// <summary>The colonist's order from the player: what it is and that it is live (Stop order puts it down).</summary>
     public static List<DeckRow> OrderRows(ColonySnapshot s, CrewMemberSnap c)

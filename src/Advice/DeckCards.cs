@@ -47,15 +47,16 @@ public static partial class Deck
         var cuts = s.Cuts.Where(c => c.BuildingId == b.Id && !c.Spare).ToList();
         var said = s.Cuts.Where(c => c.BuildingId == b.Id && !(c.Spare && OfPower(c))).ToList();   // and a bench that waits though nobody minds: the words say so, no light does
         var tiles = TileColumn(s, data, b, said);
-        string why = Why.Starved(b, s, data) ?? Why.PlantShort(b, said) ?? Why.Line(b, said);
+        string? trays = TrayLine(s, b);
+        string why = trays ?? Why.Starved(b, s, data) ?? Why.PlantShort(b, said) ?? Why.Line(b, said);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
-        if (PlantBrief(tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, said) != null) (why, lone) = (brief, false);
+        if (trays == null && PlantBrief(tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, said) != null) (why, lone) = (brief, false);
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
         if (b.Lock != null && cuts.Count == 0 && why == "Running") why = "Running. The crew climb into the suits from indoors, so the dust stays out and the air stays in.";
         if (lone && why.StartsWith('(') && why.IndexOf(") ", StringComparison.Ordinal) is var end and > 0) why = why[1..end] + why[(end + 1)..];   // "(Spirulina panels) at 27%"
         if (why.Contains(". ", StringComparison.Ordinal) && !why.EndsWith('.')) why += ".";
-        var (status, tone) = BuildingState(b, cuts);
+        var (status, tone) = trays != null ? (trays.StartsWith("Stopped", StringComparison.Ordinal) ? "Stopped" : trays.StartsWith("Resting", StringComparison.Ordinal) ? "Resting" : "Waiting", trays.StartsWith("Resting", StringComparison.Ordinal) ? Tone.Calm : Tone.Warning) : BuildingState(b, cuts);
         // the lab's bench makes nothing by itself: with no job set it has nothing to do
         if (s.Tech is { Job: null } && tone == Tone.Good && b.OperateSeats > 0 && b.Parts.Any(p => p.Operated && p.Out.Count == 0) && b.Parts.All(p => !p.Operated || p.Out.Count == 0))
             (status, tone, why) = ("Idle", Tone.Notice, "No job set. Pick research or an experiment on the tech map (K).");
@@ -75,6 +76,7 @@ public static partial class Deck
         if (s.Link is { } link && link.Dishes.Any(d => d.Id == b.Id) && !b.Indoor) cols.Add(new DeckColumn("LINK TO EARTH", LinkRows(s, link)));
         if (data != null && b.Work == null && NextTierColumn(s, f, data, b) is { } next) cols.Add(next);
         if (WorkersAt(s, b) is { } who) cols.Add(who);
+        if (TrayColumn(b) is { } trayed) cols.Add(trayed);
         if (b.Pool is { } pool && data != null) cols.Add(new DeckColumn("POOL", PoolRows(s, data, b, pool)));
         if (b.Soil is { } soil) cols.Add(new DeckColumn("SOIL", SoilRows(s, soil)));
         if (b.Lock is { } lk)
@@ -325,6 +327,7 @@ public static partial class Deck
             int level = c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal;
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), LevelWord(level), level == WorkKind.Never ? Tone.Notice : level == 1 ? Tone.Good : Tone.Calm, "How soon they take this work. Set it in the Job order (J)"));
         }
+        now.InsertRange(0, HoursRows(c));
         if (OrderRows(s, c) is { Count: > 0 } order) now.InsertRange(0, order);
         var mood = c.Alive ? MoodColumn(s, c) : null;
         if (mood != null) mood = mood with { Rows = mood.Rows.Take(1).Select(r => r with { Left = "Mood" }).Concat(life.Where(r => r.Left is "Company" or "Comfort")).Concat(mood.Rows.Skip(1)).ToList(), Note = mood.Rows[0].Left };
