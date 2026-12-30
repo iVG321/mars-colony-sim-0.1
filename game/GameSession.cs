@@ -904,6 +904,13 @@ public partial class GameSession : Node3D
                     int who = int.Parse(id[5..], System.Globalization.CultureInfo.InvariantCulture);
                     _live.Order(new PushOrder(who)); Said?.Invoke(Deck.PushToast(s, who)); _hudDirty = true;
                 }
+                else if (id.StartsWith("storm:", StringComparison.Ordinal))
+                {
+                    CloseAsk();
+                    if (id.Length == 6) _hud.Dismantle.Show(Deck.StormOffer(s, _data));
+                    else { _live.Order(new StormOrder(id[6..])); Said?.Invoke(Deck.StormToast(id[6..])); }
+                    _hudDirty = true;
+                }
                 else if (id.StartsWith("way:", StringComparison.Ordinal))
                 {
                     CloseAsk();

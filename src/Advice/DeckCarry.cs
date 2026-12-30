@@ -23,7 +23,7 @@ public static partial class Deck
         var tray = b.Trays.FirstOrDefault(t => t.Resource == hold.HeldResource && !t.Loose && t.In == (hold.Held == HeldWhy.Tray));
         if (tray == null) return null;
         if (hold.Held == HeldWhy.Jam)
-            return tray.Resource is "regolith" or "ice" ? $"Resting. Its {tray.Word} tray is full and nobody needs more yet." : Coming(s, b.Id, tray.Resource, false) is { } who
+            return tray.Resource is "regolith" or "ice" or "iron_sand" ? $"Resting. Its {tray.Word} tray is full and nobody needs more yet." : Coming(s, b.Id, tray.Resource, false) is { } who
                 ? $"Stopped. Its {tray.Word} tray is full. {who} is on the way to clear it." : $"Stopped. Its {tray.Word} tray is full, nobody has cleared it.";
         if (Coming(s, b.Id, tray.Resource, true) is { } bringer) return $"Waits for {tray.Word}. {bringer} is bringing it.";
         double lies = s.Buildings.Where(x => x.Id != b.Id).SelectMany(x => x.Trays).Where(t => !t.In && t.Resource == tray.Resource).Sum(t => t.Kg);
@@ -40,30 +40,33 @@ public static partial class Deck
             t.In ? t.Kg < 1 ? Tone.Warning : Tone.Calm : t.Kg >= t.CapKg - 1 ? Tone.Warning : Tone.Calm,
             t.In ? "It uses only what lies in this tray. Somebody carries it here" : "What it made, till somebody takes it away. Full, it stops") { Bar = t.CapKg > 0 ? Math.Clamp(t.Kg / t.CapKg, 0, 1) : null, Meter = Meter.Level }).ToList());
 
-    /// <summary>A person's hours outside today.</summary>
+    /// <summary>How tired somebody is, and what a night gives back (data/carry.json outside).</summary>
     static IEnumerable<DeckRow> HoursRows(CrewMemberSnap c)
     {
-        if (!c.Alive || c.Child || c.OutsideCapH <= 0) yield break;
+        if (!c.Alive || c.Child) yield break;
         string has = (c.HasShower, c.OwnBed) switch
         {
-            (true, true) => "A shower and a bed of their own: 10 hours a sol", (true, false) => "A shower but only a landing bunk: 8 hours a sol. A bed in the crew quarters makes it 10",
-            (false, true) => "A bed of their own but no shower: 8 hours a sol. A wash station makes it 10", _ => "No shower, only a landing bunk: 6 hours a sol from sol 2. A wash station and the crew quarters make it 10",
+            (true, true) => "A shower and a bed of their own: a night takes off more than a day outside puts on", (true, false) => "A shower but only a landing bunk. A bed in the crew quarters gives more rest",
+            (false, true) => "A bed of their own but no shower. A wash station gives more rest", _ => "No shower, only a landing bunk: a night does not make up for a full day outside",
         };
-        yield return new DeckRow("Hours outside", string.Format(Inv, "{0:0.0} of {1:0}", c.OutsideH, c.OutsideCapH) + (c.OutsidePushed ? " · pushed on" : ""), c.OutsideH >= c.OutsideCapH ? Tone.Warning : Tone.Calm,
-            has + ". Then they come in by themselves. The advice is 8 at most. Push them on, and tomorrow they are slower and grumpier");
-        if (c.OutsidePay > 0) yield return new DeckRow("Pays for yesterday", string.Format(Inv, "{0:0.0} h too long", c.OutsidePay), Tone.Warning, "Slower and grumpier today. A normal day puts it right");
+        yield return new DeckRow("Tired", string.Format(Inv, "{0:0}%", c.OutsidePay * 100) + (HoursUp(c) ? " · worn out, stays in" : ""), HoursUp(c) || c.OutsidePay > 0.75 ? Tone.Warning : c.OutsidePay > 0.5 ? Tone.Notice : Tone.Calm,
+            "Work in a suit tires. Past 50% they work slower, at 95% they stay in until they have slept it off. " + has) { Bar = Math.Clamp(c.OutsidePay, 0, 1), Meter = Meter.Load };
+        yield return new DeckRow("Outside today", string.Format(Inv, "{0:0.0} h", c.OutsideH), Tone.Calm, "Every hour outside is about 4% more tired");
     }
 
-    internal static bool HoursUp(CrewMemberSnap c) => c.OutsideCapH > 0 && !c.OutsidePushed && c.OutsideH >= c.OutsideCapH - 0.4;   // walk_home_h of data/carry.json
+    internal static bool HoursUp(CrewMemberSnap c) => c.OutsidePushed;   // worn out (Sim/Carry.cs Spent)
 
-    public static string PushToast(ColonySnapshot s, int who) => who < 0 ? "Everybody goes on for up to 4 hours. They will remember it tomorrow." : $"{FirstName(s.Colonists[who].Name)} goes on for up to 4 hours. Tomorrow will be slow.";
+    public static string PushToast(ColonySnapshot s, int who) => "Nobody has to be pushed. They work until they are worn out.";
 
     /// <summary>One plain line for whatever waits for a load or a pair of hands.</summary>
-    static IEnumerable<Need> CarryNeeds(ColonySnapshot s)
+    static IEnumerable<Need> CarryNeeds(ColonySnapshot s, GameData data)
     {
         var able = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).ToList();
-        if (able.Count > 0 && able.All(c => HoursUp(c) && !c.Outside) && s.LocalHour is > 8 and < 20.5)
-            yield return new Need("Nobody goes outside any more today", "They had their hours. 8 is what I advise. You can push them on. They pay tomorrow.", Tone.Notice, "crew", null) { Verb = "Push everybody on", Press = "push:-1" };
+        var worn = able.Where(HoursUp).ToList();
+        if (worn.Count > 0)
+            yield return new Need(worn.Count == able.Count ? "Everybody is worn out" : And(worn.Select(c => FirstName(c.Name)).ToList()) + (worn.Count == 1 ? " is" : " are") + " worn out", "No work outside till they have slept it off. " + (worn[0].HasShower && worn[0].OwnBed ? "A night or two." : worn[0].HasShower ? "Real beds would help." : worn[0].OwnBed ? "A shower would help." : "A shower and real beds would help."), Tone.Notice, "crew", null);
+        if (GoalRow(s, data) is { } goal) yield return goal;
+        if (StormRow(s) is { } keep) yield return keep;
         int told = 0;
         foreach (var b in s.Buildings)
         {
@@ -79,16 +82,67 @@ public static partial class Deck
     /// <summary>The card "way:" opens: industry, people or the lab first. Nothing is shut by it, only what HALE-9 suggests first.</summary>
     public static DismantleOffer WayOffer(ColonySnapshot s, GameData data)
     {
-        DismantleChoice Way(string id, string head, string blurb, string verb, params (string L, string R, string Tip)[] rows) => new(head, blurb, rows.Select(r => new DeckRow(r.L, r.R, Tone.Calm, r.Tip)).ToList(), verb, "way:" + id);
-        return new DismantleOffer("What first?", "Four people, too much to do. All three have to happen. The order is yours.", new[]
+        return new DismantleOffer("What first?", "Four people, too much to do before the storm. All three help. The order is yours.", new[]
         {
-            Way("industry", "Industry", "Digger, then the smelter. Steel piles up while we do the rest.", "Dig first", ("You get", "steel, early", "The workshop wants 100 kg of our own steel"), ("It costs", "5 carts of dirt", "The smelter's base takes 1.5 tonnes of dirt, by hand"), ("It leaves", "short days", "No shower and no beds: 6 hours outside a sol")),
-            Way("people", "People", "A shower and real beds. Then everybody works longer.", "Beds first", ("You get", "10 h outside", "Instead of 6 a sol, with a shower and a bed of their own"), ("It costs", "some 40 h of work", "Wash station and crew quarters, both on the pad"), ("It leaves", "no steel yet", "And no workshop without it")),
-            Way("lab", "The lab", "Martian steel first, then water. One person sits inside.", "Lab first", ("You get", "workshop, water", "The lab opens the workshop, then the ice drill and melter"), ("It costs", "one pair of hands", "Somebody has to be at the bench, or nothing happens"), ("It leaves", "three outside", "To carry, build and dig")),
+            Pick("way:industry", "Industry", "Smelter, then the workshop. Then frames for the solar cells on the pad.", "Steel first", ("You get", "power, early", "Each framed panel is half a kilowatt in the sun"), ("It costs", "tired people", "Two weeks in one suit and a landing bunk. By sol 7 they are slow")),
+            Pick("way:people", "People", "A shower and real beds. Then nobody wears out.", "Beds first", ("You get", "rested crew", "Tired people work up to 40% slower and then stay in"), ("It costs", "2 kW, all day", "Warm rooms want heat. The smelter gets less")),
+            Pick("way:lab", "The lab", "Clean cells, a hood for the smelter, lighter suits.", "Lab first", ("You get", "more from the rest", "A fifth more sun power, a third less smelter power, people who tire a third less"), ("It costs", "one pair of hands", "Somebody has to be at the bench. Three studies, 14 hours each")),
         }, "You can change your mind. Everything can be placed whatever you pick here.", Tone.Calm);
     }
 
+    static DismantleChoice Pick(string press, string head, string blurb, string verb, params (string L, string R, string Tip)[] rows) => new(head, blurb, rows.Select(r => new DeckRow(r.L, r.R, Tone.Calm, r.Tip)).ToList(), verb, press);
+
     public static string WayToast(string way) => way switch { "industry" => "Industry first. Bring gloves.", "people" => "People first. They will like that.", _ => "The lab first. Quiet work." };
+
+    // ---- the goal of the first sols, and what it still waits for, worked backwards
+
+    /// <summary>"16 solar panels lie here without frames": the good the opening is for, and the one link of its chain that is missing now.</summary>
+    static Need? GoalRow(ColonySnapshot s, GameData data)
+    {
+        int kits = KitsWaiting(s, data, Stores(s), "regolith_panel");
+        int up = s.Buildings.Count(b => b.Kind == "regolith_panel" && b.Work == null);
+        if (kits == 0 && up > 0 && s.Buildings.All(b => b.Kind != "regolith_panel" || b.Work == null)) return null;
+        double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
+        BuildingSnap? One(string kind) => s.Buildings.FirstOrDefault(b => b.Kind == kind && b.Work == null) ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
+        var (dig, smelt, shop) = (One("regolith_digger"), One("smelter"), One("workshop"));
+        string next = shop is { Work: null } ? string.Format(Inv, "Frames {0:0} kg, 6 a panel. Steel {1:0} kg.", Kg("beams"), Kg("steel"))
+            : shop != null ? string.Format(Inv, "The workshop makes frames. It wants 50 kg of steel: {0:0} so far.", Kg("steel") + (shop.Work?.Materials.Where(m => m.Resource == "steel").Sum(m => m.HaveKg + m.CarriedKg) ?? 0))
+            : smelt is { Work: null } ? "Frames come from a workshop. Place it. The steel is on its way."
+            : smelt != null ? "Workshop makes frames, of steel. The smelter is going up."
+            : dig != null ? "Workshop makes frames, of steel. Steel wants a smelter."
+            : "Frames: workshop. Steel: smelter. Iron sand: digger.";
+        return new Need(up == 0 ? $"Goal: frames for {kits + s.Buildings.Count(b => b.Kind == "regolith_panel")} solar panels" : $"Goal: {up} of {kits + s.Buildings.Count(b => b.Kind == "regolith_panel")} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id);
+    }
+
+    // ---- the storm: what the battery pays for
+
+    static bool StormNear(ColonySnapshot s) => StormNow(s) is { } st && s.Sol >= st.StartSol - 1.5;
+
+    static Need? StormRow(ColonySnapshot s)
+    {
+        if (!StormNear(s)) return null;
+        double kwh = s.BatteryFrac * s.BatteryCapacityJ / 3.6e6;
+        return s.StormKeep.Length == 0
+            ? new Need("What does the battery pay for in the storm?", string.Format(Inv, "{0:0} kWh and hardly any sun. Not enough for everything. You choose.", kwh), Tone.Warning, "power", null) { Verb = "Choose", Press = "storm:" }
+            : new Need("In the storm: " + KeepWord(s.StormKeep), string.Format(Inv, "Battery {0:0}%, {1:0} kWh. The rest waits.", s.BatteryFrac * 100, kwh), Tone.Calm, "power", null) { Verb = "Change", Press = "storm:" };
+    }
+
+    static string KeepWord(string keep) => keep switch { "workshop" => "the workshop runs", "homes" => "warm rooms", "lab" => "the lab runs", _ => "save the battery" };
+
+    /// <summary>The card "storm:" opens.</summary>
+    public static DismantleOffer StormOffer(ColonySnapshot s, GameData data)
+    {
+        double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
+        bool Has(string kind) => s.Buildings.Any(b => b.Kind == kind && b.Work == null);
+        var picks = new List<DismantleChoice>();
+        if (Has("workshop")) picks.Add(Pick("storm:workshop", "The workshop", "Frames for the day the sky clears.", "Run the workshop", ("Steel for it", string.Format(Inv, "{0:0} kg", Kg("steel")), "A panel's frame takes 6.3 kg of steel"), ("It takes", "about 3 kW", "While somebody stands at the bench")));
+        if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds, shower, table. Everybody comes out rested.", "Keep them warm", ("Tired now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.OutsidePay).DefaultIfEmpty(0).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
+        if (Has("science_lab")) picks.Add(Pick("storm:lab", "The lab", "A study or two while nobody can go far.", "Run the lab", ("Studies done", (s.Tech?.Nodes.Count(n => n.Known && n.Id is "steel" or "cells" or "suits" or "safe") ?? 0).ToString(Inv), "After the first three: safe water, so the ice drill can go up when the sky clears"), ("It takes", "about 2.5 kW", "Bench, air and heat")));
+        picks.Add(Pick("storm:nothing", "Nothing extra", "Everything waits at its own mark. The battery stays the fullest.", "Save the battery", ("It takes", "nothing", "Life support runs whatever you pick")));
+        return new DismantleOffer("What does the battery pay for?", "Air, water and heat for the main hab run whatever you pick. One more thing can use the battery down to 10%.", picks, "You can change this at any hour of the storm.", Tone.Calm);
+    }
+
+    public static string StormToast(string keep) => keep switch { "workshop" => "The workshop has the battery. Everything else waits.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", _ => "Lights low. We sit on the battery." };
 
     /// <summary>The steps of the way that was chosen take the first of the places all three ways' steps have.</summary>
     static List<StepDef> ByWay(List<StepDef> left, string way)

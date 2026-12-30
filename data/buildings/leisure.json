@@ -218,7 +218,7 @@
           "power",
           "air"
         ],
-        "build_cost": {
+        "build_cost": { "beams_kg": 30,
           "kit_kg": 900,
           "crates": 3,
           "crew_hours": 14,

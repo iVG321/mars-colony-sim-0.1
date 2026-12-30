@@ -789,6 +789,8 @@ public sealed record StepDef(string Id, string Label, string Why, string? Place,
     /// <summary>Skeleton: do "research": the node; and which of the three ways to begin this step belongs to (industry, people, lab).</summary>
     public string? Node { get; init; }
     public string? Path { get; init; }
+    /// <summary>Not offered before this sol.</summary>
+    public double FromSol { get; init; }
     /// <summary>Beds with a date, or null.</summary>
     public StepDue? Due { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
@@ -806,6 +808,9 @@ public sealed class StepsDef
     public double UntilSol { get; init; }
     /// <summary>With this many later steps done, a step was passed over: it goes to the end.</summary>
     public int PassedAfter { get; init; } = 2;
+    /// <summary>Skeleton 18: he asks for no new building while so many of the list are going up, nor for more than so many of one kind at once.</summary>
+    public int OpenSites { get; init; } = 2;
+    public int RowOf { get; init; } = 4;
     /// <summary>The kinds of building the check-ups stop at.</summary>
     public IReadOnlyDictionary<string, string> CheckKinds { get; init; } = new Dictionary<string, string>();
     /// <summary>The core sample: how many people go, and between which hours they set out.</summary>

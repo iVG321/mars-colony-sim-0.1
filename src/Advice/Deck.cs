@@ -327,7 +327,7 @@ public static partial class Deck
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
         needs.AddRange(TroubleNeeds(s, data));
         PoolNeeds(s, needs);
-        needs.AddRange(CarryNeeds(s));
+        needs.AddRange(CarryNeeds(s, data));
         // every room past an alarm line, each by its own temperature (a few by name, the rest counted)
         double coldHarm = data.Crew.Need("cold_harm_k"), hotHarm = data.Crew.Need("hot_harm_k"), coldAlarm = data.Crew.Need("cold_alarm_k"), hotAlarm = data.Crew.Need("hot_alarm_k");
         int tempRows = 0, tempMore = 0, unpowered = 0, unpoweredMore = 0;

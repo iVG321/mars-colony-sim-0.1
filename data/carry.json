@@ -3,12 +3,12 @@
   "on": true,
   "jams": true,
   "empty_first": true,
-  "clear_free": 0.8,
+  "clear_free": 0.34,
   "clear_soon": 0.9,
   "clear_note": "how full a tray of finished stuff is when somebody with nothing to do takes a load away, and when it goes ahead of the building sites. Nobody is called off a job for it, so with everybody busy it still jams",
   "jams_note": "Ivo has not decided this one. true: a machine whose tray of finished stuff is full stops. false: what does not fit lies in store, no walk needed",
   "self_run": ["regolith_digger", "smelter", "steelworks", "polymer_plant", "polymer_works", "brick_press", "glass_furnace", "ice_drill", "ice_melter", "soil_oven"],
-  "cart_kg": 300,
+  "cart_kg": 100,
   "arm_kg": 25,
   "load_min": 10,
   "slow_fresh": 1.6,
@@ -19,19 +19,29 @@
   "part_load": 0.7,
   "part_note": "the least share of a full load worth a walk when the machine is about to run dry; ice comes by the armful (arm_kg) only with less water than ice_dire_sols",
   "solids": {
-    "ice":      { "tray_kg": 600, "load_kg": 300, "word": "ice" },
-    "regolith": { "tray_kg": 600, "out_kg": 1800, "load_kg": 300, "word": "dirt" },
-    "slag":     { "tray_kg": 300, "out_kg": 600, "load_kg": 300, "word": "slag", "dump": true },
-    "steel":    { "tray_kg": 60,  "out_kg": 150, "load_kg": 25, "word": "steel" },
-    "beams":    { "tray_kg": 60,  "out_kg": 100, "load_kg": 25, "word": "beams" },
-    "bricks":   { "tray_kg": 300, "out_kg": 600, "load_kg": 200, "word": "bricks" },
+    "ice":      { "tray_kg": 600, "load_kg": 100, "word": "ice" },
+    "iron_sand": { "tray_kg": 160, "out_kg": 400, "load_kg": 50, "word": "iron sand" },
+    "regolith": { "tray_kg": 600, "out_kg": 1200, "load_kg": 100, "word": "dirt", "tip_back": true },
+    "slag":     { "tray_kg": 300, "out_kg": 300, "load_kg": 100, "word": "slag", "dump": true },
+    "steel":    { "tray_kg": 60,  "out_kg": 200, "load_kg": 25, "word": "steel" },
+    "beams":    { "tray_kg": 60,  "out_kg": 200, "load_kg": 25, "word": "frames" },
+    "bricks":   { "tray_kg": 300, "out_kg": 600, "load_kg": 100, "word": "bricks" },
     "polymer":  { "tray_kg": 10,  "out_kg": 40, "load_kg": 5, "word": "plastic" },
     "glass":    { "tray_kg": 40,  "out_kg": 80, "load_kg": 20, "word": "glass" }
   },
+  "tired_note": "SKELETON 18, instead of a daily limit on hours outside. Everybody lands rested (0). tire_per_h: what an hour in a suit adds. A night takes off sleep_base, sleep_bed more in a bed of their own, sleep_wash more with a shower. Past slow_from they work slower, down to slow_most off at 1. At worn_out they stay in until back_out",
   "outside": {
-    "both_h": 10, "one_h": 8, "neither_h": 6, "landing_h": 8, "landing_sols": 2, "advice_h": 8,
-    "push_h": 4, "walk_home_h": 0.4,
-    "pay_speed_per_h": 0.08, "pay_mood_per_h": 0.05, "pay_max_h": 5,
-    "wash_from_sol": 10
+    "tire_per_h": 0.045, "sleep_base": 0.26, "sleep_bed": 0.11, "sleep_wash": 0.08,
+    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "back_out": 0.6, "mood_most": 0.2, "wash_from_sol": 10
+  },
+  "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
+  "studies": { "suits_tire": 0.67, "cells_sun": 1.2 },
+  "shop_from_sol": 18,
+  "goal": { "kind": "regolith_panel", "good": "beams", "maker": "workshop" },
+  "storm": {
+    "note": "What the battery pays for in a storm: these kinds draw it down to the food band's floor (spine.json reserve_floor), everything else that is not life support waits at its own floor",
+    "workshop": ["workshop"],
+    "homes": ["crew_quarters", "wash_station", "common_room"],
+    "lab": ["science_lab"]
   }
 }

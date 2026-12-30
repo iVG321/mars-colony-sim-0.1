@@ -453,7 +453,7 @@ public static partial class Why
         }
         else if (w.Builders > 0) return $"crew on the way ({done})";
         if (asleep) return $"waiting: crew asleep ({done})";
-        if (!b.Indoor && s != null && s.Colonists.Any(c => c.Alive && !c.Child) && s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).All(Deck.HoursUp)) return $"waiting: tomorrow (nobody has hours left outside; {done})";
+        if (!b.Indoor && s != null && s.Colonists.Any(c => c.Alive && !c.Child) && s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).All(Deck.HoursUp)) return $"waiting: somebody rested (all worn out; {done})";
         return $"waiting: crew busy ({done})";
     }
 

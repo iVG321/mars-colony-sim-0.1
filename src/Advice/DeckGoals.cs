@@ -56,6 +56,7 @@ public static partial class Deck
         bool Feeds(string? press) => press?.Split(':')[^1] is { } k && data.Hints.StockKinds.TryGetValue("food", out var kinds) && kinds.Contains(k);
         foreach (var g in e.Goals)
         {
+            if (!every && s.Sol < data.Carry.ShopFromSol) break;   // skeleton 18: Earth's goals wait till the storm is over
             // the goal that counts and the one after it are settled: the rest is only for the Goals tab, and judging it all costs
             // a big colony several frames
             if (!every && (sitesBusy ? going && toDo >= 1 : toDo >= 2)) break;

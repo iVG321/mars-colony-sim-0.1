@@ -243,7 +243,7 @@
 
   "regolith_panel": {
     "header": {
-      "name": "Regolith solar panel",
+      "name": "Framed solar panel",
       "low": true,
       "footprint": [
         2,
@@ -256,15 +256,16 @@
       "build_cost": { "earth_part": "Solar cell pack",
         "kit_kg": 6,
         "crates": 1,
-        "regolith_kg": 150,
-        "crew_hours": 3,
+        "beams_kg": 6,
+        "regolith_kg": 50,
+        "crew_hours": 2,
         "crew": 1,
         "power_kw": 0
       },
       "build_note": "A 6 kg cell pack from Earth; the digger's regolith makes the rest: a 4 mm glass cover (100 kg) and a sintered frame (50 kg). 3 crew-hours (old scenario_p0 kinds.regolith_panel, assumptions; melt losses not counted)",
       "menu": "power",
-      "blurb": "10 m2 of Earth cells under glass and a frame cast from the digger's regolith: three quarters of a solar tile's power. The cell pack weighs a fifth of a tile.",
-      "unlock": "reg",
+      "blurb": "Solar cells from Earth on a frame from our own workshop, with 50 kg of dirt on its feet so the wind leaves it alone. As good as a panel from Earth.",
+      "unlock": "sol",
       "model": "regolith_panel",
       "source": "old devices.json regolith_panel: the solar tile's cells behind glass that passes 0.75 of the light"
     },
@@ -273,7 +274,7 @@
         "part": "generator",
         "law": "solar",
         "area_m2": 10,
-        "cell_efficiency": 0.15,
+        "cell_efficiency": 0.20,
         "dust_loss_per_sol": 0.002,
         "clean_h": 0.25,
         "clean_note": "0.15 = 20% cells x 0.75 through the glass. Cleaning as the tile's (placeholder)"

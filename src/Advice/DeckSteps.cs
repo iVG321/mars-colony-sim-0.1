@@ -64,6 +64,9 @@ public static partial class Deck
     static double StepNeed(ColonySnapshot s, StepDef d) => d.CountGoal is { } cg ? s.Earth!.Goals.FirstOrDefault(x => x.Id == cg)?.Need ?? d.Count : d.Count;
     static int StepUp(Look at, string kind) => at.S.Buildings.Count(b => b.Work == null && Counts(at.Data, b.Kind, kind));
 
+    /// <summary>How many of the list's buildings are being raised now, but for this kind (its panels count as one) and those that only wait for what is still being made.</summary>
+    static int StepSites(ColonySnapshot s, GameData data, string but) => s.Buildings.Where(b => b.Kind != but && b.Work is { Down: false } w && Supplied(w) && data.Steps.Steps.Any(d => d.Place == b.Kind)).Select(b => b.Kind).Distinct().Count();
+
     static bool StepDone(Look at, StepDef d)
     {
         var (s, data) = (at.S, at.Data);
@@ -94,9 +97,12 @@ public static partial class Deck
             var g = new GoalSnap(StepMark + d.Id, d.Label, 0, GoalState.Open, double.NaN, 0, 1, "");
             GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
             GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
-            if (d.After is { } first && !StepDone(at, data.Steps.Steps.First(x => x.Id == first))) yield return Is(GoalStep.Later);
+            if (s.Sol < d.FromSol) yield return Is(GoalStep.Later);
+            else if (d.After is { } first && !StepDone(at, data.Steps.Steps.First(x => x.Id == first))) yield return Is(GoalStep.Later);
             else if (d.LabAfter is { } lead && s.Way == "lab" && data.Steps.Steps.First(x => x.Id == lead).Place is { } first2 && at.Placed.GetValueOrDefault(first2) < 1) yield return Is(GoalStep.Later);
             else if (d.AfterCore && CorePending(s) != null) yield return Is(GoalStep.Later);
+            // two sites at a time, the next step comes when one of them stands: there is always a next thing to choose
+            else if (d.Place is { } pk && at.Placed.GetValueOrDefault(pk) < StepNeed(s, d) && (s.Buildings.Count(b => b.Kind == pk && b.Work is { Down: false }) >= data.Steps.RowOf || StepSites(s, data, pk) >= data.Steps.OpenSites)) yield return Is(GoalStep.Later);
             else if (d.Place is { } kind)
             {
                 double need = StepNeed(s, d);

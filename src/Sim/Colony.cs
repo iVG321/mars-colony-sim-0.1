@@ -83,6 +83,7 @@ public sealed partial class Colony
     double[] _genWBy;      // per generator: W last tick
     double[] _levelBefore; // per store: level before the last apply
     double _solarW, _genW, _loadW;
+    [NotSaved] bool _stormBands;
     bool _posed;                    // the question and answer above are real (a step or a preview has run)
 
     // ---- scratch (rebuilt each tick, not state)
@@ -445,21 +446,23 @@ public sealed partial class Colony
     {
         var m = M;
         double dt = m.Dt;
-        if (Plan.Version != _bumpVersion)
+        bool stormy = _insolation < 0.97;
+        if (Plan.Version != _bumpVersion || stormy != _stormBands)
         {
-            _bumpVersion = Plan.Version;
+            _bumpVersion = Plan.Version; _stormBands = stormy;
+            string keep = stormy ? Plan.StormKeep : ""; int kept = Array.IndexOf(m.Spine.Bands, "food");   // skeleton 18: what the battery pays for in a storm draws it down to the food band's floor
             for (int b = 0; b < m.BuildingCount; b++) _bOff[b] = Plan.IsOff(m.BId[b]) || StoredAt(b) is var k and >= 0 && !_moOpen[k];
             int top = m.Bands - 1;
             for (int d = 0; d < m.DemandCount; d++)
             {
                 int b = m.DBandBase[d];
                 // life support is locked on top: nothing bumps into it or out of it
-                _dBand[d] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.DOwner[d]]), 1, top);
+                _dBand[d] = b == 0 ? 0 : keep.Length > 0 && CD.KeptIn(keep, m.BKind[m.DOwner[d]]) ? kept : Math.Clamp(b + Plan.BumpOf(m.BId[m.DOwner[d]]), 1, top);
             }
             for (int c = 0; c < m.ConvCount; c++)
             {
                 int b = m.ConvBand[c];
-                _cBand[c] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.CBuilding[c]]), 1, top);
+                _cBand[c] = b == 0 ? 0 : keep.Length > 0 && CD.KeptIn(keep, m.BKind[m.CBuilding[c]]) ? kept : Math.Clamp(b + Plan.BumpOf(m.BId[m.CBuilding[c]]), 1, top);
             }
         }
 
@@ -495,6 +498,7 @@ public sealed partial class Colony
         var d0 = m.Data;
         // the sky: a dust storm (Storm.cs, data/events.json) is one scalar on the sunlight; the solver does the cutting
         PoseStorm();
+        double cells = Known("node:cells") ? CD.Study("cells_sun") : 1;   // skeleton 18: the lab's study of clean cells
         _solarW = Rates.SunW(d0, sols, hour) * _insolation;
         double windMast = m.GLaw.Length > 0 ? WindMastAt(_time) : 0;
         _genW = 0;
@@ -507,7 +511,7 @@ public sealed partial class Colony
             if (_bOff[b] && (StoredAt(b) < 0 || Plan.IsOff(m.BId[b])) || Broken(m.GWear[g])) continue;
             double w = m.GLaw[g] switch
             {
-                0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g],
+                0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g] * cells,
                 1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]),
                 _ => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d0.Law("wind_reference_height"), m.GHub[g], d0.Law("wind_roughness_length")),
                         d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]),

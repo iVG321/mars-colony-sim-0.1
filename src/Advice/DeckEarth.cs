@@ -172,6 +172,7 @@ public static partial class Deck
     /// <summary>Why a drop of this line cannot be bought now, or null: the toast says it and nothing is sent.</summary>
     public static string? DepotRefusal(ColonySnapshot s, GameData data, DepotSnap d) =>
         s.Earth is not { } e ? "Earth sells nothing here"
+        : s.Sol < data.Carry.ShopFromSol ? string.Format(Inv, "The depot sells again from sol {0:0}, once the storm has passed", data.Carry.ShopFromSol)
         // the same answer the sim gives (Sim/Depot.cs): a kit is held back by the tech map, but not one whose Mars-made half alone is still to be researched
         : d.Item.StartsWith("kit:", StringComparison.Ordinal) && Lock(s, d.Item[4..]) is { } lk && (!lk.NeedsResearch || lk.Kit) ? LockWords(s.Tech!, lk, data)
         : e.CutOff ? "Earth cannot hear an order now"

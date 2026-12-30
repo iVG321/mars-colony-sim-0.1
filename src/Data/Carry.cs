@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace MarsColony.Data;
 
 /// <summary>One solid people carry: the tray in front of a machine that eats it, the tray it lies in where it is made, what counts as a full load.</summary>
-public sealed record CarrySolid(string Res, double TrayKg, double OutKg, double LoadKg, string Word, bool Dump);
+public sealed record CarrySolid(string Res, double TrayKg, double OutKg, double LoadKg, string Word, bool Dump, bool TipBack);
 
 /// <summary>SKELETON: carrying, jams and hours outside (data/carry.json).</summary>
 public sealed class CarryDef
@@ -27,6 +27,13 @@ public sealed class CarryDef
     /// <summary>The machines that need nobody at them, whatever seat their data has.</summary>
     public IReadOnlyList<string> SelfRun { get; init; } = Array.Empty<string>();
     public bool RunsItself(string kind) => SelfRun.Any(k => kind == k || kind.StartsWith(k, StringComparison.Ordinal) && !char.IsLetterOrDigit(kind[k.Length]) && kind[k.Length] != '_');
+    /// <summary>SKELETON 18: what the studies of the lab do by themselves, from which sol Earth sells anything, what the opening works towards, and what a storm's battery may be kept for.</summary>
+    public IReadOnlyDictionary<string, double> Studies { get; init; } = new Dictionary<string, double>();
+    public double Study(string k) => Studies.TryGetValue(k, out var v) ? v : 1;
+    public double ShopFromSol { get; init; }
+    public (string Kind, string Good, string Maker)? Goal { get; init; }
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Storm { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+    public bool KeptIn(string pick, string kind) => Storm.TryGetValue(pick, out var l) && l.Contains(kind);
     public double Out(string k) => Outside.TryGetValue(k, out var v) ? v : 0;
     public string Word(string res) => Solids.TryGetValue(res, out var s) ? s.Word : res;
 
@@ -38,11 +45,14 @@ public sealed class CarryDef
         double N(JsonElement e, string k, double or) => e.TryGetProperty(k, out var v) ? v.GetDouble() : or;
         var solids = new Dictionary<string, CarrySolid>(StringComparer.Ordinal);
         foreach (var x in r.GetProperty("solids").EnumerateObject())
-            solids[x.Name] = new CarrySolid(x.Name, N(x.Value, "tray_kg", 300), N(x.Value, "out_kg", 600), N(x.Value, "load_kg", 300), x.Value.GetProperty("word").GetString()!, x.Value.TryGetProperty("dump", out var d) && d.GetBoolean());
+            solids[x.Name] = new CarrySolid(x.Name, N(x.Value, "tray_kg", 300), N(x.Value, "out_kg", 600), N(x.Value, "load_kg", 300), x.Value.GetProperty("word").GetString()!, x.Value.TryGetProperty("dump", out var d) && d.GetBoolean(), x.Value.TryGetProperty("tip_back", out var tb) && tb.GetBoolean());
         return new CarryDef
         {
             On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), EmptyFirst = r.GetProperty("empty_first").GetBoolean(), ClearFree = N(r, "clear_free", 0.8), ClearSoon = N(r, "clear_soon", 0.9), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), LoadS = N(r, "load_min", 10) * 60,
             SlowFresh = N(r, "slow_fresh", 1), SlowWorn = N(r, "slow_worn", 1), UrgentH = N(r, "urgent_h", 6), IceUrgentSols = N(r, "ice_urgent_sols", 25), IceDireSols = N(r, "ice_dire_sols", 8), PartLoad = N(r, "part_load", 0.7), Solids = solids, SelfRun = r.GetProperty("self_run").EnumerateArray().Select(x => x.GetString()!).ToList(),
+            Studies = r.TryGetProperty("studies", out var st) ? st.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(), ShopFromSol = N(r, "shop_from_sol", 0),
+            Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!) : null,
+            Storm = r.TryGetProperty("storm", out var sm) ? sm.EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.Array).ToDictionary(x => x.Name, x => (IReadOnlyList<string>)x.Value.EnumerateArray().Select(y => y.GetString()!).ToList(), StringComparer.Ordinal) : new Dictionary<string, IReadOnlyList<string>>(),
             Outside = r.GetProperty("outside").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal),
         };
     }

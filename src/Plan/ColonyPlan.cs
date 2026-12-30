@@ -49,6 +49,8 @@ public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
 public sealed record PushOrder(int Colonist) : Order;
 /// <summary>Skeleton: what the colony goes for first: "industry", "people" or "lab".</summary>
 public sealed record PathOrder(string Way) : Order;
+/// <summary>SKELETON 18: what the battery pays for in a storm (data/carry.json storm: workshop, homes, lab; "nothing": it is saved).</summary>
+public sealed record StormOrder(string Keep) : Order;
 /// <summary>Call the panel cleaning off: whoever is at it stops, and nobody takes it up by themselves till they have slept.</summary>
 public sealed record StopCleaningOrder : Order;
 // AtS on the four crew orders above: the sim time on the colonist's walk the player saw them at when they gave it (the view's clock for them).
@@ -176,6 +178,7 @@ public sealed class ColonyPlan
             if (sw.On ? _off.Remove(sw.BuildingId) : _off.Add(sw.BuildingId)) Version++;
             return;
         }
+        if (order is StormOrder storm) { _standing.RemoveAll(s => s.Order == StormWord); _standing.Add(new Standing(StormWord, storm.Keep, 0, double.PositiveInfinity)); Version++; return; }
         if (order is PathOrder way) { _standing.RemoveAll(s => s.Order == PathWord); _standing.Add(new Standing(PathWord, way.Way, 0, double.PositiveInfinity)); return; }
         if (order is BuildFirstOrder bf)
         {
@@ -295,7 +298,8 @@ public sealed class ColonyPlan
     public bool KeepsSurveying(string vehicleId) => _standing.Exists(s => s.Order == SurveyWord && s.Target == vehicleId);
 
     // the sites to build first are standing orders that are never due, the last given on top: no part of the save's own, so older saves load and older games read these
-    const string PathWord = "path";
+    const string PathWord = "path", StormWord = "storm_keep";
+    public string StormKeep => _standing.FirstOrDefault(s => s.Order == StormWord)?.Target ?? "";
     /// <summary>What the player chose to go for first, "" for nothing yet.</summary>
     public string Way => _standing.FirstOrDefault(s => s.Order == PathWord)?.Target ?? "";
     const string FirstWord = "first";

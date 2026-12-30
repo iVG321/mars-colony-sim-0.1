@@ -69,7 +69,7 @@ public sealed partial class Colony
         }
         for (int c = 0; c < m.ConvCount; c++)
             for (int k = 0; k < m.CInCount[c]; k++)
-                if (m.CInStart[c] + k is var i && Solid(m.CBuilding[c], m.CInNet[i])) { _cInTray[i] = Tray(m.CBuilding[c], m.CInNet[i], true); rate[_cInTray[i]] += m.CInRate[i]; }
+                if (m.CName[c] != "Backfill" && m.CInStart[c] + k is var i && Solid(m.CBuilding[c], m.CInNet[i])) { _cInTray[i] = Tray(m.CBuilding[c], m.CInNet[i], true); rate[_cInTray[i]] += m.CInRate[i]; }
         for (int c = 0; c < m.ConvCount; c++)
             for (int k = 0; k < m.COutCount[c]; k++)
                 if (m.COutStart[c] + k is var o && Solid(m.CBuilding[c], m.COutNet[o]))
@@ -126,7 +126,7 @@ public sealed partial class Colony
     {
         var m = M; int site = m.NetSite[n];
         string id = m.ResId[m.NetRes[n]];
-        if (id is "slag" or "regolith")
+        if (id is "slag" or "regolith" or "iron_sand")
             foreach (string kind in id == "slag" ? new[] { "slag_heap", "regolith_digger" } : new[] { "regolith_digger" })
                 for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == kind && m.BSite[b] == site && m.BState[b] == LayoutEntry.Standing) return b;
         return m.SitePad[site];
@@ -166,7 +166,7 @@ public sealed partial class Colony
             if (_cInTray[m.CInStart[c] + k] is var t and >= 0 && _trKg[t] < m.CInRate[m.CInStart[c] + k] * dt) { held = HeldTray; net = _trN[t]; return 0; }
         if (CD.Jams)
             for (int k = 0; k < m.COutCount[c]; k++)
-                if (_cOutTray[m.COutStart[c] + k] is var t and >= 0 && !_trIn[t] && _trCap[t] - _trKg[t] < m.COutRate[m.COutStart[c] + k] * dt) { held = HeldJam; net = _trN[t]; return 0; }
+                if (_cOutTray[m.COutStart[c] + k] is var t and >= 0 && !_trIn[t] && !_trSolid[t].TipBack && _trCap[t] - _trKg[t] < m.COutRate[m.COutStart[c] + k] * dt) { held = HeldJam; net = _trN[t]; return 0; }
         return 1;
     }
 
@@ -202,7 +202,7 @@ public sealed partial class Colony
             {
                 // a tray four fifths full, of something nobody comes for: off to the heap or the pad
                 int to = LoosePlace(n);
-                if (!CD.Jams || to < 0 || to == b || _trKg[t] < (rank == CarryJam ? CD.ClearSoon : CD.ClearFree) * _trCap[t] || m.ResId[r] is "ice" or "regolith" || Coming(b, r, false) > 0 || SpentFor(i, JobCarry, to)) continue;
+                if (!CD.Jams || to < 0 || to == b || _trKg[t] < (rank == CarryJam ? CD.ClearSoon : CD.ClearFree) * _trCap[t] || m.ResId[r] is "ice" or "regolith" or "iron_sand" || Coming(b, r, false) > 0 || SpentFor(i, JobCarry, to)) continue;
                 double full = 1 - _trKg[t] / _trCap[t];
                 if (full < best) { best = full; bFrom = b; bTo = to; bRes = r; }
                 continue;
@@ -291,7 +291,8 @@ public sealed partial class Colony
 
     // ---- hours outside
 
-    double[] _outH = Array.Empty<double>(), _outPay = Array.Empty<double>();   // hours out since they got up; what they pay for today (hours over, yesterday)
+    double[] _outH = Array.Empty<double>(), _outPay = Array.Empty<double>();   // hours out since they got up; how tired they are, 0 to 1
+    /// <summary>Worn out: inside until rested.</summary>
     bool[] _outPush = Array.Empty<bool>();
     int _outDay = int.MinValue;
 
@@ -299,16 +300,10 @@ public sealed partial class Colony
     /// <summary>A bunk in the base's main hab is a landing bunk: only one in a real home counts.</summary>
     bool OwnBed(int i) => _bed[i] >= 0 && !M.BKind[_bed[i]].StartsWith("base_", StringComparison.Ordinal);
 
-    double OutCapH(int i)
-    {
-        if (_time / M.SolS < CD.Out("landing_sols")) return CD.Out("landing_h");
-        bool wash = HasShower(i), bed = OwnBed(i);
-        return CD.Out(wash && bed ? "both_h" : wash || bed ? "one_h" : "neither_h");
-    }
+    /// <summary>Worn out: they stay in until they have slept it off (data/carry.json outside worn_out, back_out).</summary>
+    bool Spent(int i) => i < _outPush.Length && _outPush[i];
 
-    bool Spent(int i) => i < _outH.Length && CD.Outside.Count > 0 && _outH[i] >= OutCapH(i) - CD.Out("walk_home_h") + (_outPush[i] ? CD.Out("push_h") : 0);
-
-    /// <summary>They have had their hours outside, and this work is out there.</summary>
+    /// <summary>They are worn out, and this work is out there.</summary>
     bool SpentFor(int i, byte job, int b) => Spent(i) && (job is JobBuild or JobHaul || b < 0 || !M.BIndoor[b]);
 
     void OutsideTick(double dt)
@@ -321,13 +316,20 @@ public sealed partial class Colony
             _outDay = day;
             for (int i = 0; i < _outH.Length; i++)
             {
-                double over = _outH[i] - OutCapH(i);
-                _outPay[i] = over > (_outPush[i] ? 1 : 2.5) ? Math.Min(CD.Out("pay_max_h"), over) : 0;
-                _outH[i] = 0; _outPush[i] = false;
+                _outPay[i] = Math.Max(0, _outPay[i] - CD.Out("sleep_base") - (OwnBed(i) ? CD.Out("sleep_bed") : 0) - (HasShower(i) ? CD.Out("sleep_wash") : 0));
+                _outH[i] = 0;
+                if (_outPay[i] < CD.Out("back_out")) _outPush[i] = false;
             }
             MoveToRealBeds();
         }
-        for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _cOut[i] && _cPhase[i] != Riding) _outH[i] += dt / 3600;
+        double tire = CD.Out("tire_per_h") * (Known("node:suits") ? CD.Study("suits_tire") : 1) / 3600;
+        for (int i = 0; i < _alive.Length; i++)
+            if (_alive[i] && _cOut[i] && _cPhase[i] != Riding)
+            {
+                _outH[i] += dt / 3600;
+                _outPay[i] = Math.Min(1, _outPay[i] + tire * dt);
+                if (_outPay[i] >= CD.Out("worn_out")) _outPush[i] = true;
+            }
     }
 
     /// <summary>Whoever sleeps in the main hab moves to a free bunk in a real home, once a sol, as they get up.</summary>
@@ -350,10 +352,12 @@ public sealed partial class Colony
         }
     }
 
-    double PaySpeed(int i) => i < _outPay.Length ? 1 - CD.Out("pay_speed_per_h") * _outPay[i] : 1;
-    double PayMood(int i) => i < _outPay.Length ? -CD.Out("pay_mood_per_h") * _outPay[i] : 0;
+    /// <summary>How tired they are past the point where it shows, 0 to 1.</summary>
+    double TiredPast(int i) => i < _outPay.Length && CD.Outside.Count > 0 ? Math.Clamp((_outPay[i] - CD.Out("slow_from")) / Math.Max(0.01, 1 - CD.Out("slow_from")), 0, 1) : 0;
+    double PaySpeed(int i) => 1 - CD.Out("slow_most") * TiredPast(i);
+    double PayMood(int i) => -CD.Out("mood_most") * TiredPast(i);
 
-    void PushTaken(PushOrder o) { CarrySize(); for (int i = 0; i < _outPush.Length; i++) if (o.Colonist < 0 || o.Colonist == i) { _outPush[i] = true; _cNext[i] = Math.Min(_cNext[i], _time + M.Dt); } }
+    void PushTaken(PushOrder o) { }
 
     // ---- the picture
 

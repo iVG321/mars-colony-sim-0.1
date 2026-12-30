@@ -53,7 +53,7 @@ public static partial class Deck
         /// left and what Earth pays for certain till then (the goals for staying alive and for the crew on their way). Comfort and the glacier's well leave hints.json comfort_keep_ms on top.</summary>
         public bool MayBuy(string purpose, double price)
         {
-            if (s.Earth is not { } e) return false;
+            if (s.Earth is not { } e || s.Sol < data.Carry.ShopFromSol) return false;
             int rank = data.Hints.SaveRank(purpose);
             var above = Wants.Where(w => w.Line != null && data.Hints.SaveRank(w.For) < rank).ToList();
             double left = e.MsHeld - price - (purpose is "comfort" or "glacier" ? data.Hints.ComfortKeepMs : 0);

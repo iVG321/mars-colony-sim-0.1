@@ -56,6 +56,8 @@ public static partial class Deck
         var (st, placed, raising, shortNights) = (at.Stock, at.Placed, at.Raising, at.ShortNights);
         void Add(Need n)
         {
+            // skeleton 18: till the storm is over he keeps to the list of the opening (steps.json): no leads, surveys, experiments or things to buy
+            if (s.Sol < data.Carry.ShopFromSol && n.Tone < Tone.Critical && n.Press is { } lead && new[] { "place:", "survey:", "site:", "lab:", "depot:", "fetch:", "core:" }.Any(x => lead.StartsWith(x, StringComparison.Ordinal))) return;
             if (n.Steps.Count > 0) { list.Add(n); return; }   // a plan: its steps have their buttons already
             // a kind the tech map still locks: the button opens the way to it instead
             if (Unlock(at, n) is { } step) n = step;

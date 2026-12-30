@@ -229,7 +229,7 @@ public sealed partial class Colony
             {
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
                 LoadedS = Laden(i) && _cPhase[i] == AtPlace && _cFor[i] >= 0 && _cAt[i] != _cFor[i] ? _cNext[i] : double.NaN,
-                OutsideH = i < _outH.Length ? _outH[i] : 0, OutsideCapH = OutCapH(i), OutsidePushed = i < _outPush.Length && _outPush[i], OutsidePay = i < _outPay.Length ? _outPay[i] : 0, HasShower = HasShower(i), OwnBed = OwnBed(i),
+                OutsideH = i < _outH.Length ? _outH[i] : 0, OutsideCapH = 1, OutsidePushed = i < _outPush.Length && _outPush[i], OutsidePay = i < _outPay.Length ? _outPay[i] : 0, HasShower = HasShower(i), OwnBed = OwnBed(i),
                 Load = _cJob[i] == JobCarry && i < _hTo.Length ? new LoadSnap(CD.Word(m.ResId[_hRes[i]]), _hKg[i], _hFrom[i], _hTo[i]) : null,
                 CarryKg = _cCarry[i] > 0 ? _cCarry[i] : CartKg(i) > 0 ? CartKg(i) : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
@@ -329,7 +329,7 @@ public sealed partial class Colony
         var (homeNightW, nightWallW, nightMadeW, nightH) = HomeNights();
         return new ColonySnapshot
         {
-            Way = Plan.Way,
+            Way = Plan.Way, StormKeep = Plan.StormKeep,
             Upgrades = m.UpgradesAll, Covers = m.Covers, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
             Stocks = StockSnapshot(), Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands, BandNames = m.Spine.BandNames, BandFloors = m.Spine.ReserveFloor,
