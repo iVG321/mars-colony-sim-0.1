@@ -124,7 +124,7 @@ public static partial class Deck
             double draws = -b.Flows.Where(x => x.Resource == "power" && x.PerS < 0).Sum(x => x.PerS);
             if (draws > 0) state.Insert(0, new DeckRow("Power", Flow("power", draws), Tone.Calm, "What it draws now"));
             state.RemoveAll(r => r.Left == "Machines on");   // the tiles say which
-            if (state.Count > 0) { cols.Insert(0, new DeckColumn("CONDITION", state)); condition = null; }
+            if (state.Count > 0) { cols.Insert(cols.Count > 0 && cols[0].Head == "TRAYS" ? 1 : 0, new DeckColumn("CONDITION", state)); condition = null; }
             if (cols.Count > 0) panels.Add(new DeckPanel(cols.ToList(), 1.2));
             cols.Clear();
         }

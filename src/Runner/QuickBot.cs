@@ -49,7 +49,7 @@ sealed class QuickBot
         _saveAt = host.TimeS / host.SolS + SaveEverySols;
     }
 
-    int _twoH;
+    int _twoH; readonly HashSet<string> _carried = new();
 
     /// <summary>Every few ticks.</summary>
     public void Tick(ColonySnapshot s)
@@ -57,6 +57,7 @@ sealed class QuickBot
         foreach (var b in s.Buildings) if (b.Work == null && _stood.Add(b.Id) && s.Sol > 0.05) Console.WriteLine(string.Format(Inv, "  STANDS sol {0:0.0}: {1}", s.Sol, b.Kind));
         double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
         _lastHour = s.LocalHour;
+        if (Skel) foreach (var c in s.Colonists) if (c.Load is { Kg: > 0 } l2 && _carried.Add(c.Name + (int)(s.Sol * 12))) Console.WriteLine(string.Format(Inv, "  CARRY sol {0:0.000} {1:00.0}h {2} {3} {4:0}", s.Sol, s.LocalHour, c.Name, l2.Word, l2.Kg));
         if (Skel && (int)(s.Sol * 12) != _twoH)
         {
             _twoH = (int)(s.Sol * 12);

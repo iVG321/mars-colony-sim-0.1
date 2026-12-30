@@ -43,11 +43,35 @@ public sealed partial class CrateLayer : Node3D
     {
         _mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Models.Models.Crate() };
         AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = _look });
+        CartMeshes();
         // surveyor's stakes round ground being levelled: a thin pale post, an orange flag at its top
         _posts = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.07f, 1.2f, 0.07f) } };
         _flags = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(0.34f, 0.22f, 0.03f) } };
         AddChild(new MultiMeshInstance3D { Multimesh = _posts, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.83f, 0.78f), Roughness = 0.8f } });
         AddChild(new MultiMeshInstance3D { Multimesh = _flags, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.42f, 0.1f), Roughness = 0.7f } });
+    }
+
+    // skeleton: a crude hand cart in front of whoever pushes a load, its heap in the colour of what lies on it
+    MultiMesh _carts = null!, _heaps = null!;
+    readonly List<Transform3D> _cartAt = new();
+    readonly List<string> _cartOf = new();
+
+    void CartMeshes()
+    {
+        static Mesh Boxes(params (Vector3 Size, Vector3 At)[] all)
+        {
+            var st = new SurfaceTool();
+            st.Begin(Mesh.PrimitiveType.Triangles);
+            foreach (var (size, at) in all) st.AppendFrom(new BoxMesh { Size = size }, 0, new Transform3D(Basis.Identity, at));
+            return st.Commit();
+        }
+        _carts = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = Boxes(
+            (new(0.9f, 0.06f, 1.2f), new(0, 0.42f, 0)), (new(0.05f, 0.3f, 1.2f), new(0.45f, 0.57f, 0)), (new(0.05f, 0.3f, 1.2f), new(-0.45f, 0.57f, 0)),
+            (new(0.9f, 0.3f, 0.05f), new(0, 0.57f, 0.6f)), (new(0.9f, 0.3f, 0.05f), new(0, 0.57f, -0.6f)), (new(0.1f, 0.5f, 0.5f), new(0.55f, 0.25f, 0.1f)), (new(0.1f, 0.5f, 0.5f), new(-0.55f, 0.25f, 0.1f)),
+            (new(0.05f, 0.05f, 0.5f), new(0.35f, 0.95f, -0.75f)), (new(0.05f, 0.05f, 0.5f), new(-0.35f, 0.95f, -0.75f)), (new(0.05f, 0.4f, 0.05f), new(0.35f, 0.8f, -0.58f)), (new(0.05f, 0.4f, 0.05f), new(-0.35f, 0.8f, -0.58f))) };
+        _heaps = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = Boxes((new(0.82f, 0.22f, 1.1f), new(0, 0.6f, 0)), (new(0.5f, 0.16f, 0.7f), new(0, 0.76f, 0))) };
+        AddChild(new MultiMeshInstance3D { Multimesh = _carts, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.9f, 0.45f, 0.1f), Roughness = 0.7f } });
+        AddChild(new MultiMeshInstance3D { Multimesh = _heaps, MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.9f } });
     }
 
     MultiMesh _posts = null!, _flags = null!;
@@ -104,8 +128,16 @@ public sealed partial class CrateLayer : Node3D
             var c = s.Colonists[i];
             if (!c.Alive || !Acting.Holds(c, now)) continue;
             var xf = CrewLayer.Place(c, now, indoorY);
+            if (c.Outside && c.Load is { Kg: > 0 } load) { _cartAt.Add(new Transform3D(xf.Basis, xf.Origin + xf.Basis * new Vector3(0, 0, 1.15f))); _cartOf.Add(load.Word); continue; }
             _at.Add(new Transform3D(xf.Basis.Scaled(Vector3.One * HeldScale), crew.Grip[i] + xf.Basis * HeldAt));   // on their forearms, moving with them
         }
+        if (_carts.InstanceCount != _cartAt.Count) _carts.InstanceCount = _heaps.InstanceCount = _cartAt.Count;
+        for (int i = 0; i < _cartAt.Count; i++)
+        {
+            _carts.SetInstanceTransform(i, _cartAt[i]); _heaps.SetInstanceTransform(i, _cartAt[i]);
+            _heaps.SetInstanceColor(i, _cartOf[i] switch { "ice" => new Color(0.75f, 0.88f, 0.95f), "slag" => new Color(0.16f, 0.15f, 0.15f), "steel" or "beams" => new Color(0.55f, 0.58f, 0.62f), "dirt" => new Color(0.55f, 0.27f, 0.14f), _ => new Color(0.8f, 0.76f, 0.7f) });
+        }
+        _cartAt.Clear(); _cartOf.Clear();
         if (_mm.InstanceCount != _at.Count) _mm.InstanceCount = _at.Count;
         for (int i = 0; i < _at.Count; i++) _mm.SetInstanceTransform(i, _at[i]);
         if (_posts.InstanceCount != _stakes.Count) _posts.InstanceCount = _flags.InstanceCount = _stakes.Count;
