@@ -100,7 +100,7 @@ public static partial class Deck
             {
                 double need = StepNeed(s, d);
                 var ship = DueShip(s, d);
-                var now = Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows, upToHere, ship != null);
+                var now = Judge(at, purse, g with { Need = need, Have = StepUp(at, kind) }, new GoalDef(g.Id, d.Label, 0, kind, (int)need, null, 0, 0, 0), rows, upToHere, ship != null || data.Buildings[kind].IsHome);   // skeleton: real beds are for the four who are here, they need no ship on its way
                 if (ship != null && now.Step is GoalStep.Do or GoalStep.Going)
                 {
                     yield return DueStep(s, d, now, ship);

@@ -49,12 +49,20 @@ sealed class QuickBot
         _saveAt = host.TimeS / host.SolS + SaveEverySols;
     }
 
+    int _twoH;
+
     /// <summary>Every few ticks.</summary>
     public void Tick(ColonySnapshot s)
     {
         foreach (var b in s.Buildings) if (b.Work == null && _stood.Add(b.Id) && s.Sol > 0.05) Console.WriteLine(string.Format(Inv, "  STANDS sol {0:0.0}: {1}", s.Sol, b.Kind));
         double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
         _lastHour = s.LocalHour;
+        if (Skel && (int)(s.Sol * 12) != _twoH)
+        {
+            _twoH = (int)(s.Sol * 12);
+            if (s.Buildings.FirstOrDefault(b => b.Kind == "smelter" && b.Work == null) is { } sm)
+                Console.WriteLine(string.Format(Inv, "  SMELT sol {0:0.00} {1:00}h bat {2:0}% steel {3:0.0} {4}", s.Sol, s.LocalHour, s.BatteryFrac * 100, s.Stores.FirstOrDefault(x => x.Resource == "steel")?.Level, sm.Parts.Count > 0 ? sm.Parts[0].Held : ""));
+        }
         if (Skel && (int)(s.Sol * 2) != _half)
         {
             _half = (int)(s.Sol * 2);

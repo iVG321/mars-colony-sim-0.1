@@ -208,8 +208,10 @@ public sealed partial class Colony
                 continue;
             }
             bool life = m.ResId[r] == "ice" && CleanWaterKg() < CD.IceUrgentSols * AliveCount * m.CrewWater * m.SolS;
-            if (life != (rank == CarryLife) || _bOff[b]) continue;
+            if (_bOff[b]) continue;
             double here = _trKg[t] + Coming(b, r, true), room = _trCap[t] - here;
+            // a machine with an empty tray stands still: its first load goes ahead of the building sites, the rest wait their turn
+            if ((life || CD.EmptyFirst && here < 1) != (rank == CarryLife)) continue;
             bool urgent = here < _trRate[t] * CD.UrgentH * 3600;
             if (room < load && !urgent) continue;
             double least = urgent ? Math.Min(CD.ArmKg, load * 0.4) : load;

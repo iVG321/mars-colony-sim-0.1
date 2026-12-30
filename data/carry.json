@@ -2,6 +2,7 @@
   "_about": "SKELETON (30 Dec): solids are carried. Each machine that eats a solid has a tray in front of it and uses only what lies in it; what it makes lies in its own tray till somebody takes it away. The colony's stores stay the books: a tray is a share of them, never extra mass (src/Sim/Carry.cs). One place decides who carries what. Also here: hours outside.",
   "on": true,
   "jams": true,
+  "empty_first": true,
   "jams_note": "Ivo has not decided this one. true: a machine whose tray of finished stuff is full stops. false: what does not fit lies in store, no walk needed",
   "self_run": ["regolith_digger", "smelter", "steelworks", "polymer_plant", "polymer_works", "brick_press", "glass_furnace", "ice_drill", "ice_melter", "soil_oven"],
   "cart_kg": 300,

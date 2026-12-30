@@ -10,6 +10,7 @@ public sealed class CarryDef
 {
     public bool On { get; init; }
     public bool Jams { get; init; }
+    public bool EmptyFirst { get; init; }
     public double CartKg { get; init; }
     public double ArmKg { get; init; }
     public double LoadS { get; init; }
@@ -36,7 +37,7 @@ public sealed class CarryDef
             solids[x.Name] = new CarrySolid(x.Name, N(x.Value, "tray_kg", 300), N(x.Value, "out_kg", 600), N(x.Value, "load_kg", 300), x.Value.GetProperty("word").GetString()!, x.Value.TryGetProperty("dump", out var d) && d.GetBoolean());
         return new CarryDef
         {
-            On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), LoadS = N(r, "load_min", 10) * 60,
+            On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), EmptyFirst = r.GetProperty("empty_first").GetBoolean(), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), LoadS = N(r, "load_min", 10) * 60,
             SlowFresh = N(r, "slow_fresh", 1), SlowWorn = N(r, "slow_worn", 1), UrgentH = N(r, "urgent_h", 6), IceUrgentSols = N(r, "ice_urgent_sols", 25), Solids = solids, SelfRun = r.GetProperty("self_run").EnumerateArray().Select(x => x.GetString()!).ToList(),
             Outside = r.GetProperty("outside").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal),
         };
