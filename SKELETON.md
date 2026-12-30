@@ -116,7 +116,7 @@ Machines rest mostly at night, to save the battery. The workshop and the lab sta
 
 I fixed part of it: ice holes fill sols 3 to 8, and panel wiping and building go on in the storm. Industry's idle storm is its own bill: it spent the battery on the first night. It is still the weakest part.
 
-**Playing badly on purpose** (no shower, no spare battery, no water line, everything on the works). It builds faster at first: 16 panels by sol 11. Then the crew sits at 50 to 85% tired from sol 3 to 11, mood ends at 0.50 instead of 0.77, and the battery hits 10% in the storm, so beds, workshop and lab go dark. Nobody dies and it can go on. Warnings on the list at sol 7: worn out, everybody tired, water runs dry. At sol 15: battery, water.
+**Playing badly on purpose** (no shower, no spare battery, everything on the works; it never got a drill either). It builds faster at first: 16 panels by sol 11. Then the crew sits at 40 to 85% tired from sol 3 to 11, mood is 0.50 on sol 18 instead of about 0.73, and the battery hits 10% in the storm, so beds, workshop and lab go dark. Nobody dies and it can go on. Warnings on the list at sol 7: worn out, everybody tired, water runs dry. At sol 15: battery, water.
 
 **How long the landing water lasts without a drill:** 32 sols in the bot's run. On busy days it falls by about 25 kg a sol. HALE-9 gives the number from sol 2 and warns again under 80 kg. With 15 kg left the suits run dry: people tire twice as fast, get thirsty and come in by themselves. Nobody had died by sol 48. Only your own order keeps somebody out past that point.
 
