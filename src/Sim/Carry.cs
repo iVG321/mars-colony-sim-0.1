@@ -319,7 +319,7 @@ public sealed partial class Colony
             for (int i = 0; i < _outH.Length; i++)
             {
                 double over = _outH[i] - OutCapH(i);
-                _outPay[i] = over > 1 ? Math.Min(CD.Out("pay_max_h"), over) : 0;
+                _outPay[i] = over > (_outPush[i] ? 1 : 2.5) ? Math.Min(CD.Out("pay_max_h"), over) : 0;
                 _outH[i] = 0; _outPush[i] = false;
             }
             MoveToRealBeds();

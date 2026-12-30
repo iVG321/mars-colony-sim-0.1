@@ -24,9 +24,9 @@ Nobody died, no stock went below zero and the books balanced in all three, to so
 
 | Began with | digger | lab | smelter | wash | quarters | ice drill + melter | workshop | grow module |
 |---|---|---|---|---|---|---|---|---|
-| Industry | 2.0 | 4.0 | 5.2 | 6.0 | 7.2 | 11.1 | 11.4 | not by 21 |
-| People | 3.2 | 5.4 | 5.3 | 3.1 | 4.0 | 11.1 | 12.4 | not by 21 |
-| Lab | 2.1 | 3.1 | 6.3 | 4.2 | 5.2 | 10.3 | 18.4 | 18.0 |
+| Industry | 2.1 | 3.2 | 5.1 | 5.2 | 7.0 | 10.4 | 11.4 | not by 21 |
+| People | 3.2 | 5.4 | 5.3 | 3.1 | 4.0 | 11.1 | 13.0 | not by 21 |
+| Lab | 2.2 | 3.1 | 6.3 | 4.1 | 5.2 | 10.3 | 18.4 | 18.1 |
 | Paper plan | | | 6 to 8 | | | 10 to 15 | 11 to 14 | |
 
 - **The smelter is earlier than on paper** because its kit lies on the pad and four people get it up quickly.
@@ -54,6 +54,7 @@ Nobody died, no stock went below zero and the books balanced in all three, to so
 - The hab's own bunks are landing bunks. Only the crew quarters count as an own bed; people move there by themselves once it is warm.
 - Only time in a suit counts, not riding in a rover. The count starts again when they get up.
 - *Push on* gives up to 4 hours more. Each hour too many costs 8% speed and some mood the next day, 5 hours at most.
+- Without a push, people finish the job in their hands first and can run over by an hour or two. That costs nothing up to 2.5 hours.
 - An order you give a person yourself also goes past the hours. A load already on the cart is brought first.
 
 **Carrying**
@@ -75,6 +76,7 @@ All numbers are in `data/carry.json`, `data/tech.json` and `data/steps.json`.
 - All of this applies to every start, not only the normal one.
 
 ## Checks
+- *Push on* tried: 12 hours outside instead of about 8, and four slower people the next day.
 - Builds and starts. Saves load back the same and run on the same (checked to sol 18).
 - Looked at in the running game: a cart being pushed, trays part full, the waiting lines, the three-way choice.
 - Jams: with a tiny slag tray the furnace stops at once. In that test it stood for two sols, because people kept building (clearing comes last). In normal play slag is carried off in time.
