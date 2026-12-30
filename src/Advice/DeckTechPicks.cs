@@ -21,8 +21,8 @@ public static partial class Deck
         if (StepsOn(s, data))
         {
             var tree = Tree(t, data);
-            if (data.Steps.Steps.Where(d => d.Exp != null).Select(d => (Step: d, Box: tree.FirstOrDefault(b => b.Job == "exp:" + d.Exp))).FirstOrDefault(x => x.Box is { Look: TreeLook.Ready }) is { Box: { } box } next)
-                return new[] { LabPick(at, t, box, "", null) };
+            if (data.Steps.Steps.Where(d => d.Exp != null || d.Node != null).Select(d => (Step: d, Box: tree.FirstOrDefault(b => b.Job == (d.Node != null ? "node:" + d.Node : "exp:" + d.Exp)))).FirstOrDefault(x => x.Box is { Look: TreeLook.Ready }) is { Box: { } box } next)
+                return new[] { LabPick(at, t, box, data.Steps.Steps.First(d => d.Node != null ? box.Job == "node:" + d.Node : box.Job == "exp:" + d.Exp).Why.TrimEnd('.'), null) };
         }
         return TechPicks(at);
     }
@@ -95,7 +95,7 @@ public static partial class Deck
         if (s.Tech is not { AllOpen: false } t) yield break;
         if (t.Labs > 0)
         {
-            if (t.Job == null && TechPicks(at).FirstOrDefault(p => p.Press != null) is { } p)
+            if (t.Job == null && TechPicks(s, f, data).FirstOrDefault(p => p.Press != null) is { } p)
                 yield return new Need("The lab is idle", $"{p.Why}. Next on the tech tree: {StepLabel(data, p.Job)}", Tone.Notice, "goals", null) { Verb = p.Verb, Press = p.Press, Of = p.Lead != null ? "lead:" + p.Lead : null };
             yield break;
         }

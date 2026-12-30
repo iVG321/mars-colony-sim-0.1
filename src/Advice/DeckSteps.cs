@@ -95,6 +95,7 @@ public static partial class Deck
             GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
             GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
             if (d.After is { } first && !StepDone(at, data.Steps.Steps.First(x => x.Id == first))) yield return Is(GoalStep.Later);
+            else if (d.LabAfter is { } lead && s.Way == "lab" && data.Steps.Steps.First(x => x.Id == lead).Place is { } first2 && at.Placed.GetValueOrDefault(first2) < 1) yield return Is(GoalStep.Later);
             else if (d.AfterCore && CorePending(s) != null) yield return Is(GoalStep.Later);
             else if (d.Place is { } kind)
             {

@@ -225,5 +225,7 @@ public sealed partial class Colony
     }
 
     /// <summary>The band a plant's crew work in: its first converter's, after the bump.</summary>
-    int PlantBand(int o) => M.ODemand[o] >= 0 ? _dBand[M.ODemand[o]] : M.OConvStart[o] < M.OConvEnd[o] ? M.ConvBand[M.OConvStart[o]] : M.BBand[M.OBuilding[o]];
+    int PlantBand(int o) => _oLab[o] && _labJob.Length > 0 && Plan.Way == "lab" ? Math.Min(VisitBand, PlantBand0(o)) : PlantBand0(o);   // skeleton: with the lab first somebody sits at the bench all day, ahead of the building sites
+
+    int PlantBand0(int o) => M.ODemand[o] >= 0 ? _dBand[M.ODemand[o]] : M.OConvStart[o] < M.OConvEnd[o] ? M.ConvBand[M.OConvStart[o]] : M.BBand[M.OBuilding[o]];
 }

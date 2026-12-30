@@ -435,7 +435,7 @@ public static partial class Why
         MaterialSnap? wall = null;
         foreach (var mt in w.Materials)
             if (mt.NeedKg > 0 && !mt.Piped && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
-        bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - 1e-6;
+        bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - (w.Builders > 0 ? 1e-6 : 0.2);   // nobody walks over for less than a fifth of the work (site_chunk_share): it waits for the stuff, not for people
 
         if (kitWall)
         {

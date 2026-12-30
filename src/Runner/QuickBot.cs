@@ -49,6 +49,7 @@ sealed class QuickBot
         _saveAt = host.TimeS / host.SolS + SaveEverySols;
     }
 
+    double _eAt = double.NaN; int _eDay; readonly Dictionary<string, double> _kwh = new(), _jamH = new();
     int _twoH; readonly HashSet<string> _carried = new();
 
     /// <summary>Every few ticks.</summary>
@@ -58,6 +59,19 @@ sealed class QuickBot
         double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
         _lastHour = s.LocalHour;
         if (Skel) foreach (var c in s.Colonists) if (c.Load is { Kg: > 0 } l2 && _carried.Add(c.Name + (int)(s.Sol * 12))) Console.WriteLine(string.Format(Inv, "  CARRY sol {0:0.000} {1:00.0}h {2} {3} {4:0}", s.Sol, s.LocalHour, c.Name, l2.Word, l2.Kg));
+        if (Skel)
+        {
+            double dtH = double.IsNaN(_eAt) ? 0 : (s.Sol - _eAt) * 24.66; _eAt = s.Sol;
+            foreach (var d in s.PowerDraws) { string k = s.Buildings.FirstOrDefault(b => b.Id == d.BuildingId)?.Kind + (d.Heating ? "+heat" : ""); _kwh[k] = _kwh.GetValueOrDefault(k) + d.GotW * dtH / 1000; }
+            // jams: hours a finished tray stood full, and why each person is where they are when they come in early
+            foreach (var b in s.Buildings) if (b.Kind != "regolith_digger" && b.Parts.Any(q => q.Held == HeldWhy.Jam)) _jamH[b.Kind] = _jamH.GetValueOrDefault(b.Kind) + dtH;
+            if ((int)s.Sol != _eDay)
+            {
+                _eDay = (int)s.Sol;
+                Console.WriteLine(string.Format(Inv, "  KWH to sol {0}: {1:0} kWh: ", _eDay, _kwh.Values.Sum()) + string.Join(" ", _kwh.OrderByDescending(x => x.Value).Where(x => x.Value > 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv))) + " | jam h: " + string.Join(" ", _jamH.Select(x => x.Key + " " + x.Value.ToString("0.0", Inv))));
+                _kwh.Clear(); _jamH.Clear();
+            }
+        }
         if (Skel && (int)(s.Sol * 12) != _twoH)
         {
             _twoH = (int)(s.Sol * 12);

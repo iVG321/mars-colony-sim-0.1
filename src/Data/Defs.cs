@@ -780,6 +780,8 @@ public sealed record StepDef(string Id, string Label, string Why, string? Place,
 {
     /// <summary>The step that has to be done first: till then this one waits, and the next ones speak.</summary>
     public string? After { get; init; }
+    /// <summary>With the lab first: only once this step's building is laid out, so it stands before it in the queue (skeleton).</summary>
+    public string? LabAfter { get; init; }
     /// <summary>Not offered while an ice core is on its way through the lab: the drill comes first.</summary>
     public bool AfterCore { get; init; }
     /// <summary>Do "make": the item the workshop makes the first of.</summary>

@@ -184,9 +184,9 @@ public sealed partial class Colony
 
     // ---- who carries what
 
-    const int CarryLife = 0, CarryFeed = 1, CarryClear = 2;
+    const int CarryLife = 0, CarryFeed = 1, CarryClear = 2, CarryJam = 3;
 
-    /// <summary>The next load for colonist i of this rank: life support, then feeding machines, then clearing away (building sites come between the first two: PickJob).
+    /// <summary>The next load for colonist i of this rank: life support, then feeding machines, then clearing away (building sites come between the first two: PickJob). A tray nearly full (CarryJam) goes ahead of the sites, for whoever looks for work next.
     /// Only full loads, unless the machine is about to run dry. Returns the job, and notes from where to where.</summary>
     (byte Job, int For) PickCarry(int i, int rank)
     {
@@ -196,13 +196,13 @@ public sealed partial class Colony
         for (int t = 0; t < _trKey.Length; t++)
         {
             int n = _trN[t], b = _trB[t], r = m.NetRes[n]; var s = _trSolid[t];
-            if (m.BSite[b] != site || rank == CarryClear == _trIn[t] || Holed(b) || m.BState[b] != LayoutEntry.Standing || SpentFor(i, JobCarry, b)) continue;
+            if (m.BSite[b] != site || rank >= CarryClear == _trIn[t] || Holed(b) || m.BState[b] != LayoutEntry.Standing || SpentFor(i, JobCarry, b)) continue;
             double load = Math.Min(CD.CartKg, s.LoadKg);
-            if (rank == CarryClear)
+            if (rank >= CarryClear)
             {
                 // a tray four fifths full, of something nobody comes for: off to the heap or the pad
                 int to = LoosePlace(n);
-                if (!CD.Jams || to < 0 || to == b || _trKg[t] < 0.8 * _trCap[t] || m.ResId[r] is "ice" or "regolith" || Coming(b, r, false) > 0 || SpentFor(i, JobCarry, to)) continue;
+                if (!CD.Jams || to < 0 || to == b || _trKg[t] < (rank == CarryJam ? CD.ClearSoon : CD.ClearFree) * _trCap[t] || m.ResId[r] is "ice" or "regolith" || Coming(b, r, false) > 0 || SpentFor(i, JobCarry, to)) continue;
                 double full = 1 - _trKg[t] / _trCap[t];
                 if (full < best) { best = full; bFrom = b; bTo = to; bRes = r; }
                 continue;

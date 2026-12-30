@@ -430,6 +430,7 @@ public sealed partial class Colony
         }
         // a load before the building sites: ice, while there is not much water (Carry.cs decides what is carried, here is only its place in the row)
         if (doHaul && PickCarry(i, CarryLife) is { Job: not JobNone } life) return life;
+        if (doHaul && PickCarry(i, CarryJam) is { Job: not JobNone } jam) return jam;
         // a vehicle with a trip the player gave it and nobody to drive it (Vehicles.cs): the driver's seat, like a plant's
         if ((mask & 1 << WorkKind.Drive) != 0 && i < _cRide.Length && !IsNight(LocalHour) && VehicleWanting(i) is var veh and >= 0 && !StoppedOff(i, JobDrive, Anchor(veh)))
         {
