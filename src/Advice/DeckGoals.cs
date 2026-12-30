@@ -69,7 +69,9 @@ public static partial class Deck
         }
         GoalNow? First(GoalStep step) => open.FirstOrDefault(g => g.Step == step);
         bool busy = sitesBusy && First(GoalStep.Going) != null;
-        var now = open.FirstOrDefault(g => g.Due && (g.Step == GoalStep.Do || g.Late != null && g.Step == GoalStep.Going)) ?? (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault(g => !g.Far);
+        var now = open.FirstOrDefault(g => g.Due && (g.Step == GoalStep.Do || g.Late != null && g.Step == GoalStep.Going))
+            ?? open.FirstOrDefault(g => g.Step == GoalStep.Do && g.Row?.Press?.StartsWith("lab:node:", StringComparison.Ordinal) == true)   // skeleton: a free bench takes one press and no site waits for it
+            ?? (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault(g => !g.Far);
         var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later && !(g.BuildingId != null && g.BuildingId == now?.BuildingId)) ?? open.FirstOrDefault(g => g != now && !g.Far);
         return new GoalBoard(open, now, then, busy);
     }

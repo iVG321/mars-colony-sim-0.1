@@ -149,7 +149,7 @@ public static partial class Deck
             : Why.RestsAll(cuts) ? (Why.RestWord(b, cuts), Tone.Calm)
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && !Why.Makes(b) ? "Stopped" : "Running short", Tone.Warning)
             : b.NoPower && !Why.Makes(b) ? ("Resting", Tone.Calm)
-            : b.Parts.Count > 0 && !Why.Makes(b) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
+            : b.Parts.Count > 0 && !Why.Makes(b) && !b.Parts.Any(p => p.Operated && p.Run > 0) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
 
     /// <summary>What goes in and what comes out in a day, a resource a row, power first; what it makes is green. Gas let out to Mars goes in the hover. Null when nothing does.</summary>
     static DeckColumn? FlowTable(BuildingSnap b)

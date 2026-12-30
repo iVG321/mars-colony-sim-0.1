@@ -50,6 +50,7 @@ sealed class QuickBot
     }
 
     double _eAt = double.NaN; int _eDay; readonly Dictionary<string, double> _kwh = new(), _jamH = new();
+    readonly Dictionary<int, (bool Out, double At, double H, string Jobs)> _tripAt = new(); int _trips;
     int _twoH; readonly HashSet<string> _carried = new();
 
     /// <summary>Every few ticks.</summary>
@@ -59,6 +60,15 @@ sealed class QuickBot
         double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
         _lastHour = s.LocalHour;
         if (Skel) foreach (var c in s.Colonists) if (c.Load is { Kg: > 0 } l2 && _carried.Add(c.Name + (int)(s.Sol * 12))) Console.WriteLine(string.Format(Inv, "  CARRY sol {0:0.000} {1:00.0}h {2} {3} {4:0}", s.Sol, s.LocalHour, c.Name, l2.Word, l2.Kg));
+        // every trip through the airlock: how long outside, and what for
+        if (Skel) foreach (var c in s.Colonists)
+        {
+            if (!_tripAt.TryGetValue(c.Index, out var tr)) tr = (false, 0, 0, "");
+            if (c.Outside && !tr.Out) tr = (true, s.Sol, c.OutsideH, "");
+            if (c.Outside && c.Job != CrewJob.None && !tr.Jobs.Contains(c.Job.ToString())) tr.Jobs += c.Job + "@" + c.JobFor + " ";
+            if (!c.Outside && tr.Out) { double h = (s.Sol - tr.At) * 24.66; if (h < 0.75) Console.WriteLine(string.Format(Inv, "  SHORT sol {0:0.00} {1:00.0}h {2} out for {3:0} min, had {4:0.0}/{5:0}h: {6}", s.Sol, s.LocalHour, c.Name, h * 60, c.OutsideH, c.OutsideCapH, tr.Jobs)); tr.Out = false; _trips++; }
+            _tripAt[c.Index] = tr;
+        }
         if (Skel)
         {
             double dtH = double.IsNaN(_eAt) ? 0 : (s.Sol - _eAt) * 24.66; _eAt = s.Sol;
@@ -68,7 +78,7 @@ sealed class QuickBot
             if ((int)s.Sol != _eDay)
             {
                 _eDay = (int)s.Sol;
-                Console.WriteLine(string.Format(Inv, "  KWH to sol {0}: {1:0} kWh: ", _eDay, _kwh.Values.Sum()) + string.Join(" ", _kwh.OrderByDescending(x => x.Value).Where(x => x.Value > 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv))) + " | jam h: " + string.Join(" ", _jamH.Select(x => x.Key + " " + x.Value.ToString("0.0", Inv))));
+                Console.WriteLine(string.Format(Inv, "  KWH to sol {0}: {1:0} kWh: ", _eDay, _kwh.Values.Sum()) + string.Join(" ", _kwh.OrderByDescending(x => x.Value).Where(x => x.Value > 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv))) + " | trips " + _trips + " | jam h: " + string.Join(" ", _jamH.Select(x => x.Key + " " + x.Value.ToString("0.0", Inv))));
                 _kwh.Clear(); _jamH.Clear();
             }
         }

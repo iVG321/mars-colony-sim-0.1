@@ -139,6 +139,7 @@ public static partial class Deck
         if (c.Priorities.Count > 0 && c.Priorities.All(p => p == WorkKind.Never)) return "every kind of work is off for them on the Crew tab";
         if (s.Flare is { Active: true }) return "nobody works outside in a flare";
         if (StormNow(s) is { OutsideHold: true }) return "the storm holds up the work outside";
+        if (HoursUp(c)) return string.Format(Inv, "they had their {0:0} hours outside today", c.OutsideCapH) + (c.HasShower && c.OwnBed ? "" : c.HasShower ? ". A real bed gives 2 more" : c.OwnBed ? ". A shower gives 2 more" : ". A shower and a real bed give 2 more each");
         string? home = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Site;
         var sites = s.Buildings.Where(b => b.Work is { Down: false } && (home == null || b.Site == home)).ToList();
         foreach (var b in sites)

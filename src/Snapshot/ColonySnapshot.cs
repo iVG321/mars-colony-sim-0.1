@@ -535,7 +535,7 @@ public sealed record CrewMemberSnap(
 /// <summary>Skeleton: a load on its way.</summary>
 public sealed record LoadSnap(string Word, double Kg, string FromId, string ToId);
 /// <summary>Skeleton: a tray of solids at a building: in front of it (In) or what it made; ComingKg is on its way to it. Loose: lies here in no tray.</summary>
-public sealed record TraySnap(string Resource, string Word, bool In, double Kg, double CapKg, int ComingKg) { public bool Loose { get; init; } }
+public sealed record TraySnap(string Resource, string Word, bool In, double Kg, double CapKg, int ComingKg) { public bool Loose { get; init; } public double LeastKg { get; init; } }
 
 public enum HeldWhy : byte { None, Off, NoStore, Full, Target, Worn, Crew, DugOut, Dark, Sunlit, Idle, Waits, Use, Frozen, Sky, Soil, Kept, Tray, Jam }
 

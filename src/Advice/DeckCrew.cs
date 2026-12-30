@@ -81,7 +81,7 @@ public static partial class Deck
             Ailment.Cold => x.Red ? "Freezing" : "Cold",
             Ailment.Heat => x.Red ? "Overheating" : "Too hot",
             Ailment.Sick => "Radiation sickness",
-            Ailment.Tired => string.Format(Inv, "Worn out, works at {0:0}% speed", c.WorkSpeed * 100),
+            Ailment.Tired => string.Format(Inv, c.OutsidePay > 0 ? "Too long outside yesterday, works at {0:0}% speed" : "Worn out, works at {0:0}% speed", c.WorkSpeed * 100),
             Ailment.BadDay => Mind() is { Length: > 0 } m ? "Bad day: " + Low1(m) : "Having a bad day",
             _ => Mind() is { Length: > 0 } m ? m : MoodName(c.Feeling),
         };

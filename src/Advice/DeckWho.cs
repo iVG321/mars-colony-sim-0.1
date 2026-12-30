@@ -113,6 +113,11 @@ public static partial class Deck
             yield return Row(key, l, "", dry ? Said(w["tank_dry"], ("what", what)) + ". " + Said(w["days_left"], ("days", left)) : Said(w["tank_left"], ("what", string.Format(Inv, "{0:0} kg of {1}", kg, what))),
                 dry && Level(l[0]) < 0.25 ? Tone.Critical : Tone.Warning, cell);
         }
+        // skeleton: too long outside yesterday. The player chose it, so it is a quiet row and never the trouble on the card
+        var pays = tired.Where(c => c.OutsidePay > 0).ToList();
+        if (pays.Count > 0)
+            yield return Row("pays", pays, "", string.Format(Inv, "Too long outside. They work at {0:0}% speed today. A normal day clears it.", pays.Min(c => c.WorkSpeed) * 100), Tone.Notice, "crew") with { As = "tired", N = pays.Count };
+        tired.RemoveAll(c => c.OutsidePay > 0);
         if (tired.Count > 0)
         {
             tired.Sort((a, b) => a.WorkSpeed.CompareTo(b.WorkSpeed));

@@ -435,7 +435,7 @@ public static partial class Why
         MaterialSnap? wall = null;
         foreach (var mt in w.Materials)
             if (mt.NeedKg > 0 && !mt.Piped && (wall == null || mt.HaveKg / mt.NeedKg < wall.HaveKg / wall.NeedKg)) wall = mt;
-        bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - (w.Builders > 0 ? 1e-6 : 0.2);   // nobody walks over for less than a fifth of the work (site_chunk_share): it waits for the stuff, not for people
+        bool kitWall = !w.Down && !w.Levelling && wall != null && w.Built >= wall.HaveKg / wall.NeedKg - (w.Builders > 0 || wall.HaveKg >= wall.NeedKg - 1e-6 ? 1e-6 : 0.2);   // nobody walks over for less than a fifth of the work (site_chunk_share): it waits for the stuff, not for people
 
         if (kitWall)
         {
@@ -453,6 +453,7 @@ public static partial class Why
         }
         else if (w.Builders > 0) return $"crew on the way ({done})";
         if (asleep) return $"waiting: crew asleep ({done})";
+        if (!b.Indoor && s != null && s.Colonists.Any(c => c.Alive && !c.Child) && s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).All(Deck.HoursUp)) return $"waiting: tomorrow (nobody has hours left outside; {done})";
         return $"waiting: crew busy ({done})";
     }
 

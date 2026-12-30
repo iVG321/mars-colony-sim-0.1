@@ -15,10 +15,13 @@
   "slow_worn": 1.1,
   "urgent_h": 6,
   "ice_urgent_sols": 25,
+  "ice_dire_sols": 8,
+  "part_load": 0.7,
+  "part_note": "the least share of a full load worth a walk when the machine is about to run dry; ice comes by the armful (arm_kg) only with less water than ice_dire_sols",
   "solids": {
     "ice":      { "tray_kg": 600, "load_kg": 300, "word": "ice" },
     "regolith": { "tray_kg": 600, "out_kg": 1800, "load_kg": 300, "word": "dirt" },
-    "slag":     { "tray_kg": 300, "out_kg": 900, "load_kg": 300, "word": "slag", "dump": true },
+    "slag":     { "tray_kg": 300, "out_kg": 600, "load_kg": 300, "word": "slag", "dump": true },
     "steel":    { "tray_kg": 60,  "out_kg": 150, "load_kg": 25, "word": "steel" },
     "beams":    { "tray_kg": 60,  "out_kg": 100, "load_kg": 25, "word": "beams" },
     "bricks":   { "tray_kg": 300, "out_kg": 600, "load_kg": 200, "word": "bricks" },
@@ -27,7 +30,7 @@
   },
   "outside": {
     "both_h": 10, "one_h": 8, "neither_h": 6, "landing_h": 8, "landing_sols": 2, "advice_h": 8,
-    "push_h": 4, "walk_home_h": 0.75,
+    "push_h": 4, "walk_home_h": 0.4,
     "pay_speed_per_h": 0.08, "pay_mood_per_h": 0.05, "pay_max_h": 5,
     "wash_from_sol": 10
   }

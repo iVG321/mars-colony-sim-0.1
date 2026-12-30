@@ -214,7 +214,7 @@ public sealed partial class Colony
             if ((life || CD.EmptyFirst && here < 1) != (rank == CarryLife)) continue;
             bool urgent = here < _trRate[t] * CD.UrgentH * 3600;
             if (room < load && !urgent) continue;
-            double least = urgent ? Math.Min(CD.ArmKg, load * 0.4) : load;
+            double least = urgent ? LeastLoad(r, load) : load;
             int from = SourceOf(n, b, least);
             if (from < 0 || SpentFor(i, JobCarry, from)) continue;
             double empty = here / _trCap[t];
@@ -224,6 +224,9 @@ public sealed partial class Colony
         _hFrom[i] = m.BId[bFrom]; _hTo[i] = m.BId[bTo]; _hRes[i] = bRes; _hKg[i] = 0;
         return (JobCarry, bTo);
     }
+
+    /// <summary>The smallest load worth the walk for a machine about to run dry.</summary>
+    double LeastLoad(int r, double load) => M.ResId[r] == "ice" && CleanWaterKg() < CD.IceDireSols * AliveCount * M.CrewWater * M.SolS ? Math.Min(CD.ArmKg, load) : load * CD.PartLoad;
 
     /// <summary>What is on its way to building b (or, with into false, how many are on their way to fetch from it), of resource r.</summary>
     double Coming(int b, int r, bool into)
@@ -359,7 +362,7 @@ public sealed partial class Colony
         if (!ReferenceEquals(_trModel, M)) CarrySize();
         List<TraySnap>? l = null;
         for (int t = 0; t < _trKey.Length; t++)
-            if (_trB[t] == b) (l ??= new()).Add(new TraySnap(M.ResId[M.NetRes[_trN[t]]], _trSolid[t].Word, _trIn[t], _trKg[t], _trCap[t], (int)(Coming(b, M.NetRes[_trN[t]], _trIn[t]) is var x && _trIn[t] ? x : 0)));
+            if (_trB[t] == b) (l ??= new()).Add(new TraySnap(M.ResId[M.NetRes[_trN[t]]], _trSolid[t].Word, _trIn[t], _trKg[t], _trCap[t], (int)(Coming(b, M.NetRes[_trN[t]], _trIn[t]) is var x && _trIn[t] ? x : 0)) { LeastKg = LeastLoad(M.NetRes[_trN[t]], Math.Min(CD.CartKg, _trSolid[t].LoadKg)) });
         for (int r = 0; r < _solidOf.Length; r++)
             if (_solidOf[r] is { } s && M.SiteNet[M.BSite[b], r] is var n && n >= 0 && LoosePlace(n) == b && Loose(n) is > 0.5 and var kg) (l ??= new()).Add(new TraySnap(M.ResId[r], s.Word, false, kg, 0, 0) { Loose = true });
         return (IReadOnlyList<TraySnap>?)l ?? Array.Empty<TraySnap>();

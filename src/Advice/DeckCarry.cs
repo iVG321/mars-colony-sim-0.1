@@ -27,7 +27,7 @@ public static partial class Deck
                 ? $"Stopped. Its {tray.Word} tray is full. {who} is on the way to clear it." : $"Stopped. Its {tray.Word} tray is full, nobody has cleared it.";
         if (Coming(s, b.Id, tray.Resource, true) is { } bringer) return $"Waits for {tray.Word}. {bringer} is bringing it.";
         double lies = s.Buildings.Where(x => x.Id != b.Id).SelectMany(x => x.Trays).Where(t => !t.In && t.Resource == tray.Resource).Sum(t => t.Kg);
-        return lies < 1 ? $"Waits for {tray.Word}. There is none yet." : string.Format(Inv, "Waits for {0}. {1:0} kg lies ready, nobody has brought it.", tray.Word, lies);
+        return lies < 1 ? $"Waits for {tray.Word}. There is none yet." : lies < tray.LeastKg ? string.Format(Inv, "Waits for {0}. Only {1:0} kg so far, a load is {2:0} kg.", tray.Word, lies, tray.LeastKg) : string.Format(Inv, "Waits for {0}. {1:0} kg lies ready, nobody has brought it.", tray.Word, lies);
     }
 
     static string? Coming(ColonySnapshot s, string id, string res, bool into)
@@ -54,7 +54,7 @@ public static partial class Deck
         if (c.OutsidePay > 0) yield return new DeckRow("Pays for yesterday", string.Format(Inv, "{0:0.0} h too long", c.OutsidePay), Tone.Warning, "Slower and grumpier today. A normal day puts it right");
     }
 
-    static bool HoursUp(CrewMemberSnap c) => c.OutsideCapH > 0 && !c.OutsidePushed && c.OutsideH >= c.OutsideCapH - 0.75;
+    internal static bool HoursUp(CrewMemberSnap c) => c.OutsideCapH > 0 && !c.OutsidePushed && c.OutsideH >= c.OutsideCapH - 0.4;   // walk_home_h of data/carry.json
 
     public static string PushToast(ColonySnapshot s, int who) => who < 0 ? "Everybody goes on for up to 4 hours. They will remember it tomorrow." : $"{FirstName(s.Colonists[who].Name)} goes on for up to 4 hours. Tomorrow will be slow.";
 
@@ -62,7 +62,7 @@ public static partial class Deck
     static IEnumerable<Need> CarryNeeds(ColonySnapshot s)
     {
         var able = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).ToList();
-        if (able.Count > 0 && able.All(HoursUp) && s.LocalHour is > 8 and < 20.5)
+        if (able.Count > 0 && able.All(c => HoursUp(c) && !c.Outside) && s.LocalHour is > 8 and < 20.5)
             yield return new Need("Nobody goes outside any more today", "They had their hours. 8 is what I advise. You can push them on. They pay tomorrow.", Tone.Notice, "crew", null) { Verb = "Push everybody on", Press = "push:-1" };
         int told = 0;
         foreach (var b in s.Buildings)
