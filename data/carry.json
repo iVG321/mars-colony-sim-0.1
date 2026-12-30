@@ -16,7 +16,7 @@
   "slow_fresh": 1.6,
   "slow_worn": 1.1,
   "urgent_h": 6,
-  "ice_urgent_sols": 25,
+  "ice_urgent_sols": 12,
   "ice_dire_sols": 8,
   "part_load": 0.4,
   "part_note": "the least share of a full load worth a walk when the machine is about to run dry; ice comes by the armful (arm_kg) only with less water than ice_dire_sols",
@@ -32,10 +32,10 @@
     "glass":    { "tray_kg": 40,  "out_kg": 80, "load_kg": 20, "word": "glass" }
   },
   "tired_note": "SKELETON 18, instead of a daily limit on hours outside. Everybody lands rested (0). tire_per_h: what an hour in a suit adds. A night takes off sleep_base, sleep_bed more in a bed of their own, sleep_wash more with a shower. Past slow_from they work slower, down to slow_most off at 1. At worn_out they stay in until back_out",
-  "suit_water_note": "A suit cools by boiling water off into the thin air: about 3.6 kg a spacewalk (NASA NTRS 20120004284 and its sister papers), suits sized for 7 to 8 h, so 0.45 kg an hour. No recycler gets it back",
+  "suit_water_note": "A suit cools by boiling water off into the thin air: about 3.6 kg a spacewalk (NASA NTRS 20120004284 and its sister papers), suits sized for 7 to 8 h, so 0.45 kg an hour. No recycler gets it back. The last suit_keep_kg in the tank is for drinking: from there on the suits run dry and hot, people sweat dry_sweat_per_h of their body water away (1 is all of it) and tire twice as fast, and under dry_in_at they come in by themselves. Only the player's own order keeps somebody out past that",
   "outside": {
     "tire_per_h": 0.028, "sleep_base": 0.15, "sleep_bed": 0.11, "sleep_wash": 0.1,
-    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "back_out": 0.6, "mood_most": 0.3, "suit_water_kg_h": 0.45, "wash_from_sol": 3
+    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "back_out": 0.6, "mood_most": 0.3, "suit_water_kg_h": 0.45, "suit_keep_kg": 15, "dry_sweat_per_h": 0.06, "dry_in_at": 0.4, "wash_from_sol": 3
   },
   "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
   "studies": { "suits_tire": 0.67, "cells_sun": 1.2 },

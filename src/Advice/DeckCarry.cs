@@ -70,6 +70,10 @@ public static partial class Deck
             yield return new Need(worn.Count == able.Count ? "Everybody is worn out" : And(worn.Select(c => FirstName(c.Name)).ToList()) + (worn.Count == 1 ? " is" : " are") + " worn out", "No work outside till they have slept it off. " + (worn[0].HasShower && worn[0].OwnBed ? "A night or two." : worn[0].HasShower ? "Real beds would help." : worn[0].OwnBed ? "A shower would help." : "A shower and real beds would help."), Tone.Notice, "crew", null);
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (StormRow(s) is { } keep) yield return keep;
+        if (s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level) is var kg && kg < 80)
+            yield return kg <= data.Carry.Out("suit_keep_kg") + 1
+                ? new Need("The suits are dry", "No water to cool them. Out there people cook, tire twice as fast and come in thirsty. Ice drill and melter, now.", Tone.Critical, "water", null)
+                : new Need(string.Format(Inv, "{0:0} kg of water left", kg), string.Format(Inv, "An hour in a suit boils off half a kilo. At {0:0} kg the suits run dry. The ice drill wants its holes.", data.Carry.Out("suit_keep_kg")), Tone.Warning, "water", null);
         int told = 0;
         foreach (var b in s.Buildings)
         {

@@ -34,6 +34,7 @@ sealed class QuickBot
     {
         "rooms" => p is "place:regolith_digger" or "place:smelter" or "place:workshop",
         "bad" => p is "place:wash_station" or "place:battery_bank",
+        "dry" => p is "place:ice_drill" or "place:ice_melter" or "depot:" || p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal),
         "worse" => p is "place:wash_station" or "place:battery_bank" or "place:crew_quarters" or "place:ice_drill" or "place:ice_melter" || p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal),
         _ => false,
     };
@@ -148,7 +149,7 @@ sealed class QuickBot
     void Advice()
     {
         if (_ahead != null) { _door.LastForecast = _ahead.GetAwaiter().GetResult(); _ahead = null; }   // waited for: the run never depends on how fast this machine is
-        if (Way is "bad" or "worse")   // goes round what it will not build: the next step it does like, two sites at a time
+        if (Way is "bad" or "worse" or "dry")   // goes round what it will not build: the next step it does like, two sites at a time
             foreach (var d in _host.Data.Steps.Steps.Where(d => d.Place != null && d.FromSol <= 0 && !Skips("place:" + d.Place)))
             {
                 var now = _host.Snapshot();
@@ -163,7 +164,7 @@ sealed class QuickBot
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" ? "industry" : Way) : press == "storm:" ? "storm:" + (before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" or "dry" ? "industry" : Way) : press == "storm:" ? "storm:" + (before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
             Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} -> {2}: {3}", before.Sol, row.Title, row.Verb, said.Split('\n')[0]));
