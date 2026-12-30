@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Mars Colony Sim 0.1"
+config/name="Mars Colony Sim SKELETON 18"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
