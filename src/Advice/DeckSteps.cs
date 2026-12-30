@@ -73,6 +73,7 @@ public static partial class Deck
             "clean" => !s.Buildings.Any(b => b.Cleaning != null),
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
             "robot" => EarthKit(data) is not { } kit || SetsFree(s, data, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
+            "research" => s.Tech!.Nodes.FirstOrDefault(x => x.Id == d.Node) is not { } rn || rn.Known,
             "make" => s.Stocks.Any(x => x.Resource == d.Make && x.EverMade),
             _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending,
         };
@@ -132,6 +133,12 @@ public static partial class Deck
                 yield return press != null ? Do(verb!, press, why) : Is(step, null, why);
             }
             else if (d.Do == "robot") yield return Do(d.Verb ?? d.Label, "robots:", RobotWhy(s, data, d));
+            else if (d.Do == "research")
+            {
+                string job = "node:" + d.Node, lab = s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id ?? "";
+                var why = s.Tech!.Nodes.First(x => x.Id == d.Node).Research;
+                yield return why == LabWhy.Running ? Is(GoalStep.Going, lab) : why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:" + job, d.Why) : Is(GoalStep.Later);
+            }
             else if (d.Do == "make")
             {
                 // the shop that makes it stands: one press puts it before everything else it makes

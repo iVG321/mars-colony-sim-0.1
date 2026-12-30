@@ -116,7 +116,7 @@ public static partial class Loader
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
             string stepsPath = Path.Combine(dataDir, "steps.json");
             var steps = File.Exists(stepsPath) ? LoadSteps(stepsPath, buildings, earth, tech) : new StepsDef();
-            return new GameData { Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
+            return new GameData { Carry = CarryDef.Load(Path.Combine(dataDir, "carry.json")), Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -310,7 +310,7 @@ public static partial class Loader
             }
         if (r.TryGetProperty("kind_needs", out var kn))
             foreach (var k in kn.EnumerateObject())
-                if (!k.Name.StartsWith('_')) kindNeeds[buildings.ContainsKey(k.Name) ? k.Name : throw new DataException($"{path}: kind_needs: '{k.Name}' is not a building kind")] = new KindNeedsDef(Kinds(k.Value, "from"), List(k.Value, "made"));
+                if (!k.Name.StartsWith('_')) kindNeeds[buildings.ContainsKey(k.Name) ? k.Name : throw new DataException($"{path}: kind_needs: '{k.Name}' is not a building kind")] = new KindNeedsDef(Kinds(k.Value, "from"), List(k.Value, "made")) { Research = k.Value.TryGetProperty("research", out var rq) ? rq.GetString() : null };
         var samples = r.TryGetProperty("samples", out var sm) ? sm : default;
         var lab = r.TryGetProperty("lab", out var lb) ? lb : default;
         // the tree: each box a job the lab has, after boxes that come before it in the list
@@ -703,11 +703,11 @@ public static partial class Loader
             var s = new StepDef(Str(e, "id"), Str(e, "label"), Str(e, "why"), Opt(e, "place"), (int)Num(e, "count", 1), Opt(e, "count_goal"), Opt(e, "do"), Opt(e, "exp"), Opt(e, "verb"))
             {
                 Due = e.TryGetProperty("due", out var due) ? new StepDue(Num(due, "push_sols_before", 0), Num(due, "late_sols_before", 0), Str(due, "push"), Str(due, "late_title"), Str(due, "late"), Str(due, "late_going")) : null,
-                Make = Opt(e, "make"), After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
+                Make = Opt(e, "make"), Node = Opt(e, "node"), Path = Opt(e, "path"), After = Opt(e, "after"), AfterCore = e.TryGetProperty("after_core", out var ac) && ac.GetBoolean(),
                 Stops = e.TryGetProperty("stops", out var stops) ? stops.EnumerateArray().Select(x => (Str(x, "kind"), Str(x, "what"), Str(x, "said"))).ToList() : Array.Empty<(string, string, string)>(),
             };
             if (steps.Any(x => x.Id == s.Id)) throw new DataException($"steps.json: '{s.Id}' stands there twice");
-            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot" or "make")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test, robot or make");
+            if (s.Place != null ? !buildings.ContainsKey(s.Place) : s.Do is not ("check" or "clean" or "survey" or "test" or "robot" or "make" or "research")) throw new DataException($"steps.json {s.Id}: place names a building, or do is check, clean, survey, test, robot or make");
             if (s.Do == "make" && !buildings.Values.Any(b => b.Parts.Any(p => p.Out.Any(o => o.Resource == s.Make)))) throw new DataException($"steps.json {s.Id}: no building makes '{s.Make}'");
             if (s.Due != null && (s.Place == null || !buildings[s.Place].IsHome || s.Due.LateSols > s.Due.PushSols)) throw new DataException($"steps.json {s.Id}: due is for a home, and late comes after push");
             if (s.Do == "check" && (s.Stops.Count == 0 || s.Stops.Any(x => !buildings.ContainsKey(x.Kind)))) throw new DataException($"steps.json {s.Id}: a check needs stops, each a kind of building");

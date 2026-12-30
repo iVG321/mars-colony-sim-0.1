@@ -608,6 +608,7 @@ public sealed class ScenarioDef
 /// <summary>Everything loaded from data/.</summary>
 public sealed class GameData
 {
+    public CarryDef Carry { get; init; } = new();
     public required Spine Spine { get; init; }
     public required IReadOnlyDictionary<string, ResourceDef> Resources { get; init; }
     public required IReadOnlyDictionary<string, double> Laws { get; init; }
@@ -783,6 +784,9 @@ public sealed record StepDef(string Id, string Label, string Why, string? Place,
     public bool AfterCore { get; init; }
     /// <summary>Do "make": the item the workshop makes the first of.</summary>
     public string? Make { get; init; }
+    /// <summary>Skeleton: do "research": the node; and which of the three ways to begin this step belongs to (industry, people, lab).</summary>
+    public string? Node { get; init; }
+    public string? Path { get; init; }
     /// <summary>Beds with a date, or null.</summary>
     public StepDue? Due { get; init; }
     /// <summary>A check-up's stops: the kind of building somebody looks over, and what they read there.</summary>
@@ -1155,7 +1159,11 @@ public sealed record TierDef(string Group, int Tier, IReadOnlyList<string> Kinds
 }
 
 /// <summary>What one kind asks for besides its tier: one of these stands, and something of each of these was made here.</summary>
-public sealed record KindNeedsDef(IReadOnlyList<string> From, IReadOnlyList<string> Made);
+public sealed record KindNeedsDef(IReadOnlyList<string> From, IReadOnlyList<string> Made)
+{
+    /// <summary>Skeleton: the node the lab has to have researched, kit or no kit. Null: none.</summary>
+    public string? Research { get; init; }
+}
 
 /// <summary>The tech map and the lab's rules (data/tech.json). Empty (no nodes): nothing is gated.</summary>
 public sealed class TechDef

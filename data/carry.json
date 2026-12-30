@@ -1,0 +1,30 @@
+{
+  "_about": "SKELETON (30 Dec): solids are carried. Each machine that eats a solid has a tray in front of it and uses only what lies in it; what it makes lies in its own tray till somebody takes it away. The colony's stores stay the books: a tray is a share of them, never extra mass (src/Sim/Carry.cs). One place decides who carries what. Also here: hours outside.",
+  "on": true,
+  "jams": true,
+  "jams_note": "Ivo has not decided this one. true: a machine whose tray of finished stuff is full stops. false: what does not fit lies in store, no walk needed",
+  "self_run": ["regolith_digger", "smelter", "steelworks", "polymer_plant", "polymer_works", "brick_press", "glass_furnace", "ice_drill", "ice_melter", "soil_oven"],
+  "cart_kg": 300,
+  "arm_kg": 25,
+  "load_min": 10,
+  "slow_fresh": 1.6,
+  "slow_worn": 1.1,
+  "urgent_h": 6,
+  "ice_urgent_sols": 25,
+  "solids": {
+    "ice":      { "tray_kg": 600, "load_kg": 300, "word": "ice" },
+    "regolith": { "tray_kg": 600, "out_kg": 1800, "load_kg": 300, "word": "dirt" },
+    "slag":     { "tray_kg": 300, "out_kg": 900, "load_kg": 300, "word": "slag", "dump": true },
+    "steel":    { "tray_kg": 60,  "out_kg": 150, "load_kg": 25, "word": "steel" },
+    "beams":    { "tray_kg": 60,  "out_kg": 100, "load_kg": 25, "word": "beams" },
+    "bricks":   { "tray_kg": 300, "out_kg": 600, "load_kg": 200, "word": "bricks" },
+    "polymer":  { "tray_kg": 10,  "out_kg": 40, "load_kg": 5, "word": "plastic" },
+    "glass":    { "tray_kg": 40,  "out_kg": 80, "load_kg": 20, "word": "glass" }
+  },
+  "outside": {
+    "both_h": 10, "one_h": 8, "neither_h": 6, "landing_h": 8, "landing_sols": 2, "advice_h": 8,
+    "push_h": 4,
+    "pay_speed_per_h": 0.08, "pay_mood_per_h": 0.05, "pay_max_h": 5,
+    "wash_from_sol": 10
+  }
+}

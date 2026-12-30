@@ -746,6 +746,7 @@ internal sealed class Model
                             if (part.Law != "hatch") throw new DataException($"{def.Id}: a building's sensor is a 'hatch' (a room's leak trip), not '{part.Law}'");
                             break; // read off the definition below (BHatch)
                         case PartType.WorkSeat:
+                            if (part.Serves == "operate" && data.Carry.RunsItself(def.Id)) break;   // skeleton: it needs nobody (carry.json self_run)
                             if (part.Serves == "operate")
                             {
                                 // a plant: its converters run as far as crew sit here (seats at it / seats)

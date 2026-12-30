@@ -28,6 +28,7 @@ sealed class QuickBot
     readonly Random? _wild;
     readonly SortedDictionary<string, (int Times, string First)> _seen = new(StringComparer.Ordinal);
     readonly Queue<string> _last = new();
+    readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
     public int Presses { get; private set; }
@@ -50,6 +51,7 @@ sealed class QuickBot
     /// <summary>Every few ticks.</summary>
     public void Tick(ColonySnapshot s)
     {
+        foreach (var b in s.Buildings) if (b.Work == null && _stood.Add(b.Id) && s.Sol > 0.05) Console.WriteLine(string.Format(Inv, "  STANDS sol {0:0.0}: {1}", s.Sol, b.Kind));
         double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
         _lastHour = s.LocalHour;
         if (hours >= _checkAt) { _checkAt = hours + CheckEveryH; _checks.Look(s, _door.LastForecast); }

@@ -147,6 +147,7 @@ public sealed partial class Colony
         var t = Tk.TierOf(kind);
         if (t != null && !TierOpen(t)) return Held(t.Tier, t.Group, t.From, t.Made);
         if (Tk.KindNeeds.TryGetValue(kind, out var n) && !_tStanding.Contains(kind) && Held(0, t?.Group ?? "", n.From, n.Made) is var own && own.Wants.Length + own.Makes.Length > 0) return own;
+        if (n?.Research is { } rn && !_tStanding.Contains(kind) && Tk.Index.TryGetValue(rn, out int rk) && !_tRes[rk]) return new KindLockSnap(kind, rn, true, Array.Empty<string>()) { Kit = true };
         return null;
     }
 
@@ -218,7 +219,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Whether a node has a kind that waits for its research (Mars-made, or an Earth kit it opens): all its research changes.</summary>
-    bool ResearchGains(TechNodeDef n) { foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
+    bool ResearchGains(TechNodeDef n) { foreach (var kn in Tk.KindNeeds.Values) if (kn.Research == n.Id) return true; foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
 
     /// <summary>Why a lab job cannot start now, or LabWhy.Ok.</summary>
     LabWhy StartWhy(string job, out string[] missing)
