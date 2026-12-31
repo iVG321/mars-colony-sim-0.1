@@ -7,6 +7,8 @@
 - **Sols 8 to 13:** the storm is known and beams are short. A battery, a panel, spring beds, the ice drill or dirt against the walls: four people can't do it all.
 - **Sols 14 to 18:** the storm. Every few hours: who brushes the reactor, what gets the battery, which room gets dirt, who goes out before they go stir-crazy.
 
+- **Your sol 11 save:** see "Your save, played into the storm" below. Press "Place a battery" first, everything else after it.
+
 **Good first moves**
 
 1. Press what HALE-9 says first: check-ups, dusty panels, digger. Then pick a way.
@@ -20,9 +22,9 @@ What each way ends up with (the bot, sol 20):
 
 | | Best at | Pays with |
 |---|---|---|
-| Industry | 4 batteries, steel | tired up to 81%, mood 0.47 |
-| People | water, rest, small things in the rooms | 2 batteries, little steel, 1 study |
-| Lab | 6 studies, rest | people idle in the storm, mood 0.67 |
+| Industry | steel, all 16 panels | tired up to 67%, mood 0.59 |
+| People | small things in the rooms, mood, water | little steel, 1 study |
+| Lab | 6 studies, rest | 13 of 16 panels, people idle in the storm |
 
 ---
 
@@ -84,11 +86,12 @@ What I saw in runs to sol 20:
 
 | Run | Battery at its lowest | People at their worst |
 |---|---|---|
-| industry first | 27% | tired up to 81%, mood 0.47 |
-| people first | 28% | tired up to 43%, mood 0.69 |
-| lab first | 35% | tired up to 34%, mood 0.67 |
-| your pace | 7% | tired up to 80%, mood 0.40 |
-| careless | 0% | tired up to 78%, mood 0.18 |
+| industry first | 28% | tired up to 67%, mood 0.59 |
+| people first | 35% | tired up to 42%, mood 0.70 |
+| lab first | 37% | tired up to 8%, mood 0.75 |
+| your pace | 3% | tired up to 93%, mood 0.42 |
+| careless | 10% | tired up to 85%, mood 0.20 |
+| your sol 11 save, played by me | 10% on sols 17 and 18 | nobody hurt, 46% again by the afternoon of sol 18 |
 | people first, played by me | 10% on sol 16, where I stopped | one worn out |
 | **your own sol 11 save, nothing pressed at all** | **0% on sols 17 and 18** | all four alive, 85% again by sol 21 |
 
@@ -143,13 +146,24 @@ What was dull or unclear, and what I did about it:
 
 Your sol 11 save loads, in the game and in the text version, checked on the copy with this last version. With nothing pressed the battery is empty on sols 17 and 18, nobody dies, and by sol 21 it is at 85%. Your real save folder was not touched: this version has its own ("Mars Colony Sim SKELETON 18b"), so the save has to be copied over to be played here.
 
+## Your save, played into the storm (sol 11 to 18)
+
+I pressed what a newcomer would press. What was wrong on that road, and is fixed:
+
+- **Whoever brushed the reactor went home for dinner half way,** through the storm, and walked back to finish. Now they finish first.
+- **The second battery never got built.** It wants 10 kg of beams at once, and panels behind it took them 4 kg at a time. Beams for a battery now wait in the rack for it, and so do beams for whatever you mark "Build first". In your save it now stands before the storm. HALE-9 also says when it waits for beams, and how many.
+- **Bad advice.** A second smelter two sols before the storm. "More power" from panels with no sun. "What comes first: industry, people or the lab?" on sol 15, because your save is older than that question. All gone.
+- **"Cold harm" named warm rooms as the cure and had no button.** Now it has. Pressed on sol 15 it moved the harm from 1.2 to 2.3 sols off.
+- **Dirt walls could be ordered with too little dirt** and stood half done, because the digger rests in the storm. Now the button says so.
+- Smaller: what happens if you ignore the battery question, what the last 10% is for, why the lab stands still, what an upgrade waits for.
+
 ## Checks, and what is weak
 
 - Five ways played by the bot to sol 20: industry, people and lab first, your pace, careless. Nobody dead, nothing out of the books. The save checks pass. One of them had been testing nothing since the reactor went from 8 to 7 kW in the first skeleton; it works again.
 - A real right click on "Survey" and on "Drill holes" lights the lamp and it goes on by itself (tried with real mouse input). The haul rover with a kit on it was looked at in a picture.
-- **Weak: lab first is still the easiest storm.** It pays with mood and with beams it can't make, but its battery never fell under 35%.
-- **Weak: whoever presses nothing new still has idle people.** In the bot's people and lab games up to 27 idle hours a sol (of about 45) on sols 16 and 17. When I played people first there was a decision about every eight hours, but in "warm rooms" three people still stood about on sol 16.
-- **Weak: only one opening played by hand from the start,** people first, up to sol 16. The rest is the bot, which obeys at once.
+- **Weak: lab first is still the easiest storm.** Its battery never fell under 37%, and more so now that every battery gets built. It pays with three panels fewer and beams it can't make.
+- **Weak: whoever presses nothing new still has idle people.** In the bot's industry, people and lab games up to 25 idle hours a sol (of about 45) on sols 16 and 17. When I played people first there was a decision about every eight hours, but in "warm rooms" three people still stood about on sol 16.
+- **Weak: only one opening played by hand from the start,** people first, up to sol 16, and your save from sol 11 to 18. The rest is the bot, which obeys at once.
 - The numbers of the storm (dust, 5% sun, how fast people go stir-crazy) are tuned by me, not measured on Mars.
 - With nothing pressed the storm kills nobody by sol 21. Whether that is the right hardness is yours to say.
 
