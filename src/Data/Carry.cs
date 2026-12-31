@@ -33,6 +33,8 @@ public sealed class CarryDef
     public IReadOnlyDictionary<string, double> Studies { get; init; } = new Dictionary<string, double>();
     public double Study(string k) => Studies.TryGetValue(k, out var v) ? v : 1;
     public double RoverFromM { get; init; } public double RoverFromKg { get; init; } public double TrayFromM { get; init; } public double TrayLeastKg { get; init; } = 200;
+    /// <summary>The ride to the ice holes: from how far, how near it stops, holes a person, the daylight and air kept, how far its hose of air reaches.</summary>
+    public double HolesFromM { get; init; } public double HolesStandOffM { get; init; } = 8; public int HolesEach { get; init; } = 2; public double HolesSpareH { get; init; } = 0.75; public double HolesTankM { get; init; } = 40;
     public double ShopFromSol { get; init; } public int IceHoles { get; init; } public double HoleApartM { get; init; } = 5;
     public (string Kind, string Good, string Maker, int Count)? Goal { get; init; }
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Storm { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
@@ -57,6 +59,8 @@ public sealed class CarryDef
             On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), EmptyFirst = r.GetProperty("empty_first").GetBoolean(), IceHoles = (int)N(r, "ice_holes", 0), HoleApartM = N(r, "hole_apart_m", 5), ClearFree = N(r, "clear_free", 0.8), ClearSoon = N(r, "clear_soon", 0.9), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), LoadS = N(r, "load_min", 10) * 60,
             SlowFresh = N(r, "slow_fresh", 1), SlowWorn = N(r, "slow_worn", 1), UrgentH = N(r, "urgent_h", 6), UrgentShare = N(r, "urgent_share", 0.25), IceUrgentSols = N(r, "ice_urgent_sols", 25), IceDireSols = N(r, "ice_dire_sols", 8), PartLoad = N(r, "part_load", 0.7), Solids = solids, SelfRun = r.GetProperty("self_run").EnumerateArray().Select(x => x.GetString()!).ToList(),
             RoverFromM = r.TryGetProperty("rover", out var rv) ? rv.GetProperty("from_m").GetDouble() : 0, RoverFromKg = r.TryGetProperty("rover", out var rw) ? rw.GetProperty("from_kg").GetDouble() : 0,
+            HolesFromM = r.TryGetProperty("rover", out var h1) ? N(h1, "holes_from_m", 0) : 0, HolesStandOffM = r.TryGetProperty("rover", out var h2) ? N(h2, "holes_stand_off_m", 8) : 8, HolesEach = r.TryGetProperty("rover", out var h3) ? (int)N(h3, "holes_each", 2) : 2,
+            HolesSpareH = r.TryGetProperty("rover", out var h4) ? N(h4, "holes_spare_h", 0.75) : 0.75, HolesTankM = r.TryGetProperty("rover", out var h5) ? N(h5, "holes_tank_m", 40) : 40,
             TrayFromM = r.TryGetProperty("rover", out var rt) ? N(rt, "tray_from_m", 0) : 0, TrayLeastKg = r.TryGetProperty("rover", out var ru) ? N(ru, "tray_least_kg", 200) : 200,
             Studies = r.TryGetProperty("studies", out var st) ? st.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(), ShopFromSol = N(r, "shop_from_sol", 0),
             Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!, g.GetProperty("count").GetInt32()) : null,

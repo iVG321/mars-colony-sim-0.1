@@ -96,6 +96,12 @@ public sealed partial class Colony
         {
             _suWorn[i] += h * (1 + SU("storm_wear_more") * StormDeep);   // fine dust in the joints
             _suAir[i] = Math.Max(0, _suAir[i] - h * (1 + SU("worn_air_more") * SuitWorse(i)));
+            if (TankBeside(i) is var tv and >= 0)
+            {
+                double take = Math.Min(Math.Min(full - _suAir[i], full * h / SU("fill_h")), _vO2[tv] / SU("o2_kg_h"));
+                _suAir[i] += take; _vO2[tv] = Math.Max(0, _vO2[tv] - take * SU("o2_kg_h"));
+            }
+            if (BoreRide(i) >= 0) return;   // they go back to their rover, which looks at the air itself (HoleRide.cs)
             if (_suLow[i] || _suAir[i] > SU("look_below_h") || _suAir[i] > AirHomeH(i)) return;
             _suLow[i] = true; _cNext[i] = Math.Min(_cNext[i], _time);
             if (!Laden(i)) _cCut[i] = true;

@@ -37,7 +37,7 @@ public sealed partial class Colony
     {
         _trKey = (string[])o._trKey.Clone(); _trKg = (double[])o._trKg.Clone(); _hKg = (double[])o._hKg.Clone(); _hRes = (int[])o._hRes.Clone();
         _hFrom = (string[])o._hFrom.Clone(); _hTo = (string[])o._hTo.Clone();
-        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); CopySuits(o); CopyTrayHaul(o);
+        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); CopySuits(o); CopyTrayHaul(o); CopyHoleRide(o);
     }
 
     void CarrySize()

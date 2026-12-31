@@ -415,6 +415,7 @@ public sealed partial class Colony
         GradeRoads(tEnd);
         FadeFeet(tEnd);
         HaulStep(tEnd);
+        HoleRides(tEnd);
         for (int v = 0; v < nv; v++)
         {
             RidersCheck(v);
@@ -435,7 +436,7 @@ public sealed partial class Colony
                     // a known site worked out: home with what came of it (Expeditions.cs)
                     if (WorkSite(v, m.Dt)) { _vTrip[v] = TripHome; _vWhy[v] = 0; StartLeg(v, _time); break; }
                     // waiting out on the map with its driver: home at their bedtime, or on to a new trip
-                    if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) StartLeg(v, _time);
+                    if (_vTrip[v] != TripNone && (_vAboard[v] || driverless)) { if (!WaitsForDrillers(v, tEnd)) StartLeg(v, _time); }
                     else if (_vAboard[v] && (IsNight(LocalHourAt(tEnd)) || _vDriver[v] >= 0 && OwnNight(_vDriver[v], tEnd))) { _vTrip[v] = TripHome; StartLeg(v, _time); }
                     break;
                 default:
@@ -1005,7 +1006,9 @@ public sealed partial class Colony
             VDriving when _time < _vLt[v] => "planning the route",
             VDriving when _vLHome[v] && !_vLPoints[v] => _vWhy[v] == 1 ? "heading home: battery low" : _vWhy[v] == 2 ? "heading home: could not get through" : _vWhy[v] == 4 ? "heading home: solar flare" : "heading home",
             VDriving when _vLHome[v] => PathIfReady(v) is { Missed: > 0 } rp ? $"on a survey route, leaving out {rp.Missed} point{(rp.Missed == 1 ? "" : "s")} it cannot reach" : "on a survey route",
+            VDriving when v < _vBore.Length && _vBore[v] > 0 => "taking people to the ice",
             VDriving => "driving to a spot",
+            VOut when v < _vBore.Length && _vBore[v] > 0 => _vTrip[v] == TripHome ? "at the ice, waiting for everybody to climb in" : "at the ice: its people are drilling",
             VOut when SiteAt(v) is var x and >= 0 => $"{who} is at work at the {Ex.Sites[x].Label.ToLowerInvariant()}",
             VOut => dr >= 0 ? $"waiting out here with {who}" : "parked out on the map",
             _ when _vTrip[v] != TripNone && v < _vDawn.Length && _vDawn[v] != 0 => "waiting for first light",

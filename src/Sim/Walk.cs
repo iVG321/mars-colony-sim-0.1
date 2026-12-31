@@ -175,10 +175,12 @@ public sealed partial class Colony
         if (_cJob[i] == JobGo && _cByYou[i] < 0 && _cFor[i] >= 0 && SiteOf(i) == _cFor[i] && _cAt[i] == _cFor[i] && _cPhase[i] == AtPlace) { _cJob[i] = JobNone; _cFor[i] = -1; }
         if (_cJob[i] != JobNone && !JobStillOn(i, night)) { if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; } }
         if (_cJob[i] == JobNone) _cByYou[i] = -1; // their ordered job is done: back to their own day
+        if (_cJob[i] == JobNone && _cOrderKind[i] == OrderNone && BoreRide(i) is var boreV and >= 0) BoreStep(i, boreV, t);   // beside their rover at the ice: the next hole, or home (HoleRide.cs)
         // the player's word, taken now (a load in hand is delivered first)
         if (_cOrderKind[i] != OrderNone && !Laden(i) && !AirLow(i))
         {
             TakeOrder(i, t);
+            if (BoreNext(i, t, tEnd)) return;
         }
         night = NightFor(i, t) || InForAir(i);
 
@@ -195,7 +197,7 @@ public sealed partial class Colony
         {
             // a meal: the table at home, whatever they were on (an ordered job and a load in hand come first)
             // (a standing order waits for the meal and goes on after it; a one-off order comes first)
-            int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0 || AtOwnSeat(i)) && !Laden(i) && !UpToBrush(i) && _cJob[i] is not (JobEat or JobShelter or JobPatch) ? MealDue(i, t) : -1;
+            int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0 || AtOwnSeat(i)) && !Laden(i) && !UpToBrush(i) && BoreRide(i) < 0 && _cJob[i] is not (JobEat or JobShelter or JobPatch) ? MealDue(i, t) : -1;
             if (meal >= 0 && LunchAtWork(i, meal)) { _cMeal[i] = meal; meal = -1; }
             if (meal >= 0)
             {
@@ -276,6 +278,7 @@ public sealed partial class Colony
                 if (_cJob[i] == JobUse) EndUse(i);
                 if (_cJob[i] == JobEat) Eased(i, RoomThing(_cFor[i], "meal"));
                 if (_cJob[i] is JobTend or JobEat or JobGo or JobRest or JobUse) { _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1; }
+                if (BoreNext(i, t, tEnd)) return;
                 if (_cOrderFor[i] >= 0) _cStay[i] = t; // after a meal with an order standing: back to it at the next look, not after a stay
                 int site = _home[i];
                 int n0 = m.SiteOutStart[site], nOut = m.SiteOutStart[site + 1] - n0;
@@ -413,7 +416,7 @@ public sealed partial class Colony
             case JobGo: return _cByYou[i] >= 0 || SiteOf(i) == f;   // on their own they only wait at the site they have a place on: once it stands that is over
             case JobPatch: return PatchOf(i) >= 0;
             case JobShelter: return _flPhase != FlareNone;
-            case JobDrive: return _cRide[i] >= 0 && (_vDriver[_cRide[i]] == i || IsMate(_cRide[i], i)) && _vTrip[_cRide[i]] != TripNone && !night && !_tripsHold;
+            case JobDrive: return _cRide[i] >= 0 && (_vDriver[_cRide[i]] == i || IsMate(_cRide[i], i)) && _vTrip[_cRide[i]] != TripNone && (!night && !_tripsHold || BoreRide(i) >= 0);
             default: return false;
         }
     }
@@ -532,7 +535,7 @@ public sealed partial class Colony
     internal const int ViaMax = 32;
 
     /// <summary>Bedtime for colonist i at t: at night (or tired out, Rest.cs), with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
-    bool NightFor(int i, double t) => !UpToBrush(i) && (_cNap[i] || OwnNight(i, t) || Sick(i)) && !Laden(i) && _cJob[i] is not (JobShelter or JobPatch) && !SitsTight(i) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0 || AtOwnSeat(i));
+    bool NightFor(int i, double t) => !UpToBrush(i) && BoreRide(i) < 0 && (_cNap[i] || OwnNight(i, t) || Sick(i)) && !Laden(i) && _cJob[i] is not (JobShelter or JobPatch) && !SitsTight(i) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0 || AtOwnSeat(i));
 
     /// <summary>Sent to brush the reactor: that can't wait for the morning, so the player's word gets them out of bed, and nobody walks home for dinner with the brush half way.</summary>
     bool UpToBrush(int i)

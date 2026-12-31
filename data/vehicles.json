@@ -114,7 +114,7 @@
         { "part": "drive", "speed_m_s": 1.39, "reverse_speed_m_s": 0.5, "turn_radius_m": 16, "max_slope_deg": 20, "mass_kg": 900, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.12, "look_ahead_m": 14, "half_width_m": 1.3,
           "note": "speed 5 km/h real (old rover.speed), slowed by rules.gameplay_slowdown; climb energy is m g dh / drive_efficiency on top of rolling; aux_kw: avionics, radar, lights while it runs (placeholder)" },
         { "part": "store", "resource": "power", "capacity_kwh": 20, "charge_kw": 3, "discharge_kw": 10, "round_trip": 0.9, "note": "Placeholder battery: about twice the Apollo LRV's" },
-        { "part": "work_seat", "serves": "drive", "seats": 1, "work": "drive", "note": "The driver's seat: a colonist who does 'drive' work takes it when a route waits, like a plant seat" },
+        { "part": "work_seat", "serves": "drive", "seats": 2, "work": "drive", "note": "The driver's seat and one beside it: a colonist who does 'drive' work takes it when a route waits, like a plant seat" },
         { "part": "sensor", "law": "ground_radar", "strip_m": 30, "note": "Maps for ice this far either side of its tracks while it drives (placeholder; RIMFAX images a narrow strip under the rover)" }
       ]
     },

@@ -89,17 +89,21 @@ public sealed partial class Colony
         if (hour < from || hour > to || _tripsHold || _outsideHold || FlareHold || !_posed) return;
         int want = Math.Max(1, M.Data.Steps.CorePeople);
         for (int i = 0; i < _alive.Length; i++) if (_alive[i] && OnBore(i, k)) want--;
+        if (RidersOnHoles(k)) return;   // they are out with a rover: that is this trip
+        int rover = want >= Math.Max(1, M.Data.Steps.CorePeople) ? HoleRover(k, out double rx, out double ry) : (int)(rx = ry = -1); var riders = new List<int>();
         bool sent = false;
         for (; want > 0; want--)
         {
             int best = -1; double most = CD.Out("send_rested");
             for (int i = 0; i < _alive.Length; i++)
-                if (FetchFree(i) && !Child(i) && _cPhase[i] != Riding && SeatOf(i) < 0 && _cSite[i] < 0 && _cJob[i] is not (JobRepair or JobSpares or JobUse) && !NightFor(i, _time) && RestedOf(i) > most) (best, most) = (i, RestedOf(i));
+                if (FetchFree(i) && !riders.Contains(i) && !Child(i) && _cPhase[i] != Riding && SeatOf(i) < 0 && _cSite[i] < 0 && _cJob[i] is not (JobRepair or JobSpares or JobUse) && !NightFor(i, _time) && RestedOf(i) > most) (best, most) = (i, RestedOf(i));
             if (best < 0) break;
+            if (rover >= 0 && riders.Count < KindOf(rover).Seats) { riders.Add(best); sent = true; continue; }   // far ice: together, by rover (HoleRide.cs)
             var (x, y) = NextBore(k);
             CrewOrderTaken(new GoOrder(best, x, y));
             sent = true;
         }
+        if (riders.Count > 0) RideOut(rover, k, rx, ry, riders);
         if (sent && !hunt.Keep) Plan.Give(new IceHuntOrder(k, false, false));
     }
 

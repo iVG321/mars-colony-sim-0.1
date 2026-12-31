@@ -71,7 +71,7 @@ public sealed partial class Colony
         for (int q = 0; q < MateMax; q++)
         {
             ref int i = ref _vMate[v * MateMax + q];
-            if (i >= 0 && (!_alive[i] || _cRide[i] != v || _cPhase[i] != Riding && (_cJob[i] != JobDrive || _vMode[v] is VDriving or VOut))) { if (_cRide[i] == v) _cRide[i] = -1; i = -1; }
+            if (i >= 0 && (!_alive[i] || _cRide[i] != v || _cPhase[i] != Riding && (_cJob[i] != JobDrive || _vMode[v] is VDriving || _vMode[v] == VOut && !(v < _vBore.Length && _vBore[v] > 0)))) { if (_cRide[i] == v) _cRide[i] = -1; i = -1; }
         }
         if (_vDriver[v] >= 0) return;
         for (int q = 0; q < MateMax; q++)

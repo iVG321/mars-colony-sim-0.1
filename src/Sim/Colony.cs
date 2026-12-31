@@ -408,7 +408,7 @@ public sealed partial class Colony
             if (o is DepotOrder dpo) DepotBuy(dpo);
             if (o is DepotBackOrder dbo) DepotBack(dbo);
             if (o is VerdictOrder vo) VerdictTaken(vo);
-            if (o is CrewOrder or RestOrder or GoOrder or StopOrder) CrewOrderTaken(o);
+            if (o is CrewOrder or RestOrder or GoOrder or StopOrder) { if (_vBore.Length > 0 && o switch { CrewOrder a1 => a1.Colonist, RestOrder a2 => a2.Colonist, GoOrder a3 => a3.Colonist, StopOrder a4 => a4.Colonist, _ => -1 } is var told and >= 0) LeaveBore(told); CrewOrderTaken(o); }
             if (o is StopCleaningOrder) CleaningStopped();
             if (o is VehicleRouteOrder or VehicleGoOrder or VehicleHomeOrder) VehicleOrderTaken(o);
             if (o is VehicleMorningOrder wait) TripWaits(wait.VehicleId);
