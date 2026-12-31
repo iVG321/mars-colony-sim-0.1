@@ -53,9 +53,9 @@ What I saw in runs to sol 20:
 
 | Run | Battery at its lowest | People at their worst |
 |---|---|---|
-| industry first | 14% | tired up to 70%, mood 0.48 |
-| people first | 6% | hardly tired, mood 0.69 |
-| lab first | 15% | hardly tired, mood 0.71 |
+| industry first | 21% | tired up to 61%, mood 0.59 |
+| people first | 13% | hardly tired, mood 0.72 |
+| lab first | 23% | hardly tired, mood 0.76 |
 | your pace | 3% | tired up to 62%, mood 0.52 |
 | careless | 0% for three sols | tired up to 85%, mood 0.17 |
 | **your own sol 11 save, nothing pressed at all** | **0% on sols 16 to 18** | coldest room -40 °C, all four alive |
@@ -93,6 +93,10 @@ What was dull or unclear, and what I did about it:
 - **The cold warning has a button**, "Place a battery", while a battery still lies on the pad. If one is laid out already, it says so.
 - **An empty battery** no longer asks what it should pay for. It says that only a clean reactor helps now.
 - **Everybody wears out at a limit of their own**, so not all four drop on the same evening. HALE-9 never sends the last one to bed. Nobody is called tired or worn out who works at 95% or more.
+- **Sols 8 to 13 had stretches where HALE-9 offered nothing to press.** Two reasons, both fixed:
+  - A free lab bench took the only place for "what next", so the last ice hole and the drill were never spoken of while water fell. The ice has its own line now until drill and melter stand.
+  - When beams run short he now says who has the steel, with a button. "Spare parts eat the steel: Beams first" (a breakdown then finds fewer parts). "Ice or steel: Rest the ice drill" (from 320 kg of water; under 160 kg he asks for it back). With both taken, the people opening got 16 panels instead of 12 and four small things between sols 10 and 14.
+- **No cold warning before the storm is announced.** On sol 7 the top line was "cold harm in 8 sols" with no reason.
 - **The small things say what they do.** When spring beds or the drying rack are finished, HALE-9 says what is different now. A person's card shows "A night gives +30%", so you see what a real bed, spring beds and a shower are worth.
 - **Steel trips are worth the walk:** 30 kg and more, not 10.
 - **The haul rover's trailer shows the kit's crates**, not a heap of dirt.
@@ -106,8 +110,8 @@ Your sol 11 save loads, in the game and in the text version, checked on the copy
 - Five ways played by the bot to sol 20: industry, people and lab first, your pace, careless. Nobody dead, nothing out of the books. The save checks pass. One of them had been testing nothing since the reactor went from 8 to 7 kW in the first skeleton; it works again.
 - A real right click on "Survey" and on "Drill holes" lights the lamp and it goes on by itself (tried with real mouse input). The haul rover with a kit on it was looked at in a picture.
 - **Weak: the middle of the storm is quiet.** On sols 16 and 17 a well prepared crew has 20 to 30 idle hours a sol of about 45. The machines rest, and what is left is the reactor and the last panels.
-- **Weak: the lab opening gets through the storm easiest.** It loses its machines for three sols and little else.
-- **Weak: I played one game in the text version up to the storm, and your sol 11 through it.** The rest is the bot, which obeys at once.
+- **Weak: people first and lab first get through the storm easily.** Their machines and the lab bench stand still for three sols, but nobody gets tired and moods stay fine. Your pace and industry first pay more.
+- **Weak: I played three stretches in the text version: a new game to the storm, your pace from sol 11 through it, and lab first from sol 7 to 13.** The rest is the bot, which obeys at once.
 - With nothing pressed the storm kills nobody by sol 21. Whether that is the right hardness is yours to say.
 
 ---

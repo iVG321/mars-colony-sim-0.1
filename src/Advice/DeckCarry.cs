@@ -126,6 +126,7 @@ public static partial class Deck
             yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. Much more of this and they stay in till they are rested.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         foreach (var thing in NewThings(s, data)) yield return thing;
         if (IceRow(s, data) is { } ice) yield return ice;
+        if (SteelRow(s, data) is { } trade) yield return trade;
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (BrushRow(s, data) is { } brush) yield return brush;
         if (StormRow(s) is { } keep) yield return keep;
@@ -170,6 +171,22 @@ public static partial class Deck
         if (!IceKnown(s, data)) return null;
         foreach (string id in new[] { "drill", "melter" })
             if (Of(id) is { Place: { } kind } d && s.Buildings.All(b => b.Kind != kind) && KitsWaiting(s, data, Stores(s), kind) > 0) return new Need(d.Label, d.Why, Tone.Notice, "water", null) { Verb = d.Verb, Press = "place:" + kind };
+        return null;
+    }
+
+    /// <summary>Steel is the brake and something else has a hand on it: spare parts take it before the beams do, or the ice drill takes the smelter's power while the tanks are full.
+    /// Both can be turned the other way, and both cost something. Said only while solar cells still wait for beams.</summary>
+    static Need? SteelRow(ColonySnapshot s, GameData data)
+    {
+        double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
+        double water = Kg("water_clean"), enough = data.Carry.Out("water_enough_kg");
+        if (s.Buildings.FirstOrDefault(b => b.Kind == "ice_drill" && b.Work == null) is { Off: true, Switchable: true } rests && water < enough / 2)
+            return new Need("The ice drill is still off", string.Format(Inv, "{0:0} kg of water left, and it falls every sol.", water), Tone.Notice, "water", rests.Id) { Verb = "Switch it on", Press = "switch:" + rests.Id };
+        if (KitsWaiting(s, data, Stores(s), "regolith_panel") == 0 || Kg("beams") >= 4 || Kg("steel") >= 40 || !s.Buildings.Any(b => b.Kind == "workshop" && b.Work == null)) return null;
+        if (s.Stocks.FirstOrDefault(x => x.Resource == "spares") is { } sp && sp.Level < sp.Keep - 1 && sp.Level > sp.Keep / 2 && s.Stocks.FirstOrDefault(x => x.Resource == "beams") is { First: false })
+            return new Need("Spare parts eat the steel", string.Format(Inv, "{0:0} kg on the shelf, they want {1:0}. Beams get what is left. Turn that round, and a breakdown finds fewer parts.", sp.Level, sp.Keep), Tone.Notice, "industry", null) { Verb = "Beams first", Press = "first:beams" };
+        if (water > enough && s.Buildings.FirstOrDefault(b => b.Kind == "ice_drill" && b.Work == null) is { Off: false, Switchable: true } drill && s.Buildings.Any(b => b.Kind == "smelter" && b.Work == null && !b.Off))
+            return new Need("Ice or steel", string.Format(Inv, "{0:0} kg of water in the tanks, and the ice drill goes on. The smelter wants that power.", water), Tone.Notice, "power", drill.Id) { Verb = "Rest the ice drill", Press = "switch:" + drill.Id };
         return null;
     }
 

@@ -39,7 +39,7 @@
   "outside": {
     "storm_tire_more": 0.8, "cold_bed_c": 14, "cold_bed_share": 0.4, "brush_self_at": 0.6, "brush_self_tired": 0.6,
     "tire_per_h": 0.036, "sleep_h": 8, "sleep_base": 0.12, "sleep_bed": 0.07, "sleep_wash": 0.06, "rest_off": 0.8, "rest_idle": 0.25, "mood_from": 0.35, "tired_mood_sols": 0.6,
-    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "worn_out_spread": 0.18, "back_out": 0.6, "mood_most": 0.3, "suit_water_kg_h": 0.45, "suit_keep_kg": 15, "dry_sweat_per_h": 0.06, "dry_in_at": 0.4, "wash_from_sol": 3, "send_rested": 0.35
+    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "worn_out_spread": 0.18, "back_out": 0.6, "mood_most": 0.3, "suit_water_kg_h": 0.45, "suit_keep_kg": 15, "water_enough_kg": 320, "dry_sweat_per_h": 0.06, "dry_in_at": 0.4, "wash_from_sol": 3, "send_rested": 0.35
   },
   "rover": { "note": "A kit of at least this many kg for a site farther out than this from the main hab goes on the haul rover, with a driver who builds there. What is lighter or nearer people carry", "from_m": 90, "from_kg": 200 },
   "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
