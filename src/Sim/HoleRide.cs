@@ -58,6 +58,16 @@ public sealed partial class Colony
         return best;
     }
 
+    /// <summary>For the ice's card: the rover that would take people to deposit k now, null when they would walk; far: the ice is far enough to ride to.</summary>
+    string? HoleRideWord(int k, out bool far)
+    {
+        far = false;
+        if (CD.HolesFromM <= 0 || k >= _depFound.Length || _depFound[k] || !_depRadar[k] || Scout.Deposits[k].Family != MarsColony.World.Scouting.ShallowIce || M.SiteHome.Length == 0 || M.SiteHome[0] is not (var h and >= 0)) return null;
+        var d = Scout.Deposits[k];
+        far = (M.BX[h] - d.X) * (M.BX[h] - d.X) + (M.BY[h] - d.Y) * (M.BY[h] - d.Y) >= CD.HolesFromM * CD.HolesFromM;
+        return far && HoleRover(k, out _, out _) is var v and >= 0 ? KindOf(v).Name : null;
+    }
+
     /// <summary>Where the rover stops: a few steps short of the next hole, on the side it comes from, on ground it can stand on.</summary>
     (double X, double Y) HoleSpot(int v, int k)
     {

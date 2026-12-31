@@ -807,7 +807,10 @@ public sealed record BoreSnap(double X, double Y, int Worth);
 /// <summary>A water deposit the crew have found by surveying: its family ("icy regolith" or "buried glacier"), middle and bounding radius
 /// (world metres), the water share of the material, the cover over it, and the water it holds.</summary>
 public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg)
-{ public int Holes { get; init; } public int HolesWanted { get; init; }
+{
+    /// <summary>Ice to prove by holes: the rover that would take people there now (null: they walk), and whether it is too far to walk with pleasure.</summary>
+    public string? RidesBy { get; init; }
+    public bool FarIce { get; init; } public int Holes { get; init; } public int HolesWanted { get; init; }
     /// <summary>The holes drilled so far, the oldest first.</summary>
     public IReadOnlyList<BoreSnap> Bores { get; init; } = Array.Empty<BoreSnap>();
     /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>

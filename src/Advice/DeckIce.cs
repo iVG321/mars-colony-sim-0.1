@@ -103,9 +103,10 @@ public static partial class Deck
         {
             string core = f.HolesWanted > 0 ? "Drill holes" : "Take ice core", auto = "auto:" + CorePress(f), so = f.HolesWanted > 0 ? $"{HolesSo(f)}. " : "";
             if (s.IceHunt is { Keep: true } h && h.Deposit == f.Index) return new(core, null, $"{so}They go by themselves, by daylight. Right click stops it", auto, true);
+            if (s.Vehicles.FirstOrDefault(v => v.HolesAt == f.Index) is { } out2) return new(core, null, $"{so}They are out with the {Low(out2.Name)}. {RightAuto}", auto);
             if (IceGoers(s, at).Count > 0) return new(core, null, $"{so}Somebody is on it already. {RightAuto}", auto);
             if (s.IceHunt is { } once && once.Deposit == f.Index) return new("Call it off", CorePress(f), so + HuntWaits(s, data), auto);
-            return CoreNo(s, data, f) is { } no ? new(core, null, so + no, auto) : new(core, CorePress(f), $"{so}{(CoreLater(s, data) ?? $"{data.Steps.CorePeople} people walk out, three hours a hole")}. {RightAuto}", auto);
+            return CoreNo(s, data, f) is { } no ? new(core, null, so + no, auto) : new(core, CorePress(f), $"{so}{(CoreLater(s, data) ?? HoleWay(f, data))}. {RightAuto}", auto);
         }
         if (taker == null) return null;
         string kind = KindWord(data, taker.Id);
@@ -136,6 +137,12 @@ public static partial class Deck
     }
 
     /// <summary>The player's word stands and nobody has gone yet: when they do.</summary>
+    /// <summary>Do they ride or walk, and why.</summary>
+    static string HoleWay(FoundDepositSnap f, GameData data)
+        => f.RidesBy is { } by ? $"{data.Steps.CorePeople} people drive out in the {Low(by)}, up to {data.Carry.HolesEach} holes each"
+            : f.FarIce ? $"No rover can go now: {data.Steps.CorePeople} people walk, a hole each"
+            : $"{data.Steps.CorePeople} people walk out, three hours a hole";
+
     static string HuntWaits(ColonySnapshot s, GameData data)
         => CoreLater(s, data) is { } later ? $"{data.Steps.CorePeople} people go at first light ({Cards.Clock(data.Steps.CoreHours.From)})" : "The next two who are free and rested go";
 
@@ -144,7 +151,7 @@ public static partial class Deck
         => s.LocalHour > data.Steps.CoreHours.To || s.LocalHour < data.Steps.CoreHours.From ? $"Too late today: they go at first light ({Cards.Clock(data.Steps.CoreHours.From)})".Replace("Too late today", s.LocalHour < data.Steps.CoreHours.From ? "Still dark" : "Too late today", StringComparison.Ordinal) : null;
 
     public static string HuntToast(ColonySnapshot s, GameData data, bool on, bool keep)
-        => !on ? "Called off. Nobody goes to the ice by themselves" : keep ? $"They keep drilling by themselves, {CoreClock(data)}. Worn-out people stay home" : (CoreLater(s, data) ?? "Two people get their suits on") + ". Click the ground there to pick where";
+        => !on ? "Called off. Nobody goes to the ice by themselves" : keep ? $"They keep drilling by themselves, {CoreClock(data)}. Worn-out people stay home" : (CoreLater(s, data) ?? ((s.Vehicles.FirstOrDefault(v => v.HolesAt >= 0)?.Name ?? s.Scout?.Found.FirstOrDefault(f => f.RidesBy != null)?.RidesBy) is { } by ? $"Two people take the {Low(by)}" : "Two people get their suits on")) + ". Click the ground there to pick where";
 
     /// <summary>The card of a picked spot.</summary>
     public static DeckCard Ice(ColonySnapshot s, GameData data, IceSpot at)

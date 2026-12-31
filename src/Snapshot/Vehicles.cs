@@ -82,6 +82,8 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, double X, 
     /// <summary>The tank its riders' suits drink from (kg).</summary>
     public double O2Kg { get; init; }
     public double O2CapKg { get; init; }
+    /// <summary>The find it has people drilling at, or on the way to (their index), -1 none.</summary>
+    public int HolesAt { get; init; } = -1;
     public int DriverIndex { get; init; } = -1;
     public string? DriverName { get; init; }
     public bool Aboard { get; init; }

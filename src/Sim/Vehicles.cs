@@ -977,7 +977,7 @@ public sealed partial class Colony
             {
                 DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
                 Riders = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).ToArray(), RiderNames = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).Select(i => _name[i]).ToArray(),
-                O2Kg = v < _vO2.Length ? _vO2[v] : 0, O2CapKg = TankCap(v),
+                O2Kg = v < _vO2.Length ? _vO2[v] : 0, O2CapKg = TankCap(v), HolesAt = v < _vBore.Length ? _vBore[v] - 1 : -1,
                 KeepSurvey = Plan.KeepsSurveying(_vId[v]),
                 Radar = def.Sensor("ground_radar") is { } rd ? rd.Need("strip_m") : 0, OpenHintM = _vMode[v] == VDocked && def.Sensor("ground_radar") != null ? OpenHintReach(v) : double.PositiveInfinity,
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,
@@ -985,7 +985,7 @@ public sealed partial class Colony
                 ReachBatteryM = battReach, ReachDarkM = darkReach, ToDarkS = toDarkS, DayS = dayS, DawnBatteryM = battDawn, DawnDarkM = darkDawn, WaitsForLight = _vTrip[v] != TripNone && v < _vDawn.Length && _vDawn[v] != 0, OdometerM = _vOdo[v],
                 HomePad = _vHome[v], HomeX = home >= 0 ? m.BX[home] : _vX[v], HomeY = home >= 0 ? m.BY[home] : _vY[v],
                 Model = def.Model, LengthM = def.FootprintD, WidthM = def.FootprintW, Last = (VehicleWord)_vWhy[v],
-                CargoKg = CargoKg(v), CargoCapKg = CargoCap(v), CargoRes = CargoTop(v) is var ct and >= 0 ? m.ResId[ct] : null,
+                CargoKg = CargoKg(v) + TrayAboard(v), CargoCapKg = CargoCap(v), CargoRes = TrayTrip(v) ? m.ResId[_vTRes[v] - 1] : CargoTop(v) is var ct and >= 0 ? m.ResId[ct] : null,
                 CargoName = CargoTop(v) is var cn and >= 0 ? m.Data.Resources[m.ResId[cn]].Name : null,
                 Waits = HaulWaitWords(v), KeepsToTracks = def.KeepsToTracks, DrivesAtNight = def.DrivesAtNight,
                 TrackShare = path != null && Roads() is { } rd2 ? rd2.ShareOn(path, (int)VR.Need("track_stage")) : double.NaN,

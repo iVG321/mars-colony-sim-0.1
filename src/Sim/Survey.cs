@@ -177,13 +177,13 @@ public sealed partial class Colony
         {
             if (!_depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { Near = d.Family == MarsColony.World.Scouting.ShallowIce });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { RidesBy = HoleRideWord(k, out bool farIce), FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce });
         }
         for (int k = 0; k < _depRadar.Length; k++)
         {
             if (!_depRadar[k] || _depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { Near = d.Family == MarsColony.World.Scouting.ShallowIce, ByRadar = true, Confidence = VR.Need("radar_confidence"), Core = CoreStageOf(k, out int who), CoreWho = who, Holes = HolesAt(k), HolesWanted = CD.IceHoles, Bores = BoresOf(k) });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { RidesBy = HoleRideWord(k, out bool farIce), FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, ByRadar = true, Confidence = VR.Need("radar_confidence"), Core = CoreStageOf(k, out int who), CoreWho = who, Holes = HolesAt(k), HolesWanted = CD.IceHoles, Bores = BoresOf(k) });
         }
         return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) {
             Radar = (ulong[])_fogRadar.Clone(), CoreReachM = sc.SurveyRadiusM, NearHints = sc.Hints.Count(h => h.Near),
