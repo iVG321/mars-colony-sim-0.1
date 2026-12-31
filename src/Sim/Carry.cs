@@ -316,6 +316,9 @@ public sealed partial class Colony
     /// <summary>Worn out: they stay in until they have slept it off (data/carry.json outside worn_out, back_out).</summary>
     bool Spent(int i) => i < _outPush.Length && (_outPush[i] || CD.Out("dry_in_at") > 0 && _nWater[i] < CD.Out("dry_in_at") && NetLevelNow(M.SiteNet[_home[i], M.ResWaterClean]) < 2 * CD.Out("suit_keep_kg"));
 
+    /// <summary>With nothing to do, somebody goes and looks at a machine outside: once a day at most, and rested. A suit hour costs them rest, and idle hands should not come home tired.</summary>
+    bool LooksRound(int i) => i >= _outH.Length || _outH[i] < CD.Out("look_round_h") && TiredOf(i) < CD.Out("look_round_tired");
+
     /// <summary>They are worn out, and this work is out there.</summary>
     bool SpentFor(int i, byte job, int b) => Spent(i) && (job is JobBuild or JobHaul || b < 0 || !M.BIndoor[b]);
 

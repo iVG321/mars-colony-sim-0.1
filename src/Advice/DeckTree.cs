@@ -80,7 +80,7 @@ public static partial class Deck
     {
         string job = press.Split('@')[0];
         if (!data.Tech.StepOf.TryGetValue(job, out var d)) return "";
-        return press.Contains('@') && int.TryParse(press.Split('@')[1], out int who) && who < s.Colonists.Count ? $"{FirstName(s.Colonists[who].Name)}: off to scoop up some Mars" : $"{d.Label}: the lab is on it";
+        return press.Contains('@') && int.TryParse(press.Split('@')[1], out int who) && who < s.Colonists.Count ? $"{FirstName(s.Colonists[who].Name)}: off to scoop up some Mars" : s.Tech is { Labs: 0 } ? $"{d.Label}: once a lab stands" : $"{d.Label}: the lab is on it";
     }
 
     /// <summary>The ice find somebody was sent to stand on, or null.</summary>

@@ -87,7 +87,7 @@ public static partial class Deck
     /// <summary>Why a job is paused, in a few words.</summary>
     static string LabHeldShort(ColonySnapshot s, GameData data, LabJobSnap j) => j.Held switch
     {
-        LabHeld.NoCrew => s.StormKeep is not ("" or "lab" or "both") && StormNow(s) is { } st && s.Sol >= st.StartSol ? "the battery goes elsewhere in this storm" : MostAsleep(s) ? "the crew are asleep" : "nobody at the bench",
+        LabHeld.NoCrew => s.Tech is { Labs: 0 } ? "there is no lab" : s.StormKeep is not ("" or "lab" or "both") && StormNow(s) is { } st && s.Sol >= st.StartSol ? "the battery goes elsewhere in this storm" : MostAsleep(s) ? "the crew are asleep" : "nobody at the bench",
         LabHeld.Power => "not enough power",
         LabHeld.Water => "clean water is low",
         LabHeld.Fetch => FetchShort(s, j),
@@ -110,7 +110,8 @@ public static partial class Deck
             : s.LocalHour < data.Tech.FetchHours.From || s.LocalHour > data.Tech.FetchHours.To ? "Somebody walks out for it in the morning" : "Somebody walks out for it as soon as they are free";
         if (j.Held != LabHeld.NoCrew) return "Starts when the clock runs";
         var labs = s.Buildings.Where(b => b.Work == null && b.OperateSeats > 0 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "lab_bench")).ToList();
-        if (labs.Count > 0 && labs.All(b => b.Off)) return "Paused: the lab is switched off";
+        if (labs.Count == 0) return "Paused: there is no lab. It goes on from here once one stands again";
+        if (labs.All(b => b.Off)) return "Paused: the lab is switched off";
         if (labs.Count > 0 && labs.All(b => b.WornOut)) return "Paused: the bench is broken. It goes on once it is mended";
         if (labs.Any(b => b.OperateComing > 0)) return "Paused: somebody is on their way to the bench";
         if (labs.Count > 0 && labs.All(b => b.Staff == 0)) return "Paused: the lab is set to 0 workers. Raise the number on its card, or put it on Auto";

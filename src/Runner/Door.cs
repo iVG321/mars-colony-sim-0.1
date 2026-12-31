@@ -458,7 +458,7 @@ public sealed class Door
             case "lab": Give(LabOrder.Read(rest)); return Deck.LabToast(s, _data, rest) is { Length: > 0 } said ? said : "ok";
             case "survey" when p.Length > 1 || veh != null: { veh = p.Length > 1 ? rest : veh!; if (ColonyHost.Survey(_data, _host.World, s, veh) is not { } loop) return ColonyHost.NoSurveyWords(_data, _host.World, s, veh); Give(new VehicleRouteOrder(veh, VehicleRouteOrder.Encode(loop.Loop))); if (loop.Cost.Morning) Give(new VehicleMorningOrder(veh)); return "It goes round the next hint; a driver walks out first"; }
             case "keepsurvey" when veh != null: return Give(KeepSurveyOrder.For(_data, veh, true, _host.SolS));
-            case "site": { if (s.Sites.FirstOrDefault(x => x.Id == rest) is not { } known) return "gone"; if (Deck.SiteVehicle(s, _data, known, morning: true) is not { } go) return Deck.SiteRefusal(s, _data, known) ?? "no vehicle"; Give(new VehicleGoOrder(go.Vehicle.Id, known.X, known.Y), new VehicleMorningOrder(go.Vehicle.Id)); return $"{go.Vehicle.Name}: to the {known.Label}"; }
+            case "site": { if (s.Sites.FirstOrDefault(x => x.Id == rest) is not { } known) return "gone"; bool dawn = Deck.SiteVehicle(s, _data, known) == null; if (Deck.SiteVehicle(s, _data, known, morning: dawn) is not { } go) return Deck.SiteRefusal(s, _data, known) ?? "no vehicle"; Give(new VehicleGoOrder(go.Vehicle.Id, known.X, known.Y)); if (dawn) Give(new VehicleMorningOrder(go.Vehicle.Id)); return $"{go.Vehicle.Name}: to the {known.Label}"; }
             case "place": return Place(s, new[] { "place", rest });
             case "pick" or "goto" or "select": return Card(s, _picked = rest);
             case "person": return Card(s, _picked = "crew:" + rest);

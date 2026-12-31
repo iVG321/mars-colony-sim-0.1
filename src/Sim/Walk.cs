@@ -286,7 +286,7 @@ public sealed partial class Colony
                 int n0 = m.SiteOutStart[site], nOut = m.SiteOutStart[site + 1] - n0;
                 int t0 = m.SiteTendStart[site], nTend = m.SiteTendStart[site + 1] - t0;
                 if (_cOrderFor[i] < 0 && GoUse(i, t)) { } // a wash or a workout, in their own time
-                else if (_cGoal[i] == home && nOut > 0 && !_outsideHold && !Spent(i) && !OffWork(i) && Next01() < _choreShare)
+                else if (_cGoal[i] == home && nOut > 0 && !_outsideHold && !Spent(i) && !OffWork(i) && LooksRound(i) && Next01() < _choreShare)
                 {
                     if (nTend > 0 && Next01() < _tendShare && Does(i, WorkKind.Operate)
                         && m.TBuilding[m.SiteTendList[t0 + (int)(Next01() * nTend) % nTend]] is var b && !StoppedOff(i, JobTend, b) && !Holed(b))
