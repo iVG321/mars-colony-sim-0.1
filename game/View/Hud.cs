@@ -278,7 +278,7 @@ public sealed partial class Hud : CanvasLayer
             if (!c.Alive) continue;
             var lv = new byte[WorkKind.Names.Length];
             for (int w = 0; w < lv.Length; w++) lv[w] = c.Priorities.Count > w ? c.Priorities[w] : (byte)WorkKind.Normal;
-            rows.Add(new JobRow(c.Index, c.Name, Deck.Status(c, s.TimeS) + (c.ByYou ? " · your order" : ""), lv, lit?.Contains(c.Index) == true));
+            rows.Add(new JobRow(c.Index, c.Name, Deck.StatusIn(s, c) + (c.ByYou ? " · your order" : ""), lv, lit?.Contains(c.Index) == true));
         }
         if (lit is { Count: > 0 }) rows = rows.OrderByDescending(r => r.Lit).ToList();
         return rows;

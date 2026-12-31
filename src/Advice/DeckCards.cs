@@ -340,7 +340,7 @@ public static partial class Deck
         if (mood != null) panels.Add(new DeckPanel(new[] { mood }, 1.45));
         string who = c.Traits.Count > 0 ? string.Join(", ", c.Traits.Select(t => t.Label)) : "Colonist";
         if (c.Child) who = string.Format(Inv, "Child, {0} old · {1}", Sols(s.Sol - c.BornSol), who); else if (!double.IsNaN(c.BornSol)) who = "Mars-born · " + who;
-        return new DeckCard(c.Name, c.Outside ? who + " · in a suit outside" : who, Sentence(Status(c, s.TimeS)), tone, card.Why, "crew", panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = new[] { who, c.Outside ? "Outside, in a suit" : "" } };
+        return new DeckCard(c.Name, c.Outside ? who + " · in a suit outside" : who, Sentence(StatusIn(s, c)), tone, card.Why, "crew", panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = new[] { who, c.Outside ? "Outside, in a suit" : "" } };
     }
 
     /// <summary>A work level as a word: a bare 2 says nothing to somebody who has not read the key.</summary>

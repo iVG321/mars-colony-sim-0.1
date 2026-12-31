@@ -643,7 +643,7 @@ public static partial class Deck
         => c.Doing == CrewDoing.Driving ? s.Vehicles.FirstOrDefault(v => v.Aboard && (v.DriverIndex == c.Index || Array.IndexOf(v.Riders, c.Index) >= 0)) : null;
 
     /// <summary>The small tag over the thing under the mouse: who or what it is, and in a few words what it is doing.</summary>
-    public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {LoadWords(s, c) ?? Status(c, s.TimeS)}";
+    public static string HoverTag(ColonySnapshot s, CrewMemberSnap c) => $"{c.Name} · {LoadWords(s, c) ?? StatusIn(s, c)}";
 
     public static string HoverTag(ColonySnapshot s, BuildingSnap b) => b.Work is { } w
         ? string.Format(Inv, "{0} · {1} {2:0}%", b.Name, w.Strip ? "being stripped" : w.Down ? "coming down" : w.Levelling ? "levelling" : "site", Math.Floor(w.Done * 100))

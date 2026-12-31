@@ -270,7 +270,7 @@ public sealed class Door
         var (o, f) = (new StringBuilder(), Forecast());
         switch (tab)
         {
-            case "crew": foreach (var c in s.Colonists) o.AppendLine($"crew:{c.Index} {c.Name}: {Deck.Status(c, s.TimeS)}; {Deck.MoodLine(s, c)}"); break;
+            case "crew": foreach (var c in s.Colonists) o.AppendLine($"crew:{c.Index} {c.Name}: {Deck.StatusIn(s, c)}; {Deck.MoodLine(s, c)}"); break;
             case "jobs": foreach (var c in s.Colonists) o.AppendLine($"crew:{c.Index} {c.Name}: {string.Join(", ", WorkKind.Names.Select((w, i) => $"{w} {Deck.Level(i < c.Priorities.Count ? c.Priorities[i] : 2)} [prio:{c.Index}:{i}:+1] [prio:{c.Index}:{i}:-1]"))}"); break;
             case "workers": o.AppendLine(Deck.HandsLine(s).Text); foreach (var r in Deck.WorkRows(s, _data)) o.AppendLine($"{r.Id} {r.Name}: {r.Here}, {r.State}{T(r.Tone)}{string.Concat(r.Keys.Select(Key))}"); break;
             case "power": { var c = Deck.PowerNow(s, f, _data); o.AppendLine(c.Line + T(c.Tone)); foreach (var x in c.Sides.Concat(c.Bands)) Column(o, x); foreach (var n in c.Helps) NeedText(o, n, "  "); break; }
@@ -440,7 +440,7 @@ public sealed class Door
             case "refit": { if (B(p[1]) is not { } to || B(p[3]) is not { } from || Deck.UpgradeRows(s, _data, to).FirstOrDefault(r => r.Press == id) is not { } row) return "nothing to move"; if (row.No == null) Give(new FitOrder(p[3], p[2], false), new FitOrder(p[1], p[2], true)); return row.No ?? Deck.RefitToast(row.Def, to, from); }
             case "storm": if (rest.Length == 0) return string.Join("\n", Deck.StormOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb}")); Give(new StormOrder(rest, s.Sol)); return Deck.StormToast(rest);
             case "hands":
-                if (rest.Length == 0) return string.Join("\n", Deck.HandsOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb} " + string.Join("; ", w.Rows.Select(r => $"{r.Left}: {r.Right}"))));
+                if (rest.Length == 0 || rest == "hands") return string.Join("\n", Deck.HandsOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb} " + string.Join("; ", w.Rows.Select(r => $"{r.Left}: {r.Right}"))));
                 if (rest != "off") return Press(s, rest);
                 foreach (var c in Deck.IdleHands(s)) Give(new DayOffOrder(c.Index, true));
                 return "the day off for them";
@@ -524,9 +524,9 @@ public sealed class Door
             _pace.Ran(s, per * _host.TickS, () => ToDo(s));
             for (int i = 0; i < Math.Min(film.Count, s.Colonists.Count); i++)
             {
-                string now = Deck.Status(s.Colonists[i], double.NaN);
+                string now = Deck.StatusIn(s, s.Colonists[i]);
                 now = System.Text.RegularExpressions.Regex.Replace(now, @"[\d.,]+ ?(%|kg|h|min|m)\b?", "#");
-                if (now != last[i]) { film[i].Add($"{Clock(s)} {Deck.Status(s.Colonists[i], double.NaN)}"); last[i] = now; }
+                if (now != last[i]) { film[i].Add($"{Clock(s)} {now}"); last[i] = now; }
             }
             foreach (var b in s.Buildings)
                 if (Deck.Tag(b, s.Cuts.Where(c => c.BuildingId == b.Id).ToList(), s) is { } t)

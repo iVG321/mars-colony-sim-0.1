@@ -94,10 +94,25 @@ public static partial class Deck
         FetchStage.Walking => "Walking out for a scoop of Mars", FetchStage.Scooping => "Scooping up soil for the lab", FetchStage.Carrying => "Carrying the soil to the lab", _ => null,
     } : null;
 
+    /// <summary>What somebody does who sits in a parked rover that is on a job: they build from it, load it or level the ground. Null: no job, or it still drives.</summary>
+    static (string Short, string Long)? RideWork(ColonySnapshot s, CrewMemberSnap c)
+    {
+        if (VehicleOf(s, c) is not { Moving: false, HaulTo: not null } ride) return null;
+        string to = NameOf(s, ride.HaulTo);
+        return ride.Status.Contains(" works on the ", StringComparison.Ordinal) ? ("building", $"Building {to}")
+            : ride.Status.StartsWith("field work: unloading", StringComparison.Ordinal) ? ("unloading the rover", $"Unloading the {Low(ride.Name)} at {to}")
+            : ride.Status.StartsWith("field work: loading", StringComparison.Ordinal) ? ("loading the rover", $"Loading the {Low(ride.Name)} for {to}")
+            : ride.Status.StartsWith("levelling", StringComparison.Ordinal) ? ("levelling ground", $"Levelling the ground for {to}") : null;
+    }
+
+    /// <summary>A colonist's state in two words, and what they do from a parked rover in place of "aboard".</summary>
+    public static string StatusIn(ColonySnapshot s, CrewMemberSnap c) => RideWork(s, c) is { } ride ? ride.Short : Status(c, s.TimeS);
+
     /// <summary>What somebody the player sent out is doing, for every list and card: the lab's errand, a check-up, the ice core, a look at a building; also the way to dusty panels. Null: none of these.</summary>
     public static string? ErrandDoing(ColonySnapshot s, CrewMemberSnap c)
     {
         if (FetchDoing(s, c) is { } fetch) return fetch;
+        if (RideWork(s, c) is { } ride) return ride.Long;
         if (c.Doing is CrewDoing.Walking or CrewDoing.WaitingLock && !c.ToSpot && c.Job is CrewJob.None or CrewJob.Go or CrewJob.Operate && s.Scout?.Found.Any(f => f.Core == IceCoreStage.Carried && f.CoreWho == c.Index) == true) return "Bringing the ice core in";
         bool there = c.Doing is CrewDoing.Chore or CrewDoing.Indoors;
         if (!there && c.Doing is not (CrewDoing.Walking or CrewDoing.WaitingLock)) return null;
