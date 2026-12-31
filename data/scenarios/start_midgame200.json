@@ -130,7 +130,8 @@
    }
   ]
  },
- "sites": [
+ "rooms": "old",
+  "sites": [
   {
    "id": "base",
    "x": 0,

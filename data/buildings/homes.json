@@ -3,17 +3,9 @@
   "crew_quarters": {
     "header": {
       "name": "Crew quarters", "slots": 1,
-      "footprint": [
-        11,
-        5
-      ],
+      "footprint": [12, 6],
       "clearance": { "all": 3 },
-      "docks": [
-        "w",
-        "e",
-        "n",
-        "s"
-      ],
+      "docks": { "every_m": 3, "sides": ["w", "e", "n", "s"] },
       "ports": [
         "power",
         "air"
@@ -36,14 +28,14 @@
       { "part": "sensor", "law": "hatch", "note": "Hears a hole in the wall and shuts the room's hatches once everyone is out (events.json hull_strikes)" },
       {
         "part": "air_volume",
-        "volume_m3": 120,
+        "volume_m3": 157,
         "leak_per_sol": 0.001
       },
       {
         "part": "heat",
-        "wall_u": 0.15,
-        "wall_m2": 150,
-        "heat_capacity_mj_k": 1.5,
+        "wall_u": 0.123,
+        "wall_m2": 183,
+        "heat_capacity_mj_k": 2.0,
         "heater_kw": 2.9,
         "radiator_m2": 12,
         "emissivity": 0.9,
@@ -279,10 +271,7 @@
   "storm_bunker": {
     "header": {
       "name": "Radiation shelter",
-      "footprint": [
-        8,
-        8
-      ],
+      "footprint": [9, 9],
       "clearance": { "all": 3 },
       "docks": [
         "w",
@@ -340,10 +329,7 @@
   "habitat_vault": {
     "header": {
       "name": "Bermed vault", "slots": 2,
-      "footprint": [
-        29,
-        12
-      ],
+      "footprint": [30, 15],
       "clearance": { "all": 3 },
       "docks": [
         "w",
@@ -471,10 +457,7 @@
   "habitat_gallery": {
     "header": {
       "name": "Mined gallery",
-      "footprint": [
-        24,
-        28
-      ],
+      "footprint": [27, 27],
       "clearance": { "all": 3 },
       "docks": [
         "w",
@@ -604,10 +587,7 @@
   "habitat_complex": {
     "header": {
       "name": "Underground complex",
-      "footprint": [
-        36,
-        32
-      ],
+      "footprint": [39, 33],
       "clearance": { "all": 3 },
       "docks": [
         "w",
@@ -737,17 +717,9 @@
   "passage": {
     "header": {
       "name": "Passage", "street": true,
-      "footprint": [
-        5,
-        2.4
-      ],
+      "footprint": [6, 3],
       "clearance": { "all": 1.2 }, "clearance_note": "A walkway between two tubes: a street turns out of a tube's side hatch, 1.3 m past the one before. Everything else keeps its own ring from them (12-22)",
-      "docks": [
-        "w",
-        "e",
-        "n",
-        "s"
-      ],
+      "docks": { "every_m": 3, "sides": ["w", "e", "n", "s"] },
       "ports": [
         "power",
         "air"
@@ -761,7 +733,7 @@
       },
       "build_note": "Kit 400 kg: a 5 m fabric tube on hoops, its floor, two hatch collars and side collars (old passage 320 kg for 4 m, placeholder). 6 crew-hours",
       "menu": "habitat",
-      "blurb": "A pressurised tube 5 m long between two rooms on the surface, with a side hatch each way for a branch. It can bend. Rooms farther apart than one tube need a room between them.",
+      "blurb": "A pressurised tube 6 m long between two rooms on the surface, with a side hatch each way for a branch. It can bend. Rooms farther apart than one tube need a room between them.",
       "unlock": "land",
       "model": "passage",
       "source": "Passages (Ivo 12-21: tubes 5 m at most, on purpose, so a base stays compact). An inflatable tube 2 m across, 5 m long: 15.7 m3 (pi x 1^2 x 5), walls 38 m2 at the kit modules' transit-grade U 0.3 (old corridor: 5 cm at 0.015 W/(m K)); heater U x A x 130 K = 1.5 kW. Leak 0.1% a sol (old corridor, ISS-derived)"
@@ -769,14 +741,14 @@
     "parts": [
       {
         "part": "air_volume",
-        "volume_m3": 15.7,
+        "volume_m3": 23,
         "leak_per_sol": 0.001
       },
       {
         "part": "heat",
-        "wall_u": 0.3,
-        "wall_m2": 38,
-        "heat_capacity_mj_k": 0.4,
+        "wall_u": 0.2192,
+        "wall_m2": 52,
+        "heat_capacity_mj_k": 0.55,
         "heater_kw": 1.5,
         "note": "No radiator: nothing in it makes heat but those walking through"
       },
@@ -802,28 +774,20 @@
     "header": {
       "bend_of": "passage",
       "name": "Bent passage",
-      "footprint": [4.35, 2.4], "footprint_note": "The tube bends 30 degrees over its 5 m (from hatch to hatch, straight across). Each hatch looks 15 degrees off the footprint's end, so the footprint stops 0.32 m short of it (1.2 m x tan 15) and a wall of any width can stand against the hatch",
+      "footprint": [5.19, 3], "footprint_note": "The tube bends 30 degrees over its 6 m (from hatch to hatch, straight across). Each hatch looks 15 degrees off the footprint's end, so the footprint stops 0.4 m short of it (1.5 m x tan 15) and a wall of any width can stand against the hatch",
       "docks": [
-        { "at": [-2.5, 0], "faces_deg": 285 },
-        { "at": [2.5, 0], "faces_deg": 75 }
+        { "at": [-3, 0], "faces_deg": 285 },
+        { "at": [3, 0], "faces_deg": 75 }
       ],
-      "blurb": "The passage with its hoops set at an angle: it turns 30 degrees over its 5 m. Built from an ordinary passage kit."
+      "blurb": "The passage with its hoops set at an angle: it turns 30 degrees over its 6 m. Built from an ordinary passage kit."
     }
   },
   "passage_buried": {
     "header": {
       "name": "Buried passage", "street": true,
-      "footprint": [
-        5,
-        2.4
-      ],
+      "footprint": [6, 3],
       "clearance": { "all": 1.2 }, "clearance_note": "A walkway between two tubes: a street turns out of a tube's side hatch, 1.3 m past the one before. Everything else keeps its own ring from them (12-22)",
-      "docks": [
-        "w",
-        "e",
-        "n",
-        "s"
-      ],
+      "docks": { "every_m": 3, "sides": ["w", "e", "n", "s"] },
       "ports": [
         "power",
         "air"
@@ -844,7 +808,7 @@
       },
       "build_note": "Made on Mars: a brick culvert 5 m long with a polymer liner and two steel hatch frames (1,200 kg bricks, 22 kg of polymer, 50 kg of beams and 50 kg of panels, placeholders). Digging: a 60 m3 trench and the same soil back over it, 2.5 m at the crown (120 m3 moved). 8 crew-hours of fitting on top of the 6 hours of digging. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)",
       "menu": "habitat",
-      "blurb": "A brick tube 5 m long under 2.5 m of soil, between buried homes: the crew walk from home to home shielded. Side hatches for a branch.",
+      "blurb": "A brick tube 6 m long under 2.5 m of soil, between buried homes: the crew walk from home to home shielded. Side hatches for a branch.",
       "unlock": "steel",
       "model": "passage_buried",
       "source": "Passages (Ivo 12-21: 5 m at most). A brick culvert 2 m across, 5 m long: 15.7 m3, walls 38 m2 behind a 10 cm blanket under 2.5 m of soil: U x A 0.5 W/K, so its heater is small. Leak 0.04% a sol (as the buried homes). Shielded as the vault: a colonist walking between buried homes takes the vault's dose, not the open ground's"
@@ -886,12 +850,12 @@
     "header": {
       "bend_of": "passage_buried",
       "name": "Bent buried passage",
-      "footprint": [4.35, 2.4], "footprint_note": "The tube bends 30 degrees over its 5 m (from hatch to hatch, straight across). Each hatch looks 15 degrees off the footprint's end, so the footprint stops 0.32 m short of it (1.2 m x tan 15) and a wall of any width can stand against the hatch",
+      "footprint": [5.19, 3], "footprint_note": "The tube bends 30 degrees over its 6 m (from hatch to hatch, straight across). Each hatch looks 15 degrees off the footprint's end, so the footprint stops 0.4 m short of it (1.5 m x tan 15) and a wall of any width can stand against the hatch",
       "docks": [
-        { "at": [-2.5, 0], "faces_deg": 285 },
-        { "at": [2.5, 0], "faces_deg": 75 }
+        { "at": [-3, 0], "faces_deg": 285 },
+        { "at": [3, 0], "faces_deg": 75 }
       ],
-      "blurb": "The buried passage laid in a curve: it turns 30 degrees over its 5 m."
+      "blurb": "The buried passage laid in a curve: it turns 30 degrees over its 6 m."
     }
   }
 }

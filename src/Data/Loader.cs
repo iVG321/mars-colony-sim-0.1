@@ -22,7 +22,8 @@ public static partial class Loader
         throw new DataException($"no data/spine.json above {start}");
     }
 
-    public static GameData Load(string dataDir)
+    /// <summary>oldRooms: the rooms as they were before their footprints went onto steps of 3 m (old_rooms.json), for a colony from then.</summary>
+    public static GameData Load(string dataDir, bool oldRooms = false)
     {
         var laws = LoadValues(Path.Combine(dataDir, "laws.json"));
         var resources = LoadResources(Path.Combine(dataDir, "resources.json"));
@@ -47,6 +48,7 @@ public static partial class Loader
                     raw.Add((b.Name, family, b.Value));
                 }
             }
+            if (oldRooms) AsBefore(Path.Combine(dataDir, "old_rooms.json"), raw, docs);
             for (int i = 0; i < raw.Count; i++)
                 if (raw[i].E.GetProperty("header").TryGetProperty("bend_of", out var of)) raw[i] = (raw[i].Id, raw[i].Family, Bent(raw[i].Id, raw[i].E, raw.FirstOrDefault(r => r.Id == of.GetString()).E, docs));
             foreach (var (id, _, e) in raw)
@@ -116,7 +118,7 @@ public static partial class Loader
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
             string stepsPath = Path.Combine(dataDir, "steps.json");
             var steps = File.Exists(stepsPath) ? LoadSteps(stepsPath, buildings, earth, tech) : new StepsDef();
-            return new GameData { Carry = CarryDef.Load(Path.Combine(dataDir, "carry.json")), Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
+            return new GameData { OldRooms = oldRooms, Carry = CarryDef.Load(Path.Combine(dataDir, "carry.json")), Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -180,7 +182,7 @@ public static partial class Loader
         {
             Vehicles = vehicles,
             Name = Path.GetFileNameWithoutExtension(path),
-            CrewPerSite = (int)Num(r, "crew_per_site", 4),
+            CrewPerSite = (int)Num(r, "crew_per_site", 4), OldRooms = r.TryGetProperty("rooms", out var rooms) && rooms.GetString() == "old",
             RunningS = Num(r, "running_h", 0) * 3600,
             GoalCounts = r.TryGetProperty("goal_counts", out var gc) ? Numbers(gc) : new Dictionary<string, double>(),
             Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
@@ -362,6 +364,41 @@ public static partial class Loader
         return docs[^1].RootElement;
     }
 
+    /// <summary>old_rooms.json laid over the buildings: header lines, and numbers of the parts it names.</summary>
+    static void AsBefore(string path, List<(string Id, string Family, JsonElement E)> raw, List<JsonDocument> docs)
+    {
+        using var was = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        foreach (var kind in was.RootElement.EnumerateObject())
+        {
+            if (kind.Name.StartsWith('_')) continue;
+            int at = raw.FindIndex(r => r.Id == kind.Name);
+            if (at < 0) throw new DataException($"old_rooms.json: no building '{kind.Name}'");
+            var all = JsonNode.Parse(raw[at].E.GetRawText(), null, Opts)!;
+            foreach (var line in kind.Value.GetProperty("header").EnumerateObject()) all["header"]![line.Name] = JsonNode.Parse(line.Value.GetRawText(), null, Opts);
+            if (kind.Value.TryGetProperty("parts", out var parts))
+                foreach (var part in parts.EnumerateObject())
+                {
+                    var mine = all["parts"]!.AsArray().FirstOrDefault(p => (string?)p!["part"] == part.Name) ?? throw new DataException($"old_rooms.json: {kind.Name} has no {part.Name}");
+                    foreach (var n in part.Value.EnumerateObject()) mine[n.Name] = JsonNode.Parse(n.Value.GetRawText(), null, Opts);
+                }
+            docs.Add(JsonDocument.Parse(all.ToJsonString()));
+            raw[at] = (raw[at].Id, raw[at].Family, docs[^1].RootElement);
+        }
+    }
+
+    /// <summary>docks { "every_m": 3, "sides": ["n", "e", "s", "w"] }: a door spot in the middle of each such step along those sides of the footprint.</summary>
+    static IEnumerable<DockPoint> StepDocks(string id, JsonElement d, double fw, double fd)
+    {
+        double step = d.GetProperty("every_m").GetDouble();
+        foreach (var f in d.GetProperty("sides").EnumerateArray())
+        {
+            var mid = ParseDock(id, f, fw, fd);
+            double len = mid.Ny != 0 ? fw : fd; int n = (int)Math.Round(len / step);
+            if (n < 1 || Math.Abs(n * step - len) > 1e-6) throw new DataException($"{id}: a side of {len} m is no whole number of steps of {step} m");
+            for (int k = 0; k < n; k++) { double off = (k + 0.5) * step - len / 2; yield return mid.Ny != 0 ? mid with { X = off } : mid with { Y = off }; }
+        }
+    }
+
     /// <summary>A line of docks: a face of the footprint (n, e, s, w), or a hatch at an angle: { "at": [x, y], "faces_deg": clockwise from north }.
     /// Whatever stands against such a hatch may be as wide as it likes, so the footprint must lie wholly behind it.</summary>
     static DockPoint ParseDock(string id, JsonElement f, double fw, double fd)
@@ -392,7 +429,8 @@ public static partial class Loader
         { fw = fp[0].GetDouble(); fd = fp[1].GetDouble(); }
         var docks = new List<DockPoint>();
         if (h.TryGetProperty("docks", out var dk))
-            foreach (var f in dk.EnumerateArray()) docks.Add(ParseDock(id, f, fw, fd));
+            if (dk.ValueKind == JsonValueKind.Object) docks.AddRange(StepDocks(id, dk, fw, fd));
+            else foreach (var f in dk.EnumerateArray()) docks.Add(ParseDock(id, f, fw, fd));
         var cools = parts.FirstOrDefault(p => p.Type == PartType.Heat && p.Serves != null);   // a radiator that serves another kind: it stands within reach of one
         return new BuildingDef
         {

@@ -583,6 +583,8 @@ public sealed class ScenarioDef
     public required IReadOnlyList<LinkDef> Links { get; init; }
     public required IReadOnlyList<ScriptLine> Script { get; init; }
     public ScaleDef? Scale { get; init; }
+    /// <summary>"rooms": "old": laid out for the rooms as they were before their footprints went onto steps of 3 m (data/old_rooms.json).</summary>
+    public bool OldRooms { get; init; }
     /// <summary>The vehicles at the start (data/vehicles.json kinds), each on its pad.</summary>
     public IReadOnlyList<ScenarioVehicle> Vehicles { get; init; } = Array.Empty<ScenarioVehicle>();
     /// <summary>How long the colony has been running when the game opens (s): every generator standing at the start is this far into its
@@ -609,6 +611,8 @@ public sealed class ScenarioDef
 public sealed class GameData
 {
     public CarryDef Carry { get; init; } = new();
+    /// <summary>The rooms are those from before their footprints went onto steps of 3 m (data/old_rooms.json).</summary>
+    public bool OldRooms { get; init; }
     public required Spine Spine { get; init; }
     public required IReadOnlyDictionary<string, ResourceDef> Resources { get; init; }
     public required IReadOnlyDictionary<string, double> Laws { get; init; }

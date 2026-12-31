@@ -480,6 +480,7 @@ public static partial class Why
         {
             PlaceProblem.Overlap => $"the {Deck.Low(name)} is in the way",
             PlaceProblem.Clearance => string.Format(Inv, "it would stand too close to the {0} (needs {1:0.#} m)", Deck.Low(name), c.NeedM),
+            PlaceProblem.NoDoor => c.GapM < 0.05 ? $"its wall would stand flat against the {Deck.Low(name)} with no door between them" : $"it would leave a crack beside the {Deck.Low(name)} that nobody fits through",
             PlaceProblem.LockDoor => string.Format(Inv, "it would stand before an airlock's outer door ({0:0} m there stay clear)", c.NeedM),
             _ => Placement(c, data),
         });
@@ -496,6 +497,7 @@ public static partial class Why
             PlaceProblem.Clearance => string.Format(Inv, "too close to {0}: move it {2:0.#} m off (needs {1:0.#} m)", name, c.NeedM, Math.Max(0.5, Math.Ceiling((c.NeedM - Math.Max(0, c.GapM)) * 2) / 2)),
             PlaceProblem.Yard => string.Format(Inv, "its open end faces {0}: vehicles need {1:0} m clear there to drive out. Turn it (R) or move it", name, c.NeedM),
             PlaceProblem.InYard => string.Format(Inv, "in the way of {0}: vehicles need {1:0} m clear at its open end", name, c.NeedM),
+            PlaceProblem.NoDoor => c.GapM < 0.05 ? $"flat against {name} with no door between them: slide it along, or turn it" : string.Format(Inv, "a crack beside {0} that nobody fits through: up against it, or {1:0.#} m off", name, c.NeedM),
             PlaceProblem.LockDoor => string.Format(Inv, "in front of an airlock's outer door: {0:0} m there stay clear", c.NeedM),
             PlaceProblem.Terrain => c.BlockerKind ?? "on rough ground",
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),

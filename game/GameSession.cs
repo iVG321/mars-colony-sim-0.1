@@ -1239,7 +1239,7 @@ public partial class GameSession : Node3D
         }
         if (best is not { } hit) return null;
         // that hatch, bent and turned as asked where it fits so
-        return _hatches.Where(h => h.PortX == hit.PortX && h.PortY == hit.PortY).OrderBy(h => h.Bend == _bend ? 0 : h.Bend == 0 ? 1 : 2).ThenBy(h => (h.Rot - rot + 360) % 360).First();
+        return _hatches.Where(h => h.PortX == hit.PortX && h.PortY == hit.PortY).OrderBy(h => h.Bend == _bend ? 0 : h.Bend == 0 ? 1 : 2).ThenBy(h => (h.Rot - rot + 360) % 360).ThenBy(h => Dist(x - h.X, y - h.Y)).First();
     }
 
     /// <summary>The grey hatch right under the pointer, nearer to it than any green one. Null: none.</summary>

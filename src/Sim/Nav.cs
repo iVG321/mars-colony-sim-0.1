@@ -91,9 +91,11 @@ internal sealed class NavMap
                 {
                     int a = _roomList[p], b = _roomList[q];
                     if (m.BShut[a] || m.BShut[b]) continue; // shut off for a hole: no way in or out
-                    if (Door(a, b) is not { } d) continue;
-                    (_doors[a] ??= new()).Add((a, b, d.X, d.Y));
-                    (_doors[b] ??= new()).Add((b, a, d.X, d.Y));
+                    foreach (var d in Doors(a, b))
+                    {
+                        (_doors[a] ??= new()).Add((a, b, d.X, d.Y));
+                        (_doors[b] ??= new()).Add((b, a, d.X, d.Y));
+                    }
                 }
     }
 
@@ -101,6 +103,14 @@ internal sealed class NavMap
     /// the middle of that stretch, on the line between them. Rooms may stand wall to wall without a way through: their hatches have to meet too.</summary>
     (double X, double Y)? Door(int a, int b)
         => AngledDoor(a, b) is { } hatch ? hatch : WallDoor(a, b) is { } door && Placement.Hatch(_m.BDef[a], _m.BX[a], _m.BY[a], _m.BRot[a], _m.BDef[b], _m.BX[b], _m.BY[b], _m.BRot[b]) != null ? door : null;
+
+    /// <summary>Every way through between two rooms: a door wherever their door spots meet.</summary>
+    IEnumerable<(double X, double Y)> Doors(int a, int b)
+    {
+        var m = _m;
+        if (m.Data.OldRooms) { if (Door(a, b) is { } one) yield return one; yield break; }
+        if (Door(a, b) != null) foreach (var h in Placement.Hatches(m.BDef[a], m.BX[a], m.BY[a], m.BRot[a], m.BDef[b], m.BX[b], m.BY[b], m.BRot[b])) yield return h;
+    }
 
     (double X, double Y)? WallDoor(int a, int b)
     {
@@ -226,10 +236,20 @@ internal sealed class NavMap
         for (int k = goal; back[k] >= 0; k = back[k]) count++;
         if (count * 2 > via.Length) return 0;
         int w = count;
-        for (int k = goal; back[k] >= 0; k = back[k])
+        Span<int> rooms = count <= 128 ? stackalloc int[count] : new int[count];
+        for (int k = goal; back[k] >= 0; k = back[k]) rooms[--w] = _roomList[r0 + k];
+        double px = x0, py = y0; int now = from;
+        foreach (int b in rooms)
         {
-            int a = _roomList[r0 + back[k]], b = _roomList[r0 + k];
-            foreach (var d in _doors[a]!) if (d.B == b) { w--; via[2 * w] = d.X; via[2 * w + 1] = d.Y; break; }
+            // of the doors between the two, the one least out of the way
+            double best = double.MaxValue, dx = px, dy = py;
+            foreach (var d in _doors[now]!)
+            {
+                if (d.B != b) continue;
+                double far = Math.Sqrt((d.X - px) * (d.X - px) + (d.Y - py) * (d.Y - py)) + Math.Sqrt((d.X - m.BX[b]) * (d.X - m.BX[b]) + (d.Y - m.BY[b]) * (d.Y - m.BY[b]));
+                if (far < best - 1e-9) (best, dx, dy) = (far, d.X, d.Y);
+            }
+            via[2 * w] = px = dx; via[2 * w + 1] = py = dy; w++; now = b;
         }
         return count;
     }

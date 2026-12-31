@@ -60,6 +60,14 @@ public static class Program
                 case "--save-bench": saveBench = true; break;
                 case "--flows": flowsFrom = double.Parse(args[++i], Inv); break; // from that sol on: every building's flows, averaged a sol (the economy view's check)
                 case "--check-solver": solverCases = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? int.Parse(args[++i], Inv) : 30000; break; // [N]: the solver's rules on N random problems, from --seed on (1 when not given)
+                case "--open": // SAVE: loads it, says whose rooms it has, plays half a sol, saves and loads again
+                {
+                    var h = ColonyHost.LoadSave(dataDir, args[++i]); double from = h.TimeS;
+                    while (h.TimeS < from + h.SolS / 2) h.Step(1);
+                    var again = h.SaveAndReload();
+                    Console.WriteLine($"{Path.GetFileName(args[i])}: opens at sol {from / h.SolS:0.00}, {(h.Data.OldRooms ? "its old rooms" : "rooms on the 3 m steps")}, plays on; saved and loaded again {(h.StateBytes().AsSpan().SequenceEqual(again.StateBytes()) ? "the same" : "DIFFERENT")}");
+                    return 0;
+                }
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--door": doorPort = int.Parse(args[++i], Inv); break; // PORT: the text door, a player who reads and types (Door.cs); --door-load SAVE starts from a save, --door-dir DIR takes its notes
                 case "--door-load": doorLoad = args[++i]; break;

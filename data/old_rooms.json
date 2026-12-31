@@ -1,0 +1,22 @@
+{
+  "_about": "Rooms as they were before 31 Dec 2026, when their footprints went onto steps of 3 m with a door spot in the middle of each. A colony saved before that keeps them (Loader.Load, Colony.RoomRound), and so does a scenario with \"rooms\": \"old\". By kind: what its header had, and its parts by name.",
+  "base_t1": {"header": {"footprint": [11, 5], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 180}, "heat": {"wall_m2": 215, "heat_capacity_mj_k": 2.2, "wall_u": 0.15}}},
+  "base_t2": {"header": {"footprint": [11, 5], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 360}, "heat": {"wall_m2": 321, "heat_capacity_mj_k": 3.3, "wall_u": 0.15}}},
+  "base_t3": {"header": {"footprint": [11, 5], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 540}, "heat": {"wall_m2": 426, "heat_capacity_mj_k": 4.4, "wall_u": 0.15}}},
+  "airlock": {"header": {"footprint": [4, 3], "docks": ["e"]}},
+  "airlock_mars": {"header": {"footprint": [4, 3], "docks": ["e"]}},
+  "suit_hall": {"header": {"footprint": [6, 9], "docks": ["e"]}},
+  "crew_quarters": {"header": {"footprint": [11, 5], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 120}, "heat": {"wall_m2": 150, "heat_capacity_mj_k": 1.5, "wall_u": 0.15}}},
+  "storm_bunker": {"header": {"footprint": [8, 8], "docks": ["w", "e", "n", "s"]}},
+  "habitat_vault": {"header": {"footprint": [29, 12], "docks": ["w", "e"]}},
+  "habitat_gallery": {"header": {"footprint": [24, 28], "docks": ["w", "e", "n", "s"]}},
+  "habitat_complex": {"header": {"footprint": [36, 32], "docks": ["w", "e", "n", "s"]}},
+  "passage": {"header": {"footprint": [5, 2.4], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 15.7}, "heat": {"wall_m2": 38, "heat_capacity_mj_k": 0.4, "wall_u": 0.3}}},
+  "passage_buried": {"header": {"footprint": [5, 2.4], "docks": ["w", "e", "n", "s"]}},
+  "passage_bend": {"header": {"footprint": [4.35, 2.4], "docks": [{"at": [-2.5, 0], "faces_deg": 285}, {"at": [2.5, 0], "faces_deg": 75}]}},
+  "passage_buried_bend": {"header": {"footprint": [4.35, 2.4], "docks": [{"at": [-2.5, 0], "faces_deg": 285}, {"at": [2.5, 0], "faces_deg": 75}]}},
+  "workshop": {"header": {"footprint": [4, 3], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 20}, "heat": {"wall_m2": 52, "heat_capacity_mj_k": 0.5, "wall_u": 0.15}}},
+  "gym": {"header": {"footprint": [4, 4], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 48}, "heat": {"wall_m2": 80, "heat_capacity_mj_k": 0.8, "wall_u": 0.15}}},
+  "common_room": {"header": {"footprint": [5, 5], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 62.5}, "heat": {"wall_m2": 100, "heat_capacity_mj_k": 0.96, "wall_u": 0.15}}},
+  "science_lab": {"header": {"footprint": [5, 3], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 25}, "heat": {"wall_m2": 67.6, "heat_capacity_mj_k": 0.65, "wall_u": 0.15}}}
+}

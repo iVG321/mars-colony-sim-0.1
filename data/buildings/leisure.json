@@ -3,10 +3,7 @@
   "wash_station": {
     "header": {
       "name": "Wash station",
-      "footprint": [
-        3,
-        3
-      ],
+      "footprint": [3, 3],
       "clearance": { "all": 3 },
       "docks": [
         "w",
@@ -101,17 +98,9 @@
   "gym": {
     "header": {
       "name": "Gym",
-      "footprint": [
-        4,
-        4
-      ],
+      "footprint": [6, 3],
       "clearance": { "all": 3 },
-      "docks": [
-        "w",
-        "e",
-        "n",
-        "s"
-      ],
+      "docks": { "every_m": 3, "sides": ["w", "e", "n", "s"] },
       "ports": [
         "power",
         "air",
@@ -139,14 +128,14 @@
       },
       {
         "part": "air_volume",
-        "volume_m3": 48,
+        "volume_m3": 54,
         "leak_per_sol": 0.001
       },
       {
         "part": "heat",
-        "wall_u": 0.15,
-        "wall_m2": 80,
-        "heat_capacity_mj_k": 0.8,
+        "wall_u": 0.1333,
+        "wall_m2": 90,
+        "heat_capacity_mj_k": 0.9,
         "heater_kw": 1.6,
         "radiator_m2": 9,
         "emissivity": 0.9,
@@ -203,17 +192,9 @@
     "common_room": {
       "header": {
         "name": "Common room",
-        "footprint": [
-          5,
-          5
-        ],
+        "footprint": [6, 6],
         "clearance": { "all": 3 },
-        "docks": [
-          "w",
-          "e",
-          "n",
-          "s"
-        ],
+        "docks": { "every_m": 3, "sides": ["w", "e", "n", "s"] },
         "ports": [
           "power",
           "air"
@@ -240,14 +221,14 @@
         },
         {
           "part": "air_volume",
-          "volume_m3": 62.5,
+          "volume_m3": 90,
           "leak_per_sol": 0.001
         },
         {
           "part": "heat",
-          "wall_u": 0.15,
-          "wall_m2": 100,
-          "heat_capacity_mj_k": 0.96,
+          "wall_u": 0.1136,
+          "wall_m2": 132,
+          "heat_capacity_mj_k": 1.38,
           "heater_kw": 2.0,
           "radiator_m2": 8,
           "emissivity": 0.9,

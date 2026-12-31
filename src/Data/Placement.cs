@@ -9,12 +9,13 @@ public readonly record struct Footprint(string Id, string Kind, double X, double
     public string? Field { get; init; }
 }
 
-public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, NotOver, Yard, InYard, NoGround, LockDoor }
+public enum PlaceProblem { None, Overlap, Clearance, MustDock, OffGround, Unknown, Terrain, TooFar, NotOver, Yard, InYard, NoGround, LockDoor, NoDoor }
 
 /// <summary>What the placement rule says: fine, or the first blocker and the gap it needs (m) against the gap there is.
 /// TooFar: no building of BlockerKind within NeedM of it (a radiator panel away from its plant).
 /// NotOver: an upgrade away from the building it improves (BlockerKind, on its spot; BlockerId when one is being upgraded there already).
 /// Yard: a vehicle pad's mouth opens onto BlockerId, nearer than the room it needs to drive out (NeedM). InYard: it would stand there itself.
+/// NoDoor: its wall would stand flat against BlockerId's with no door between them, or leave a crack nobody fits through (NeedM against GapM).
 /// OffGround: BlockerKind names the ground kind (data/ground.json) it must stand on; NoGround: and none of it is on the map yet. Terrain: the map says no (the World layer's words in
 /// BlockerKind: "on a crater rim", "too steep"); the sim and the host add that check after this one, Data cannot see the map.</summary>
 public readonly record struct PlaceCheck(PlaceProblem Problem, string? BlockerId, string? BlockerKind, double NeedM, double GapM)
@@ -104,11 +105,33 @@ public static class Placement
     /// <summary>Where a hatch of one meets a hatch of the other, or null.</summary>
     public static (double X, double Y)? Hatch(BuildingDef a, double ax, double ay, double arot, BuildingDef b, double bx, double by, double brot)
     {
-        if (a.Docks.Count == 0 || b.Docks.Count == 0) return null;
+        foreach (var h in Hatches(a, ax, ay, arot, b, bx, by, brot)) return h;
+        return null;
+    }
+
+    /// <summary>Every spot where a hatch of one meets a hatch of the other: there is a door at each.</summary>
+    public static IEnumerable<(double X, double Y)> Hatches(BuildingDef a, double ax, double ay, double arot, BuildingDef b, double bx, double by, double brot)
+    {
+        if (a.Docks.Count == 0 || b.Docks.Count == 0) yield break;
+        // rooms apart have none: that is most pairs of a big base, and a long room has a dozen hatches to try
+        double reach = a.FootprintW + a.FootprintD + b.FootprintW + b.FootprintD;
+        if (Math.Abs(ax - bx) > reach || Math.Abs(ay - by) > reach) yield break;
         foreach (var p in Docks(a, ax, ay, arot))
             foreach (var q in Docks(b, bx, by, brot))
-                if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < FaceToFace) return ((p.X + q.X) / 2, (p.Y + q.Y) / 2);
-        return null;
+                if (Math.Abs(p.X - q.X) < DockTouch && Math.Abs(p.Y - q.Y) < DockTouch && p.Nx * q.Nx + p.Ny * q.Ny < FaceToFace) yield return ((p.X + q.X) / 2, (p.Y + q.Y) / 2);
+    }
+
+    /// <summary>How near two rooms' walls may come without a door between them (m): room to walk through.</summary>
+    const double RoomsApartM = 1.2;
+
+    /// <summary>Two rooms that share no door: do their walls stand flat against each other, or so near that nobody fits between? Corner to corner is fine.</summary>
+    static bool Wedged(in TurnedBox a, in TurnedBox b, double gap)
+    {
+        if (gap >= RoomsApartM - Eps) return false;
+        var (lx, ly) = a.Local(b.X, b.Y);
+        var (rx, ry) = a.Reach(b);
+        double gx = Math.Abs(lx) - a.Hx - rx, gy = Math.Abs(ly) - a.Hy - ry;   // below 0: they lie beside each other along that side
+        return gap > 0.05 || !(Math.Abs(gx) < 0.05 && Math.Abs(gy) < 0.05);
     }
 
     /// <summary>The buildings a kind standing at (x, y, rot) docks to: their hatches meet, so their floors must be on one level.</summary>
@@ -183,6 +206,7 @@ public static class Placement
             // the crew go out and come in by it: no room before an airlock's outer door
             if (yard.Ok && d.Pressurised && od.Pressurised && ((DoorGround(d, x, y, rot)?.GapTo(it).Overlap ?? false) || (DoorGround(od, o.X, o.Y, o.Rot)?.GapTo(me).Overlap ?? false)))
                 yard = new PlaceCheck(PlaceProblem.LockDoor, o.Id, o.Kind, (LockDoor(d) ? d : od).Clearance.All, 0);
+            if (yard.Ok && !data.OldRooms && d.Pressurised && od.Pressurised && Wedged(me, it, gap)) yard = new PlaceCheck(PlaceProblem.NoDoor, o.Id, o.Kind, RoomsApartM, gap);
             bool same = o.Kind == kind;
             double need = Clearance.Between(d, od, same);
             if (Row(d, rot, od, o.Rot) is { } row) (need, gap) = InRow(row, rot, x - o.X, y - o.Y, d, od, o.Rot);
@@ -398,8 +422,7 @@ public static class Placement
     public static List<(double X, double Y, double PortX, double PortY)> FreeDocks(GameData data, string kind, double rot, IReadOnlyList<Footprint> others)
     {
         var list = new List<(double, double, double, double)>();
-        foreach (var at in DockSpots(data, kind, rot, others))
-            if (Check(data, kind, at.X, at.Y, rot, others).Ok) list.Add(at);
+        foreach (var at in DockChecks(data, kind, rot, others)) if (at.Check.Ok) list.Add((at.X, at.Y, at.PortX, at.PortY));
         return list;
     }
 
@@ -411,8 +434,15 @@ public static class Placement
             if (data.Buildings.TryGetValue(o.Kind, out var od) && od.Fit == null)
                 foreach (var q in Docks(od, o.X, o.Y, o.Rot)) { var at = Spot(q.X, q.Y); taken[at] = taken.GetValueOrDefault(at) + 1; }
         var list = new List<(double, double, double, double, PlaceCheck)>();
-        foreach (var at in DockSpots(data, kind, rot, others))
-            if (taken.GetValueOrDefault(Spot(at.PortX, at.PortY)) <= 1) list.Add((at.X, at.Y, at.PortX, at.PortY, Check(data, kind, at.X, at.Y, rot, others)));
+        if (!data.Buildings.TryGetValue(kind, out var d) || d.Docks.Count == 0) return list;
+        foreach (var o in others)
+        {
+            if (!data.Buildings.TryGetValue(o.Kind, out var od) || od.Docks.Count == 0) continue;
+            List<Footprint>? near = null;   // what can have a say on any spot round this one: a big base has hundreds that cannot
+            foreach (var at in DockSpots(data, kind, rot, new[] { o }))
+                if (taken.GetValueOrDefault(Spot(at.PortX, at.PortY)) <= 1)
+                    list.Add((at.X, at.Y, at.PortX, at.PortY, Check(data, kind, at.X, at.Y, rot, near ??= Within(data, d, o.X, o.Y, others, od.FootprintW + od.FootprintD + d.FootprintW + d.FootprintD))));
+        }
         return list;
         static (int, int) Spot(double x, double y) => ((int)Math.Round(x * 2), (int)Math.Round(y * 2));
     }
