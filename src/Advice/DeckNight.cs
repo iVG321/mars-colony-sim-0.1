@@ -180,7 +180,7 @@ public static partial class Deck
         if (deep && Biggest("homes", "food") is { } down && down.CanBumpDown(s))
             rows.Add(Row(Said(w["down"], ("kind", Low(down.Name)), ("kw", Kw0(draws[down.Id]))), w["down_do"], "Move it down", "bump:" + down.Id));
 
-        var kinds = h.PowerKinds.Concat(data.Buildings.Values.Where(d => d.IsPowerSource && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id)).OrderByDescending(d => d.Cost.KitKg).Select(d => d.Id))
+        var kinds = h.PowerKinds.Concat(data.Buildings.Values.Where(d => d.MakesPower && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id)).OrderByDescending(d => d.Cost.KitKg).Select(d => d.Id))
             .Where(k => !CanRaise(s, data, st, k)).ToList();
         if (KindOffer(s, data, st, kinds) is { } earth) rows.Add(Row(w["earth"], Cap(earth.Words), earth.Verb, earth.Press));
         return rows;

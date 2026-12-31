@@ -78,7 +78,7 @@ public static partial class Deck
     {
         var h = data.Hints;
         var big = LeadAtDepot(s, data, st, k => data.Buildings[k].IsPowerSource);
-        var rest = data.Buildings.Values.Where(d => d.IsPowerSource && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id))
+        var rest = data.Buildings.Values.Where(d => d.MakesPower && d.Buildable && !d.OwnGrid && !d.Pressurised && !h.PowerKinds.Contains(d.Id))
             .OrderByDescending(d => d.Cost.KitKg).ThenBy(d => d.Id, StringComparer.Ordinal).Select(d => d.Id);
         var kinds = h.PowerKinds.Concat(rest).ToList();
         if (!kinds.Any(k => CanRaise(s, data, st, k)) && CloseHome(s, null, data) is { } spare)   // before paying for more: a home nobody needs

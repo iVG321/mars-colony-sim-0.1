@@ -7,6 +7,9 @@ namespace MarsColony.Advice;
 /// (distance, hours, battery left, back before dark in red when not).</summary>
 public static partial class Deck
 {
+    /// <summary>How fast somebody in a suit gets home when the rover does not (km/h): only for what its card says about their air.</summary>
+    const double WalkHomeKmH = 2.5;
+
     public static DeckCard Vehicle(ColonySnapshot s, VehicleSnap v, RouteCostSnap? route, int routePoints)
     {
         var tone = v.Status.Contains("could not", StringComparison.Ordinal) || v.Status.Contains("battery low", StringComparison.Ordinal) ? Tone.Warning
@@ -17,14 +20,21 @@ public static partial class Deck
             + (v.Last == VehicleWord.TurnedBackBattery && !v.Moving ? "; it turned back last time to keep its battery reserve" : "")
             + (v.Last == VehicleWord.Blocked && !v.Moving ? "; it could not get through last time" : "")
             + (v.Last == VehicleWord.PointsMissed && !v.Moving ? "; it left out points it could not reach last time" : "");
+        // who came with it: aboard, or at the holes beside it. Their suits are what counts, the tank is only what they fill up from on the way
+        var with = s.Colonists.Where(c => c.Alive && (c.Index == v.DriverIndex || v.Riders.Contains(c.Index) || v.HolesAt >= 0 && c.ToSpot && c.Outside)).ToList();
+        double airH = with.Count > 0 ? with.Min(c => c.SuitH) : 0, homeH = Math.Sqrt((v.X - v.HomeX) * (v.X - v.HomeX) + (v.Y - v.HomeY) * (v.Y - v.HomeY)) / 1000 / WalkHomeKmH;
+        bool tight = with.Count > 0 && airH < homeH + 1;   // an hour in hand, and that on foot
         var state = new List<DeckRow>
         {
             new("Battery", string.Format(Inv, "{0:0}% · {1:0.0} kWh", v.ChargeFrac * 100, v.ChargeJ / 3.6e6), v.ChargeFrac < 0.3 ? Tone.Warning : Tone.Calm, "Charges on its pad. The charger gets power first, like the air and the water"),
-            new("Oxygen", v.O2CapKg <= 0 ? "none" : string.Format(Inv, "{0:0}% · {1:0.00} kg", 100 * v.O2Kg / v.O2CapKg, v.O2Kg), Tone.Calm, "A small tank. Suits fill up from it while they ride. On its pad it fills again from the base's oxygen") { Bar = v.O2CapKg > 0 ? v.O2Kg / v.O2CapKg : null, Meter = Meter.Level },
+            new("Oxygen", v.O2CapKg <= 0 ? "none" : string.Format(Inv, "{0:0}% · {1:0.00} kg", 100 * v.O2Kg / v.O2CapKg, v.O2Kg), Tone.Calm, "A small tank. Suits fill up from it while they ride. On its pad it fills again from the base's oxygen. Low is no danger while the suits have enough to get home") { Bar = v.O2CapKg > 0 ? v.O2Kg / v.O2CapKg : null, Meter = tight ? Meter.Level : Meter.Progress },
             new("Driver", v.DriverName ?? (v.HasSeat ? "none" : "drives itself"), Tone.Calm, "A colonist who does drive work climbs in by themselves when it has a trip"),
             new("Seats", v.Seats > 1 ? v.RiderNames.Length > 0 ? "with " + string.Join(", ", v.RiderNames) : $"{v.Seats}" : v.HasSeat ? "1" : "none", Tone.Calm, v.Seats > 1 ? $"{(v.Seats == 2 ? "One more comes" : "Up to " + (v.Seats - 1).ToString(Inv) + " more come")} along when there is work at the other end, and everybody aboard works there. Never more than half the people here" : "Only the driver rides in it"),
             new("Driven", string.Format(Inv, "{0:0.0} km", v.OdometerM / 1000)),
         };
+        if (with.Count > 0)
+            state.Insert(2, new DeckRow("Air in their suits", string.Format(Inv, with.Count > 1 ? "{0:0.0} h at least" : "{0:0.0} h", airH), tight ? Tone.Warning : Tone.Good,
+                string.Join(", ", with.Select(c => string.Format(Inv, "{0} {1:0.0} h", FirstName(c.Name), c.SuitH))) + string.Format(Inv, ". On foot it is {0:0.0} h home from here", homeH)));
         if (v.CargoCapKg > 0)
         {
             string to = v.HaulTo != null ? s.Buildings.FirstOrDefault(b => b.Id == v.HaulTo)?.Name ?? v.HaulTo : null!;

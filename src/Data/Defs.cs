@@ -269,6 +269,8 @@ public sealed class BuildingDef
     public bool DrawsPower => Parts.Any(p => p.In.Any(f => f.Resource == "power") || p.Get("heater_kw", 0) > 0 || p.Get("power_kw", 0) > 0 || p.Get("led_efficacy_umol_j", 0) > 0 || p.Law is "electrolysis" or "co2_electrolysis");
     /// <summary>It is there to feed the power net: a generator part, or a store of power (a battery). Taking it down or switching it off asks first.
     /// A home with a panel and a pack on its roof is a home, not a power source.</summary>
+    /// <summary>It makes power. A battery only keeps what others make: HALE-9 never puts one forward for the nights, how many there are is the player's choice (skeleton 18j).</summary>
+    public bool MakesPower => !IsHome && Parts.Any(p => p.Type == PartType.Generator);
     public bool IsPowerSource => !IsHome && Parts.Any(p => p.Type == PartType.Generator || (p.Type == PartType.Store && p.Resource == "power"));
 }
 
