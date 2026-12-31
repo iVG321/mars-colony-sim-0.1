@@ -57,6 +57,7 @@ public sealed partial class Colony
         var d = Scout.Deposits[k];
         double cx = d.X, cy = d.Y, step = 0.85 * d.RadiusM / Math.Sqrt(Math.Max(1, CD.IceHoles)), apart = CD.HoleApartM;
         if (Plan.IceAim is { } aim && aim.Deposit == k) (cx, cy, step) = (aim.X, aim.Y, apart * 1.05);
+        else if (Bores().Where(b => b.Dep == k).ToList() is { Count: > 1 } had && had[^1].Worth == 0 && had.MaxBy(b => b.Worth) is { Worth: > 0 } best) (cx, cy, step) = (best.X, best.Y, apart * 1.05);   // dust: anybody walks back to where the ice was good
         for (int n = 0; n < 60; n++)
         {
             double a = n * 2.39996, r = step * Math.Sqrt(n), x = cx + Math.Cos(a) * r, y = cy + Math.Sin(a) * r;

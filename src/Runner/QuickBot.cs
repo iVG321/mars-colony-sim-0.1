@@ -170,7 +170,7 @@ sealed class QuickBot
         bool broke = false;
         for (int i = 0; i < MostPresses; i++)
         {
-            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !Skips(p) && !(p == "storm:" && n.Title.StartsWith("In the storm", StringComparison.Ordinal)) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
+            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !Skips(p) && !(n.Title.StartsWith("Goal: beams", StringComparison.Ordinal) && p != "place:regolith_panel")   && !(p == "storm:" && n.Title.StartsWith("In the storm", StringComparison.Ordinal)) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();

@@ -154,7 +154,7 @@ public static partial class Deck
         return new DismantleOffer("What first?", "Four people, too much to do before the storm. All three help. The order is yours.", new[]
         {
             Pick("way:industry", "Industry", "Smelter, then the workshop. Then beams for the solar cells on the pad.", "Steel first", ("You get", "power, early", "Each framed panel is half a kilowatt in the sun"), ("It costs", "tired people", "Two weeks in one suit and a landing bunk. By sol 7 they are slow")),
-            Pick("way:people", "People", "A shower and real beds. Then nobody wears out.", "Beds first", ("You get", "rested crew", "Tired people work up to 40% slower and then stay in"), ("It costs", "2 kW, all day", "Warm rooms want heat. The smelter gets less")),
+            Pick("way:people", "People", "A shower and real beds. A night gives back twice as much.", "Beds first", ("You get", "rested crew", "Tired people work up to 40% slower and then stay in"), ("It costs", "2 kW, all day", "Warm rooms want heat. The smelter gets less")),
             Pick("way:lab", "The lab", "Clean cells, a hood for the smelter, lighter suits.", "Lab first", ("You get", "more from the rest", "A fifth more sun power, a third less smelter power, people who tire a third less"), ("It costs", "one pair of hands", "Somebody has to be at the bench. Three studies, 14 hours each")),
         }, "You can change your mind. Everything can be placed whatever you pick here.", Tone.Calm);
     }
@@ -177,6 +177,9 @@ public static partial class Deck
     }
 
     const string DirtBank = "dirt_bank";
+
+    /// <summary>In the first evenings what runs out forty sols off is no news: "first death by sol 49" was the first thing a new colony heard. The list leads to the ice and the workshop anyway.</summary>
+    static bool FarYet(ColonySnapshot s, GameData data, double inSols) => s.Sol < data.Carry.Out("far_death_from_sol") && StepsOn(s, data) && inSols > data.Carry.Out("far_death_sols");
 
     /// <summary>A storm is known and a heated room stands bare while the digger's dirt lies about: somebody can shovel it up against the walls. One room at a time, the one that eats the most heat first;
     /// there is not dirt enough for all of them, and it is work in a suit.</summary>
@@ -229,6 +232,9 @@ public static partial class Deck
             : dig != null ? "Workshop makes beams, of steel. Steel wants a smelter."
             : "Beams: workshop. Steel: smelter. Iron sand: digger.";
         bool place = kits > 0 && Kg("beams") >= 4 * (1 + s.Buildings.Count(b => b.Kind == "regolith_panel" && b.Work != null));   // beams for one more than what is laid out already
+        // the next machine of the chain lies on the pad and nobody has placed it: that is the button
+        string? lacks = dig == null ? "regolith_digger" : smelt == null ? "smelter" : shop == null ? "workshop" : null;
+        if (lacks != null && KitsWaiting(s, data, Stores(s), lacks) > 0) return new Need($"Goal: beams for {all} solar panels", next, Tone.Calm, "industry", null) { Verb = "Place a " + Low1(data.Buildings[lacks].Name).Replace("regolith ", ""), Press = "place:" + lacks };
         return new Need(up == 0 ? $"Goal: beams for {all} solar panels" : $"Goal: {up} of {all} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id) { Verb = place ? "Place a panel" : null, Press = place ? "place:regolith_panel" : null };
     }
 
@@ -245,7 +251,7 @@ public static partial class Deck
         if (who == null) return null;
         bool spent = who.Rested < WarnRested;
         return new Need($"Dust chokes the reactor: {at}", spent ? string.Format(Inv, "Nobody is rested. {0} is the best we have, at {1:0}%. A storm tires them twice as fast.", FirstName(who.Name), who.Rested * 100)
-            : "Somebody has to brush it off. About three hours in the storm, and it tires twice as fast.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
+            : s.Storms.Any(x => s.Sol >= x.StartSol && s.Sol <= x.EndSol) ? "Somebody has to brush it off. About three hours in the storm, and it tires twice as fast." : "Somebody has to brush it off. The sky is clear now: an easy walk.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
             { Verb = spent ? $"Send {FirstName(who.Name)} all the same" : $"Send {FirstName(who.Name)}", Press = $"brush:{who.Index.ToString(Inv)}:{pile.Id}" };
     }
 

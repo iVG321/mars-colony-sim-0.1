@@ -212,6 +212,7 @@ public static partial class Deck
         var (atRate, none) = SparesOut(s, f, data);
         double? outIn = RepairWaits(s) ? 0 : f is { BreakNoSpares: true, BreakSols: { } b } ? Math.Min(b, atRate ?? b) : atRate;
         if (outIn is not { } sols || sols > data.Hints.SparesPlanSols) return null;
+        if (none && FarYet(s, data, sols)) return null;   // the first evenings: forty sols off is no news
         var w = data.Hints.CauseWords["spares"];
         // while the list of a first evening lasts, that list leads to the workshop: here only how long they last
         if (none && StepsOn(s, data) && StepsLeft(at).Any(d => d.Place is { } p && data.Hints.SparesRoute.Any(r => r.Kind == p)))

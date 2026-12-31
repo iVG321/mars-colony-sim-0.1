@@ -263,7 +263,7 @@ public static partial class Deck
         if (IceToProve(s) is { } f)
             return IceGoers(s, f.X, f.Y, FindReach(s, f)).Count > 0 ? (GoalStep.Going, f.HolesWanted > 0 ? $"{HolesSo(f)}. They are out there, drilling." : w["core_out"], null, null)
                 : s.IceHunt is { } hunt && hunt.Deposit == f.Index ? (GoalStep.Going, hunt.Keep ? $"{HolesSo(f)}. They go by themselves, by daylight." : $"{HolesSo(f)}. {HuntWaits(s, data)}.", null, null)
-                : CoreNo(s, data, f) == null ? (GoalStep.Do, f.HolesWanted > 0 ? Said(w["holes"], ("n", f.Holes.ToString(Inv)), ("all", f.HolesWanted.ToString(Inv))) : w["found"], SendWord(data, data.Steps.CorePeople), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
+                : CoreNo(s, data, f) == null ? (GoalStep.Do, f.HolesWanted > 0 && f.Bores.Count > 0 ? $"The last hole: {Low1(BoreWord(f.Bores[^1].Worth))}. {HolesSo(f)}, then the drill can stand there. " + (f.Bores[^1].Worth == 0 ? "They go back to the better ice next." : f.Bores[^1].Worth >= 2 ? "More of that is near." : "The ice is somewhere thicker.") : f.HolesWanted > 0 ? Said(w["holes"], ("n", f.Holes.ToString(Inv)), ("all", f.HolesWanted.ToString(Inv))) : w["found"], SendWord(data, data.Steps.CorePeople), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
         if (s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey)) return (GoalStep.Going, w["radar_out"], null, null);
         int left = s.Scout?.NearLeft ?? 0;
         string missed = left == 0 || left == s.Scout!.NearHints ? "" : left == 1 ? w["missed_last"] : Said(w["missed"], ("n", left.ToString(Inv)));

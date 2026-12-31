@@ -321,7 +321,7 @@ public static partial class Deck
                 $"{Cause(lost[0].Death!)}{(lost[0].Death!.Place.Length > 0 ? ", in the " + Low(lost[0].Death!.Place) : "")}", Tone.Critical, "crew", null) { Key = LostKey, Who = lost.Select(c => "crew:" + c.Index.ToString(Inv)).ToList(), Verb = "Show " + FirstName(lost[0].Name) });
         // deaths ahead: never silent, as loud as they are near, with their real cause (DeckDoom.cs); a crowded crew ship that leads to them says so
         // on its own row (a ship far out is a plan, not an alarm: Ivo, 2026-12-19)
-        if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f)) needs.Add(DoomNeed(s, f, data));
+        if (f is { DeathsAhead: > 0 } && !CrowdedExplains(f) && !FarYet(s, data, f.DeathSols ?? f.HorizonSols)) needs.Add(DoomNeed(s, f, data));
         var (o2, co2, _, _) = Air(s);
         if (o2 is { } lo && lo < hypoxia) needs.Add(new Need(string.Format(Inv, "Cabin O₂ {0:0.0} kPa", lo), string.Format(Inv, "under the hypoxia line ({0:0} kPa): the crew's O₂ is draining", hypoxia), Tone.Critical, "o2", null));
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
@@ -439,7 +439,7 @@ public static partial class Deck
             void Supply(string cell, string res, string verb, DeathCause of)
             {
                 var (at, carried) = StockOutSols(s, f, data, res);
-                if (at is not { } sols || OnShipRow(sols)) return;
+                if (at is not { } sols || OnShipRow(sols) || FarYet(s, data, sols)) return;
                 var offer = f.DeathCause == of ? new Offer(null, null, "") : SupplyOffer(s, f, data, Stores(s), res);
                 if (offer.Press != null || !carried && Near(sols, data))
                     needs.Add(offer.On(new Need($"{NameOf(InCell(s, cell), 0)} {verb} in {(carried ? "about " : "")}{Sols(sols)}",
