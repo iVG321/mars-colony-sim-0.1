@@ -61,6 +61,7 @@
     "homes": ["crew_quarters", "wash_station"],
     "bench": ["workshop"],
     "lab": ["science_lab"],
+    "both": ["workshop", "science_lab"],
     "water": ["ice_drill", "ice_melter"]
   }
 }

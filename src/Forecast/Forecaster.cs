@@ -99,6 +99,7 @@ public static class Forecaster
         var stock0 = stocks.Select(x => copy.MinStockKg(x.Res)).ToArray();
         var stockOutAt = new double?[stocks.Count];
         double? spares = null; double sparesEnd = p0.SparesKg;
+        double coldS = 0;
         double minBat = p0.MinBatteryFrac, minK = p0.MinHomeK, maxK = p0.MaxHomeK;
         int broken0 = p0.Broken;
         var brokenAtStart = p0.Broken > 0 ? new HashSet<(string, string)>(copy.BrokenNow().Select(x => (x.Part, x.BuildingId))) : new HashSet<(string, string)>();
@@ -158,7 +159,8 @@ public static class Forecaster
                         floorSeen |= 1 << b; floorAt[b] = sols; floorCut[b] = copy.FloorCutIds(b);
                     }
             if (!double.IsNaN(p.MinHomeK)) { minK = double.IsNaN(minK) ? p.MinHomeK : Math.Min(minK, p.MinHomeK); maxK = double.IsNaN(maxK) ? p.MaxHomeK : Math.Max(maxK, p.MaxHomeK); }
-            if (temp == null && p.MinHomeK < cold) { temp = sols; tempWhat = "a home under the cold harm line"; }
+            coldS = p.MinHomeK < cold ? coldS + copy.TickS : 0;   // somebody walks into the hab that stood empty: its heater has it warm in minutes, and that harms nobody
+            if (temp == null && coldS >= 3600) { temp = sols; tempWhat = "a home under the cold harm line"; }
             if (temp == null && p.MaxHomeK > hot) { temp = sols; tempWhat = "a home over the heat harm line"; }
             if (death == null && copy.Dead > dead0) death = sols;
             for (int g = 0; g < ground0.Count; g++)

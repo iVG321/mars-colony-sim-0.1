@@ -503,8 +503,12 @@ public sealed partial class Colony
         for (int s = 0; s < m.SiteId.Length; s++)
         {
             int v = m.SiteHomeVolume[s];
-            if (v < 0 || _siteAlive[s] == 0) continue;
-            double t = _volT[v];
+            if (v < 0 || _siteAlive[s] == 0 || RoomEmpty(v)) continue;   // the main hab stands empty while everybody sleeps in the quarters: its cold harms nobody
+            Feels(_volT[v]);
+        }
+        for (int v = 0; v < m.VolumeCount && v < _volBeds.Length; v++) if (_volBeds[v] > 0) Feels(_volT[v]);
+        void Feels(double t)
+        {
             if (!(t >= minK)) minK = t;
             if (!(t <= maxK)) maxK = t;
         }

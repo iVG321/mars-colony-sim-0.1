@@ -48,6 +48,12 @@ sealed class QuickBot
     {
         if (s.LocalHour is < 8 or > 20) return;
         foreach (var c in s.Colonists) if (c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None) _idleH += dtH; else if (c.Doing is not (CrewDoing.Sleeping or CrewDoing.Eating)) _workH += dtH;
+        if (s.StormKeep.Length > 0 && s.Sol >= 14 && s.Sol < 19 && (int)(s.Sol * 12) != _half2)
+        {
+            _half2 = (int)(s.Sol * 12);
+            string Room(string k) => s.Buildings.FirstOrDefault(b => b.Kind == k && b.Work == null) is { } b ? $"{k.Split('_')[0]} {(s.Volumes.FirstOrDefault(v => v.BuildingId == b.Id)?.TempK ?? 0) - 273.15:0.0}C {string.Join("/", b.Parts.Where(q => q.Held != HeldWhy.None).Select(q => q.Name + ":" + q.Held))}" : k + " -";
+            Console.WriteLine(string.Format(Inv, "  ROOM {0:0.00} {1:00}h keep {2} bat {3:0}% idle {4} | {5} | {6}", s.Sol, s.LocalHour, s.StormKeep, s.BatteryFrac * 100, s.Colonists.Count(c => c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None), Room("workshop"), Room("science_lab")));
+        }
         void W(string k, double n) { if (n > 0) _waits[k] = _waits.GetValueOrDefault(k) + n * dtH; }
         W("sites", s.Buildings.Count(b => b.Work is { Down: false } && s.Colonists.All(c => c.JobFor != b.Id)));
         W("bench", s.Buildings.Count(b => b.Work == null && b.Kind is "workshop" && b.Parts.Any(q => q.Name is "Beam bench" or "Spares lathe" && q.Held == HeldWhy.Crew)));
@@ -56,7 +62,7 @@ sealed class QuickBot
         W("ice", s.Scout is { } sc && sc.Found.Any(f => f.Near && f.ByRadar && f.Holes < f.HolesWanted) && s.Colonists.All(c => !c.ToSpot) ? 1 : 0);
         W("dust", s.CleaningsOpen); W("repair", s.RepairsOpen);
         W("tired", s.Colonists.Count(c => c.OutsidePay > 0.5));
-    } public static string Way = "industry", Keep = "works"; int _half = -1;
+    } public static string Way = "industry", Keep = "works"; int _half = -1, _half2 = -1;
     readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
