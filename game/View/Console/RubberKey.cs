@@ -261,7 +261,7 @@ public sealed partial class RubberKey : Button
         if (Disabled) rest = rest with { A = 0.45f };
         if (_art is { } art) { art(this, pad, down - 1, rest.Lerp(lit, on)); return; }
         if (_card is { } card) { DrawCard(card, pad, down - 1, rest.Lerp(lit, on)); return; }
-        if (_auto is { } auto) DrawAuto(new Vector2(pad.Position.X + 11, pad.Position.Y + 11), auto);
+        if (_auto is { } auto) DrawAuto(new Vector2(pad.Position.X + 10, pad.Position.Y + 10), auto);
         if (_letter.Length > 0)
         {
             int px = Math.Max(9, FontPx - 2);
@@ -269,6 +269,7 @@ public sealed partial class RubberKey : Button
             if (!LetterBeside) mid += Mathf.Round(Mathf.Min(px * 0.55f, well.Size.Y * 0.14f));
         }
         float x = Mathf.Round((well.Size.X - Inner) / 2);
+        if (_auto != null && Under == null) x = Mathf.Round(Mathf.Max(x, Mathf.Min(pad.Position.X + 21, pad.End.X - Inner - 4)));   // a word in one line stands clear of the mark
         if (HasSign)
         {
             Signs.Draw(this, Sign!, new Vector2(x, SignTop(mid)), SignPx, (Print is { } p ? p.Lerp(Colors.White, 0.2f * h) : rest).Lerp(lit, on));

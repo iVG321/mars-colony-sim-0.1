@@ -2,6 +2,35 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Fixes from your evening of 31 Dec. Your saves open in it.**
+
+*People and rest*
+
+- **A night in a landing bunk now makes up for about eight hours outside.** Your own bed adds two, a shower a little more: about ten together. Past eight hours a day every hour costs double.
+- **More than that runs people down day by day.** At 10 hours on bunks the first one collapses on day 7. At 12 hours by your order somebody is at 73% on the second morning, 51% on the third, and collapses that day. If you keep sending them out they die on the sixth day, three days after the collapse. HALE-9 warns three times on the way: getting tired, collapsed, being worked to death. Nobody dies of tiredness unless you order them out.
+- **Tired and free means they lie down by themselves,** by day too, in their bunk or on a bench. Your "rest meter doesn't move" was people sitting at the table, which gave nothing.
+- **Suits are serviced at the bench in the hab's corner,** with the suit lying on it. Seals are mended there too. The workshop's bench is faster once it stands.
+- **The crew tab** is one list while you have up to 12 people: face, what they do, how rested, and a DAY OFF key on every row. Above 12 the drawers come back, and the rows in them have the key too.
+
+*Buttons*
+
+- **A small round arrow in the corner** of every key that a right click sets going by itself: dim is "it can", lit is "it does". On the ice, on the rovers and on HALE-9's own key. Right click works there while he talks, too.
+- The ice key always says "Drill holes" now. Stopping is its own key, "Call it off". The rover's key says "Look for ice". Its second key "Keep going" is gone: it was the same thing twice.
+
+*HALE-9*
+
+- **"What first?" is gone.** What you place is the choice. HALE-9 follows the way you are furthest along with, and of two that are equal the one you began first. So doing what he says never turns his order round, and placing something else can.
+- **He puts no battery forward for short nights any more,** nor once a storm is on: a battery makes no power. Before a storm "What helps?" still shows one beside dirt and panels.
+
+*Rooms and rover*
+
+- **Doors between rooms are shut while one side has no safe air.** A small lamp by the door is red till it is safe, then green. The same for a room that loses its air later: the door shuts when the room is shut off. While a hole still leaks and the room is open, the door is drawn open, because it is.
+- **The rover's card** has a row "Air in their suits" with the hours of whoever has least. The small tank is no longer amber or red as long as they could walk home with an hour in hand.
+
+**Checked:** four bots to sol 20 (three openings and your pace), two ways to sol 300, the tight start to sol 100: nobody dead. Copies of both your saves open and play on: in your sol 3 save Chen goes from 30% to 73% the next morning, and 100% the one after. By hand from sol 0 to 5: people wake up with 81-100, 87-100, 83-98, 78-100 and 100% rest. Frame time in your sol 3 save, with your own game open beside it: 10.7 to 11.2 ms, before 10.3 to 11.1. One of three passes ran at 17 to 23 ms while something else used the graphics card.
+
+**Weak:** on sol 5 of the hand game the battery was down to its last third, which is kept for life support, so the shower and the new quarters stood without power that morning. I had built six things and no panel. HALE-9 had said on sol 2 that it would come. Not seen on screen: the round arrow on HALE-9's own key, and the green lamp by an open door.
+
 **Rooms that fit together (31 Dec, evening). Start a new game to get them.**
 
 - **Rooms stand side by side.** Every room is built on steps of 3 m with a door spot in the middle of each step. Where two spots meet there is a door by itself: three neighbours, three doors, and people walk straight through.
@@ -40,7 +69,7 @@
 - Furniture stands between the door spots; what would stand in a door goes when that door opens.
 - The big test bases (200 people and more) keep the old rooms.
 
-**Weak or not checked:** after the storm the general hint about short nights still offers one more battery. In the hand game the drill was not up by sol 21 (7 of 14 holes) and the gym was bought but not placed, for want of buffer gas. The build check still fails its one old line. The layout that keeps a wall open is only a proposal.
+**Weak or not checked:** in the hand game the drill was not up by sol 21 (7 of 14 holes) and the gym was bought but not placed, for want of buffer gas. The build check still fails its one old line. The layout that keeps a wall open is only a proposal.
 
 **Checked:** four bots to sol 20 and the tight start to sol 100, nobody dead; normal start to sol 300, nobody dead; three other maps to sol 20; saves (three old ones keep their old rooms); the solver. A new game by hand, industry first, sol 0 to 21, seven rooms, through the storm with warm rooms: the battery was empty for about a sol, nobody died. Second and third deck with every upgrade, the big homes and the airlock's south side looked at on screen. Frame times (1920x1080, quiet PC): new game 4.6 ms (216 fps), a base with every room 4.8 ms (210 fps).
 
@@ -86,7 +115,7 @@
 - **Frame times** (1920x1080, quiet PC, RX 6800): a new game 4.9 ms (203 fps), a storm save 5.5 ms (181 fps).
 - **Every rover has a small oxygen tank.** Riders' suits fill up from it, and an hour on the seat tires a quarter as much as an hour on foot. It fills again on the pad.
 
-- **Sols 0 to 7:** you choose what comes first: industry, people or the lab. Machines run by themselves, people carry and build. Suits tire them.
+- **Sols 0 to 7:** what you place first is what you go for: industry, people or the lab. Machines run by themselves, people carry and build. Suits tire them.
 - **The ice hunt:** the rover finds the ice, people drill 14 holes. Right click a button and it goes on by itself.
 - **Sols 8 to 13:** the storm is known and beams are short. A battery, a panel, spring beds, the ice drill or dirt against the walls: four people can't do it all.
 - **Sols 14 to 18:** the storm. Every few hours: who brushes the reactor, what gets the battery, which room gets dirt, who goes out before they go stir-crazy.
@@ -99,7 +128,7 @@
 
 **Good first moves**
 
-1. Press what HALE-9 says first: check-ups, dusty panels, digger. Then pick a way.
+1. Press what HALE-9 says first: check-ups, dusty panels, digger. Then place what you want first: smelter, shower or lab.
 2. Smelter by sol 2, workshop by sol 4 to 6. Nothing is built without beams.
 3. Shower and beds before sol 4 if you like your people awake.
 4. Right click "Drill holes", then right click the ground near the brightest dots.
@@ -346,7 +375,7 @@ Each thing waits for one thing:
 
 ## How the 18 sols go
 
-- **Sol 0-1:** check-ups, digger, shower or lab. HALE-9 asks what comes first: industry, people or the lab.
+- **Sol 0-1:** check-ups, digger, then smelter, shower or lab. HALE-9's order follows what you place.
 - **Sol 1-5:** smelter, beds, lab, workshop. Everybody gets tired around sol 4. The rover looks for ice.
 - **Sol 5-10:** first panels, holes in the ice, a second battery, a second smelter if you want one.
 - **Sol 9-12:** drill and melter. Water had been falling every sol; now it climbs.
@@ -356,7 +385,7 @@ Each thing waits for one thing:
 ## Good first moves
 
 1. Send three people to the check-ups and one to the dusty panels. Place the digger.
-2. Pick a way. "People" is the calmest first game.
+2. Shower and beds first is the calmest first game.
 3. Place smelter and shower, and send the rover to look for ice.
 4. Workshop as soon as you can. Beds before sol 4.
 5. From sol 3 send two people to the ice each morning, unless something else matters more. That is the choice.
@@ -380,7 +409,7 @@ Key N opens the rest of HALE-9's list, with the goal and what it still lacks.
 - The lab no longer has to check the first ice core. That would have tied the water line to the lab.
 
 **People**
-- No limit on hours outside. A day in a suit tires them, a night takes some of it off, their own bed and a shower take off more. Tired people work up to 40% slower and grow grumpy. Worn out, they stay in.
+- No limit on hours outside. A night in a landing bunk makes up for about eight hours in a suit, a bed of their own and a shower for about ten. More than that runs them down day by day. Tired people work up to 40% slower and grow grumpy. Worn out, they stay in.
 - Without a shower they feel dirty from sol 3 on, and it gets worse for days.
 
 **Storm**

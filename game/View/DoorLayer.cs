@@ -14,7 +14,7 @@ public sealed partial class DoorLayer : Node3D
     readonly MultiMesh _lamps = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true };
     readonly List<(int Room, int Next, Transform3D At, bool Lamp)> _doors = new();
     readonly List<bool> _shut = new();
-    static readonly Color Red = new(0.62f, 0.0f, 0.0f), Green = new(0.0f, 0.50f, 0.12f);
+    static readonly Color Red = new(0.95f, 0.06f, 0.03f), Green = new(0.10f, 0.80f, 0.25f);
     static readonly Transform3D Gone = new(Basis.FromScale(Vector3.Zero), Vector3.Zero);
 
     public DoorLayer()
@@ -30,7 +30,12 @@ public sealed partial class DoorLayer : Node3D
         foreach (var (r, z, c) in new[] { (0.19f, -0.010f, new Color(0.12f, 0.12f, 0.13f)), (0.145f, -0.006f, new Color(0.05f, 0.07f, 0.09f)) })
             parts.Add((new CylinderMesh { TopRadius = r, BottomRadius = r, Height = 0.002f, RadialSegments = 20, Rings = 1, CapBottom = false }, new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2), new Vector3(0, 1.45f, z)), c));
         _leaves.Mesh = MeshMerge.Build(parts);
-        _lamps.Mesh = new QuadMesh { Size = new Vector2(0.26f, 0.07f) };
+        // the lamp sits on a black plate: on the lit wall alone it washes out
+        _lamps.Mesh = MeshMerge.Build(new List<(Mesh, Transform3D, Color)>
+        {
+            (new QuadMesh { Size = new Vector2(0.46f, 0.20f) }, new Transform3D(Basis.Identity, Vector3.Zero), Colors.Black),
+            (new QuadMesh { Size = new Vector2(0.32f, 0.09f) }, new Transform3D(Basis.Identity, new Vector3(0, 0, 0.006f)), Colors.White),
+        });
         AddChild(new MultiMeshInstance3D { Multimesh = _leaves, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.8f, EmissionEnabled = true, Emission = new Color(0.10f, 0.095f, 0.085f) } });
         AddChild(new MultiMeshInstance3D { Multimesh = _lamps, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
