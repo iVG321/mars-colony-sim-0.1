@@ -1,6 +1,13 @@
 # What is in this version
 
-18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18b").
+18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
+
+**New: suits and the rover**
+
+- **A suit holds 8 hours of air.** People turn round in time to walk home, and it fills up indoors in half an hour from the base's oxygen. The card shows what is left. It is a range for each trip; there is no limit a day.
+- **After 40 hours outside a suit wants an hour at the workshop's bench.** Dust from outside also wears the airlock's seals. People do both by themselves; a storm makes both come sooner.
+- **Far loads go by rover.** What lies over 70 m from the machine that wants it (the ice) goes on the haul rover with a driver, up to 600 kg at once. Near things are still carried.
+- **Every rover has a small oxygen tank.** Riders' suits fill up from it, and an hour on the seat tires a quarter as much as an hour on foot. It fills again on the pad.
 
 - **Sols 0 to 7:** you choose what comes first: industry, people or the lab. Machines run by themselves, people carry and build. Suits tire them.
 - **The ice hunt:** the rover finds the ice, people drill 14 holes. Right click a button and it goes on by itself.
@@ -26,6 +33,49 @@ What each way ends up with (the bot, sol 20):
 | Industry | steel, all 16 panels | tired up to 67%, mood 0.59 |
 | People | small things in the rooms, mood, water | little steel, 2 studies |
 | Lab | 5 studies, rest, mood | little beams and steel to spare, idle on sol 17 |
+
+---
+
+# Suits, haul rover, balance (31 December, branch task/skeleton-18-suits)
+
+Numbers are in data/carry.json ("suits", "rover"). Every choice I made:
+
+**Suits**
+
+- **They turn round** when the air left is the walk home plus 0.4 h. This holds for your own orders too: a standing order goes on after the fill, a one-off order is dropped. Somebody with a load puts it down first, and nobody sets off with a cart they have not the air for.
+- **An empty suit harms nobody.** It should not happen; it did not in the last four runs.
+- **Filling** costs 0.08 kg of oxygen per hour of air and 150 W. This is on top of breathing, which was in the books already. Without power, or with empty tanks, it goes on at a third of the pace or slower, so a power cut can't lock people in.
+- **Service** is an hour in the workshop, an hour and a half at home without one. They go when they are indoors with nothing in their hands and no order of yours. Put off, the suit uses up to 60% more air and tires up to 30% more.
+- **Seals** want an hour after about 60 people have come in (four times sooner in a full storm). Put off, each airlock cycle loses up to four times the air.
+- There was no daily hour limit left to replace: 18b had tiredness instead. Tiredness and suit water stay as they were.
+
+**Rover**
+
+- It takes loads of 200 kg or more. By night, in a storm or with a low battery people walk instead, and also when the machine is about to run dry. What is aboard stays in the colony's books, like a cart's load.
+- Kits still go by the old rule (200 kg, 90 m).
+- Work beside the rover now tires 70% of normal. It was free before.
+- The tank holds 0.6 kg, about seven hours of one suit. The scout has it too. When tank and suits run low the rover drives home.
+- **The walk to the ice holes is still on foot.** Nobody rides to them.
+- Only ice is far enough to go by rover in these openings. The iron lies near the base.
+
+**Balance**
+
+- Storm dust wears suits and seals faster, which gives people indoors something to do.
+- The lab draws more: 0.7 kW standing (was 0.5) and 1.4 kW at the bench (was 1.0).
+
+The bot, four openings to sol 20, nobody dead:
+
+| | Lowest battery, sols 15-19 | Idle hours, sols 15-19 |
+|---|---|---|
+| Industry first | 23% | 38 |
+| People first | 31% (35% before) | 25 (26 before) |
+| Lab first | 36% (37% before) | 25 (24 before) |
+| At your pace | 22% | 1 |
+
+- **Still weak:** lab first still has the mildest storm, and the idle hours in the storm did not go down. Runs differ by several hours and percent after any small change, so small differences here mean little.
+- An earlier try with a hungrier lab (0.9 and 1.6 kW) emptied the battery in the run at your pace, so I went back halfway.
+
+**Your saves:** the three copies I had (sol 11, sol 11, sol 3) open and run on for half a sol in the text version. Suits start full, rover tanks too.
 
 ---
 
