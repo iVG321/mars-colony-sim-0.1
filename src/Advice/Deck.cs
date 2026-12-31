@@ -465,7 +465,7 @@ public static partial class Deck
                     : Show(so.Sols) ? new Need($"{what} in {Sols(so.Sols)}", string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null) { Left = so.Sols } : null;
                 if (row != null) needs.Add(so.Resource == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
             }
-            if (f.TempSols is { } ts && Show(ts) && !ColdUnsaid(s, f.TempWhat, ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm {(ts < 0.05 ? "now" : "in " + Sols(ts))}", ColdWhy(s, data, f.TempWhat, ts), Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null, Key = "harm", Verb = BatteryHelps(s, data, f.TempWhat, ts) ? "Place a battery" : WarmHelps(s, f.TempWhat, ts) ? "Warm the rooms" : null, Press = BatteryHelps(s, data, f.TempWhat, ts) ? "place:battery_bank" : WarmHelps(s, f.TempWhat, ts) ? "storm:homes" : null });
+            if (f.TempSols is { } ts && Show(ts) && !ColdUnsaid(s, f.TempWhat, ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm {(ts < 0.05 ? "now" : "in " + Sols(ts))}", ColdWhy(s, data, f.TempWhat, ts), Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null, Key = "harm", Verb = BatteryHelps(s, f, data, f.TempWhat, ts) ? "What helps?" : WarmHelps(s, f.TempWhat, ts) ? "Warm the rooms" : null, Press = BatteryHelps(s, f, data, f.TempWhat, ts) ? "hands:storm" : WarmHelps(s, f.TempWhat, ts) ? "storm:homes" : null });
             if (f.BreakSols is { } bk && Near(bk, data))
             {
                 // "CO2 scrubber rack breaks in 26.0 sols: no spares -> CO2 over the danger line sol 41"
@@ -490,7 +490,7 @@ public static partial class Deck
         var board = Board(at, purse, sorted, everyGoal);
         PutGoal(sorted, board, data);
         // SKELETON 18d: what is left to build before the storm goes over the next nice thing to have
-        if (StormNow(s) is { Phase: StormPhase.Warned } && sorted.FindIndex(n => n.Of == "power" && n.Press == "place:battery_bank") is > 0 and var up && sorted[up] is var urgent && sorted[0].Tone <= urgent.Tone) { sorted.RemoveAt(up); sorted.Insert(0, urgent); }
+        if (StormNow(s) is { Phase: StormPhase.Warned } && sorted.FindIndex(n => n.Of == "power" && n.Press == "hands:storm") is > 0 and var up && sorted[up] is var urgent && sorted[0].Tone <= urgent.Tone) { sorted.RemoveAt(up); sorted.Insert(0, urgent); }
         var rows = sorted.Take(MaxNeeds).Select(Said).ToList();
         var left = heard?.Left(rows, s, data) ?? rows;
         return new Voice(left, CardOf(s, f, data, left, board), board.Open.Where(g => !IsStep(g.Goal)).ToList()) { All = rows, Bought = JustBought(s, data).ToList() };

@@ -117,9 +117,9 @@ public static partial class Deck
     static bool StormCold(ColonySnapshot s, string? what, double inSols)
         => what?.Contains("cold", StringComparison.Ordinal) == true && StormNow(s) is { } st && s.Sol + inSols >= st.StartSol && s.Sol + inSols <= st.EndSol + 1;
 
-    /// <summary>The storm will freeze a room and a battery kit lies on the pad with nobody told: that is the button.</summary>
-    static bool BatteryHelps(ColonySnapshot s, GameData data, string? what, double inSols)
-        => StormCold(s, what, inSols) && s.Buildings.All(b => b.Kind != "battery_bank" || b.Work == null) && KitsWaiting(s, data, Stores(s), "battery_bank") > 0;
+    /// <summary>The storm will freeze a room and there is still something to do about it: that is the button.</summary>
+    static bool BatteryHelps(ColonySnapshot s, ForecastSnapshot f, GameData data, string? what, double inSols)
+        => StormCold(s, what, inSols) && StormNow(s) is { Phase: StormPhase.Warned } && StormLackKwh(s, f, data) >= 1 && StormReadyOffer(s, f, data).Choices.Count > 0;
 
     /// <summary>In the storm, with the battery on something else: warm rooms are one press away.</summary>
     static bool WarmHelps(ColonySnapshot s, string? what, double inSols)
@@ -326,7 +326,7 @@ public static partial class Deck
             Add(brush, "Brush the reactor", string.Format(Inv, "It makes {0:0}% of what it could.", pile.Dust * 100), "Send somebody", string.Format(Inv, "+{0:0.0} kW", (1 - pile.Dust) * 7), "Till the dust is back, half a day or so. And an hour under the sky helps who feels shut in", string.Format(Inv, "{0:0}% of their rest", tire * 3), "Three hours in a suit, with the way there and back");
         double steel = Kg("steel"), want = s.Buildings.Where(b => b.Work is { Down: false }).SelectMany(b => b.Work!.Materials).Where(m => m.Resource == "beams").Sum(m => Math.Max(0, m.NeedKg - m.HaveKg - m.CarriedKg)) - Kg("beams");
         if (storm && Has("workshop") && steel >= 8 && s.StormKeep is not ("bench" or "works" or "both") && s.BatteryFrac > 0.2)
-            Add(s.StormKeep == "lab" ? "storm:both" : "storm:bench", "Light the workshop", string.Format(Inv, "{0:0} kg of steel lie there and the bench is dark.", steel) + (want > 0.5 ? string.Format(Inv, " The sites want {0:0} kg of beams.", want) : ""), "Light the bench", "2 kg of beams an hour", "By day, with somebody at it. A panel wants 4 kg, a battery 10", Drain(2.5), s.StormKeep == "lab" ? "The lab stays lit too" : "It gets the battery instead of " + (s.StormKeep.Length > 0 ? KeepWord(s.StormKeep) : "nothing yet"));
+            Add(s.StormKeep == "lab" ? "storm:both" : "storm:bench", "Light the workshop", string.Format(Inv, "{0:0} kg of steel lie there and the bench is dark.", steel) + (want > 0.5 ? string.Format(Inv, " The sites want {0:0} kg of beams.", want) : ""), "Light the bench", "2 kg of beams an hour", string.Format(Inv, "By day, with somebody at it. A panel wants 4 kg, a battery {0:0}", Beams(data, "battery_bank")), Drain(2.5), s.StormKeep == "lab" ? "The lab stays lit too" : "It gets the battery instead of " + (s.StormKeep.Length > 0 ? KeepWord(s.StormKeep) : "nothing yet"));
         if (storm && Has("science_lab") && s.StormKeep is not ("lab" or "both") && s.BatteryFrac > 0.2 && s.Tech is { } t && (t.Job is { Fetch: null } || t.Nodes.Any(n => !n.Known && n.Research == LabWhy.Ok)))
             Add(s.StormKeep == "bench" ? "storm:both" : "storm:lab", "Study", t.Job is { DoneS: <= 0 } next ? $"{next.Label} is next, and nobody has begun." : t.Job is { } j ? string.Format(Inv, "{0} is {1:0}% done and nobody goes on with it.", j.Label, j.NeedS > 0 ? Math.Min(1, j.DoneS / j.NeedS) * 100 : 0) : "The bench is free. Pick a study on the tech map.", "Light the lab", "a study, sooner", "One person at the bench, by day", Drain(2.5), s.StormKeep == "bench" ? "The workshop stays lit too" : "It gets the battery instead of " + (s.StormKeep.Length > 0 ? KeepWord(s.StormKeep) : "nothing yet"));
         foreach (var u in data.Upgrades.Values.Where(u => u.People.Count > 0 && u.Id != DirtBank && u.Cost.Local.GetValueOrDefault("beams") is var c && c > 0 && Kg("beams") >= c))
@@ -344,6 +344,45 @@ public static partial class Deck
         if (rest < 0.85) Add("off", "Lie down", string.Format(Inv, "They are at {0:0}% rest.", rest * 100), "Day off for them", "rest, twice as fast", "Till tomorrow morning", "nobody for the brush", "Only broken life support gets them up");
         while (picks.Count > 5) picks.RemoveAt(picks.Count - 2);   // five fit on the screen: the first four, and lying down
         return new DismantleOffer("Idle hands", "Nobody has to do any of this." + (storm ? " Sitting inside costs mood while the storm lasts." : ""), picks, "You can come back for another one.", Tone.Calm);
+    }
+
+    static double Beams(GameData data, string kind) => data.Buildings[kind].Cost?.Local.GetValueOrDefault("beams") ?? 0;
+
+    /// <summary>The batteries that are being built: how many, and what they will hold (kWh). The forecast knows only what stands.</summary>
+    static (int N, double Kwh) BatterySites(ColonySnapshot s, GameData data)
+    {
+        var up = s.Buildings.Where(b => b.Kind == "battery_bank" && b.Work is { Down: false }).ToList();
+        return (up.Count, up.Count * BatteryKwh(data));
+    }
+    static double BatteryKwh(GameData data) => data.Buildings["battery_bank"].Parts.Where(p => p.Type == PartType.Store).Sum(p => p.Get("capacity_kwh", 0));
+
+    /// <summary>What the storm ahead still lacks for air and warm rooms (kWh), less what the batteries being built will bring.</summary>
+    static double StormLackKwh(ColonySnapshot s, ForecastSnapshot f, GameData data) => f.StormSeen ? Math.Max(0, f.StormLackJ / 3.6e6 - BatterySites(s, data).Kwh) : 0;
+
+    /// <summary>The card "hands:storm" opens: what brings the storm's missing kWh, side by side, each with what it is worth in the storm and what it takes from something else.</summary>
+    public static DismantleOffer StormReadyOffer(ColonySnapshot s, ForecastSnapshot? f, GameData data)
+    {
+        var picks = new List<DismantleChoice>();
+        void Add(string press, string head, string blurb, string verb, string gets, string getsWhy, string costs, string costsWhy)
+            => picks.Add(Pick("hands:" + press, head, blurb, verb, ("In the storm", gets, getsWhy), ("It costs", costs, costsWhy)));
+        if (StormNow(s) is not { Phase: StormPhase.Warned } st) return new DismantleOffer("The storm", "It is here.", picks, "", Tone.Calm);
+        double hours = (st.EndSol - st.StartSol) * s.SolS / 3600, beams = s.Stores.Where(x => x.Resource == "beams").Sum(x => x.Level);
+        string Have() => string.Format(Inv, "We have {0:0} kg of beams.", beams);
+        int kits = KitsWaiting(s, data, Stores(s), "battery_bank");
+        if (BatterySites(s, data).N == 0 && kits > 0)
+            Add("place:battery_bank", "A battery", (kits == 1 ? "The last one lies on the pad. " : $"{kits} lie on the pad. ") + Have(), "Place a battery", string.Format(Inv, "{0:0} kWh, once", BatteryKwh(data)), "Only if the sun fills it before the dust comes. After that it carries more of every night",
+                string.Format(Inv, "{0:0} kg of beams", Beams(data, "battery_bank")), string.Format(Inv, "As much as {0:0} panels on frames", Beams(data, "battery_bank") / Beams(data, "regolith_panel")));
+        if (DirtRow(s, data) is { Press: { } dirt, BuildingId: { } room })
+        {
+            double w = s.Volumes.Where(v => v.BuildingId == room).Sum(v => v.WallsW), keeps = 1 - data.Upgrades[DirtBank].Gives.SelectMany(g => g.Times).Where(t => t.Key == "wall_u").Select(t => t.Value).DefaultIfEmpty(1).First();
+            Add(dirt, "Dirt on a wall", $"{s.Buildings.First(b => b.Id == room).Name} has bare walls. It warms that room only.", "Pile it up", string.Format(Inv, "about {0:0} kWh", w / 1000 * keeps * hours), "Heat that does not get out. For good, storm or not", "two people, half a day", "Outside in suits, and the dirt is gone for another room. No beams");
+        }
+        if (picks.Count > 0 && KitsWaiting(s, data, Stores(s), "regolith_panel") > 0)
+            Add("place:regolith_panel", "A panel", "No sun, no power. It is for the days before and after. " + Have(), "Place a panel", "about 1 kWh", "About 5 kWh on every sunny sol", string.Format(Inv, "{0:0} kg of beams", Beams(data, "regolith_panel")), "And two hours of somebody outside");
+        double lack = f != null ? StormLackKwh(s, f, data) : 0;
+        string span = "from " + SolClock(s, st.StartSol) + " to " + SolClock(s, st.EndSol);
+        return new DismantleOffer(lack >= 1 ? string.Format(Inv, "The storm is {0:0} kWh short", lack) : f == null ? "Before the storm" : "The storm is covered",
+            lack >= 1 ? $"That is what air and warm rooms want {span} and will not get." : f == null ? $"It lasts {span}. I am still working out what is missing." : $"Air and warm rooms get what they want {span}. More would only be more.", picks, "Or nothing: rooms go cold, people sleep badly, and the beams go somewhere else.", Tone.Notice);
     }
 
     static string KeepWord(string keep) => keep switch { "works" => "the smelters", "bench" => "the workshop", "both" => "bench and lab", "homes" => "warm rooms", "lab" => "the lab", "water" => "the ice drill", _ => "saving the battery" };

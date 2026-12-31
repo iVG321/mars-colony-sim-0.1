@@ -919,6 +919,7 @@ public partial class GameSession : Node3D
                 {
                     CloseAsk();
                     if (id.Length == 6) _hud.Dismantle.Show(Deck.HandsOffer(s, _data));
+                    else if (id == "hands:storm") _hud.Dismantle.Show(Deck.StormReadyOffer(s, _live.Forecast, _data));
                     else if (id == "hands:off") { var them = Deck.IdleHands(s); foreach (var idler in them) _live.Order(new DayOffOrder(idler.Index, true)); Said?.Invoke($"{them.Count} people have the day off. No alarms before breakfast"); }
                     else Press(id[6..]);
                     _hudDirty = true;

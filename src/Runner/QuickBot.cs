@@ -189,7 +189,7 @@ sealed class QuickBot
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" or "dry" or "ivo" ? "industry" : Way) : press == "storm:" ? "storm:" + (_handsKeep != null && before.BatteryFrac > 0.2 ? _handsKeep : before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "hands:" ? (Way is "bad" or "worse" or "ivo" ? "hands:" : Deck.HandsOffer(before, _host.Data).Choices.Select(x => x.Press).FirstOrDefault(x => !x.StartsWith("hands:brush", StringComparison.Ordinal)) ?? "hands:") : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" or "dry" or "ivo" ? "industry" : Way) : press == "storm:" ? "storm:" + (_handsKeep != null && before.BatteryFrac > 0.2 ? _handsKeep : before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "hands:" ? (Way is "bad" or "worse" or "ivo" ? "hands:" : Deck.HandsOffer(before, _host.Data).Choices.Select(x => x.Press).FirstOrDefault(x => !x.StartsWith("hands:brush", StringComparison.Ordinal)) ?? "hands:") : press == "hands:storm" ? StormPick(before) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press == "hands:") _handsKeep = before.StormKeep != _host.Snapshot().StormKeep ? _host.Snapshot().StormKeep : _handsKeep;   // it stays with what it lit for them
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
@@ -198,6 +198,14 @@ sealed class QuickBot
     }
 
     string? _handsKeep;
+
+    /// <summary>What it takes of the ways to get ready for the storm: people first and Ivo's way pile up dirt while there is some, the others take a battery first.</summary>
+    string StormPick(ColonySnapshot s)
+    {
+        var can = Deck.StormReadyOffer(s, null, _host.Data).Choices.Select(x => x.Press).Where(x => !x.EndsWith("regolith_panel", StringComparison.Ordinal) && !Skips(x[6..])).ToList();
+        string first = Way is "people" or "ivo" ? "hands:fit:" : "hands:place:";
+        return can.FirstOrDefault(x => x.StartsWith(first, StringComparison.Ordinal)) ?? can.FirstOrDefault() ?? "hands:storm";
+    }
 
     string Press(string press)
     {

@@ -90,7 +90,9 @@ public static partial class Deck
             string title = string.Format(Inv, "{0} {1}: battery to {2:0}%", storm.Label, SolClock(s, storm.StartSol), f.StormMinBatteryFrac * 100);
             string why = f.StormFloorBands.Count > 0 ? $"{OfPriority(s, f.StormFloorBands)} rests through it; " : "";
             var tone = f.StormDeaths > 0 ? Tone.Critical : Tone.Warning;
-            if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind)
+            if (storm.Phase == StormPhase.Warned && StormLackKwh(s, f, data) is >= 1 and var lack && StormReadyOffer(s, f, data).Choices.Count > 0)
+                Add(new Need(title, why + string.Format(Inv, "{0:0} kWh are missing for air and warm rooms", lack), tone, "battery", null) { Of = "power", Press = "hands:storm", Verb = "What helps?" });
+            else if (h.StormPlace.FirstOrDefault(KitWaits) is { } kind && storm.Phase != StormPhase.Warned)
                 Add(Place(title, why + $"{AKit(data, kind)} waits on the pad: {(storm.Phase == StormPhase.Warned ? "build it before the storm" : "it goes up once the crew can work outside")}", tone, kind, "battery") with { Of = "power" });
             else if (e != null && s.Sol + e.DropSols < storm.StartSol && Buyable(h.DepotPickStorm) is { } d)   // only a drop that beats the storm down
                 Add(Buy(title, why + $"a drop lands {SolClock(s, s.Sol + e.DropSols)}, before the storm", tone, d, "battery") with { Of = "power" });

@@ -442,6 +442,7 @@ public sealed class Door
             case "storm": if (rest.Length == 0) return string.Join("\n", Deck.StormOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb}")); Give(new StormOrder(rest, s.Sol)); return Deck.StormToast(rest);
             case "hands":
                 if (rest.Length == 0 || rest == "hands") return string.Join("\n", Deck.HandsOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb} " + string.Join("; ", w.Rows.Select(r => $"{r.Left}: {r.Right}"))));
+                if (rest == "storm") return string.Join("\n", Deck.StormReadyOffer(s, Forecast(), _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb} " + string.Join("; ", w.Rows.Select(r => $"{r.Left}: {r.Right}"))));
                 if (rest != "off") return Press(s, rest);
                 foreach (var c in Deck.IdleHands(s)) Give(new DayOffOrder(c.Index, true));
                 return "the day off for them";

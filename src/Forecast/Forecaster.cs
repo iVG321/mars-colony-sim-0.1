@@ -115,7 +115,7 @@ public static class Forecaster
         double sparesUsed = 0, sparesMade0 = copy.SparesMadeKg;   // repairs come one at a time: their mean over the whole run
         double lowJ = 0, lowS = 0;   // the energy the bands under the homes take in the near nights and days (what a home could take from them)
         int darkMask = (1 << (homeBand + 1)) - 1;
-        bool stormSeen = false; double stMinBat = 1, stMinBatAt = 0, stMinO2 = double.NaN, stMaxCo2 = double.NaN, stMinK = double.NaN; int stFloor = 0, stDead = 0;
+        bool stormSeen = false; double stMinBat = 1, stMinBatAt = 0, stMinO2 = double.NaN, stMaxCo2 = double.NaN, stMinK = double.NaN; int stFloor = 0, stDead = 0; double fedJ = 0, fedS = 0, shortJ = 0, shortS = 0;   // in the storm: what air and homes took while nothing was cut, and what they still got while something was
         var night = new NightWatch(copy);
         for (long t = 0; t < ticks; t++)
         {
@@ -128,7 +128,7 @@ public static class Forecaster
             {
                 stormSeen = true;
                 if (p.MinBatteryFrac < stMinBat) { stMinBat = p.MinBatteryFrac; stMinBatAt = sols; }
-                stFloor |= p.FloorBands;
+                stFloor |= p.FloorBands; { var (gotW, cut) = copy.PowerDownTo(homeBand); if (cut) { shortJ += gotW * copy.TickS; shortS += copy.TickS; } else { fedJ += gotW * copy.TickS; fedS += copy.TickS; } }
                 stMinO2 = double.IsNaN(stMinO2) ? p.MinO2Kpa : Math.Min(stMinO2, p.MinO2Kpa);
                 stMaxCo2 = double.IsNaN(stMaxCo2) ? p.MaxCo2Kpa : Math.Max(stMaxCo2, p.MaxCo2Kpa);
                 if (!double.IsNaN(p.MinHomeK)) stMinK = double.IsNaN(stMinK) ? p.MinHomeK : Math.Min(stMinK, p.MinHomeK);
@@ -231,7 +231,7 @@ public static class Forecaster
         {
             Night = night.Picture(),
             StormSeen = stormSeen, StormMinBatteryFrac = stMinBat, StormMinBatterySols = stMinBatAt, StormMinO2Kpa = stMinO2, StormMaxCo2Kpa = stMaxCo2,
-            StormMinHomeK = stMinK, StormDeaths = stDead,
+            StormMinHomeK = stMinK, StormDeaths = stDead, StormLackJ = fedS > 0 ? Math.Max(0, fedJ / fedS * shortS - shortJ) : 0,   // not what they ask: a cold heater asks for all it can take, every tick
             StormFloorBands = Enumerable.Range(0, bandNames.Count).Where(b => (stFloor & (1 << b)) != 0).Select(b => bandNames[b]).ToList(),
             FloorHits = hits, StartLocalHour = startHour,
             StartSol = start / sol, BreakThenSols = then, BreakThenWhat = thenWhat,

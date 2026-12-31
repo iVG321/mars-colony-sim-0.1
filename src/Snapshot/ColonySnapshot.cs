@@ -988,6 +988,8 @@ public sealed class ForecastSnapshot
     public double StormMaxCo2Kpa { get; init; } = double.NaN;
     public double StormMinHomeK { get; init; } = double.NaN;
     public int StormDeaths { get; init; }
+    /// <summary>What life support and the homes go without in it (J), at the rate they took while there was enough: what the battery is too small for.</summary>
+    public double StormLackJ { get; init; }
     /// <summary>Per band, top first, the first floor hit ahead (bands that never hit theirs are left out).</summary>
     public IReadOnlyList<FloorHitSnap> FloorHits { get; init; } = Array.Empty<FloorHitSnap>();
     /// <summary>The local hour the forecast started at, to name a clock by the time of day ("02:10").</summary>

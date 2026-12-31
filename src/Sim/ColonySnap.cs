@@ -559,6 +559,20 @@ public sealed partial class Colony
         return j / m.Dt;
     }
 
+    /// <summary>The power this band and the ones over it got this tick (W), and whether any of them was cut: for the forecast's storm.</summary>
+    public (double W, bool Cut) PowerDownTo(int band)
+    {
+        var m = M; double j = 0; bool cut = false;
+        for (int d = 0; d < m.DemandCount; d++)
+            if (_dBand[d] <= band && m.NetRes[m.DNet[d]] == m.ResPower && m.NetOwner[m.DNet[d]] < 0) j += _r.Grant[d];
+        for (int i = 0; i < _r.CutCount && !cut; i++)
+        {
+            ref readonly var c = ref _r.Cuts[i];
+            cut = _dBand[c.Demand] <= band && m.NetRes[c.Net] == m.ResPower && m.NetOwner[c.Net] < 0 && c.Asked > c.Got;
+        }
+        return (j / m.Dt, cut);
+    }
+
     /// <summary>How many nights ahead count as near (hints.json near_nights_sols), for the forecast.</summary>
     public double NearNightsSols => M.Data.Hints.NearNightsSols;
 
