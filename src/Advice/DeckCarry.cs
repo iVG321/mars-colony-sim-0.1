@@ -84,9 +84,9 @@ public static partial class Deck
                 "They lie down till they can go out again, a sol or so. " + (shower && bed ? "Your word still sends them out, slowly." : going != null ? $"The {Low1(going)} will help. It is not finished." : !bed && s.Buildings.Any(b => b.Kind == "crew_quarters" && b.Work == null) ? "Real beds stand ready. They move in when they get up, once the room is warm." : !bed ? "Real beds would halve that." : "A shower would help."),
                 Tone.Notice, "crew", null) { Verb = kind == null ? null : "Place " + Low1(data.Buildings[kind].Name), Press = kind == null ? null : "place:" + kind };
         }
-        // well before that: who will be worn out soon, and the one thing to do about it
-        else if (able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
-            yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. At 5% they stay in.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
+        // well before that: who will be worn out soon, and the one thing to do about it. Never all of them in bed on his word: a base where nobody moves is no advice
+        else if (able.Count(c => HoursUp(c) || !double.IsNaN(c.OffTillS)) < Math.Max(1, able.Count - 1) && able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
+            yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. Much more of this and they stay in till they are rested.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (BrushRow(s, data) is { } brush) yield return brush;
         if (StormRow(s) is { } keep) yield return keep;
