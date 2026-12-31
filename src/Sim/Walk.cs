@@ -256,6 +256,8 @@ public sealed partial class Colony
                     else if (ownO >= 0) { _oCrew[ownO]--; _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t; }
                     // worn out, and nothing indoors wants them: they lie down, an hour at a time, instead of standing about till the evening
                     if (_cJob[i] == JobNone && Spent(i) && !OffWork(i) && _cAt[i] == home && !_cOut[i]) { _cJob[i] = JobRest; _cFor[i] = home; _cStay[i] = t + 3600; }
+                    // out there still: in at once, not an hour beside the site in a suit first (SKELETON 18e)
+                    else if (_cJob[i] == JobNone && Spent(i) && _cOut[i] && !Laden(i) && _cTask[i] < 0 && _cGoal[i] != home && _cPhase[i] == AtPlace) { _cGoal[i] = home; _cStay[i] = t; }
                 }
             }
             if (_cJob[i] == JobCarry) _cGoal[i] = CarryGoal(i);
