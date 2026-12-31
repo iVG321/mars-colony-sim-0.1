@@ -2,7 +2,7 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
-**New for tonight's new game (31 Dec, played by hand from sol 0 to 19, plus eleven bot runs on ten maps)**
+**New for tonight's new game (31 Dec, played by hand from sol 0 to 19, plus ten bot runs on nine maps)**
 
 - **Every hole is a new hole.** People who got off the rover, or began a second hole, drilled where they stood: about every second hole was a wasted one, and on some maps all of them, for ever. Now they walk to the next spot. The ice drill is up between sol 5 and 11. On an unlucky map 7 of 16 holes are still dry: aim with a right click near the bright dots.
 - **People tire out in turns.** On sol 3 three of the four used to lie down together. Now one rests while the others go on.
