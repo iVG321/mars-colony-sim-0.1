@@ -213,7 +213,7 @@ public sealed partial class Colony
             double here = _trKg[t] + Coming(b, r, true), room = _trCap[t] - here;
             // a machine with an empty tray stands still: its first load goes ahead of the building sites, the rest wait their turn
             if ((life || CD.EmptyFirst && here < 1) != (rank == CarryLife)) continue;
-            bool urgent = here < _trRate[t] * CD.UrgentH * 3600;
+            bool urgent = here < Math.Min(_trRate[t] * CD.UrgentH * 3600, (m.ResId[r] == "ice" ? 1 : CD.UrgentShare) * _trCap[t]);   // a shop that could eat its whole tray in six hours was always "about to run dry": ten kilos of steel a walk
             if (room < load && !urgent) continue;
             double least = urgent ? LeastLoad(r, load) : load;
             int from = SourceOf(n, b, least);

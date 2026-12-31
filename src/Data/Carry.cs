@@ -19,6 +19,8 @@ public sealed class CarryDef
     public double SlowFresh { get; init; }
     public double SlowWorn { get; init; }
     public double UrgentH { get; init; }
+    /// <summary>And only with less than this share of its tray left (not ice: that is our water).</summary>
+    public double UrgentShare { get; init; }
     public double IceUrgentSols { get; init; }
     public double IceDireSols { get; init; }
     public double PartLoad { get; init; }
@@ -50,7 +52,7 @@ public sealed class CarryDef
         return new CarryDef
         {
             On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), EmptyFirst = r.GetProperty("empty_first").GetBoolean(), IceHoles = (int)N(r, "ice_holes", 0), HoleApartM = N(r, "hole_apart_m", 5), ClearFree = N(r, "clear_free", 0.8), ClearSoon = N(r, "clear_soon", 0.9), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), LoadS = N(r, "load_min", 10) * 60,
-            SlowFresh = N(r, "slow_fresh", 1), SlowWorn = N(r, "slow_worn", 1), UrgentH = N(r, "urgent_h", 6), IceUrgentSols = N(r, "ice_urgent_sols", 25), IceDireSols = N(r, "ice_dire_sols", 8), PartLoad = N(r, "part_load", 0.7), Solids = solids, SelfRun = r.GetProperty("self_run").EnumerateArray().Select(x => x.GetString()!).ToList(),
+            SlowFresh = N(r, "slow_fresh", 1), SlowWorn = N(r, "slow_worn", 1), UrgentH = N(r, "urgent_h", 6), UrgentShare = N(r, "urgent_share", 0.25), IceUrgentSols = N(r, "ice_urgent_sols", 25), IceDireSols = N(r, "ice_dire_sols", 8), PartLoad = N(r, "part_load", 0.7), Solids = solids, SelfRun = r.GetProperty("self_run").EnumerateArray().Select(x => x.GetString()!).ToList(),
             RoverFromM = r.TryGetProperty("rover", out var rv) ? rv.GetProperty("from_m").GetDouble() : 0, RoverFromKg = r.TryGetProperty("rover", out var rw) ? rw.GetProperty("from_kg").GetDouble() : 0,
             Studies = r.TryGetProperty("studies", out var st) ? st.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(), ShopFromSol = N(r, "shop_from_sol", 0),
             Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!, g.GetProperty("count").GetInt32()) : null,
