@@ -107,6 +107,7 @@ public sealed partial class Colony
             _cEndWhy[i] = (byte)OrderEndWhy.TooYoung; _cEndJob[i] = JobGo; _cEndFor[i] = b; _cEndName[i] = b >= 0 ? m.BName[b] : ""; _cEndT[i] = _time;
             return;
         }
+        if (i < _offTill.Length) _offTill[i] = 0;   // the player's word: the day off is over
         double tEnd = _time + m.Dt;
         if (double.IsNaN(atS)) atS = _orderAtS;   // the order's own moment, else the batch's (TakeOrdersNow)
         if (double.IsNaN(atS) || !_posed)

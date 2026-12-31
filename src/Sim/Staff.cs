@@ -129,7 +129,7 @@ public sealed partial class Colony
 
     /// <summary>Colonist i can be sent to an open place now: up, with nothing of the player's or of their own body's to see to, and not making what a site waits for.</summary>
     bool Spare(int i)
-        => _cPost[i] < 0 && _cPhase[i] != Riding && _cByYou[i] < 0 && _cOrderFor[i] < 0 && _cOrderKind[i] == OrderNone && !BadDay(i) && !NightFor(i, _time)
+        => _cPost[i] < 0 && _cPhase[i] != Riding && _cByYou[i] < 0 && _cOrderFor[i] < 0 && _cOrderKind[i] == OrderNone && !OffWork(i) && !NightFor(i, _time)
             && _cJob[i] is JobNone or JobHaul or JobBuild or JobTend or JobOperate or JobGo && !Making(i);
 
     /// <summary>They run a machine that makes what a building site waits for (PickMaker).</summary>

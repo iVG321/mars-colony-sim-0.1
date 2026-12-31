@@ -52,14 +52,17 @@ public static partial class Deck
             (true, true) => "A shower and a bed of their own: a night takes off more than a day outside puts on", (true, false) => "A shower but only a landing bunk. A bed in the crew quarters gives more rest",
             (false, true) => "A bed of their own but no shower. A wash station gives more rest", _ => "No shower, only a landing bunk: a night does not make up for a full day outside",
         };
-        yield return new DeckRow("Tired", string.Format(Inv, "{0:0}%", c.OutsidePay * 100) + (HoursUp(c) ? " · worn out, stays in" : ""), HoursUp(c) || c.OutsidePay > 0.75 ? Tone.Warning : c.OutsidePay > 0.5 ? Tone.Notice : Tone.Calm,
-            "Work in a suit tires. Past 50% they work slower, at 95% they stay in until they have slept it off. " + has) { Bar = Math.Clamp(c.OutsidePay, 0, 1), Meter = Meter.Load };
-        yield return new DeckRow("Outside today", string.Format(Inv, "{0:0.0} h", c.OutsideH), Tone.Calm, "Every hour outside is about 4% more tired");
+        if (!double.IsNaN(c.OffTillS)) yield return new DeckRow("Day off", c.OffTillS - s.TimeS > 0.45 * s.SolS ? "till tomorrow morning" : "till the morning", Tone.Good, "They rest, eat and wash. Only a broken life support machine calls them. Any order of yours ends it");
+        else if (HoursUp(c)) yield return new DeckRow("Worn out", "stays in", Tone.Warning, "Nobody that tired goes out by themselves. If you send them they go, and pay for it. " + has);
+        yield return new DeckRow("Outside today", string.Format(Inv, "{0:0.0} h", c.OutsideH), Tone.Calm, "Every hour in a suit takes about 4% off their rest. " + has);
     }
 
     internal static bool HoursUp(CrewMemberSnap c) => c.OutsidePushed;   // worn out (Sim/Carry.cs Spent)
 
-    public static string PushToast(ColonySnapshot s, int who) => "Nobody has to be pushed. They work until they are worn out.";
+    /// <summary>Rest under this and HALE-9 says so (1 fresh, 0 worn out).</summary>
+    internal const double WarnRested = 0.28;
+
+    public static string DayOffToast(CrewMemberSnap c) => !double.IsNaN(c.OffTillS) ? $"{FirstName(c.Name)}: back to work" : $"{FirstName(c.Name)} has the day off. No alarms before breakfast";
 
     /// <summary>One plain line for whatever waits for a load or a pair of hands.</summary>
     static IEnumerable<Need> CarryNeeds(ColonySnapshot s, GameData data)
@@ -67,7 +70,10 @@ public static partial class Deck
         var able = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).ToList();
         var worn = able.Where(HoursUp).ToList();
         if (worn.Count > 0)
-            yield return new Need(worn.Count == able.Count ? "Everybody is worn out" : And(worn.Select(c => FirstName(c.Name)).ToList()) + (worn.Count == 1 ? " is" : " are") + " worn out", "No work outside till they have slept it off. " + (worn[0].HasShower && worn[0].OwnBed ? "A night or two." : worn[0].HasShower ? "Real beds would help." : worn[0].OwnBed ? "A shower would help." : "A shower and real beds would help."), Tone.Notice, "crew", null);
+            yield return new Need(worn.Count == able.Count ? "Everybody is worn out" : And(worn.Select(c => FirstName(c.Name)).ToList()) + (worn.Count == 1 ? " is" : " are") + " worn out", "They stay in till they are rested. Send one all the same and they go. " + (worn[0].HasShower && worn[0].OwnBed ? "A night or two." : worn[0].HasShower ? "Real beds would help." : worn[0].OwnBed ? "A shower would help." : "A shower and real beds would help."), Tone.Notice, "crew", null) { Verb = worn.Any(c => double.IsNaN(c.OffTillS)) ? "Day off" : null, Press = worn.FirstOrDefault(c => double.IsNaN(c.OffTillS)) is { } w ? "dayoff:" + w.Index.ToString(Inv) : null };
+        // well before that: who will be worn out soon, and the one thing to do about it
+        else if (able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
+            yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. At 5% they stay in.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (StormRow(s) is { } keep) yield return keep;
         if (s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level) is var kg && kg < 80)
@@ -148,7 +154,7 @@ public static partial class Deck
         bool Has(string kind) => s.Buildings.Any(b => b.Kind == kind && b.Work == null);
         var picks = new List<DismantleChoice>();
         if (Has("smelter") || Has("workshop")) picks.Add(Pick("storm:works", "The works", "Digger, smelter and workshop go on. They eat a full battery in seven hours.", "Keep them running", ("It makes", "frames, all storm long", "1.5 kg of steel an hour, and the workshop bends it"), ("It takes", "8 to 10 kW", "More than anything else we have. Watch the battery and change your mind in time")));
-        if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds and a shower. Everybody comes out rested.", "Keep them warm", ("Tired now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.OutsidePay).DefaultIfEmpty(0).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
+        if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds and a shower. Everybody comes out rested.", "Keep them warm", ("Rest now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.Rested).DefaultIfEmpty(1).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
         if (Has("science_lab")) picks.Add(Pick("storm:lab", "The lab", "A study or two while nobody can go far.", "Run the lab", ("Studies done", (s.Tech?.Nodes.Count(n => n.Known && n.Id is "steel" or "cells" or "suits" or "safe") ?? 0).ToString(Inv), "After the first three: safe water, so the ice drill can go up when the sky clears"), ("It takes", "about 2.5 kW", "Bench, air and heat")));
         if (Has("ice_drill")) picks.Add(Pick("storm:water", "The ice drill", "Drill and melter go on. The tanks fill while it is dark.", "Keep it drilling", ("Clean water", string.Format(Inv, "{0:0} kg", s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level)), "Nobody works outside for long in a storm, so the suits use little"), ("It takes", "about 3 kW", "All day and all night")));
         picks.Add(Pick("storm:nothing", "Nothing extra", "Everything waits at its own mark. The battery stays the fullest.", "Save the battery", ("It takes", "nothing", "Life support runs whatever you pick")));

@@ -197,7 +197,7 @@ public sealed partial class Colony
             Set(MoodTerm.Food, Felt(i, 0, Pull(0, _nFood[i])));
             if (ration != 0) Set(MoodTerm.Ration, Felt(i, 0, ration));
             Set(MoodTerm.Water, Felt(i, 1, Pull(1, _nWater[i])));
-            Set(MoodTerm.Rest, Felt(i, 2, Pull(2, _nSleep[i])));
+            Set(MoodTerm.Rest, Felt(i, 2, Pull(2, _nSleep[i])) + PayMood(i));
             if (comfort >= 0 || less <= 0) Set(MoodTerm.Comfort, comfort);
             else { Set(MoodTerm.NoBunk, comfort * less1 / less); Set(MoodTerm.Crowded, comfort * less2 / less); Set(MoodTerm.ColdHome, comfort * less3 / less); Set(MoodTerm.ShutIn, comfort * less4 / less); }
             Set(MoodTerm.Company, Felt(i, 4, Pull(4, _nCompany[i])));
@@ -222,7 +222,9 @@ public sealed partial class Colony
                 to += x; sum[k] += x;
                 if (x <= -sayFrom) heads[k]++;
             }
-            _mood[i] = Math.Clamp(_mood[i] + (Math.Clamp(to, 0, 1) - _mood[i]) * moodK, 0, 1);
+            // tired people sink sooner than anything else moves a mood, and a day off is felt the same day (carry.json tired_mood_sols)
+            double k2 = PayMood(i) < -0.03 && to < _mood[i] || DayOff(i) && to > _mood[i] ? 1 - Math.Exp(-dt / (CD.Out("tired_mood_sols") * m.SolS)) : moodK;
+            _mood[i] = Math.Clamp(_mood[i] + (Math.Clamp(to, 0, 1) - _mood[i]) * k2, 0, 1);
             total += _mood[i];
             if (_mood[i] < lowAt) _moodLow++;
         }
@@ -277,7 +279,6 @@ public sealed partial class Colony
     {
         double to = _mdNeutral;
         for (int k = 0; k < MoodTerms; k++) to += _moodPull[i * MoodTerms + k];
-        to += PayMood(i);   // too long outside yesterday (Carry.cs)
         return Math.Clamp(to, 0, 1);
     }
 }

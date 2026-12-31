@@ -222,7 +222,7 @@ public static partial class Deck
 
     // ---- check-ups ---------------------------------------------------------------------------------------------------
 
-    static bool AtHand(CrewMemberSnap c) => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving);
+    static bool AtHand(CrewMemberSnap c) => c.Alive && !c.Child && !c.Sick && !c.HasOrder && double.IsNaN(c.OffTillS) && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving);
 
     /// <summary>Somebody has the player's order to this building.</summary>
     static bool SentTo(ColonySnapshot s, BuildingSnap b) => s.Colonists.Any(c => c.Alive && c.HasOrder && !c.ToSpot && c.OrderAt is { } o && Math.Abs(o.X - b.X) + Math.Abs(o.Y - b.Y) < 0.5);
@@ -309,7 +309,7 @@ public static partial class Deck
     }
 
     /// <summary>Who goes for the core.</summary>
-    static IReadOnlyList<CrewMemberSnap> CoreHands(ColonySnapshot s, GameData data) => s.Colonists.Where(AtHand).Take(data.Steps.CorePeople).ToList();
+    static IReadOnlyList<CrewMemberSnap> CoreHands(ColonySnapshot s, GameData data) => s.Colonists.Where(AtHand).Where(c => !HoursUp(c) && double.IsNaN(c.OffTillS)).OrderBy(c => c.Rested < WarnRested).Take(data.Steps.CorePeople).ToList();
 
     /// <summary>The core's button ("core:DEPOSIT"): who goes and where each of them stands, a few steps apart on the ice.</summary>
     public static IReadOnlyList<(int Colonist, string Name, double X, double Y)> CoreTrip(ColonySnapshot s, GameData data, string press)

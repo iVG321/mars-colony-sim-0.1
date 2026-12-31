@@ -1,0 +1,97 @@
+
+>>> look
+SOL 11 12:29
+[POWER] +10.0 kW 
+[BATTERY] 65%  
+[CABIN AIR]  kPa  o2 19.2kPa co2 0.40kPa n2 37.3kPa
+[WATER] 266 kg 
+[FOOD] 881 kg 
+[STEEL] 61 kg 
+[SPARES] 120 kg 
+[MONEY] $52M   (Goals pay it in. Click: what Earth sells and sends )
+[CREW] 4  
+[COLDEST ROOM] 20 °C 
+[WEATHER] −49 °C storm_coming in 2.8 sols
+HALE-9: Next | Put the solar cells on frames (green) | 5 of 8 Step 16 of 37 | Cells from Earth, frames from us. More power.  After that: Decide what comes first [place:regolith_panel]"Place a panel" (2 more things)
+  1. Put the solar cells on frames (yellow): Cells from Earth, frames from us. More power. [place:regolith_panel]"Place a panel"
+  2. Dust storm sol 14 08:45: battery down to 33% (yellow): Framed solar panels and batteries carry the nights. While it lasts, everything of Essential, Normal and Low priority must wait. Life support does not [tab:power]"See who uses it"
+  2.    Battery down to 33% sol 12 03:50 (!): Everything of Essential priority waits then: Main Hab, Wash station, Crew quarters, 4 more; move a building down (PgDn) or switch one off (X)
+  2.    Battery down to 50% 20:05 (yellow): Everything of Normal priority waits then: Regolith digger, Regolith smelter, Workshop, 2 more; move a building down (PgDn) or switch one off (X)
+  2.    Battery down to 50% 20:05 (yellow): Everything of Low priority waits then: Science lab; move a building down (PgDn) or switch one off (X)
+  2.    Dust storm in 2.8 sols: Sol 14 08:45 to sol 18 08:45, sunlight down to 15%, rovers wait and work outside goes slower. Forecast: battery lowest 33% (sol 18 06:06); everything of Essential, Normal and Low priority rests through the dark of it; life support holds, nobody harmed
+  3. Chen is tired (yellow): Too long in a suit. They work at 94% speed. Sleep, a shower, a real bed.
+  4. Goal: 5 of 16 framed panels up: Frames 25 kg, 4 a panel. Steel 61 kg.
+Goals 6 of 49
+LAB · Clean cells · 38% · paused · nobody at the bench
+CREW
+  crew:0 Ada Abara · eating (in Crew quarters)
+  crew:1 Bram Holm · building (outside, in a suit)
+  crew:2 Chen Okafor · eating (in Crew quarters)
+  crew:3 Dara Berg · running a plant (in Workshop)
+TAGS ON THE MAP
+  common_room-18 Common room: Common room 69%
+
+
+>>> card crew:0
+== Ada Abara · Food lover · Eating (green)
+Meal time: three meals a sol at the home's table
+ NOW AND NEXT
+  Outside today: 5.7 h  {hover: Every hour in a suit takes about 4% off their rest. A shower and a bed of their own: a night takes off more than a day outside puts on}
+  Eating at the table in Crew quarters: 
+  Then this job until it is done: 
+  Then Common room site: 
+  Dinner: 18:30
+  Bed: 22:00
+  Home: Crew quarters  {hover: Their own bunk: they sleep here and eat at its galley}
+ BODY
+  Air: 100% <lights 100%>
+  Water: 100% <lights 100%>
+  Food: 100% <lights 100%>
+  Rest: 59% <lights 59%>  {hover: Rested: works at full speed. Work in a suit takes it, any rest gives it back: bed the most. At 5% they stay in}
+  Warmth: 100% <lights 100%>  {hover: Their home's air: 20.0 °C}
+  Clean: 84% <lights 84%>  {hover: Wet wipes keep it at half; somewhere to wash does the rest}
+  Rays: 8 mSv <lights 1%>  {hover: Cosmic rays since they landed. 252.8 mSv a year where they are now; the career limit is 600 mSv}
+ MOOD
+  Mood: 80% (green) <lights 80%>  {hover: Heading for 87% as things stand: a mood takes a few sols to follow. They build and research at 112% speed. Repairs and life support never slow down for a mood}
+  Company: 72% <lights 72%>  {hover: Comes back at meals and in free time with others. Low, it weighs on their mood and harms nobody}
+  Comfort: 89% <lights 89%>  {hover: A bunk of their own, room to live in, a warm home}
+  A goal met: +11  {hover: What it adds to where their mood is heading, in points of a hundred}
+  Well fed: +10  {hover: What it adds to where their mood is heading, in points of a hundred}
+  Clean: +5  {hover: What it adds to where their mood is heading, in points of a hundred}
+  A call home every sol: +4  {hover: What it adds to where their mood is heading, in points of a hundred}
+  In high spirits, picking up
+ note: Food lover
+ note: 
+keys: [stop] [rest] [home]
+
+>>> card crew:2
+== Chen Okafor · Fastidious · Eating (green)
+Meal time: three meals a sol at the home's table
+ NOW AND NEXT
+  Outside today: 2.8 h  {hover: Every hour in a suit takes about 4% off their rest. A shower and a bed of their own: a night takes off more than a day outside puts on}
+  Eating at the table in Crew quarters: 
+  Then this job until it is done: 
+  Then Common room site: 
+  Dinner: 18:41
+  Bed: 22:00
+  Home: Crew quarters  {hover: Their own bunk: they sleep here and eat at its galley}
+ BODY
+  Air: 100% <lights 100%>
+  Water: 100% <lights 100%>
+  Food: 100% <lights 100%>
+  Rest: 43% (yellow) <lights 43%>  {hover: Works at 94% speed until rested. Work in a suit takes it, any rest gives it back: bed the most. At 5% they stay in}
+  Warmth: 100% <lights 100%>  {hover: Their home's air: 20.0 °C}
+  Clean: 95% <lights 95%>  {hover: Wet wipes keep it at half; somewhere to wash does the rest}
+  Rays: 8 mSv <lights 1%>  {hover: Cosmic rays since they landed. 252.8 mSv a year where they are now; the career limit is 600 mSv}
+ MOOD
+  Mood: 78% (green) <lights 78%>  {hover: Heading for 89% as things stand: a mood takes a few sols to follow. They build and research at 105% speed. Tired as well: the slower of the two counts, not both. Repairs and life support never slow down for a mood}
+  Company: 63% <lights 63%>  {hover: Comes back at meals and in free time with others. Low, it weighs on their mood and harms nobody}
+  Comfort: 89% <lights 89%>  {hover: A bunk of their own, room to live in, a warm home}
+  Clean: +12  {hover: What it adds to where their mood is heading, in points of a hundred}
+  A goal met: +11  {hover: What it adds to where their mood is heading, in points of a hundred}
+  Well fed: +6  {hover: What it adds to where their mood is heading, in points of a hundred}
+  A call home every sol: +4  {hover: What it adds to where their mood is heading, in points of a hundred}
+  In high spirits, picking up
+ note: Fastidious
+ note: 
+keys: [stop] [rest] [home]

@@ -209,7 +209,7 @@ public sealed partial class Colony
             // a standing order of theirs, picked up again after a load, a meal or the night
             if (_cJob[i] == JobNone && _cOrderFor[i] >= 0 && !Laden(i) && ContinueOrder(i)) { }
             if (_flPhase != FlareNone && !Laden(i) && !Ordered(i)) TakeShelter(i, t);
-            if (BadDay(i) && _cJob[i] == JobNone && !Ordered(i))
+            if (OffWork(i) && _cJob[i] == JobNone && !Ordered(i))
             {
                 if (PickLifeRepair(i) is { Job: not JobNone } fix) { _cJob[i] = fix.Job; _cFor[i] = fix.For; _cPick[i] = -1; _cStay[i] = double.PositiveInfinity; }
                 else if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; } // home, wherever they were
@@ -277,7 +277,7 @@ public sealed partial class Colony
                 int n0 = m.SiteOutStart[site], nOut = m.SiteOutStart[site + 1] - n0;
                 int t0 = m.SiteTendStart[site], nTend = m.SiteTendStart[site + 1] - t0;
                 if (_cOrderFor[i] < 0 && GoUse(i, t)) { } // a wash or a workout, in their own time
-                else if (_cGoal[i] == home && nOut > 0 && !_outsideHold && !Spent(i) && !BadDay(i) && Next01() < _choreShare)
+                else if (_cGoal[i] == home && nOut > 0 && !_outsideHold && !Spent(i) && !OffWork(i) && Next01() < _choreShare)
                 {
                     if (nTend > 0 && Next01() < _tendShare && Does(i, WorkKind.Operate)
                         && m.TBuilding[m.SiteTendList[t0 + (int)(Next01() * nTend) % nTend]] is var b && !StoppedOff(i, JobTend, b) && !Holed(b))
@@ -385,7 +385,7 @@ public sealed partial class Colony
         // their hours outside are up: in they come, but for a load in hand or the player's word (Carry.cs)
         if (Spent(i) && !Laden(i) && !Ordered(i) && _cJob[i] is JobBuild or JobHaul or JobTend or JobOperate or JobCarry && SpentFor(i, _cJob[i], f)) return false;
         // a bad day: tools down, but for a life support repair, a load in hand or the player's word
-        if (BadDay(i) && !Laden(i) && !Ordered(i) && (_cJob[i] is JobBuild or JobHaul or JobTend or JobOperate || _cTask[i] >= 0 && m.JBand[_cTask[i]] > 0)) return false;
+        if (OffWork(i) && !Laden(i) && !Ordered(i) && (_cJob[i] is JobBuild or JobHaul or JobTend or JobOperate || _cTask[i] >= 0 && m.JBand[_cTask[i]] > 0)) return false;
         // a storm's outside hold: outdoor work stops and they come in (a load in hand is put down at its site first; life support repairs go on)
         if (_outsideHold)
             switch (_cJob[i])
@@ -477,6 +477,7 @@ public sealed partial class Colony
             int j = m.SiteJobList[k];
             if (m.JBand[j] >= bandBelow || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j) || !dust && m.JWear[j] < 0 || m.BRide[m.JBuilding[j]]) continue;   // too far to walk: a driver's (FieldWork.cs)
             if (m.JWear[j] >= 0 && StoppedOff(i, JobRepair, m.JBuilding[j])) continue;
+            if (m.JBand[j] > 0 && Spent(i) && !m.BIndoor[m.JBuilding[j]]) continue;   // worn out: no work outside but what keeps everybody alive
             bool fetch = SparesShort(j) > KitEps;
             if (fetch && (padSpares <= KitEps || HeldOutside(m.SiteSparesPad[site], m.JBand[j]))) continue;
             best = j; bandBelow = m.JBand[j]; bestFetch = fetch;

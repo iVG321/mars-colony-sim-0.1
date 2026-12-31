@@ -72,7 +72,7 @@ public sealed partial class Hud
                 new("follow", "Follow", "F", "The camera follows them until you pan (WASD or middle drag)", c.Alive, sel.Following),
                 GoHere(c.Alive && !c.Child),
                 new("tab:jobs", "Jobs", "J", "Which work they take first: build, haul, operate, repair, dig. The next one is on the dot key, the one before on the comma"),
-                new("push:" + c.Index, c.OutsidePushed ? "Pushed on" : "Push on", "", "Out there longer than their hours: up to 4 more today. Tomorrow they are slower and grumpier", c.Alive && !c.OutsidePushed),
+                new("dayoff:" + c.Index, "Day off", "", double.IsNaN(c.OffTillS) ? "Off till the next morning: they rest, eat and wash. Given in the evening, it is all of tomorrow" : "They have the day off. Press to call them back to work", c.Alive && !c.Child, !double.IsNaN(c.OffTillS)),
             });
         if (sel.Group is { Count: > 0 } g)
             return (new DeckKey?[] { new("tab:crew", "All crew", "", "Everyone's work: the Crew tab"), null }, new DeckKey?[]
@@ -82,7 +82,7 @@ public sealed partial class Hud
                 new("follow", "Follow", "F", "One at a time: pick one of them", false),
                 GoHere(g.Any(x => x.Alive && !x.Child)),
                 new("tab:jobs", "Jobs", "J", "Which work they take first"),
-                new("push:-1", "Push all on", "", "Everybody goes on past their hours outside, up to 4 more today. Tomorrow they are slower and grumpier"),
+                new("dayoff:-1", "Day off", "", "All of them: off till the next morning", g.Any(x => x.Alive && double.IsNaN(x.OffTillS))),
             });
         if (sel.Vehicle is { } v)
         {

@@ -1,4 +1,23 @@
-# The first 18 sols (30 December, branch task/skeleton-18-chain)
+# The first 18 sols, second pass (31 December, branch task/skeleton-18-pass2)
+
+A throwaway version to play, not to merge. It saves in its own folder ("Mars Colony Sim SKELETON 18b"). Start it with `play.bat`.
+
+You played to sol 11 and said the pressure fizzled out once everything was built. This pass is about that. What changed, in order, with every choice I made and why:
+
+## 1. Tiredness
+
+- **Any rest counts now, hour by hour.** The old version lowered it once a day at wake-up, so resting by day did nothing. In bed counts fully, a day off or "Go inside" 80%, a meal or an idle hour 25%. Work at a bench indoors neither tires nor rests.
+- **Day off** button on every person's card (and for a group). It lasts till the next morning. Given after 19:00 it covers all of tomorrow. Any other order ends it. Only a broken life support machine calls them out.
+- **One number: Rest,** 100% fresh, 5% worn out. "Tired" is gone from the card. I kept "Rest" because every other bar on the card is bad when low.
+- **Mood follows the same day.** It was a real bug: tiredness moved the arrow on the card but never the mood itself. It weighs from 65% rest down.
+- **HALE-9 warns at 28% rest,** with the Day off button on his line. At 5% they stay in, and only your own order sends them out. The "Send 2 people" buttons no longer pick worn-out people.
+- An hour in a suit now takes 3.6% (was 2.8%), because rest comes back faster than before.
+
+---
+
+# Before that: the first 18 sols (30 December, branch task/skeleton-18-chain)
+
+Where this part and the one above disagree, the one above is right.
 
 A throwaway version to play, not to merge. It saves in its own folder ("Mars Colony Sim SKELETON 18"), so your other saves are safe. Start it with `play.bat`, then New game, Normal start.
 

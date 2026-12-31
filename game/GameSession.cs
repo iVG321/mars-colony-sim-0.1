@@ -899,10 +899,13 @@ public partial class GameSession : Node3D
                     }
                     _hudDirty = true;
                 }
-                else if (id.StartsWith("push:", StringComparison.Ordinal))
+                else if (id.StartsWith("dayoff:", StringComparison.Ordinal))
                 {
-                    int who = int.Parse(id[5..], System.Globalization.CultureInfo.InvariantCulture);
-                    _live.Order(new PushOrder(who)); Said?.Invoke(Deck.PushToast(s, who)); _hudDirty = true;
+                    int who = int.Parse(id[7..], System.Globalization.CultureInfo.InvariantCulture);
+                    var them = (who >= 0 ? new List<int> { who } : SelectedCrew(s).Where(i => double.IsNaN(s.Colonists[i].OffTillS)).ToList());
+                    foreach (int i in them) _live.Order(new DayOffOrder(i, double.IsNaN(s.Colonists[i].OffTillS)));
+                    if (them.Count > 0) Said?.Invoke(them.Count == 1 ? Deck.DayOffToast(s.Colonists[them[0]]) : $"{them.Count} people have the day off. No alarms before breakfast");
+                    _hudDirty = true;
                 }
                 else if (id.StartsWith("storm:", StringComparison.Ordinal))
                 {

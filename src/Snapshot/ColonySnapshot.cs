@@ -369,6 +369,10 @@ public sealed record CrewMemberSnap(
     public double OutsideCapH { get; init; }
     public bool OutsidePushed { get; init; }
     public double OutsidePay { get; init; }
+    /// <summary>The one number for it: 1 fresh, 0 worn out.</summary>
+    public double Rested { get; init; } = 1;
+    /// <summary>Till when the player gave them off, NaN: not off.</summary>
+    public double OffTillS { get; init; } = double.NaN;
     public bool HasShower { get; init; }
     public bool OwnBed { get; init; }
     public string? JobFor { get; init; }

@@ -47,6 +47,8 @@ public sealed record GoOrder(int Colonist, double X, double Y, double AtS = doub
 public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
 /// <summary>Skeleton: go on outside past their hours today (a colonist's index, -1 for everybody). They pay for it tomorrow.</summary>
 public sealed record PushOrder(int Colonist) : Order;
+/// <summary>Skeleton: Colonist has the rest of the day off (till they get up next), or comes back to work. Any other order to them ends it.</summary>
+public sealed record DayOffOrder(int Colonist, bool On) : Order;
 /// <summary>Skeleton: what the colony goes for first: "industry", "people" or "lab".</summary>
 public sealed record PathOrder(string Way) : Order;
 /// <summary>SKELETON 18: what the battery pays for in a storm (data/carry.json storm: workshop, homes, lab; "nothing": it is saved).</summary>

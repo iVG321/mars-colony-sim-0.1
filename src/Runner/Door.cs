@@ -440,7 +440,7 @@ public sealed class Door
             case "refit": { if (B(p[1]) is not { } to || B(p[3]) is not { } from || Deck.UpgradeRows(s, _data, to).FirstOrDefault(r => r.Press == id) is not { } row) return "nothing to move"; if (row.No == null) Give(new FitOrder(p[3], p[2], false), new FitOrder(p[1], p[2], true)); return row.No ?? Deck.RefitToast(row.Def, to, from); }
             case "storm": if (rest.Length == 0) return string.Join("\n", Deck.StormOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb}")); Give(new StormOrder(rest, s.Sol)); return Deck.StormToast(rest);
             case "way": if (rest.Length == 0) return string.Join("\n", Deck.WayOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb}")); Give(new PathOrder(rest)); return Deck.WayToast(rest);
-            case "push": { int who = p.Length > 1 ? int.Parse(rest, Inv) : crew; Give(new PushOrder(who)); return Deck.PushToast(s, who); }
+            case "dayoff": { int who = p.Length > 1 ? int.Parse(rest, Inv) : crew; if (who < 0) return NoKey; Give(new DayOffOrder(who, double.IsNaN(s.Colonists[who].OffTillS))); return Deck.DayOffToast(s.Colonists[who]); }
             case "robots": return Deck.RobotOffer(s, _data) is { } off ? off.Title + "\n" + off.Lead + "\n" + Dump(off.Choices) : "No kit to give, or no machine that could take it now";
             case "crewto": { if (B(rest) is not { } x) return "gone"; var hands = Deck.Hands(s, x); foreach (var w in hands) Give(new CrewOrder(w.Index, x.Id)); return Deck.HandsToast(x, hands); }
             case "check": { var trip = Deck.CheckTrip(s, _data, id); foreach (var (w, at) in trip) Give(new CrewOrder(w.Index, at.Id)); return Deck.CheckToast(trip); }

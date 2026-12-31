@@ -1,5 +1,5 @@
 @echo off
-rem Mars Colony Sim 0.1, SKELETON 18 (throwaway): its own saves and settings (%APPDATA%\Godot\app_userdata\Mars Colony Sim SKELETON 18), never the real 0.1 game's. Extra switches pass through, e.g.
+rem Mars Colony Sim 0.1, SKELETON 18b (throwaway): its own saves and settings (%APPDATA%\Godot\app_userdata\Mars Colony Sim SKELETON 18b), never the real 0.1 game's. Extra switches pass through, e.g.
 rem   play.bat --tight          the tight-power start (3 panels, a small Kilopower, three stand-in loads)
 rem   play.bat --skip-to 0.6    start at sol 0.6 (evening)
 rem   play.bat --crew 1000      1000 colonists on copied sites (dummy buildings), for the tick budget

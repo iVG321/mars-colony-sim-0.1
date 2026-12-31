@@ -37,7 +37,7 @@ public sealed partial class Colony
     {
         _trKey = (string[])o._trKey.Clone(); _trKg = (double[])o._trKg.Clone(); _hKg = (double[])o._hKg.Clone(); _hRes = (int[])o._hRes.Clone();
         _hFrom = (string[])o._hFrom.Clone(); _hTo = (string[])o._hTo.Clone();
-        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay;
+        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone();
     }
 
     void CarrySize()
@@ -49,6 +49,7 @@ public sealed partial class Colony
             Array.Resize(ref _outH, n); Array.Resize(ref _outPay, n); Array.Resize(ref _outPush, n);
             for (int i = had; i < n; i++) _hFrom[i] = _hTo[i] = "";
         }
+        if (_offTill.Length < n) Array.Resize(ref _offTill, n);
         if (ReferenceEquals(_trModel, M)) return;
         var m = M; _trModel = m;
         var was = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -316,9 +317,7 @@ public sealed partial class Colony
             _outDay = day;
             for (int i = 0; i < _outH.Length; i++)
             {
-                _outPay[i] = Math.Max(0, _outPay[i] - CD.Out("sleep_base") - (OwnBed(i) ? CD.Out("sleep_bed") : 0) - (HasShower(i) ? CD.Out("sleep_wash") : 0));
                 _outH[i] = 0;
-                if (_outPay[i] < CD.Out("back_out")) _outPush[i] = false;
             }
             MoveToRealBeds();
         }
@@ -333,7 +332,46 @@ public sealed partial class Colony
                 else if (boil > 0) { _nWater[i] = Math.Max(0, _nWater[i] - CD.Out("dry_sweat_per_h") * dt / 3600); _outPay[i] = Math.Min(1, _outPay[i] + tire * dt); }   // a dry suit is a hot one: they sweat, and tire twice as fast   // a suit cools by boiling water off
                 if (_outPay[i] >= CD.Out("worn_out")) _outPush[i] = true;
             }
+            else if (_alive[i] && RestShare(i) is > 0 and var share)
+            {
+                _outPay[i] = Math.Max(0, _outPay[i] - share * RestPerH(i) * dt / 3600);
+                if (_outPay[i] < CD.Out("back_out")) _outPush[i] = false;
+            }
+        for (int i = 0; i < _offTill.Length; i++) if (_offTill[i] > 0 && _time >= _offTill[i]) _offTill[i] = 0;
     }
+
+    /// <summary>The sim time till which somebody has the day off (the player's word), 0 for none.</summary>
+    [SaveMayLack] double[] _offTill = Array.Empty<double>();
+    bool DayOff(int i) => i < _offTill.Length && _offTill[i] > 0;
+    /// <summary>Not at work today: a bad day, or a day off the player gave them.</summary>
+    bool OffWork(int i) => BadDay(i) || DayOff(i);
+
+    /// <summary>What an hour in bed takes off, by what bed and shower they have: a whole night (sleep_h) is sleep_base, sleep_bed and sleep_wash.</summary>
+    double RestPerH(int i) => (CD.Out("sleep_base") + (OwnBed(i) ? CD.Out("sleep_bed") : 0) + (HasShower(i) ? CD.Out("sleep_wash") : 0)) / CD.Out("sleep_h");
+
+    /// <summary>Any rest counts, hour by hour: in bed all of it, on a day off or sent inside to rest most, an idle hour or a meal some. A bench indoors neither tires nor rests.</summary>
+    double RestShare(int i)
+    {
+        if (_cOut[i] || _cPhase[i] is Riding or InLock) return 0;
+        if (_cPhase[i] == AtPlace && _cAt[i] == HomeOf(i) && (NightFor(i, _time) || _cNap[i])) return 1;
+        if (OffWork(i) || _cJob[i] == JobRest) return CD.Out("rest_off");
+        return _cJob[i] is JobNone or JobEat or JobUse ? CD.Out("rest_idle") : 0;
+    }
+
+    /// <summary>The player gives somebody the rest of the day off, till they get up next. Given in the evening or at night it is the whole of the next day.</summary>
+    void DayOffTaken(int i, bool on)
+    {
+        CarrySize();
+        if (i < 0 || i >= _alive.Length || !_alive[i]) return;
+        if (!on) { _offTill[i] = 0; _cNext[i] = Math.Min(_cNext[i], _time); return; }
+        double hour = LocalHour, toUp = ((_sleepTo - hour) % 24 + 24) % 24;
+        if (hour >= _sleepFrom - 3 || hour < _sleepTo) toUp += 24;
+        CrewOrderTaken(new StopOrder(i));
+        _offTill[i] = _time + toUp / 24 * M.SolS;
+    }
+
+    /// <summary>How rested somebody is, the one number shown: 1 fresh, 0 worn out. The worse of what suits took out of them and of sleep they lack.</summary>
+    double RestedOf(int i) => Math.Min(1 - (i < _outPay.Length ? _outPay[i] : 0), _nSleep[i] >= _slowBelow ? 1 : 0.5 * _nSleep[i] / Math.Max(0.01, _slowBelow));
 
     /// <summary>Whoever sleeps in the main hab moves to a free bunk in a real home, once a sol, as they get up.</summary>
     void MoveToRealBeds()
@@ -358,7 +396,7 @@ public sealed partial class Colony
     /// <summary>How tired they are past the point where it shows, 0 to 1.</summary>
     double TiredPast(int i) => i < _outPay.Length && CD.Outside.Count > 0 ? Math.Clamp((_outPay[i] - CD.Out("slow_from")) / Math.Max(0.01, 1 - CD.Out("slow_from")), 0, 1) : 0;
     double PaySpeed(int i) => 1 - CD.Out("slow_most") * TiredPast(i);
-    double PayMood(int i) => -CD.Out("mood_most") * TiredPast(i);
+    double PayMood(int i) => i < _outPay.Length && CD.Outside.Count > 0 ? -CD.Out("mood_most") * Math.Clamp((_outPay[i] - CD.Out("mood_from")) / Math.Max(0.01, 1 - CD.Out("mood_from")), 0, 1) : 0;
 
     void PushTaken(PushOrder o) { }
 
