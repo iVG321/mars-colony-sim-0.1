@@ -61,6 +61,14 @@ What I saw in runs to sol 20:
 
 Nobody died in any of them. Life support comes before everything, so it takes sols of doing nothing. The warnings come first: the dark battery is forecast three sols ahead, then the reactor's percentage, then the cold rooms.
 
+## 5. The haul rover works
+
+- **A kit of 200 kg or more for a site over 90 m from the main hab goes on the haul rover** (data/carry.json "rover"). A driver packs it at the pad, drives out, unloads and starts building. Once the kit is there, others walk out and help, which they could not do for the far outposts this comes from.
+- In the first 18 sols that is the ice drill. It stands about a sol earlier than before (sol 8 instead of 9 in the industry run) and three crates are not walked 150 m any more.
+- Lighter or nearer things stay with people and carts, so the carrying you liked does not disappear. The ice, the steel and the dirt are as before.
+- In a storm the rover stays home, so a kit that is not out there by sol 14 waits till sol 18.
+- The build menu says it before you place: "131 m out: the haul rover takes the kit".
+
 ---
 
 # Before that: the first 18 sols (30 December, branch task/skeleton-18-chain)

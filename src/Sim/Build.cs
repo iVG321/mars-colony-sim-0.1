@@ -226,7 +226,7 @@ public sealed partial class Colony
             if (n == 0) continue;
             _workQueue.AsSpan(s0, n).ToArray().OrderBy(w => rank[w]).ThenBy(w => bump[w]).ThenBy(w => _workLate[w]).ToArray().CopyTo(_workQueue, s0);   // stable: layout order is age
             int place = 0;
-            for (int k = s0; k < s0 + n; k++) if (!m.BRide[m.WBuilding[_workQueue[k]]]) _workPlace[_workQueue[k]] = ++place;
+            for (int k = s0; k < s0 + n; k++) if (!RideNow(m.WBuilding[_workQueue[k]])) _workPlace[_workQueue[k]] = ++place;
         }
         return _workQueue;
     }
@@ -249,7 +249,7 @@ public sealed partial class Colony
         for (int k = m.SiteWorkStart[site]; k < m.SiteWorkStart[site + 1]; k++)
         {
             int w = queue[k], b = m.WBuilding[w];
-            if (SiteHeld(b) || m.BIndoor[b] && Holed(b) || m.BRide[b] || _wStaff[w] >= 0 || StoppedOff(i, JobBuild, b)) continue;   // one with a number is its own people's (Staff.cs); a shut room takes no work
+            if (SiteHeld(b) || m.BIndoor[b] && Holed(b) || RideNow(b) || _wStaff[w] >= 0 || StoppedOff(i, JobBuild, b)) continue;   // one with a number is its own people's (Staff.cs); a shut room takes no work
             if (doBuild && (_cAt[i] == b && _cPhase[i] == AtPlace ? CanProgress(w) : WorthBuilding(w)) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)

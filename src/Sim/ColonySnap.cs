@@ -389,7 +389,7 @@ public sealed partial class Colony
             m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
         {
             Place = _workPlace[w], Queue = lined, First = _workFirst[w],
-            Materials = mats, Ride = m.BRide[b], Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
+            Materials = mats, Ride = RideNow(b), Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,
             LevelS = m.WDown[w] ? 0 : m.BLevelS[b], Places = SitePlaces(w), CrowdShare = _crowdShare, HaulS = HaulLeftS(w), SolWorkH = m.Data.Crew.Need("site_work_h_per_sol"),

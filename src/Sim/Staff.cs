@@ -124,7 +124,7 @@ public sealed partial class Colony
     bool SiteCalls(int w)
     {
         int b = M.WBuilding[w];
-        return !SiteHeld(b) && !FlareHold && !M.BRide[b] && (WorthBuilding(w) || !M.WDown[w] && HaulPick(w, -1) is var k and >= 0 && !SiteHeld(Src(k)));
+        return !SiteHeld(b) && !FlareHold && !RideNow(b) && (WorthBuilding(w) || !M.WDown[w] && HaulPick(w, -1) is var k and >= 0 && !SiteHeld(Src(k)));
     }
 
     /// <summary>Colonist i can be sent to an open place now: up, with nothing of the player's or of their own body's to see to, and not making what a site waits for.</summary>
@@ -321,7 +321,7 @@ public sealed partial class Colony
     }
 
     /// <summary>The player's number for site work w, at most its places; -1 on auto (and for a site too far to walk to, which is a driver's).</summary>
-    int SiteNumber(int w) => M.BRide[M.WBuilding[w]] ? -1 : Plan.StaffOf(ColonyPlan.SiteMark + M.BId[M.WBuilding[w]]) is var want and >= 0 ? Math.Min(want, SitePlaces(w)) : -1;
+    int SiteNumber(int w) => RideNow(M.WBuilding[w]) ? -1 : Plan.StaffOf(ColonyPlan.SiteMark + M.BId[M.WBuilding[w]]) is var want and >= 0 ? Math.Min(want, SitePlaces(w)) : -1;
 
     /// <summary>How many can be put on a site: more than its cost asks for crowd it and help less (crew.json site_crowd_share).</summary>
     int SitePlaces(int w) => Math.Max(M.WSeats[w], (int)M.Data.Crew.Need("site_places"));

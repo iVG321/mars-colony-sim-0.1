@@ -209,7 +209,7 @@ public sealed partial class Colony
     {
         var m = M;
         int w = m.BWork[b];
-        if (w < 0 || SiteHeld(b) || FlareHold || m.BRide[b]) return (JobNone, -1);
+        if (w < 0 || SiteHeld(b) || FlareHold || RideNow(b)) return (JobNone, -1);
         bool build = _cAt[i] == b && !_cOut[i] == M.BIndoor[b] ? CanProgress(w) : WorthBuilding(w), fetched = false, near = false;
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) { near |= _mInflight[k] > KitEps; fetched |= near || _mHaulers[k] + _mWaiting[k] > 0; }
         if (build && _cAt[i] != b && _wBuilders[w] > 0)   // the crew there are through with what the materials allow before this one has walked over
@@ -419,7 +419,7 @@ public sealed partial class Colony
         // a source of site materials (the cargo pad's kits, a store): the oldest site that wants a load from it
         for (int ww = 0; ww < m.WorkCount; ww++)
         {
-            if (m.WDown[ww] || m.BRide[m.WBuilding[ww]]) continue;
+            if (m.WDown[ww] || RideNow(m.WBuilding[ww])) continue;
             int q = HaulPick(ww, b);
             if (q < 0) continue;
             _mHaulers[q]++; _cMat[i] = q;

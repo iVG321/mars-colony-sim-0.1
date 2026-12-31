@@ -161,7 +161,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Nobody goes out to building b now: a flare keeps everyone in; a dust storm only the trips to what is too far to walk to. Near the base work goes on, slower (Ivo, 2026-12-26).</summary>
-    bool TooFarNow(int b) => FlareHold || StormHold && M.BRide[b];
+    bool TooFarNow(int b) => FlareHold || StormHold && RideNow(b);
 
     /// <summary>Outside work at building b holds now: nobody goes out there, b stands outdoors, and the work is not in life support (band 0). In a flare a room with thin walls is no better than outdoors (Flare.cs).</summary>
     bool HeldOutside(int b, int band) => _outsideHold && b >= 0 && (!M.BIndoor[b] ? band > 0 && TooFarNow(b) : HeldThin(b, band));

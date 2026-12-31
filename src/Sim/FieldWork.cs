@@ -105,6 +105,16 @@ public sealed partial class Colony
         }
     }
 
+    /// <summary>Nobody walks there now: too far, or (skeleton 18b) a heavy kit still has to come on the haul rover. With all of that kit there people walk out and build.</summary>
+    bool RideNow(int b) => M.BRide[b] && (M.BField[b] || !KitThere(b));
+    bool KitThere(int b)
+    {
+        int w = M.BWork[b];
+        if (w < 0) return true;
+        for (int k = M.WMatStart[w]; k < M.WMatEnd[w]; k++) if (M.MAir[k] < 0 && _mHave[k] < M.MCap[k] - KitEps) return false;
+        return true;
+    }
+
     /// <summary>A site at the outpost of building b wants hands and has what it needs to go on.</summary>
     bool SiteWaits(int b)
     {
@@ -249,6 +259,7 @@ public sealed partial class Colony
                 int pack = CargoKg(v) > 1 && !AboardFor(v, b) ? -1 : PackAt(v, b);
                 if (taken && pack < 0) continue;   // a second rover goes only with more to bring
                 if (pack < 0 && !AboardFor(v, b) && !(WorkThere(b) && CargoKg(v) <= 1)) continue;
+                if (pack < 0 && !RideNow(b)) continue;   // the kit is there: whoever is free walks
                 (best, bestPack, bestSite) = (b, pack, site);
             }
             if (best < 0) continue;
