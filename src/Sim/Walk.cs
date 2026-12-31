@@ -339,6 +339,8 @@ public sealed partial class Colony
         }
         if (_cAt[i] == goal && _cOut[i] == goalOut && !cut)
         {
+            // sent to a spot whose nearest building is the one they are at already: the spot is still a walk away. They used to drill beside the rover, the same dry hole each time (SKELETON 18f)
+            if (_cJob[i] == JobGo && _cSpot[i] && goal == _cFor[i] && _cOut[i] && _cPhase[i] == AtPlace && Math.Abs(_cX1[i] - _cGoX[i]) + Math.Abs(_cY1[i] - _cGoY[i]) > 0.5) { Leg(i, goal, t); return; }
             if (_cJob[i] is JobHaul or JobSpares or JobCarry) { _cNext[i] = tEnd + m.Dt; return; } // at the pad: the pickup is next tick's ask
             if (_cJob[i] is JobEat or JobRest && _cPick[i] >= 0 && double.IsPositiveInfinity(_cStay[i]) && !_cOut[i] && _cPhase[i] == AtPlace
                 && (_cX1[i], _cY1[i]) != Spot(i, goal, false)) { Leg(i, goal, t); return; } // in the room: to the table, or a seat to rest

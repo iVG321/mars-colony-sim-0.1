@@ -2,6 +2,17 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**New for tonight's new game (31 Dec, played by hand from sol 0 to 19, plus eleven bot runs on ten maps)**
+
+- **Every hole is a new hole.** People who got off the rover, or began a second hole, drilled where they stood: about every second hole was a wasted one, and on some maps all of them, for ever. Now they walk to the next spot. The ice drill is up between sol 5 and 11. On an unlucky map 7 of 16 holes are still dry: aim with a right click near the bright dots.
+- **People tire out in turns.** On sol 3 three of the four used to lie down together. Now one rests while the others go on.
+- **A workshop lit for the storm has work till the end.** It stopped at 100 kg of beams and everybody stood about on sol 15. It now makes up to 100 kg more while you pay for it.
+- **Nobody leaves the reactor half brushed for dinner.**
+- **Two crashes are gone.** With two diggers, two people loading at once lost a load and the game stopped. The other came from placing things at an unlucky moment.
+- **Words:** "after that" names what is still to come, the storm counts down in hours on its last day, and a day off is called that.
+- **Saving with people aboard, drilling or in the storm:** each save, loaded again, goes on exactly like the game that was never saved.
+- **Checked on this version:** four bots to sol 30, the normal and the tight start to sol 100, three wild bots to sol 40 (they press anything, and their people die), the save check, the solver check, your three saves. **Not run:** the full gate to sol 300. Its build check fails one line, "a sol later all three stand": it expects three buildings up in one sol, and here people carry and build slower. Frame times were not measured again.
+
 **New: suits and the rover**
 
 - **A suit holds 8 hours of air.** People turn round in time to walk home, and it fills up indoors in half an hour from the base's oxygen. The card shows what is left. It is a range for each trip; there is no limit a day.
@@ -10,7 +21,7 @@
 - **To the ice holes by rover.** When the ice is over 100 m out, two people drive there together in the scout, drill beside it and come home. That is up to two holes each a trip; on foot it is one. Meanwhile the scout can't survey. The ice's card says whether they ride or walk.
 - **In a new game the first ice is at least 150 m out** (Ivo, 31 Dec), so people always ride. Most of it lies 155 to 210 m away. On foot one hole a trip still works when no rover is free. The number is `near_ride_min` in data/world.json; your saves keep their ice where it was.
 - **If the rover is out or charging, they wait for it till 12:00 (new, 31 Dec), then they walk.** The card says so. The haul rover takes two people to the ice as well. Your order for the holes goes before a survey nobody has come to drive.
-- **Worn-out people go in at once (new).** They used to stand by the site in a suit for up to an hour, which tired them further. The bot's lowest storm battery rose from 10 to 24% to 18 to 40%.
+- **Worn-out people go in at once (new).** They used to stand by the site in a suit for up to an hour, which tired them further. The bot's lowest storm battery rose from 10 to 24% to about 24 to 38%.
 - **An empty battery 14 sols off is no longer announced on sol 2.** You hear of it with its reason, the storm.
 - **The storm battery is a scare, not a trap (checked).** From your sol 13 save: with every alarm ignored it is at 0% for about a sol, a room freezes, nobody dies, and it refills after the storm. With the reactor brushed it is 3% at its lowest and 47% that evening.
 - **Frame times** (1920x1080, quiet PC, RX 6800): a new game 4.9 ms (203 fps), a storm save 5.5 ms (181 fps).
