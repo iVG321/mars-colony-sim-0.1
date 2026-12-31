@@ -101,6 +101,13 @@ public sealed partial class Roofs : Node3D
         return false;
     }
 
+    /// <summary>How far the roof of this building is off by itself (0 on, 1 off).</summary>
+    public float OffOf(string id)
+    {
+        if (!_held) foreach (var o in _open) if (o.Id == id) return o.Warm > 0 ? 0 : Mathf.SmoothStep(0, 1, o.Off);
+        return 0;
+    }
+
     /// <summary>Once a frame: what is in view of them, as its layer has it now.</summary>
     public void See()
     {

@@ -34,17 +34,20 @@ public static partial class Models
     {
         p.Turn = w >= d ? Basis.Identity : new Basis(Vector3.Up, Mathf.Pi / 2);
         p.FloorY = LockFloorY;
-        int ports = p.Variant is { } n ? int.Parse(n, System.Globalization.CultureInfo.InvariantCulture) : 4;
+        var kind = p.Variant?.Split('/');   // how many ports, and the long sides a room stands at (1 north, 2 south)
+        int ports = kind != null ? int.Parse(kind[0], System.Globalization.CultureInfo.InvariantCulture) : 4;
+        int beside = kind is { Length: 2 } ? int.Parse(kind[1], System.Globalization.CultureInfo.InvariantCulture) : 0;
         p.LockInside();
         p.Layer = KitParts.Layers.Body;
         p.LockSkid();
         if (p.Tier >= 2) p.Paving(Mathf.Max(w, d), Mathf.Min(w, d), rows: 2);
         if (p.Look != null) p.Layer = KitParts.Layers.Roof;   // cut open with the roof off (Models.LockRoom.cs): the housing of its hatch goes with that wall
-        p.LockHatch(p.Tier);
+        if ((beside & 2) == 0) p.LockHatch(p.Tier);   // where a room stands, its outer hatch is the way into it
+        foreach (int side in new[] { 1, 2 }) if ((beside & side) != 0) p.LockSleeve(side == 1 ? -1 : 1);
         // the suitports, their hanging suits and the pad are the view's (LockLayer): on the outer end, a suit on each free port
         p.Layer = KitParts.Layers.Roof;
         p.LockVessel(p.Tier);
-        LockOpen(p, ports);
+        LockOpen(p, ports, beside);
         p.Layer = KitParts.Layers.Body;
         p.Turn = Basis.Identity;
     }
@@ -120,6 +123,14 @@ public static partial class Models
             float crewTop = CrewAxisY + CrewR;
             Box(0.06f, 0.32f, 0.06f, HatchX - 0.45f, crewTop + 0.1f, 0.55f, k.Dark);
             LampBox(0.26f, 0.1f, 0.18f, HatchX - 0.45f, crewTop + 0.28f, 0.62f, ViewStyle.Hab.Porch, new Vector3(-25, 0, 0));
+        }
+
+        /// <summary>From the crew lock's round flank to the straight wall of a room beside it: a short box with a dark collar.</summary>
+        public void LockSleeve(int side)
+        {
+            const float x0 = -0.15f, x1 = 1.62f, y0 = 0.45f, y1 = 2.42f, z0 = 0.55f, z1 = 1.47f;
+            Box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, side * (z0 + z1) / 2, ViewStyle.HullWhite.Darkened(0.04f));
+            Box(x1 - x0 + 0.12f, y1 - y0 + 0.12f, 0.14f, (x0 + x1) / 2, (y0 + y1) / 2, side * (z1 - 0.03f), ViewStyle.Kit.Dark);
         }
 
         public void LockSkid()

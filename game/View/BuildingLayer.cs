@@ -78,7 +78,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         string? variant = null;
         if (def.Model is "wind_turbine" or "wind_spiral" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
             variant = Models.Models.TurbineVariant(g.Get("rotor_radius_m", 10), g.Get("hub_height_m", 20));
-        if (def.Model is "suit_hall" or "airlock" or "airlock_mars") variant = ((int)def.Special!.Need("suitports")).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (def.Model is "suit_hall" or "airlock" or "airlock_mars") variant = ((int)def.Special!.Need("suitports")).ToString(System.Globalization.CultureInfo.InvariantCulture) + (open != 0 && def.Model != "suit_hall" ? "/" + open : "");
         if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
             variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
                 def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null, open);   // the habitats: the bunk grid and the section band from data
@@ -94,7 +94,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         _site.Clear();
         _moving.Clear();
         _layout = s.LayoutVersion;
-        var open = OpenSides(s, data, (b, def) => def.BendOf == null && def.Model is "passage" or "passage_buried", endsToo: false);
+        var open = OpenSides(s, data, (b, def) => def.BendOf == null && def.Model is "passage" or "passage_buried" or "airlock" or "airlock_mars", endsToo: false);
         Dictionary<int, int>? docked = null;
         var cutKinds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < s.Buildings.Count; i++)
@@ -154,6 +154,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
             WriteBuffers(set);
         }
         foreach (var gone in _running.Keys.Where(id => !_moving.Contains(id)).ToList()) _running.Remove(gone);
+        BuildSeams(s, data);
         Vents.Clear();
         foreach (var set in _kinds.Values)
             foreach (int i in set.Buildings)
@@ -307,6 +308,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
     public void See()
     {
         foreach (var set in _kinds.Values) foreach (var (mesh, node, _) in set.Parts) if (node.Visible) mesh.See();
+        _seams?.See();
     }
 
     /// <summary>Every vent of the base in the scene, and the snapshot building it belongs to.</summary>

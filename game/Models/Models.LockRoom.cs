@@ -58,7 +58,7 @@ public static partial class Models
     }
 
     /// <summary>The lock cut open: its own hull, an inner skin, a bulkhead between its two parts, what hangs on the walls.</summary>
-    private static void LockOpen(KitParts p, int ports)
+    private static void LockOpen(KitParts p, int ports, int rooms)
     {
         if (p.Look is not { } look) return;
         float y = LockFloorY, r1 = LockR - LockSkin, r2 = CrewR - LockSkin, neck = LockR / CrewR, low = View.Inside.Book.SillM + LockFloorY - KitFloorM;
@@ -157,7 +157,15 @@ public static partial class Models
             var strip = At(-0.65f, 2.52f); strip.Box(1.95f, 0.05f, 0.07f, 0, 0.03f, 0.05f, FitGrey); strip.Box(1.85f, 0.03f, 0.05f, 0, 0, 0.07f, RoomGlow);
             // the crew lock's side: who is out, the air; opposite it the inside of the emergency hatch
             var panel = At(HatchX - 0.12f, 1.72f, crew: true);
-            if (s < 0)
+            if ((rooms & (s < 0 ? 1 : 2)) != 0)
+            {
+                // the door to the room beside it, as the one at its end
+                float down = y - 1.72f;
+                panel.Box(0.98f, 1.62f, 0.05f, 0, down + 0.79f, 0.10f, RoomFrame); panel.Box(0.80f, 1.46f, 0.05f, 0, down + 0.75f, 0.12f, new Color(0.66f, 0.66f, 0.64f, HullLook.Matte));
+                panel.Box(0.025f, 1.44f, 0.012f, 0, down + 0.75f, 0.148f, FitDark);
+                foreach (float e in Sides) { panel.Box(0.13f, 0.32f, 0.012f, e * 0.20f, down + 1.02f, 0.149f, RoomView); panel.Box(0.05f, 0.24f, 0.03f, e * 0.05f, down + 0.62f, 0.155f, FitOrange); }
+            }
+            else if (s < 0)
             {
                 panel.Box(0.62f, 0.46f, 0.05f, 0, 0, 0.035f, FitDark); panel.Box(0.36f, 0.30f, 0.01f, -0.09f, 0.03f, 0.064f, FitScreen);
                 for (int i = 0; i < 6; i++) panel.Box(0.035f, 0.035f, 0.012f, 0.17f + i % 2 * 0.07f, 0.12f - i / 2 * 0.09f, 0.064f, i % 5 == 0 ? FitOrange : RoomTeal);
