@@ -11,6 +11,7 @@ namespace MarsColony.View;
 /// </summary>
 public sealed partial class VehicleLayer : Node3D
 {
+    static StandardMaterial3D? s_iceLoad;
     readonly Dictionary<string, (Node3D Body, Node3D Driver, Node3D? Load, Node3D? Tank, Node3D? Trailer, Models.Models.RoverModel Model)> _bodies = new(StringComparer.Ordinal);
     readonly MeshInstance3D _leg = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -95,6 +96,9 @@ public sealed partial class VehicleLayer : Node3D
                     ((Node3D)b.Tank.GetChild(0)).Visible = water; ((Node3D)b.Tank.GetChild(1)).Visible = crates;
                 }
                 b.Load.Scale = new Vector3(1, Math.Max(0.05f, f), 1);
+                // ice is white, not dirt (the skeleton hauls it by rover)
+                Material? coat = v.CargoRes == "ice" ? s_iceLoad ??= new StandardMaterial3D { AlbedoColor = new Color(0.75f, 0.88f, 0.95f), Roughness = 0.55f } : BuildingLayer.RoverMaterial();
+                foreach (var part in b.Load.FindChildren("*", "GeometryInstance3D", true, false)) if (part is GeometryInstance3D g && g.MaterialOverride != coat) g.MaterialOverride = coat;
             }
         }
         if (_beams.InstanceCount < s.Vehicles.Count) _beams.InstanceCount = s.Vehicles.Count;

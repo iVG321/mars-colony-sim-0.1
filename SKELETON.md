@@ -7,6 +7,7 @@
 - **A suit holds 8 hours of air.** People turn round in time to walk home, and it fills up indoors in half an hour from the base's oxygen. The card shows what is left. It is a range for each trip; there is no limit a day.
 - **After 40 hours outside a suit wants an hour at the workshop's bench.** Dust from outside also wears the airlock's seals. People do both by themselves; a storm makes both come sooner.
 - **Far loads go by rover.** What lies over 70 m from the machine that wants it (the ice) goes on the haul rover with a driver, up to 600 kg at once. Near things are still carried.
+- **To the ice holes by rover.** When the ice is over 100 m out, two people drive there together in the scout, drill beside it and come home. That is up to two holes each a trip; on foot it is one. Meanwhile the scout can't survey. The ice's card says whether they ride or walk.
 - **Every rover has a small oxygen tank.** Riders' suits fill up from it, and an hour on the seat tires a quarter as much as an hour on foot. It fills again on the pad.
 
 - **Sols 0 to 7:** you choose what comes first: industry, people or the lab. Machines run by themselves, people carry and build. Suits tire them.
@@ -43,8 +44,8 @@ Numbers are in data/carry.json ("suits", "rover"). Every choice I made:
 **Suits**
 
 - **They turn round** when the air left is the walk home plus 0.4 h. This holds for your own orders too: a standing order goes on after the fill, a one-off order is dropped. Somebody with a load puts it down first, and nobody sets off with a cart they have not the air for.
-- **An empty suit harms nobody.** It should not happen; it did not in the last four runs.
-- **Filling** costs 0.08 kg of oxygen per hour of air and 150 W. This is on top of breathing, which was in the books already. Without power, or with empty tanks, it goes on at a third of the pace or slower, so a power cut can't lock people in.
+- **An empty suit harms nobody.** It should not happen; it did not in the last runs.
+- **Filling** costs 0.04 kg of oxygen per hour of air and 150 W. (It was twice that at first, and one run had empty tanks by sol 18. Now all four have oxygen left on sol 30.) This is on top of breathing, which was in the books already. Without power, or with empty tanks, it goes on at a third of the pace or slower, so a power cut can't lock people in.
 - **Service** is an hour in the workshop, an hour and a half at home without one. They go when they are indoors with nothing in their hands and no order of yours. Put off, the suit uses up to 60% more air and tires up to 30% more.
 - **Seals** want an hour after about 60 people have come in (four times sooner in a full storm). Put off, each airlock cycle loses up to four times the air.
 - There was no daily hour limit left to replace: 18b had tiredness instead. Tiredness and suit water stay as they were.
@@ -54,8 +55,10 @@ Numbers are in data/carry.json ("suits", "rover"). Every choice I made:
 - It takes loads of 200 kg or more. By night, in a storm or with a low battery people walk instead, and also when the machine is about to run dry. What is aboard stays in the colony's books, like a cart's load.
 - Kits still go by the old rule (200 kg, 90 m).
 - Work beside the rover now tires 70% of normal. It was free before.
-- The tank holds 0.6 kg, about seven hours of one suit. The scout has it too. When tank and suits run low the rover drives home.
-- **The walk to the ice holes is still on foot.** Nobody rides to them.
+- The tank holds 0.3 kg, about seven hours of one suit. The scout has it too. When tank and suits run low the rover drives home.
+- **Riding to the holes** works from the same button and the same right click. The scout goes first, the haul rover if the scout is out (one seat, so one person rides and the other walks). They start a second hole only if it can be done, with the drive home, before dark. The first to finish waits in the seat for the other. By night, in a storm, with a low battery or with no rover at home they walk, as before. If they have to leave the rover out there, somebody fetches it later.
+- Suits within 40 m of their rover fill up from its tank.
+- The haul rover used to stand at the ice drill till dusk, waiting for the last kilos. Now a trip takes under two hours. The ice in its trailer is white.
 - Only ice is far enough to go by rover in these openings. The iron lies near the base.
 
 **Balance**

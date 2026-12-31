@@ -151,7 +151,7 @@ public static partial class Deck
         => s.LocalHour > data.Steps.CoreHours.To || s.LocalHour < data.Steps.CoreHours.From ? $"Too late today: they go at first light ({Cards.Clock(data.Steps.CoreHours.From)})".Replace("Too late today", s.LocalHour < data.Steps.CoreHours.From ? "Still dark" : "Too late today", StringComparison.Ordinal) : null;
 
     public static string HuntToast(ColonySnapshot s, GameData data, bool on, bool keep)
-        => !on ? "Called off. Nobody goes to the ice by themselves" : keep ? $"They keep drilling by themselves, {CoreClock(data)}. Worn-out people stay home" : (CoreLater(s, data) ?? ((s.Vehicles.FirstOrDefault(v => v.HolesAt >= 0)?.Name ?? s.Scout?.Found.FirstOrDefault(f => f.RidesBy != null)?.RidesBy) is { } by ? $"Two people take the {Low(by)}" : "Two people get their suits on")) + ". Click the ground there to pick where";
+        => !on ? "Called off. Nobody goes to the ice by themselves" : keep ? $"They keep drilling by themselves, {CoreClock(data)}. Worn-out people stay home" : (CoreLater(s, data) ?? (s.Scout?.Found.Any(f => f.FarIce) == true ? "Two people get their suits on and take a rover if one is free" : "Two people get their suits on")) + ". Click the ground there to pick where";
 
     /// <summary>The card of a picked spot.</summary>
     public static DeckCard Ice(ColonySnapshot s, GameData data, IceSpot at)
