@@ -2,6 +2,14 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Latest (31 Dec, a second new game by hand on another map, lab first and as sloppy as I could, sol 0 to 23: no crash, nobody stuck, nobody hurt)**
+
+- **Idle people rest.** With nothing to do they walked round the machines in a suit, up to 5 hours a day, and came home tired. Now it is one short round a day, and only when rested.
+- **"Send 4 people" to dusty panels:** they go from panel to panel until all are clean. It was one panel each.
+- **Auto drilling on another ice** moves them there. It used to call the drilling off.
+- **Words:** people who build a far site from the rover say "building", not "aboard" for five hours. A study with no lab says there is no lab.
+- **Checked again:** four bots to sol 30 and the badly playing ones on other maps, both starts to sol 100, wild bots, saves (also in the middle of a rover trip), the solver, your three saves. The full gate to sol 300 has not been run.
+
 **New for tonight's new game (31 Dec, played by hand from sol 0 to 19, plus ten bot runs on nine maps)**
 
 - **Every hole is a new hole.** People who got off the rover, or began a second hole, drilled where they stood: about every second hole was a wasted one, and on some maps all of them, for ever. Now they walk to the next spot. The ice drill is up between sol 5 and 11. On an unlucky map 7 of 16 holes are still dry: aim with a right click near the bright dots.
