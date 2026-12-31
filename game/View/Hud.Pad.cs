@@ -20,23 +20,13 @@ public sealed partial class Hud
 
     static DeckKey Details(Selection sel, string tip) => new("more", "Details", "M", tip, true, sel.MoreOpen);
 
-    /// <summary>An upgrade or a next tier exists for this kind.</summary>
-    bool Improves(ColonySnapshot s, BuildingSnap b) => b.Work == null && (_data.Upgrades.Values.Any(u => u.Fits.Contains(b.Kind)) || Deck.Upgrade(s, _data, b) != null);
-
     (DeckKey?[] Card, DeckKey?[] Pad) KeysOf(ColonySnapshot s, Selection sel)
     {
         if (sel.Building is { } b)
         {
             bool site = b.Work is { Down: false }, all = sel.Alike > 1, standing = b.Work == null;
             var picked = sel.Many is { Count: > 1 } more ? more : new[] { b };
-            var next = Deck.Upgrade(s, _data, b);
-            bool better = !all && Improves(s, b);
-            var card = new DeckKey?[]
-            {
-                new("upgrades", "Upgrades", "", all ? "One at a time: pick it alone" : site ? "First it has to stand" : !better ? "Nothing better to make of it yet"
-                    : next is { } up ? $"Its next tier ({up.To.Name}), and what else can be fitted to it" : Deck.SlotWords(_data, b) is { Length: > 0 } sw ? $"What can be fitted to it: slots {sw}" : "What can be fitted to every building of its kind", better, UpgradesOpen && better),
-                Details(sel, "Every part, flow and store, with the numbers"),
-            };
+            var card = new DeckKey?[] { Details(sel, "Every part, flow and store, with the numbers") };
             string many = all ? $"All {sel.Alike}: " : "";
             DeckKey off = Deck.RoomLever(b) is { } room && picked.All(x => Deck.RoomLever(x) != null) ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
                 : sel.SwitchedOn is { } on ? new("switch", on ? "Switch off" : "Switch on", "X", many + (on ? "Switch off: the parts stop asking for anything" : "Switch back on"))

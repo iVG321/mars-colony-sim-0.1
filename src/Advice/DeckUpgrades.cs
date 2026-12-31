@@ -16,22 +16,6 @@ public static partial class Deck
 
     static string Mats(ColonySnapshot s, BuildCost c) => string.Join(", ", c.Local.Select(l => Why.Amount(s.Labels, l.Key, l.Value)));
 
-    /// <summary>The slots of a building in words ("1 of 2 used"), or "" for one that takes no upgrades of its own.</summary>
-    public static string SlotWords(GameData data, BuildingSnap b) => data.Buildings[b.Kind].Slots is var n and > 0 ? $"{Upgrading.SlotsUsed(data, b.Fits)} of {n} used" : "";
-
-    /// <summary>The card's column: its slots, and each upgrade on it with what it gives and costs in the hover. Null for a building that takes none.</summary>
-    static DeckColumn? UpgradeColumn(ColonySnapshot s, GameData data, BuildingSnap b)
-    {
-        var rows = UpgradeRows(s, data, b);
-        if (rows.Count == 0) return null;
-        var list = new List<DeckRow>();
-        if (SlotWords(data, b) is { Length: > 0 } slots) list.Add(new DeckRow("Slots", slots, Tone.Calm, "Upgrades of its own this building takes. Press Upgrades to see them"));
-        foreach (var r in rows.Where(r => r.Fitted || r.Job))
-            list.Add(new DeckRow(r.Def.Label, r.Job ? (FitJob(s, data, b)!.Work!.Down ? "coming out" : "being fitted") : r.Def.Global ? "on all" : "fitted", r.Job ? Tone.Notice : Tone.Good,
-                string.Join("\n", r.Gives.Select(x => "Gives " + x).Concat(r.Costs.Select(x => "Costs " + x)))));
-        return new DeckColumn("UPGRADES", list);
-    }
-
     /// <summary>Every upgrade that goes on this building: the fitted first, then the rest in the file's order, its own before those for its whole kind.</summary>
     public static IReadOnlyList<UpgradeRow> UpgradeRows(ColonySnapshot s, GameData data, BuildingSnap b)
     {

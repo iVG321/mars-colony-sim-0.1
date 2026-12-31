@@ -55,7 +55,9 @@ public sealed record DeckCard(string Title, string Sub, string Status, Tone Stat
         init => _panels = value;
     }
     readonly IReadOnlyList<DeckPanel>? _panels;
-    /// <summary>Small words at the right of its name and of its state (its place in the queue, its upgrade slots).</summary>
+    /// <summary>The picture tiles of what can be fitted to it, at the card's right end. Null: nothing can.</summary>
+    public UpgradeTiles? Upgrades { get; init; }
+    /// <summary>Small words at the right of its name and of its state (its place in the queue).</summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
 }
 

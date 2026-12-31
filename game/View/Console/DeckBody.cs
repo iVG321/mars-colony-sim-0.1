@@ -30,6 +30,7 @@ public sealed partial class DeckBody : Control
     readonly ScrollBox _columnsBox, _powerBox, _manifestBox;     // whatever is longer than the console is high scrolls: the console itself never changes
     string _columnsOf = "";     // what the columns show: something else starts at its top
     readonly PickCard _card = new();
+    readonly UpgradePlate _plate = new();
     readonly SeatPicker _who = new();       // over the console: who shall have that place
     Func<int, Texture2D?>? _faceOf;
     /// <summary>Somebody's picture.</summary>
@@ -99,6 +100,8 @@ public sealed partial class DeckBody : Control
         _card.Picked += id => NeedPressed?.Invoke(id);
         AddChild(_who);
         _who.Pressed += id => KeyPressed?.Invoke(id);
+        AddChild(_plate);
+        _plate.Pressed += id => KeyPressed?.Invoke(id);
         Resized += Arrange;
     }
 
@@ -253,6 +256,7 @@ public sealed partial class DeckBody : Control
     public void ShowNothing(IReadOnlyList<DeckColumn> colony, IReadOnlyList<DeckColumn> goals, IReadOnlyList<BuildChip> build,
         IReadOnlyList<ManifestChip> catalogue, IReadOnlyList<DeckColumn> manifest, PlacingNow? placing, IReadOnlyList<JobRow> jobs, IReadOnlyList<WorkRow> work, (string, Tone) hands, string? overHint = null, PowerCard? power = null)
     {
+        _plate.Close();
         if (!_nothing) { _nothing = true; Arrange(); }
         TabLabels(true);
         // the selection-gold hint when a tab sits over a selection, so it reads as "still picked", not as the tab's help
@@ -330,13 +334,14 @@ public sealed partial class DeckBody : Control
 
     void TabLabels(bool pressed) => _tabs.Hold(pressed ? TabKey : null, false);
 
-    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> keys, string hint, Texture2D? face = null)
+    public void ShowSelection(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> keys, string hint, Texture2D? face = null, string? tile = null)
     {
         if (_nothing) { _nothing = false; Arrange(); }
         TabLabels(false);
         Gold(false);
         SetHint(hint);
-        _card.Show(card, thumb, keys, face);
+        _card.Show(card, thumb, keys, face, tile);
+        if (tile != null && card.Upgrades?.Tiles.FirstOrDefault(t => t.Id == tile) is { } open && _card.TileAt(tile) is { } x) _plate.Show(open, _card.Position.X + x, Size.X); else _plate.Close();
     }
 
     /// <summary>The Crew tab's people, from a snapshot (every page shows its counts).</summary>

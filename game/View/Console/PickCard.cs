@@ -3,8 +3,8 @@ using MarsColony.Advice;
 namespace MarsColony.View;
 
 /// <summary>
-/// The card of whatever is picked, the same for a building, a person, a rover and a site: its picture, its name and state, two keys, and up to three panels
-/// sunk into the metal. A panel longer than the console is high scrolls. The words and the panels come from Advice (DeckCard).
+/// The card of whatever is picked, the same for a building, a person, a rover and a site: its picture, its name and state, two keys, up to three panels
+/// sunk into the metal, and the tiles of its upgrades. A panel longer than the console is high scrolls. The words and the panels come from Advice (DeckCard).
 /// </summary>
 public sealed partial class PickCard : Control
 {
@@ -18,15 +18,21 @@ public sealed partial class PickCard : Control
     readonly RubberKey[] _keys = { new() { Latches = false, Even = true, LetterBeside = true }, new() { Latches = false, Even = true, LetterBeside = true } };
     readonly DeckKey?[] _now = new DeckKey?[2];
     readonly Panel[] _panels = new Panel[Most];
+    readonly UpgradeBoard _fits = new() { Visible = false };
+    readonly Control _fitGlass = new() { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
     DeckCard? _card;
     Texture2D? _thumb, _face;
     string? _thumbPath;
     string _laid = "", _of = "";
+    bool _lone;
     bool Small => Size.X < 1100;
 
     public Func<int, Texture2D?>? FaceOf { set { foreach (var p in _panels) p.Columns.FaceOf = value; } }
     /// <summary>Where the picked building's places are, from the left of the card; null: it has none.</summary>
     public float? SeatsAt => _panels.Where(p => p.Visible && p.Columns.SeatsAt != null).Select(p => (float?)(p.Position.X + p.Columns.SeatsAt!.Value)).FirstOrDefault();
+
+    /// <summary>The middle of an upgrade's tile, from the left of the card; null: it has no such tile.</summary>
+    public float? TileAt(string id) => _fits.Visible && _fits.At(id) is { } x ? _fits.Position.X + x : null;
 
     public PickCard()
     {
@@ -47,12 +53,17 @@ public sealed partial class PickCard : Control
             p.Columns.KeyPressed += id => KeyPressed?.Invoke(id);
             AddChild(p);
         }
+        _fitGlass.Draw += () => SunkDisplay.Glass(_fitGlass, new Rect2(Vector2.Zero, _fitGlass.Size));
+        AddChild(_fitGlass);
+        AddChild(_fits);
+        _fits.Pressed += id => KeyPressed?.Invoke(id);
         Resized += () => { _laid = ""; Lay(); };
     }
 
-    public void Show(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> keys, Texture2D? face = null)
+    public void Show(DeckCard card, string? thumb, IReadOnlyList<DeckKey?> keys, Texture2D? face = null, string? tile = null)
     {
         _card = card;
+        _lone = keys.Count == 1;
         _face = face;
         if (thumb != _thumbPath)
         {
@@ -79,6 +90,7 @@ public sealed partial class PickCard : Control
         string of = card.Kind + ":" + card.Title;
         for (int i = 0; i < Most; i++) if (i < card.Panels.Count) _panels[i].Show(card.Panels[i].Columns, Small, of != _of);
         _of = of;
+        if (card.Upgrades is { } ups) _fits.Show(ups, tile);
         TooltipText = MetalPaint.Tip(string.Join("\n", new[] { card.Title + ": " + card.Status, card.Why, card.Sub }.Where(t => t.Length > 0)));
         QueueRedraw();
     }
@@ -95,11 +107,11 @@ public sealed partial class PickCard : Control
     void Lay()
     {
         if (_card is not { } card) return;
-        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}";
+        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}|{_lone}|{(card.Upgrades is { } u0 ? UpgradeBoard.Want(u0, Panel.Inner(Size.Y - 6)) : 0)}";
         if (key == _laid) return;
         _laid = key;
         var row = KeyRow;
-        float h = row.Size.Y, cap = _keyStrip.Cap, cell = (row.Size.X - 1) / 2;     // the width of the words is odd: two keys and a pixel between them
+        float h = row.Size.Y, cap = _keyStrip.Cap, cell = _lone ? row.Size.X : (row.Size.X - 1) / 2;     // the width of the words is odd: two keys and a pixel between them; an only key has all of it
         int n = _now.Count(k => k != null);
         _keyStrip.Visible = n > 0;
         (_keyStrip.Position, _keyStrip.Size) = (row.Position - new Vector2(cap, 0), row.Size + new Vector2(2 * cap, 0));
@@ -117,6 +129,10 @@ public sealed partial class PickCard : Control
         (_panelStrip.Position, _panelStrip.Size) = (new Vector2(px, 0), new Vector2(pw, Size.Y));
         _panelStrip.Visible = card.Panels.Count > 0;
         int count = Math.Min(Most, card.Panels.Count);
+        // the upgrades' tiles stand at the right end, as wide as they are; the panels share what is left
+        _fits.Visible = _fitGlass.Visible = card.Upgrades != null;
+        float ups = card.Upgrades is { } fits ? UpgradeBoard.Want(fits, Panel.Inner(Size.Y - 6)) + 2 * G.Side : 0, whole = pw;
+        if (ups > 0) pw -= ups + 7;
         float room = pw - 2 * cap2 - count * 7 + 1, at = cap2 + 3;
         // a table with three columns keeps the width it can be read at; the others share what is left as they ask
         bool Table(int i) => card.Panels[i].Columns.Any(c => c.Mid.Length > 0);
@@ -154,6 +170,13 @@ public sealed partial class PickCard : Control
             wells.Add(well);
             (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);
             at += wide + 7;
+        }
+        if (ups > 0)
+        {
+            var well = new Rect2(whole - cap2 - 3 - ups, 3, ups, Size.Y - 6);
+            wells.Add(well);
+            (_fitGlass.Position, _fitGlass.Size) = (new Vector2(px, 0) + well.Position, well.Size);
+            (_fits.Position, _fits.Size) = (_fitGlass.Position + new Vector2(G.Side, G.Top), new Vector2(ups - 2 * G.Side, Panel.Inner(well.Size.Y)));
         }
         _panelStrip.Wells(wells);
         _panelStrip.QueueRedraw();

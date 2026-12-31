@@ -155,6 +155,11 @@
     "_inks": "The lamp under a face: at work, on the way, at a meal or a wash, asleep; asleep_tint: what a sleeper's picture is dimmed with; moon: the night shift's sign."
   },
 
+  "upgrades": {
+    "_about": "The picture tiles of a building's upgrades on its card (UpgradeBoard.cs) and the plate over the open one (UpgradePlate.cs), in the interface's own pixels. Ivo, 31 Dec 2026. wide: a tile's width for its height (two rows fill the glass); gap: between tiles; least_across: the block is never narrower than so many; lamps, lamp_high: the strip of lights under a picture; slot_wide: a light of the slots; name_px: the next tier's name; plate_wide, key_wide, key_high: the plate and its key. Colours: on (fitted, and what it gives), picked, fitting, out (coming out), cost, short (not here yet), gold (the next tier's edge), screen (behind a picture), open_tint (can be fitted), dim_tint (cannot now).",
+    "wide": 1.08, "gap": 5, "least_across": 2, "lamps": 4, "lamp_high": 4, "slot_wide": 12, "name_px": 13, "plate_wide": 344, "key_wide": 132, "key_high": 38,
+    "on": "5FE07A", "picked": "FFB83F", "fitting": "5CC8F0", "out": "FF7A45", "cost": "FF9A54", "short": "FFB83F", "gold": "D9A441", "screen": "1D2124", "open_tint": "D8D8D8", "dim_tint": "9498A099"
+  },
   "items": {
     "_about": "The tiles of what a plant makes (ItemBoard.cs), in the interface's own pixels. picture: the item's picture (Ivo, 27 Dec 2026: 'Around 40 pixels should be fine'); most_wide, least_wide: a tile at most, and as narrow as it may get (they share the card evenly in between); gap: from tile to tile; frame: the metal round a key; stock_high, lamp_high: the lines of its stock and its lamps (a low console has no line for the stock: its amount stands beside the lamps); key_least, key_most: how high the strip of keys is; takes: the small pictures of what goes in; _px: letters; screen: behind a picture, light enough for black slag.",
     "picture": 40, "most_wide": 300, "least_wide": 101, "gap": 13, "frame": 3, "stock_high": 14, "lamp_high": 10, "key_least": 22, "key_most": 44, "takes": 20,
