@@ -65,8 +65,9 @@
   "exercise_fade_sols": { "value": 3, "unit": "sol", "status": "placeholder", "note": "The time constant it fades with" },
 
   "fresh_food":        { "value": 0.1, "unit": "1", "status": "placeholder", "source": "old morale.fresh_food", "note": "While a farm at their site makes food: something green on the plate" },
-  "storm_fever":       { "value": -0.1, "unit": "1", "status": "placeholder", "source": "old morale.storm_fever", "note": "Shut in by a dust storm, in full after storm_fever_sols of it; it goes twice as fast once the sky is clear" },
-  "storm_fever_sols":  { "value": 6, "unit": "sol", "status": "placeholder", "source": "old morale.storm_fever_time" },
+  "storm_fever":       { "value": -0.28, "unit": "1", "status": "placeholder", "source": "old morale.storm_fever", "note": "Shut in by a dust storm, in full after storm_fever_sols of it; it goes twice as fast once the sky is clear" },
+  "storm_air_h":       { "value": 20, "unit": "h", "status": "lever", "source": "skeleton 18b", "note": "Hours outside that take all of the storm fever off: two trips a sol about hold it, and cost rest" },
+  "storm_fever_sols":  { "value": 3, "unit": "sol", "status": "placeholder", "source": "old morale.storm_fever_time" },
   "grief":             { "value": -0.3, "unit": "1", "status": "placeholder", "source": "old morale.grief", "note": "Right after a death; it fades in a straight line over grief_sols" },
   "grief_most":        { "value": -0.55, "unit": "1", "status": "placeholder", "note": "Deaths close together add up, to this at most. Not in the old game" },
   "grief_sols":        { "value": 15, "unit": "sol", "status": "placeholder", "source": "old morale.grief_time" },

@@ -327,6 +327,20 @@
       }
     },
     "_people": "SKELETON 18b (31 Dec 2026): small things for the people, made here and fitted into a room that stands already, once per room. people: what each does, by name (src/Sim/RoomThings.cs): sleep: more tiredness slept off in a night by whoever sleeps in this room; meal: tiredness a meal here takes off; tire / suit_water: factors on what an hour outside costs (any airlock of the site); wash / play: tiredness one wash or one evening here takes off; mood: what it adds to where a mood is heading. ALL NUMBERS ARE CLAUDE'S SUGGESTION.",
+    "dirt_bank": {
+      "label": "Dirt against the walls", "scope": "building", "slot": 0, "unlock": "land", "work_as": "research",
+      "fits": ["crew_quarters", "base_t1", "science_lab", "workshop"],
+      "blurb": "The digger's leftover dirt, shovelled up against the outside of the room. The wind no longer gets at the wall.",
+      "build_cost": { "regolith_kg": 600, "crew_hours": 6, "crew": 2, "power_kw": 0 },
+      "people": { "mood": 0 },
+      "gives": [ { "part": "heat", "times": { "wall_u": 0.8 }, "says": "heat lost through the walls" } ], "costs": [],
+      "status": "lever", "note": "Suggestion (skeleton 18b): the small sister of regolith_bags, which takes 11 to 18 t here. Work outside, by hand, from dirt nobody needs; there is enough for about two of the four rooms before a storm",
+      "look": { "model": "banks", "on": {
+        "workshop": { "half_x": 2.02, "half_z": 1.52, "lie": 0.285, "top": 2.6, "bank": 0.7, "clear_x": 0.2, "clear_z": 1.9, "clear_r": 1.35 },
+        "science_lab": { "half_x": 2.52, "half_z": 1.52, "lie": 0.323, "bank": 0.7 },
+        "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.45, "sacks_from": 3.66, "bank": 1.1, "bank_z": 1.95 },
+        "base_t1": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "bank": 0.7 } } }
+    },
     "spring_beds": {
       "label": "Spring beds", "scope": "building", "slot": 0, "unlock": "land",
       "fits": ["crew_quarters", "base_t1"],

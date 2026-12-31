@@ -37,7 +37,7 @@ sealed class QuickBot
     {
         "ivo" => p.StartsWith("dayoff:", StringComparison.Ordinal) || p.StartsWith("place:", StringComparison.Ordinal) && (_sol < 8.5 && IvoPace.Any(x => "place:" + x.Kind == p && _sol < x.Sol) || _sol < 8.5 && !IvoPace.Any(x => "place:" + x.Kind == p) && p != "place:regolith_panel" || _sol < 14 && p is "place:smelter" && _sol > 2),
         "rooms" => p is "place:regolith_digger" or "place:smelter" or "place:workshop",
-        "bad" => p is "place:wash_station" or "place:battery_bank",
+        "bad" => p.EndsWith(":dirt_bank", StringComparison.Ordinal) || p is "place:wash_station" or "place:battery_bank",
         "dry" => p is "place:ice_drill" or "place:ice_melter" or "depot:" || p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal),
         "worse" => p is "place:wash_station" or "place:battery_bank" or "place:crew_quarters" or "place:ice_drill" or "place:ice_melter" || p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal),
         _ => false,

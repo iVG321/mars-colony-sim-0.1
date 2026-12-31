@@ -85,6 +85,7 @@ public static partial class Deck
                 : u.People.TryGetValue("tire", out double t) ? string.Format(Inv, "An hour outside tires them {0:0}% less, and the suits drink less.", (1 - t) * 100)
                 : u.People.ContainsKey("meal") ? "They sit down to eat now. Every meal gives back some rest."
                 : u.People.ContainsKey("wash") ? "Every wash gives back some rest. The battery has noticed."
+                : u.Id == DirtBank ? "A fifth less heat gets out of that room, storm or no storm. Also, it looks lived in."
                 : "An evening there gives back some rest. I keep the score.";
             yield return new Need($"{u.Label}: done", now, Tone.Calm, "crew", s.Buildings.FirstOrDefault(b => b.Fits.Contains(u.Id))?.Id);
         }
@@ -93,7 +94,7 @@ public static partial class Deck
     /// <summary>What makes a home go cold ahead: in or right after a storm it is the storm, and there is something to do about it.</summary>
     static string ColdWhy(ColonySnapshot s, string? what, double inSols)
         => !StormCold(s, what, inSols) ? what ?? ""
-            : "In the storm there is no power left to heat every room. " + (s.Buildings.Any(b => b.Kind == "battery_bank" && b.Work != null) ? "The next battery is laid out. Get it done first, or keep one room less warm." : "One battery more, or one room less to keep warm.");
+            : "In the storm there is no power left to heat every room. " + (s.Buildings.Any(b => b.Kind == "battery_bank" && b.Work != null) ? "The next battery is laid out. Get it done first." : s.Buildings.Any(b => b.Kind == "workshop") ? "A battery helps, and so does dirt against the walls." : "One battery more, or one room less to keep warm.");
 
     /// <summary>Cold that far off comes from a storm nobody has told them about yet. HALE-9 says it when he has announced the storm, with the reason.</summary>
     static bool ColdUnsaid(ColonySnapshot s, string? what, double inSols)
@@ -126,6 +127,7 @@ public static partial class Deck
             yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. Much more of this and they stay in till they are rested.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         foreach (var thing in NewThings(s, data)) yield return thing;
         if (IceRow(s, data) is { } ice) yield return ice;
+        if (DirtRow(s, data) is { } dirt) yield return dirt;
         if (SteelRow(s, data) is { } trade) yield return trade;
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (BrushRow(s, data) is { } brush) yield return brush;
@@ -172,6 +174,24 @@ public static partial class Deck
         foreach (string id in new[] { "drill", "melter" })
             if (Of(id) is { Place: { } kind } d && s.Buildings.All(b => b.Kind != kind) && KitsWaiting(s, data, Stores(s), kind) > 0) return new Need(d.Label, d.Why, Tone.Notice, "water", null) { Verb = d.Verb, Press = "place:" + kind };
         return null;
+    }
+
+    const string DirtBank = "dirt_bank";
+
+    /// <summary>A storm is known and a heated room stands bare while the digger's dirt lies about: somebody can shovel it up against the walls. One room at a time, the one that eats the most heat first;
+    /// there is not dirt enough for all of them, and it is work in a suit.</summary>
+    static Need? DirtRow(ColonySnapshot s, GameData data)
+    {
+        if (StormNow(s) is not { } st || s.Sol > st.EndSol - 0.5 || !data.Upgrades.TryGetValue(DirtBank, out var u)) return null;
+        if (s.Buildings.Any(b => data.Buildings[b.Kind].Fit?.Id == DirtBank && b.Work != null)) return null;   // one is going up: its tag says so
+        double kg = s.Stores.Where(x => x.Resource == "regolith").Sum(x => x.Level), need = u.Cost.Local.GetValueOrDefault("regolith");
+        if (kg < need) return null;
+        double Heat(BuildingSnap b) => s.Volumes.Where(v => v.BuildingId == b.Id).Sum(v => v.WallsW);
+        if (s.Buildings.Where(b => b.Work == null && !b.Fits.Contains(DirtBank) && u.Fits.Contains(b.Kind) && UpgradeRows(s, data, b).Any(r => r.Def.Id == DirtBank && r is { No: null, Job: false, Press: not null })).MaxBy(Heat) is not { } bare) return null;
+        double w = Heat(bare);
+        if (w < 200) return null;
+        return new Need($"{bare.Name}: bare walls", string.Format(Inv, "It loses {0:0.0} kW through its walls. Dirt against them saves a fifth. {1:0} kg a room, and we have {2:0}. Two people, half a day in suits.", w / 1000, need, kg), Tone.Notice, "power", bare.Id)
+            { Verb = "Pile up the dirt", Press = "fit:" + bare.Id + ":" + DirtBank };
     }
 
     /// <summary>Steel is the brake and something else has a hand on it: spare parts take it before the beams do, or the ice drill takes the smelter's power while the tanks are full.
@@ -246,14 +266,21 @@ public static partial class Deck
             : new Need("In the storm: " + KeepWord(s.StormKeep), string.Format(Inv, "Battery {0:0}%, {1:0} kWh. The rest waits.", s.BatteryFrac * 100, kwh), Tone.Calm, "power", null) { Verb = "Change", Press = "storm:" };
     }
 
-    static string KeepWord(string keep) => keep switch { "works" => "the works", "homes" => "warm rooms", "lab" => "the lab", "water" => "the ice drill", _ => "saving the battery" };
+    static string KeepWord(string keep) => keep switch { "works" => "the smelters", "bench" => "the workshop", "homes" => "warm rooms", "lab" => "the lab", "water" => "the ice drill", _ => "saving the battery" };
 
     /// <summary>The card "storm:" opens.</summary>
     public static DismantleOffer StormOffer(ColonySnapshot s, GameData data)
     {
         bool Has(string kind) => s.Buildings.Any(b => b.Kind == kind && b.Work == null);
         var picks = new List<DismantleChoice>();
-        if (Has("smelter") || Has("workshop")) picks.Add(Pick("storm:works", "The works", "Digger, smelter and workshop go on. They eat a full battery in seven hours.", "Keep them running", ("It makes", "beams, all storm long", "1.5 kg of steel an hour, and the workshop bends it"), ("It takes", "8 to 10 kW", "More than anything else we have. Watch the battery and change your mind in time")));
+        double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
+        // what is in the battery over the last tenth, and how long these kinds could live on it
+        double wh = Math.Max(0, s.BatteryFrac - 0.1) * s.BatteryCapacityJ / 3600;
+        double Takes(params string[] kinds) => s.PowerDraws.Where(d => !d.Heating && s.Buildings.Any(b => b.Id == d.BuildingId && kinds.Contains(b.Kind))).Sum(d => d.WantW);
+        if (Has("smelter") && Takes("smelter", "regolith_digger") is var hot && Math.Max(hot, 6800) is var eats)
+            picks.Add(Pick("storm:works", "The smelters", string.Format(Inv, "Digger and smelter go on. What is in the battery lasts {0:0.0} hours.", wh / eats), "Keep them running", ("It makes", string.Format(Inv, "about {0:0} kg of steel", wh / eats * 1.5 * Math.Max(1, eats / 6800)), "Then the battery stands at 10%, and stays there"), ("It takes", string.Format(Inv, "{0:0} kW", eats / 1000), "More than anything else we have. They don't wait for the morning either")));
+        if (Has("workshop"))
+            picks.Add(Pick("storm:bench", "The workshop", string.Format(Inv, "One bench and the {0:0} kg of steel that lie here. Hands that can't go far have work.", Kg("steel")), "Light the bench", ("It makes", "2 kg of beams an hour", "By day, with somebody at it. A battery wants 10 kg, a panel 4"), ("It takes", "about 2.5 kW by day", "Bench and heat. At night it rests")));
         if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds and a shower. Everybody comes out rested.", "Keep them warm", ("Rest now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.Rested).DefaultIfEmpty(1).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
         if (Has("science_lab")) picks.Add(Pick("storm:lab", "The lab", "A study or two while nobody can go far.", "Run the lab", ("Studies done", (s.Tech?.Nodes.Count(n => n.Known && n.Id is "steel" or "cells" or "suits" or "safe") ?? 0).ToString(Inv), "After the first three: safe water, so the ice drill can go up when the sky clears"), ("It takes", "about 2.5 kW", "Bench, air and heat")));
         if (Has("ice_drill")) picks.Add(Pick("storm:water", "The ice drill", "Drill and melter go on. The tanks fill while it is dark.", "Keep it drilling", ("Clean water", string.Format(Inv, "{0:0} kg", s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level)), "Nobody works outside for long in a storm, so the suits use little"), ("It takes", "about 3 kW", "All day and all night")));
@@ -261,7 +288,7 @@ public static partial class Deck
         return new DismantleOffer("What does the battery pay for?", "Air, water and heat for the main hab run whatever you pick. One more thing can use the battery down to 10%.", picks, "You can change this at any hour of the storm.", Tone.Calm);
     }
 
-    public static string StormToast(string keep) => keep switch { "works" => "The works go on. I will watch the battery. So should you.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", "water" => "The drill goes on. We will be dry last of all.", _ => "Lights low. We sit on the battery." };
+    public static string StormToast(string keep) => keep switch { "works" => "The works go on. I will watch the battery. So should you.", "bench" => "One bench, one lamp. Beams for when the sky clears.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", "water" => "The drill goes on. We will be dry last of all.", _ => "Lights low. We sit on the battery." };
 
     /// <summary>The steps of the way that was chosen take the first of the places all three ways' steps have.</summary>
     static List<StepDef> ByWay(List<StepDef> left, string way)

@@ -25,6 +25,7 @@ public sealed partial class Colony
     double[] _hereS = Array.Empty<double>();    // when they landed (sim s): nobody grieves for someone they never met
     int _badDays;                               // how many there have been
     long _moodHour = -1;
+    [SaveMayLack] double[] _coop = Array.Empty<double>();   // skeleton 18b: how shut in the storm has made each of them, 0 to 1; an hour out there takes some of it off
     double _fever;                              // how shut in the storm has made everyone, 0 to 1
     // the colony's mood as of the last hour
     double _moodMean; int _moodLow; byte _moodCause; int _moodCauseN;
@@ -39,7 +40,7 @@ public sealed partial class Colony
         int n = _alive.Length;
         var p = M.Data.People;
         double start = p.Num("need_start");
-        _nCompany = Enumerable.Repeat(start, n).ToArray(); _nComfort = (double[])_nCompany.Clone(); _nClean = (double[])_nCompany.Clone(); _nFit = new double[n];
+        _nCompany = Enumerable.Repeat(start, n).ToArray(); _nComfort = (double[])_nCompany.Clone(); _nClean = (double[])_nCompany.Clone(); _nFit = new double[n]; _coop = new double[n];
         _mood = Enumerable.Repeat(p.Num("mood_start"), n).ToArray();
         _lowS = new double[n]; _badTill = new double[n]; _badRest = new double[n]; _hereS = new double[n];
         _moodPull = new float[n * MoodTerms]; _trait = new byte[2 * n];
@@ -57,7 +58,7 @@ public sealed partial class Colony
 
     void CopyPeople(Colony o)
     {
-        _nCompany = (double[])o._nCompany.Clone(); _nComfort = (double[])o._nComfort.Clone(); _nClean = (double[])o._nClean.Clone(); _nFit = (double[])o._nFit.Clone();
+        _nCompany = (double[])o._nCompany.Clone(); _nComfort = (double[])o._nComfort.Clone(); _nClean = (double[])o._nClean.Clone(); _nFit = (double[])o._nFit.Clone(); _coop = (double[])o._coop.Clone();
         _mood = (double[])o._mood.Clone(); _moodPull = o._moodPull; _trait = o._trait; // replaced whole, never written in place
         _lowS = (double[])o._lowS.Clone(); _badTill = (double[])o._badTill.Clone(); _badRest = (double[])o._badRest.Clone(); _badDays = o._badDays; _hereS = (double[])o._hereS.Clone();
         _moodHour = o._moodHour; _fever = o._fever; _moodMean = o._moodMean; _moodLow = o._moodLow; _moodCause = o._moodCause; _moodCauseN = o._moodCauseN;
@@ -68,7 +69,7 @@ public sealed partial class Colony
     {
         var p = M.Data.People;
         double start = p.Num("need_start");
-        _nCompany = Grow(_nCompany, k, start); _nComfort = Grow(_nComfort, k, start); _nClean = Grow(_nClean, k, start); _nFit = Grow(_nFit, k, 0.0);
+        _nCompany = Grow(_nCompany, k, start); _nComfort = Grow(_nComfort, k, start); _nClean = Grow(_nClean, k, start); _nFit = Grow(_nFit, k, 0.0); _coop = Grow(_coop, k, 0.0);
         _mood = Grow(_mood, k, p.Num("mood_start")); _moodPull = Grow(_moodPull, k * MoodTerms, 0f); _trait = Grow(_trait, 2 * k, (byte)0);
         _lowS = Grow(_lowS, k, 0.0); _badTill = Grow(_badTill, k, 0.0); _badRest = Grow(_badRest, k, 0.0); _hereS = Grow(_hereS, k, _time);
         DrawTraits(_mood.Length - k);
@@ -132,6 +133,9 @@ public sealed partial class Colony
         // the colony's own: storm fever, the last deaths and goals, fresh food per site
         double feverS = p.Num("storm_fever_sols") * sol;
         _fever = Math.Clamp(_fever + (StormOn ? dt : -2 * dt) / feverS, 0, 1);
+        if (_coop.Length != n) { _coop = new double[n]; Array.Fill(_coop, _fever); }   // a save from before they each had their own
+        double airS = p.Num("storm_air_h") * 3600;
+        for (int i = 0; i < n; i++) _coop[i] = Math.Clamp(_coop[i] + (_cOut[i] ? -dt / airS : StormOn ? dt / feverS : -2 * dt / feverS), 0, 1);
         double griefS = p.Num("grief_sols") * sol; int alive = 0;
         for (int i = 0; i < n; i++)
             if (_alive[i]) alive++;
@@ -162,7 +166,7 @@ public sealed partial class Colony
         double content = p.Num("content"), meet = 1 - Math.Exp(-dt / (p.Num("company_meet_h") * 3600)), fade = K("company_fade_sols"), comfortK = K("comfort_settle_sols"), cleanK = K("clean_settle_sols"), moodK = K("mood_settle_sols"), fitK = K("exercise_fade_sols"), fitPull = p.Num("exercise_high");
         double birth = BirthJoy(t);
         double noBunk = p.Num("no_bunk"), crowded = p.Num("crowded"), roomy = p.Num("roomy_m3"), tight = p.Num("crowded_m3"), coldHome = p.Num("cold_home"), coldK = p.Num("cold_home_k"), shutIn = p.Num("shut_in");
-        double wipes = p.Num("clean_wipes"), dry = p.Num("clean_dry"), danger = p.Num("danger"), dangerAt = p.Num("danger_level"), feverPull = p.Num("storm_fever") * _fever, freshPull = p.Num("fresh_food");
+        double wipes = p.Num("clean_wipes"), dry = p.Num("clean_dry"), danger = p.Num("danger"), dangerAt = p.Num("danger_level"), feverMost = p.Num("storm_fever"), freshPull = p.Num("fresh_food");
         var span = new (double Low, double High)[] { Span("food"), Span("water"), Span("rest"), Span("comfort"), Span("company"), Span("clean") };
         (double, double) Span(string need) => (p.Num(need + "_low"), p.Num(need + "_high"));
         double Pull(int need, double level) => level < content ? span[need].Low * (content - level) / content : span[need].High * (level - content) / (1 - content);
@@ -203,7 +207,7 @@ public sealed partial class Colony
             Set(MoodTerm.Company, Felt(i, 4, Pull(4, _nCompany[i])));
             if (_time / m.SolS >= CD.Out("wash_from_sol") || _nClean[i] > content) Set(MoodTerm.Clean, Felt(i, 5, Pull(5, _nClean[i])));   // just landed: nobody minds yet
             if (fresh[_home[i]] && _nFood[i] >= content) Set(MoodTerm.FreshFood, Felt(i, 0, freshPull));
-            Set(MoodTerm.Storm, Felt(i, 6, feverPull));
+            Set(MoodTerm.Storm, Felt(i, 6, feverMost * _coop[i]));
             if (_hereS[i] != griefFor) { griefFor = _hereS[i]; grief = Grief(griefFor); }
             if (homePull != 0) Set(MoodTerm.Home, Felt(i, 4, homePull));   // the homesick feel it by their weight for company
             Set(MoodTerm.Grief, grief);
@@ -224,7 +228,7 @@ public sealed partial class Colony
                 if (x <= -sayFrom) heads[k]++;
             }
             // tired people sink sooner than anything else moves a mood, and a day off is felt the same day (carry.json tired_mood_sols)
-            double k2 = PayMood(i) < -0.03 && to < _mood[i] || DayOff(i) && to > _mood[i] ? 1 - Math.Exp(-dt / (CD.Out("tired_mood_sols") * m.SolS)) : moodK;
+            double k2 = (PayMood(i) < -0.03 || _coop[i] > 0.3) && to < _mood[i] || DayOff(i) && to > _mood[i] ? 1 - Math.Exp(-dt / (CD.Out("tired_mood_sols") * m.SolS)) : moodK;
             _mood[i] = Math.Clamp(_mood[i] + (Math.Clamp(to, 0, 1) - _mood[i]) * k2, 0, 1);
             total += _mood[i];
             if (_mood[i] < lowAt) _moodLow++;

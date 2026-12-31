@@ -124,7 +124,7 @@ public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
             if (!_sets.TryGetValue(key, out var set))
                 _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = LockLayer.Sealed(data.Buildings[kind], BuildingLayer.ModelOf(data.Buildings[kind], data)) };
             set.At.Add((host, job));
-            if (u.Covers != null) Covered.Add((host, job, u));
+            if (u.Covers != null || u.Look.Model == "banks") Covered.Add((host, job, u));
         }
         foreach (var ((upgrade, kind, site), set) in _sets)
         {
