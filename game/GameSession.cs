@@ -915,6 +915,14 @@ public partial class GameSession : Node3D
                     else { _live.Order(new StormOrder(id[6..], _live.Latest.Sol)); Said?.Invoke(Deck.StormToast(id[6..])); }
                     _hudDirty = true;
                 }
+                else if (id.StartsWith("hands:", StringComparison.Ordinal))   // idle hands: a card of orders that are all somewhere else too
+                {
+                    CloseAsk();
+                    if (id.Length == 6) _hud.Dismantle.Show(Deck.HandsOffer(s, _data));
+                    else if (id == "hands:off") { var them = Deck.IdleHands(s); foreach (var idler in them) _live.Order(new DayOffOrder(idler.Index, true)); Said?.Invoke($"{them.Count} people have the day off. No alarms before breakfast"); }
+                    else Press(id[6..]);
+                    _hudDirty = true;
+                }
                 else if (id.StartsWith("way:", StringComparison.Ordinal))
                 {
                     CloseAsk();

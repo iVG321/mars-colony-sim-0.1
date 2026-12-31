@@ -142,6 +142,7 @@ public static partial class Deck
         if (SteelRow(s, data) is { } trade) yield return trade;
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (BrushRow(s, data) is { } brush) yield return brush;
+        if (HandsRow(s, data) is { } hands) yield return hands;
         if (StormRow(s) is { } keep) yield return keep;
         if (s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level) is var kg && kg < 80)
             yield return kg <= data.Carry.Out("suit_keep_kg") + 1
@@ -282,6 +283,54 @@ public static partial class Deck
             ? new Need("What does the battery pay for in the storm?", string.Format(Inv, "{0:0} kWh and hardly any sun. Not enough for everything. You choose.", kwh), Tone.Warning, "power", null) { Verb = "Choose", Press = "storm:" }
             : s.BatteryFrac < 0.35 && s.StormKeep != "nothing" && s.LoadW > s.GenerationW ? new Need(string.Format(Inv, "Battery {0:0}%. Go on with {1}?", s.BatteryFrac * 100, KeepWord(s.StormKeep)), string.Format(Inv, "{0:0} kWh left, {1:0.0} kW more goes out than comes in. At 10% it stops by itself.", kwh, (s.LoadW - s.GenerationW) / 1000), Tone.Warning, "power", null) { Verb = "Change", Press = "storm:" }
             : new Need("In the storm: " + KeepWord(s.StormKeep), string.Format(Inv, "Battery {0:0}%, {1:0} kWh. The rest waits.", s.BatteryFrac * 100, kwh), Tone.Calm, "power", null) { Verb = "Change", Press = "storm:" };
+    }
+
+    // ---- idle hands
+
+    /// <summary>Who stands about with nothing to do, fit to do something: not worn out, no day off, no order of the player's.</summary>
+    public static List<CrewMemberSnap> IdleHands(ColonySnapshot s)
+        => s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && Idle(c) && c.Doing is CrewDoing.Indoors or CrewDoing.Chore && !HoursUp(c) && double.IsNaN(c.OffTillS)).ToList();
+
+    /// <summary>Two or more of them stand about around the storm: what they could do is a choice, and he says what lies there for it. Never a wait.</summary>
+    static Need? HandsRow(ColonySnapshot s, GameData data)
+    {
+        if (StormNow(s) is not { } st || s.Sol > st.EndSol + 0.2 || IdleHands(s) is not { Count: >= 2 } free) return null;
+        var picks = HandsOffer(s, data).Choices;
+        if (picks.All(x => x.Press.StartsWith("hands:brush", StringComparison.Ordinal))) return null;   // the brush has a row of its own
+        string who = free.Count == s.Colonists.Count(c => c.Alive && !c.Child) ? "Nobody has anything to do" : And(free.Select(c => FirstName(c.Name)).ToList()) + " have nothing to do";
+        var heads = picks.Select(x => Low1(x.Head)).ToList();
+        return new Need(who, "They could " + (heads.Count > 1 ? string.Join(", ", heads.Take(heads.Count - 1)) + " or " : "") + heads[^1] + ".", Tone.Notice, "crew", null) { Verb = "Find them something", Press = "hands:" };
+    }
+
+    /// <summary>The card "hands:" opens: what idle people could do now, each with what it brings and what it takes. All of it are orders the player could give elsewhere, put side by side.</summary>
+    public static DismantleOffer HandsOffer(ColonySnapshot s, GameData data)
+    {
+        var picks = new List<DismantleChoice>();
+        void Add(string press, string head, string blurb, string verb, string gets, string getsWhy, string costs, string costsWhy)
+            => picks.Add(Pick("hands:" + press, head, blurb, verb, ("You get", gets, getsWhy), ("It costs", costs, costsWhy)));
+        double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
+        bool Has(string kind) => s.Buildings.Any(b => b.Kind == kind && b.Work == null && !b.Off);
+        bool storm = StormNow(s) is { } st && s.Sol >= st.StartSol && s.Sol < st.EndSol;
+        double kwh = s.BatteryCapacityJ / 3.6e6;
+        string Drain(double kw) => kwh > 0 ? string.Format(Inv, "about {0:0}% of the battery a day", kw * 10 / kwh * 100) : "power";
+        double tire = data.Carry.Out("tire_per_h") * (storm ? 1 + data.Carry.Out("storm_tire_more") : 1) * 100;
+        if (BrushRow(s, data) is { Press: { } brush } && s.Buildings.FirstOrDefault(b => b.Id == brush.Split(':')[2]) is { } pile)
+            Add(brush, "Brush the reactor", string.Format(Inv, "It makes {0:0}% of what it could.", pile.Dust * 100), "Send somebody", string.Format(Inv, "+{0:0.0} kW", (1 - pile.Dust) * 7), "Till the dust is back, half a day or so. And an hour under the sky helps who feels shut in", string.Format(Inv, "{0:0}% of their rest", tire * 3), "Three hours in a suit, with the way there and back");
+        double steel = Kg("steel"), want = s.Buildings.Where(b => b.Work is { Down: false }).SelectMany(b => b.Work!.Materials).Where(m => m.Resource == "beams").Sum(m => Math.Max(0, m.NeedKg - m.HaveKg - m.CarriedKg)) - Kg("beams");
+        if (storm && Has("workshop") && steel >= 8 && s.StormKeep is not ("bench" or "works") && s.BatteryFrac > 0.2)
+            Add("storm:bench", "Light the workshop", string.Format(Inv, "{0:0} kg of steel lie there and the bench is dark.", steel) + (want > 0.5 ? string.Format(Inv, " The sites want {0:0} kg of beams.", want) : ""), "Light the bench", "2 kg of beams an hour", "By day, with somebody at it. A panel wants 4 kg, a battery 10", Drain(2.5), "It gets the battery instead of " + (s.StormKeep.Length > 0 ? KeepWord(s.StormKeep) : "nothing yet"));
+        if (storm && Has("science_lab") && s.StormKeep != "lab" && s.BatteryFrac > 0.2 && s.Tech is { } t && (t.Job is { Fetch: null } || t.Nodes.Any(n => !n.Known && n.Research == LabWhy.Ok)))
+            Add("storm:lab", "Study", t.Job is { } j ? string.Format(Inv, "{0} is {1:0}% done and nobody goes on with it.", j.Label, j.NeedS > 0 ? Math.Min(1, j.DoneS / j.NeedS) * 100 : 0) : "The bench is free. Pick a study on the tech map.", "Light the lab", "a study, sooner", "One person at the bench, by day", Drain(2.5), "It gets the battery instead of " + (s.StormKeep.Length > 0 ? KeepWord(s.StormKeep) : "nothing yet"));
+        foreach (var u in data.Upgrades.Values.Where(u => u.People.Count > 0 && u.Id != DirtBank && u.Cost.Local.GetValueOrDefault("beams") is var c && c > 0 && Kg("beams") >= c))
+            if (s.Buildings.Where(b => b.Work == null && u.Fits.Contains(b.Kind)).SelectMany(b => UpgradeRows(s, data, b)).FirstOrDefault(r => r.Def == u && r is { Fitted: false, Job: false, No: null, Press: not null }) is { } row)
+            {
+                Add(row.Press!, "Make " + Low(u.Label), u.Gives[0].Says + ".", "Make it", u.Gives.Count > 1 ? Low1(u.Gives[1].Says) : "a better room", u.Blurb, string.Format(Inv, "{0:0} kg of beams", u.Cost.Local["beams"]), "A panel would take 4 of them. Work indoors: nobody gets tired of it");
+                break;
+            }
+        if (DirtRow(s, data) is { Press: { } dirt } wall) Add(dirt, "Pile up dirt", wall.Title + ".", "Pile it up", "a fifth less heat lost", "In that room, for good", string.Format(Inv, "{0:0}% of the rest of two people", tire * 3), "Three hours each in a suit, and the dirt is gone for another room");
+        double rest = IdleHands(s) is { Count: > 0 } free ? free.Average(c => c.Rested) : 1;
+        if (rest < 0.85) Add("off", "Lie down", string.Format(Inv, "They are at {0:0}% rest.", rest * 100), "Day off for them", "rest, twice as fast", "Till tomorrow morning", "nobody for the brush", "Only broken life support gets them up");
+        return new DismantleOffer("Idle hands", "Nobody has to do any of this. Sitting inside costs mood while the storm lasts.", picks, "You can come back for another one.", Tone.Calm);
     }
 
     static string KeepWord(string keep) => keep switch { "works" => "the smelters", "bench" => "the workshop", "homes" => "warm rooms", "lab" => "the lab", "water" => "the ice drill", _ => "saving the battery" };
