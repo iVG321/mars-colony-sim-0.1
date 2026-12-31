@@ -94,13 +94,13 @@ public static class ConsoleLook
     static readonly JsonElement ItemData = Root.GetProperty("items");
     static float ItemF(string key) => ItemData.GetProperty(key).GetSingle();
     /// <summary>The tiles of what a plant makes (ItemBoard.cs).</summary>
-    public static readonly ItemLook Items = new(ItemF("picture"), ItemF("most_wide"), ItemF("least_wide"), ItemF("gap"), ItemF("frame"), ItemF("stock_high"), ItemF("lamp_high"),
+    public static readonly ItemLook Items = new(ItemF("picture"), ItemF("most_wide"), ItemF("least_wide"), ItemF("tight_wide"), ItemF("gap"), ItemF("frame"), ItemF("stock_high"), ItemF("lamp_high"),
         ItemF("key_least"), ItemF("key_most"), ItemF("takes"), (int)ItemF("name_px"), (int)ItemF("state_px"), (int)ItemF("stock_px"), (int)ItemF("keep_px"), new Color(ItemData.GetProperty("screen").GetString()!));
     static readonly JsonElement TileData = Root.GetProperty("upgrades");
     static float TileF(string key) => TileData.GetProperty(key).GetSingle();
     static Color TileInk(string key) => new(TileData.GetProperty(key).GetString()!);
     /// <summary>The tiles of a building's upgrades and the plate over them (UpgradeBoard.cs, UpgradePlate.cs).</summary>
-    public static readonly TileLook Tiles = new(TileF("wide"), TileF("gap"), (int)TileF("least_across"), (int)TileF("lamps"), TileF("lamp_high"), TileF("slot_wide"), (int)TileF("name_px"), TileF("plate_wide"), TileF("key_wide"), TileF("key_high"),
+    public static readonly TileLook Tiles = new(TileF("wide"), TileF("tight"), TileF("gap"), (int)TileF("least_across"), (int)TileF("lamps"), TileF("lamp_high"), TileF("slot_wide"), (int)TileF("name_px"), TileF("plate_wide"), TileF("key_wide"), TileF("key_high"),
         TileInk("on"), TileInk("picked"), TileInk("fitting"), TileInk("out"), TileInk("cost"), TileInk("short"), TileInk("gold"), TileInk("screen"), TileInk("open_tint"), TileInk("dim_tint"));
     public static readonly Color Backlight = new(Behind.GetProperty("ink").GetString()!);
     public static readonly float BacklightStrength = Behind.GetProperty("strength").GetSingle();
@@ -135,9 +135,9 @@ public sealed record SeatLook(float MostHigh, float BigShape, float SmallShape, 
     Color Working, Color Coming, Color Break, Color Asleep, Color AsleepTint, Color MoonInk);
 
 /// <summary>The sizes and lights of an upgrade's tile and plate (data/console.json "upgrades").</summary>
-public sealed record TileLook(float Wide, float Gap, int LeastAcross, int Lamps, float LampHigh, float SlotWide, int NamePx, float PlateWide, float KeyWide, float KeyHigh,
+public sealed record TileLook(float Wide, float Tight, float Gap, int LeastAcross, int Lamps, float LampHigh, float SlotWide, int NamePx, float PlateWide, float KeyWide, float KeyHigh,
     Color On, Color Picked, Color Fitting, Color Out, Color Cost, Color Short, Color Gold, Color Screen, Color OpenTint, Color DimTint);
 
 /// <summary>The sizes of a tile (data/console.json "items").</summary>
-public sealed record ItemLook(float Picture, float MostWide, float LeastWide, float Gap, float Frame, float StockHigh, float LampHigh,
+public sealed record ItemLook(float Picture, float MostWide, float LeastWide, float TightWide, float Gap, float Frame, float StockHigh, float LampHigh,
     float KeyLeast, float KeyMost, float TakesPx, int NamePx, int StatePx, int StockPx, int KeepPx, Color Screen);

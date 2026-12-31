@@ -25,6 +25,7 @@ public sealed partial class PickCard : Control
     string? _thumbPath;
     string _laid = "", _of = "";
     bool _lone;
+    IReadOnlyList<DeckPanel> _shown = Array.Empty<DeckPanel>();
     bool Small => Size.X < 1100;
 
     public Func<int, Texture2D?>? FaceOf { set { foreach (var p in _panels) p.Columns.FaceOf = value; } }
@@ -64,6 +65,9 @@ public sealed partial class PickCard : Control
     {
         _card = card;
         _lone = keys.Count == 1;
+        // a small window has no room for three narrow lists beside the upgrades: the last two stand under each other
+        _shown = Small && card.Upgrades != null && card.Panels.Count == 3 && card.Panels.All(p => p.Columns.All(c => c.Tiles == null && c.Seats == null))
+            ? new[] { card.Panels[0], new DeckPanel(card.Panels[1].Columns.Concat(card.Panels[2].Columns).ToList(), 1.2) } : card.Panels;
         _face = face;
         if (thumb != _thumbPath)
         {
@@ -88,7 +92,7 @@ public sealed partial class PickCard : Control
             k.QueueRedraw();
         }
         string of = card.Kind + ":" + card.Title;
-        for (int i = 0; i < Most; i++) if (i < card.Panels.Count) _panels[i].Show(card.Panels[i].Columns, Small, of != _of);
+        for (int i = 0; i < Most; i++) if (i < _shown.Count) _panels[i].Show(_shown[i].Columns, Small, of != _of);
         _of = of;
         if (card.Upgrades is { } ups) _fits.Show(ups, tile);
         TooltipText = MetalPaint.Tip(string.Join("\n", new[] { card.Title + ": " + card.Status, card.Why, card.Sub }.Where(t => t.Length > 0)));
@@ -96,8 +100,9 @@ public sealed partial class PickCard : Control
     }
 
     /// <summary>A window with no room for both leaves the picture out: what it says comes first.</summary>
-    float Pic => Size.X < 640 ? 0 : Size.Y;
-    float HeadW => Mathf.Round(Mathf.Clamp(Size.X * 0.262f, Pic > 0 ? Pic + 150 : 176, 400));
+    float Pic => Size.X < 640 || _tight ? 0 : Size.Y;
+    bool _tight;     // a plant with many tiles and its upgrades in a small window: the same
+    float HeadW => _tight ? 176 : Mathf.Round(Mathf.Clamp(Size.X * 0.262f, Pic > 0 ? Pic + 150 : 176, 400));
     /// <summary>The words and the keys under them begin and end here.</summary>
     (float X, float Wide) Words { get { float x = Pic + G.Head, w = HeadW - G.Head - x; return (x, w - (w + 1) % 2); } }
     /// <summary>The two keys stand in the same row as the keys in the panels: the same height, the same foot.</summary>
@@ -107,9 +112,14 @@ public sealed partial class PickCard : Control
     void Lay()
     {
         if (_card is not { } card) return;
-        string key = $"{Size}|{string.Join(",", card.Panels.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}|{_lone}|{(card.Upgrades is { } u0 ? UpgradeBoard.Want(u0, Panel.Inner(Size.Y - 6)) : 0)}";
+        string key = $"{Size}|{string.Join(",", _shown.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}|{_lone}|{(card.Upgrades is { } u0 ? UpgradeBoard.Want(u0, Panel.Inner(Size.Y - 6)) : 0)}";
         if (key == _laid) return;
         _laid = key;
+        float ups = card.Upgrades is { } fits ? UpgradeBoard.Want(fits, Panel.Inner(Size.Y - 6)) + 2 * G.Side : 0;
+        _tight = false;
+        if (ups > 0 && _shown.Count > 0 && _shown[0].Columns[0].Tiles is { } much) _tight = Size.X - HeadW - 2 * _panelStrip.Cap - ups - 21 < ItemBoard.Least(much.Count) + 2 * G.Side + (_shown.Any(p => Seated(p) > 0) ? 90 : 0);
+        if (_tight) ups = UpgradeBoard.Want(card.Upgrades!, Panel.Inner(Size.Y - 6), true) + 2 * G.Side;
+        _fits.Tight = _tight;
         var row = KeyRow;
         float h = row.Size.Y, cap = _keyStrip.Cap, cell = _lone ? row.Size.X : (row.Size.X - 1) / 2;     // the width of the words is odd: two keys and a pixel between them; an only key has all of it
         int n = _now.Count(k => k != null);
@@ -125,22 +135,22 @@ public sealed partial class PickCard : Control
         }
         _keyStrip.Wells(wells);
         _keyStrip.QueueRedraw();
-        float px = HeadW, pw = Size.X - px, all = card.Panels.Take(Most).Sum(p => (float)p.Wide), cap2 = _panelStrip.Cap;
+        float px = HeadW, pw = Size.X - px, all = _shown.Take(Most).Sum(p => (float)p.Wide), cap2 = _panelStrip.Cap;
         (_panelStrip.Position, _panelStrip.Size) = (new Vector2(px, 0), new Vector2(pw, Size.Y));
-        _panelStrip.Visible = card.Panels.Count > 0;
-        int count = Math.Min(Most, card.Panels.Count);
+        _panelStrip.Visible = _shown.Count > 0;
+        int count = Math.Min(Most, _shown.Count);
         // the upgrades' tiles stand at the right end, as wide as they are; the panels share what is left
         _fits.Visible = _fitGlass.Visible = card.Upgrades != null;
-        float ups = card.Upgrades is { } fits ? UpgradeBoard.Want(fits, Panel.Inner(Size.Y - 6)) + 2 * G.Side : 0, whole = pw;
+        float whole = pw;
         if (ups > 0) pw -= ups + 7;
         float room = pw - 2 * cap2 - count * 7 + 1, at = cap2 + 3;
         // a table with three columns keeps the width it can be read at; the others share what is left as they ask
-        bool Table(int i) => card.Panels[i].Columns.Any(c => c.Mid.Length > 0);
+        bool Table(int i) => _shown[i].Columns.Any(c => c.Mid.Length > 0);
         // and places for people take what their keys need
         var own = new float[count];
-        for (int i = 0; i < count; i++) own[i] = Mathf.Min(Seated(card.Panels[i]), room * (count == 1 ? 1 : 0.62f));
+        for (int i = 0; i < count; i++) own[i] = Mathf.Min(Seated(_shown[i]), room * (count == 1 ? 1 : 0.62f));
         // a plant's tiles: as wide as they want, the people beside them too, and the last panel what it can be read at
-        if (count > 0 && card.Panels[0].Columns[0].Tiles is { } tiles)
+        if (count > 0 && _shown[0].Columns[0].Tiles is { } tiles)
         {
             // no room for all three: the last one, how the building is, is on the full card (M) too, and a sliver of it says nothing
             float must = ItemBoard.Least(tiles.Count) + 2 * G.Side + own.Skip(1).Sum();
@@ -148,14 +158,14 @@ public sealed partial class PickCard : Control
             float rest = 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * (count > 2 ? 0.36f : 0.45f)) : Small ? G.LastWideSmall + 2 * G.Side : 170 : 0;
             // what the places leave is shared evenly: the last panel as wide as a tile, or what its columns are read at
             float glass = 2 * G.Side, left = room - seats;
-            if (count > 2) rest = Mathf.Max(card.Panels[2].Columns.Count * (Small ? G.LastWideSmall : G.LastWide) + glass, left / (tiles.Count + 1));
-            own[0] = count == 1 ? 0 : ItemBoard.Wide(tiles.Count, left - rest - glass) + glass;
+            if (count > 2) rest = Mathf.Max(_shown[2].Columns.Count * (Small ? G.LastWideSmall : G.LastWide) + glass, left / (tiles.Count + 1));
+            own[0] = count == 1 ? 0 : ItemBoard.Wide(tiles.Count, left - rest - glass, _tight) + glass;
             if (count > 1 && own[1] > 0) own[1] = Mathf.Min(own[1], Mathf.Max(90, room - own[0] - (count > 2 ? Small ? G.LastWideSmall + glass : 170 : 0)));
         }
-        float free = room - own.Sum(), sharing = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
-        for (int i = 0; i < count; i++) if (own[i] == 0 && Table(i) && free * (float)card.Panels[i].Wide / sharing < TableWide) own[i] = Mathf.Min(TableWide, free / Math.Max(1, own.Count(o => o == 0)) * 1.2f);
-        float tables = own.Sum(), others = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)card.Panels[i].Wide);
-        float Share(int i) => own[i] > 0 ? Mathf.Floor(own[i]) : Mathf.Floor((room - tables) * (float)card.Panels[i].Wide / others);
+        float free = room - own.Sum(), sharing = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)_shown[i].Wide);
+        for (int i = 0; i < count; i++) if (own[i] == 0 && Table(i) && free * (float)_shown[i].Wide / sharing < TableWide) own[i] = Mathf.Min(TableWide, free / Math.Max(1, own.Count(o => o == 0)) * 1.2f);
+        float tables = own.Sum(), others = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)_shown[i].Wide);
+        float Share(int i) => own[i] > 0 ? Mathf.Floor(own[i]) : Mathf.Floor((room - tables) * (float)_shown[i].Wide / others);
         wells.Clear();
         for (int i = 0; i < Most; i++)
         {
@@ -163,9 +173,9 @@ public sealed partial class PickCard : Control
             if (i >= count) continue;
             float wide = i == count - 1 ? pw - cap2 - 3 - at : Share(i);
             // a plant with little to say does not stretch over the whole console: the rest is a blank plate
-            if (i == count - 1 && card.Panels[0].Columns[0].Tiles != null && i > 0 && own[i] == 0 && G.LastMost * card.Panels[i].Columns.Count + 2 * G.Side is var most && wide > most + 60) wide = most;
+            if (i == count - 1 && _shown[0].Columns[0].Tiles != null && i > 0 && own[i] == 0 && G.LastMost * _shown[i].Columns.Count + 2 * G.Side is var most && wide > most + 60) wide = most;
             // nor does a card's only panel: what its places, its tiles or its columns can use
-            if (count == 1) wide = Mathf.Min(wide, 2 * G.Side + (own[0] > 0 ? own[0] : card.Panels[0].Columns[0].Tiles is { } few ? ItemBoard.Wide(few.Count, room - 2 * G.Side) : Mathf.Max(G.LoneMost * card.Panels[0].Columns.Count, G.LastMost * Mathf.Ceil(card.Panels[0].Columns.Max(c => c.Rows.Count) / Mathf.Max(1, Panel.Inner(Size.Y - 6) / (Small ? 17 : 19))))));
+            if (count == 1) wide = Mathf.Min(wide, 2 * G.Side + (own[0] > 0 ? own[0] : _shown[0].Columns[0].Tiles is { } few ? ItemBoard.Wide(few.Count, room - 2 * G.Side) : Mathf.Max(G.LoneMost * _shown[0].Columns.Count, G.LastMost * Mathf.Ceil(_shown[0].Columns.Max(c => c.Rows.Count) / Mathf.Max(1, Panel.Inner(Size.Y - 6) / (Small ? 17 : 19))))));
             var well = new Rect2(at, 3, wide, Size.Y - 6);
             wells.Add(well);
             (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);

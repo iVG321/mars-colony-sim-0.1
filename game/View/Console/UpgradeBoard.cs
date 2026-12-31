@@ -19,6 +19,8 @@ public sealed partial class UpgradeBoard : Control
     UpgradeTiles? _all;
     string? _open;
     string _laid = "";
+    /// <summary>Narrower tiles, where the card is short of room.</summary>
+    public bool Tight { get; set; }
 
     public UpgradeBoard()
     {
@@ -27,15 +29,15 @@ public sealed partial class UpgradeBoard : Control
     }
 
     /// <summary>A tile's size for glass this high: two rows of them under the head.</summary>
-    static Vector2 Tile(float inner)
+    static Vector2 Tile(float inner, bool tight)
     {
         float high = Mathf.Floor((inner - G.First - L.Gap) / 2);
-        return new Vector2(Mathf.Round(high * L.Wide), high);
+        return new Vector2(Mathf.Round(high * (tight ? L.Tight : L.Wide)), high);
     }
     static int Cells(UpgradeTiles all) => all.Tiles.Sum(t => t.Next ? 2 : 1);
     static int Across(UpgradeTiles all) => Math.Max(L.LeastAcross, (Cells(all) + 1) / 2);
     /// <summary>How wide all the tiles stand on glass this high.</summary>
-    public static float Want(UpgradeTiles all, float inner) => Across(all) * (Tile(inner).X + L.Gap) - L.Gap;
+    public static float Want(UpgradeTiles all, float inner, bool tight = false) => Across(all) * (Tile(inner, tight).X + L.Gap) - L.Gap;
 
     /// <summary>The middle of an open tile, from the left of the board; null: it is not here.</summary>
     public float? At(string id)
@@ -77,10 +79,10 @@ public sealed partial class UpgradeBoard : Control
     void Lay()
     {
         if (_all is not { } all) return;
-        string laid = $"{Size}|{string.Join("", all.Tiles.Select(t => t.Next ? 'n' : '-'))}";
+        string laid = $"{Size}|{Tight}|{string.Join("", all.Tiles.Select(t => t.Next ? 'n' : '-'))}";
         if (laid == _laid) return;
         _laid = laid;
-        var one = Tile(Size.Y);
+        var one = Tile(Size.Y, Tight);
         int across = Across(all), cell = 0;
         for (int i = 0; i < _keys.Count; i++)
         {
@@ -107,13 +109,13 @@ public sealed partial class UpgradeBoard : Control
         if (all.Slots > 0)
         {
             // a light a slot, amber once it is taken
-            float x = Size.X - all.Slots * (L.SlotWide + 3) + 3;
-            for (int i = 0; i < all.Slots; i++) Lamp(this, new Rect2(x + i * (L.SlotWide + 3), G.Title - 6, L.SlotWide, 4), i < all.Used ? L.Picked : null);
+            float light = Mathf.Clamp(Mathf.Floor((Size.X - head - 8) / all.Slots) - 3, 4, L.SlotWide), x = Size.X - all.Slots * (light + 3) + 3;
+            for (int i = 0; i < all.Slots; i++) Lamp(this, new Rect2(x + i * (light + 3), G.Title - 6, light, 4), i < all.Used ? L.Picked : null);
             float w = MetalPaint.Width(MetalPaint.Caps, "SLOTS", 11);
             if (x - w - 6 > head + 10) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x - w - 6, G.Title), "SLOTS", 11, MetalPaint.InkFaint);
         }
         // the places nothing goes in: blank plates, so the block of tiles is always whole
-        var one = Tile(Size.Y);
+        var one = Tile(Size.Y, Tight);
         int across = Across(all);
         for (int c = Cells(all); c < across * 2; c++)
         {
@@ -148,9 +150,11 @@ public sealed partial class UpgradeBoard : Control
         {
             var pic = new Rect2(well.Position + new Vector2(2, 2), new Vector2(well.Size.Y - 4, well.Size.Y - 4));
             UpgradePics.Draw(on, pic, t, tint);
-            float x = pic.End.X + 6, wide = well.End.X - x - 4, y = well.Position.Y + 13 + s;
-            MetalPaint.Text(on, MetalPaint.Caps, new Vector2(x, y), job ? "BUILDING" : "NEXT TIER", MetalPaint.FitSize(MetalPaint.Caps, "NEXT TIER", 10, 8, wide), L.Gold with { A = can ? 1 : 0.75f });
-            foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, t.Label, L.NamePx, wide, well.Size.Y > 46 ? 2 : 1)) MetalPaint.Text(on, MetalPaint.Bold, new Vector2(x, y += L.NamePx + 1), line, L.NamePx, can ? MetalPaint.Ink : MetalPaint.InkDim);
+            float x = pic.End.X + 6, wide = well.End.X - x - 5, y = well.Position.Y + 13 + s;
+            bool two = well.Size.Y > 50;     // a low tile has room for its name only: the gold edge says the rest
+            if (!two) y -= 14;
+            else MetalPaint.Text(on, MetalPaint.Caps, new Vector2(x, y), job ? "BUILDING" : "NEXT TIER", MetalPaint.FitSize(MetalPaint.Caps, "NEXT TIER", 10, 8, wide), L.Gold with { A = can ? 1 : 0.75f });
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, t.Label, L.NamePx, wide, 2)) MetalPaint.Text(on, MetalPaint.Bold, new Vector2(x, y += L.NamePx + 1), line, L.NamePx, can ? MetalPaint.Ink : MetalPaint.InkDim);
             Strip(new Rect2(x, well.End.Y - foot, wide, L.LampHigh));
         }
         else
@@ -169,7 +173,7 @@ public sealed partial class UpgradeBoard : Control
                 MetalPaint.Text(on, MetalPaint.Bold, new Vector2(Mathf.Round(band.GetCenter().X - MetalPaint.Width(MetalPaint.Bold, word, px) / 2), band.Position.Y + 9.5f), word, px, down ? L.Out : L.Fitting);
             }
         }
-        if (t.State == TileState.Locked) MetalPaint.Padlock(on, new Vector2(well.End.X - 9, well.Position.Y + 9), MetalPaint.InkDim);
+        if (t.State == TileState.Locked) MetalPaint.Padlock(on, new Vector2((t.Next ? well.Position.X + well.Size.Y : well.End.X) - 9, well.Position.Y + 9), MetalPaint.InkDim);
         // open: an amber edge; the next tier's is always gold
         var edge = open ? L.Picked : t.Next ? L.Gold with { A = can ? 0.75f : 0.45f } : new Color(1, 1, 1, (can ? 0.20f : 0.12f) + 0.35f * hover);
         if (open) on.DrawRect(well.Grow(1.5f), edge with { A = 0.25f }, false, 1);
