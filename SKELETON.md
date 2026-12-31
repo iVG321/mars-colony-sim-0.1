@@ -9,6 +9,11 @@
 - **Far loads go by rover.** What lies over 70 m from the machine that wants it (the ice) goes on the haul rover with a driver, up to 600 kg at once. Near things are still carried.
 - **To the ice holes by rover.** When the ice is over 100 m out, two people drive there together in the scout, drill beside it and come home. That is up to two holes each a trip; on foot it is one. Meanwhile the scout can't survey. The ice's card says whether they ride or walk.
 - **In a new game the first ice is at least 150 m out** (Ivo, 31 Dec), so people always ride. Most of it lies 155 to 210 m away. On foot one hole a trip still works when no rover is free. The number is `near_ride_min` in data/world.json; your saves keep their ice where it was.
+- **If the rover is out or charging, they wait for it till 12:00 (new, 31 Dec), then they walk.** The card says so. The haul rover takes two people to the ice as well. Your order for the holes goes before a survey nobody has come to drive.
+- **Worn-out people go in at once (new).** They used to stand by the site in a suit for up to an hour, which tired them further. The bot's lowest storm battery rose from 10 to 24% to 18 to 40%.
+- **An empty battery 14 sols off is no longer announced on sol 2.** You hear of it with its reason, the storm.
+- **The storm battery is a scare, not a trap (checked).** From your sol 13 save: with every alarm ignored it is at 0% for about a sol, a room freezes, nobody dies, and it refills after the storm. With the reactor brushed it is 3% at its lowest and 47% that evening.
+- **Frame times** (1920x1080, quiet PC, RX 6800): a new game 4.9 ms (203 fps), a storm save 5.5 ms (181 fps).
 - **Every rover has a small oxygen tank.** Riders' suits fill up from it, and an hour on the seat tires a quarter as much as an hour on foot. It fills again on the pad.
 
 - **Sols 0 to 7:** you choose what comes first: industry, people or the lab. Machines run by themselves, people carry and build. Suits tire them.
