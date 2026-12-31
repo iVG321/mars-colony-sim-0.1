@@ -78,7 +78,8 @@ public sealed partial class Colony
         if (_vHaul[v] == HaulLoad)
         {
             double kg = Math.Min(Math.Min(LiesAt(from, n), cargo.Need("load_kg_h") / 3600 * m.Dt), Math.Min(cargo.Need("capacity_kg"), _trCap[tray] - _trKg[tray]) - _vTKg[v]);
-            if (kg > 1e-6 && !HomeTime(v, tEnd)) { TakeAt(from, n, kg); _vTKg[v] += kg; return; }
+            // a trickle is no reason to stand here all day: a drill that runs drops a little more every tick
+            if (kg > Math.Min(5, cargo.Need("load_kg_h") / 3600 * m.Dt / 2) && !HomeTime(v, tEnd)) { TakeAt(from, n, kg); _vTKg[v] += kg; return; }
             if (_vTKg[v] < 1) { Done(); return; }
             _vHaul[v] = HaulDrop; _vHaulT[v] = tEnd;
             StartLeg(v, tEnd);
