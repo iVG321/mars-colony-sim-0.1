@@ -46,7 +46,7 @@ public sealed partial class Colony
         for (int v = 0; v < VehicleCount; v++)
         {
             var def = KindOf(v);
-            if (def.Seat == null || def.HasCabin || !IdleAtHome(v) || LateBlocked(v, _time) || CargoKg(v) > 1 || best >= 0 && !cargo) continue;
+            if (def.Seat == null || def.HasCabin || !(IdleAtHome(v) || NobodyCame(v)) || LateBlocked(v, _time) || CargoKg(v) > 1 || best >= 0 && !cargo) continue;
             int home = M.SiteHome[_vSite[v]];
             if (home < 0 || (M.BX[home] - d.X) * (M.BX[home] - d.X) + (M.BY[home] - d.Y) * (M.BY[home] - d.Y) < from * from) continue;
             var (px, py) = HoleSpot(v, k);
@@ -58,14 +58,35 @@ public sealed partial class Colony
         return best;
     }
 
-    /// <summary>For the ice's card: the rover that would take people to deposit k now, null when they would walk; far: the ice is far enough to ride to.</summary>
-    string? HoleRideWord(int k, out bool far)
+    /// <summary>At home with a survey nobody has come to drive yet: the people of the ice hunt may have it.</summary>
+    bool NobodyCame(int v) => _vTrip[v] == TripSurvey && _vDriver[v] < 0 && (_vMode[v] == VDocked || _vMode[v] == VParked && NearHome(v));
+
+    /// <summary>No rover can take people to deposit k this minute, but one is out on a trip or charging, and the day is young: worth the wait. Its number, or -1: they walk.</summary>
+    int HoleRoverSoon(int k)
     {
-        far = false;
-        if (CD.HolesFromM <= 0 || k >= _depFound.Length || _depFound[k] || !_depRadar[k] || Scout.Deposits[k].Family != MarsColony.World.Scouting.ShallowIce || M.SiteHome.Length == 0 || M.SiteHome[0] is not (var h and >= 0)) return null;
+        if (CD.HolesFromM <= 0 || StormHold || _tripsHold || LocalHour >= CD.HolesWaitH || !HoleFar(k)) return -1;
+        for (int v = 0; v < VehicleCount; v++)
+            if (KindOf(v) is { Seat: not null, HasCabin: false } && !LateBlocked(v, _time)) return v;
+        return -1;
+    }
+
+    bool HoleFar(int k)
+    {
+        if (CD.HolesFromM <= 0 || M.SiteHome.Length == 0 || M.SiteHome[0] is not (var h and >= 0)) return false;
         var d = Scout.Deposits[k];
-        far = (M.BX[h] - d.X) * (M.BX[h] - d.X) + (M.BY[h] - d.Y) * (M.BY[h] - d.Y) >= CD.HolesFromM * CD.HolesFromM;
-        return far && HoleRover(k, out _, out _) is var v and >= 0 ? KindOf(v).Name : null;
+        return (M.BX[h] - d.X) * (M.BX[h] - d.X) + (M.BY[h] - d.Y) * (M.BY[h] - d.Y) >= CD.HolesFromM * CD.HolesFromM;
+    }
+
+    /// <summary>For the ice's card: the rover that would take people to deposit k now, null when they would walk; far: the ice is far enough to ride to.</summary>
+    string? HoleRideWord(int k, out bool far, out string? soon)
+    {
+        far = false; soon = null;
+        if (CD.HolesFromM <= 0 || k >= _depFound.Length || _depFound[k] || !_depRadar[k] || Scout.Deposits[k].Family != MarsColony.World.Scouting.ShallowIce) return null;
+        far = HoleFar(k);
+        if (!far) return null;
+        if (HoleRover(k, out _, out _) is var v and >= 0) return KindOf(v).Name;
+        if (HoleRoverSoon(k) is var w and >= 0) soon = KindOf(w).Name;
+        return null;
     }
 
     /// <summary>Where the rover stops: a few steps short of the next hole, on the side it comes from, on ground it can stand on.</summary>

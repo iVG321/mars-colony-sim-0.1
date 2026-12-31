@@ -990,7 +990,7 @@ public partial class GameSession : Node3D
                     int dep = int.Parse(id[5..], Inv);
                     bool off = s.IceHunt is { Keep: false } h && h.Deposit == dep;
                     _live.Order(new IceHuntOrder(dep, false, !off));
-                    Said?.Invoke(Deck.HuntToast(s, _data, !off, false));
+                    Said?.Invoke(Deck.HuntToast(s, _data, !off, false, dep));
                     if (!IcePicked) { Select("ice:" + dep.ToString(Inv)); LookAt("ice:" + dep.ToString(Inv)); }
                     _hudDirty = true;
                 }
@@ -998,7 +998,7 @@ public partial class GameSession : Node3D
                 {
                     bool off = s.IceHunt is { Keep: true };
                     _live.Order(new IceHuntOrder(int.Parse(id[10..], Inv), true, !off));
-                    Said?.Invoke(Deck.HuntToast(s, _data, !off, true));
+                    Said?.Invoke(Deck.HuntToast(s, _data, !off, true, int.Parse(id[10..], Inv)));
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("auto:survey:", StringComparison.Ordinal))
@@ -2308,7 +2308,7 @@ public partial class GameSession : Node3D
             if ((aim.X - ice.X) * (aim.X - ice.X) + (aim.Y - ice.Y) * (aim.Y - ice.Y) > ice.RadiusM * ice.RadiusM) { Said?.Invoke("That is outside the ice"); return; }
             _live.Order(new IceAimOrder(ice.Index, aim.X, aim.Y));
             if (s.IceHunt == null) _live.Order(new IceHuntOrder(ice.Index, false, true));
-            Said?.Invoke("The next holes go here. " + Deck.HuntToast(s, _data, true, s.IceHunt is { Keep: true }).Split(". Click")[0]);
+            Said?.Invoke("The next holes go here. " + Deck.HuntToast(s, _data, true, s.IceHunt is { Keep: true }, ice.Index).Split(". Click")[0]);
             _marks.Ping(aim.X, aim.Y, 2f, ok: true);
             _hudDirty = true;
             return;

@@ -91,6 +91,7 @@ public sealed partial class Colony
         for (int i = 0; i < _alive.Length; i++) if (_alive[i] && OnBore(i, k)) want--;
         if (RidersOnHoles(k)) return;   // they are out with a rover: that is this trip
         int rover = want >= Math.Max(1, M.Data.Steps.CorePeople) ? HoleRover(k, out double rx, out double ry) : (int)(rx = ry = -1); var riders = new List<int>();
+        if (rover < 0 && want >= Math.Max(1, M.Data.Steps.CorePeople) && HoleRoverSoon(k) >= 0) return;   // SKELETON 18d: 185 m on foot because the rover comes home in an hour is nobody's idea of a plan
         bool sent = false;
         for (; want > 0; want--)
         {

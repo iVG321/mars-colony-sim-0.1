@@ -356,6 +356,7 @@ public sealed partial class Colony
     {
         int v = Array.IndexOf(_vId, id);
         if (v < 0 || _tripsHold || !IdleAtHome(v) || KindOf(v).Sensor("ground_radar") == null || KindOf(v).KeepsToTracks) return;
+        if (Plan.IceHunt is { } hunt && LocalHour < CD.HolesWaitH && HoleFar(hunt.Deposit) && !_depFound[hunt.Deposit]) return;   // people want it for the ice first
         var fog = ScoutPicture();
         var h = M.Data.Hints;
         var (battery, dark) = ReachOf(v, ToDarkS());

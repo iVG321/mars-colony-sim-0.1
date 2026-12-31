@@ -810,6 +810,8 @@ public sealed record FoundDepositSnap(int Index, string Family, double X, double
 {
     /// <summary>Ice to prove by holes: the rover that would take people there now (null: they walk), and whether it is too far to walk with pleasure.</summary>
     public string? RidesBy { get; init; }
+    /// <summary>The rover people wait for: away or charging now, and the day is young. Null: none, they walk.</summary>
+    public string? RidesSoon { get; init; }
     public bool FarIce { get; init; } public int Holes { get; init; } public int HolesWanted { get; init; }
     /// <summary>The holes drilled so far, the oldest first.</summary>
     public IReadOnlyList<BoreSnap> Bores { get; init; } = Array.Empty<BoreSnap>();

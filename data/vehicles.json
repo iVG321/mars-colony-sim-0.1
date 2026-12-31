@@ -130,7 +130,7 @@
         { "part": "drive", "speed_m_s": 1.39, "reverse_speed_m_s": 0.4, "turn_radius_m": 18, "max_slope_deg": 15, "mass_kg": 1000, "rolling_resistance": 0.15, "drive_efficiency": 0.7, "aux_kw": 0.1, "look_ahead_m": 16, "half_width_m": 1.3,
           "note": "max_slope 15 deg towing a loaded trailer (IPEx's slope, as the dig sites). Turn radius 18 m with the trailer (placeholder, over the 16 m rule)" },
         { "part": "store", "resource": "power", "capacity_kwh": 30, "charge_kw": 3, "discharge_kw": 10, "round_trip": 0.9, "note": "Placeholder" },
-        { "part": "work_seat", "serves": "drive", "seats": 1, "work": "drive", "note": "The driver: every haul costs a colonist's time (Ivo). The driverless hauler is a later unlock" },
+        { "part": "work_seat", "serves": "drive", "seats": 2, "work": "drive", "note": "Two on the bench, as its blurb says (SKELETON 18e: two people ride to the ice in it). The driver: every haul costs a colonist's time (Ivo). The driverless hauler is a later unlock" },
         { "part": "store", "resource": "cargo", "capacity_kg": 1000, "trailer_kg": 250, "load_kg_h": 1000, "unload_kg_h": 2000,
           "note": "The trailer: what a pickup's haul_out stores hold, up to 1 t (old rover payload). Its own mass and the load are added to the drive's when a leg is planned. Tipping is twice as quick as loading (placeholder)" }
       ]
