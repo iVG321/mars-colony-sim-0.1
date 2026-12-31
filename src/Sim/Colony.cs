@@ -123,7 +123,7 @@ public sealed partial class Colony
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
         var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed, _iceHunt = hunt, _landRound = entries.Select(e => e.Joined).DefaultIfEmpty().Max() };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
-        if (scenario.PanelDust < 1 && !copied) for (int g = 0; g < c._dust.Length; g++) if (c.M.GDustPerSol[g] > 0) c._dust[g] = scenario.PanelDust;   // the base stood here before the crew came
+        if (scenario.PanelDust < 1 && !copied) for (int g = 0; g < c._dust.Length; g++) if (c.M.GDustPerSol[g] > 0 && c.M.GLaw[g] == 0) c._dust[g] = scenario.PanelDust;   // the base stood here before the crew came
         c.InitVehicles(scenario);
         for (int k = 0; k < c._depFound.Length; k++) if (scenario.Found.Contains(c.Scout.Deposits[k].Family)) { c._depFound[k] = true; c._depFoundSol[k] = 0; }
         c.DrawTraits(0);   // from the map's seed, set just above
@@ -514,7 +514,7 @@ public sealed partial class Colony
             double w = m.GLaw[g] switch
             {
                 0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g] * cells,
-                1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]),
+                1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]) * _dust[g],
                 _ => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d0.Law("wind_reference_height"), m.GHub[g], d0.Law("wind_roughness_length")),
                         d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]),
             };
@@ -911,7 +911,7 @@ public sealed partial class Colony
         ApplyWear(dt);
         if (m.JobCount > 0) ApplyJobs(dt);
         double dustF = StormDustFactor();
-        for (int g = 0; g < m.GBuilding.Length; g++) { _dust[g] *= dustF > 1 ? Math.Pow(_dustStep[g], dustF) : _dustStep[g]; _genAge[g] += dt; }
+        for (int g = 0; g < m.GBuilding.Length; g++) { if (m.GLaw[g] == 1) { if (dustF > 1 && m.GDustPerSol[g] > 0) _dust[g] *= Math.Pow(_dustStep[g], dustF - 1); } else _dust[g] *= dustF > 1 ? Math.Pow(_dustStep[g], dustF) : _dustStep[g]; _genAge[g] += dt; }
 
         // Earth: launches, landings (new crew step down here and walk this tick), goals paid (Earth.cs)
         EarthStep(_time + dt);

@@ -480,6 +480,7 @@ public sealed partial class Colony
             if (m.JBand[j] >= bandBelow || _jCrew[j] > 0 || !JobOpen(j) || JobHeldOutside(j) || !dust && m.JWear[j] < 0 || m.BRide[m.JBuilding[j]]) continue;   // too far to walk: a driver's (FieldWork.cs)
             if (m.JWear[j] >= 0 && StoppedOff(i, JobRepair, m.JBuilding[j])) continue;
             if (m.JBand[j] > 0 && Spent(i) && !m.BIndoor[m.JBuilding[j]]) continue;   // worn out: no work outside but what keeps everybody alive
+            if (m.JWear[j] < 0 && m.GLaw[m.JGen[j]] == 1 && (_dust[m.JGen[j]] > CD.Out("brush_self_at") || TiredOf(i) > CD.Out("brush_self_tired"))) continue;   // the reactor in a storm: on their own they go late, and only who is fit for it; sooner is the player's word
             bool fetch = SparesShort(j) > KitEps;
             if (fetch && (padSpares <= KitEps || HeldOutside(m.SiteSparesPad[site], m.JBand[j]))) continue;
             best = j; bandBelow = m.JBand[j]; bestFetch = fetch;
@@ -503,7 +504,7 @@ public sealed partial class Colony
     {
         var m = M;
         if (_time > m.Spine.Wear.CleanFirstOrderSols * m.SolS) return false;
-        for (int g = 0; g < _dust.Length; g++) if (m.GDustPerSol[g] > 0 && _dust[g] >= m.Spine.Wear.CleanBelow) return false;
+        for (int g = 0; g < _dust.Length; g++) if (m.GDustPerSol[g] > 0 && m.GLaw[g] == 0 && _dust[g] >= m.Spine.Wear.CleanBelow) return false;
         return true;
     }
 

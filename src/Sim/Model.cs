@@ -250,6 +250,8 @@ internal sealed class Model
     public int WearCount => WpBuilding.Length;
 
     // maintenance jobs: a repair per wear part (JWear), then a cleaning per panel (JGen); crew work at the building
+    /// <summary>The round in which a reactor got a radiator that dust chokes (skeleton 18b): a save from before has no such job (Save.cs).</summary>
+    internal const int Save4 = 4;
     public readonly int[] JBuilding, JWear, JGen, JSite, JBand;
     public readonly double[] JSparesKg, JWorkS;
     public readonly string[] JKey;
@@ -543,7 +545,7 @@ internal sealed class Model
                     }
                     else if (part.Law == "fission")
                     {
-                        gL.Add(1); gA.Add(0); gE.Add(0); gD.Add(0);
+                        gL.Add(1); gA.Add(0); gE.Add(0); gD.Add(joined >= Save4 ? part.Get("dust_loss_per_sol", 0) : 0);   // its radiator: only a storm dusts it (Colony.cs)
                         gW.Add(part.Need("rated_kw") * 1000); gF.Add(part.Get("fade_per_year", 0)); gRa.Add(part.Get("ramp_h", 0) * 3600); gLi.Add(part.Get("life_years", double.PositiveInfinity));
                     }
                     else if (part.Law == "wind")
@@ -1286,7 +1288,7 @@ internal sealed class Model
         for (int g = 0; g < GBuilding.Length; g++)
         {
             if (BState[GBuilding[g]] != LayoutEntry.Standing || GCleanS[g] <= 0 || GDustPerSol[g] <= 0) continue;
-            jB.Add(GBuilding[g]); jW.Add(-1); jG.Add(g); jSp.Add(0); jWork.Add(Math.Max(Dt, GCleanS[g])); jKey.Add("clean:" + GKey[g]); jBand.Add(Spine.BandIndex(Spine.Wear.CleanBand));
+            jB.Add(GBuilding[g]); jW.Add(-1); jG.Add(g); jSp.Add(0); jWork.Add(Math.Max(Dt, GCleanS[g])); jKey.Add("clean:" + GKey[g]); jBand.Add(GLaw[g] == 1 ? Spine.BandIndex("homes") : Spine.BandIndex(Spine.Wear.CleanBand));
         }
         JBuilding = jB.ToArray(); JWear = jW.ToArray(); JGen = jG.ToArray(); JSparesKg = jSp.ToArray(); JWorkS = jWork.ToArray(); JKey = jKey.ToArray(); JBand = jBand.ToArray();
         JSite = JBuilding.Select(b => BSite[b]).ToArray();

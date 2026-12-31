@@ -62,7 +62,7 @@ public sealed partial class Colony
 
         // the machines: each part somewhere on its way from new to worn, the panels under some dust
         if (u.Worn is { } worn) for (int k = 0; k < _wear.Length; k++) _wear[k] = Between(worn, k, 40);
-        if (u.Dust is { } dust) for (int g = 0; g < _dust.Length; g++) if (m.GDustPerSol[g] > 0) _dust[g] = Between(dust, g, 41);
+        if (u.Dust is { } dust) for (int g = 0; g < _dust.Length; g++) if (m.GDustPerSol[g] > 0 && m.GLaw[g] == 0) _dust[g] = Between(dust, g, 41);
         foreach (var pb in scen.Sites.SelectMany(s => s.Buildings))
         {
             int b = Array.IndexOf(m.BId, pb.Id);

@@ -899,6 +899,7 @@ public partial class GameSession : Node3D
                     }
                     _hudDirty = true;
                 }
+                else if (id.StartsWith("brush:", StringComparison.Ordinal) && id.Split(':') is { Length: 3 } br) { _live.Order(new CrewOrder(int.Parse(br[1], Inv), br[2])); Said?.Invoke("On the way to the reactor, with a brush"); _hudDirty = true; }
                 else if (id.StartsWith("dayoff:", StringComparison.Ordinal))
                 {
                     int who = int.Parse(id[7..], System.Globalization.CultureInfo.InvariantCulture);

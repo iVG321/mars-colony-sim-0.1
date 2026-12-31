@@ -327,7 +327,7 @@ public sealed partial class Colony
             if (_alive[i] && _cOut[i] && _cPhase[i] != Riding)
             {
                 int siteOf = _home[i];
-                tire = tire0 * SiteFactor(siteOf, "tire");
+                tire = tire0 * SiteFactor(siteOf, "tire") * (1 + CD.Out("storm_tire_more") * StormDeep);
                 _outH[i] += dt / 3600;
                 _outPay[i] = Math.Min(1, _outPay[i] + tire * dt);
                 double boil = CD.Out("suit_water_kg_h") * SiteFactor(siteOf, "suit_water") * dt / 3600; int tank = M.SiteNet[siteOf, M.ResWaterClean];
@@ -350,7 +350,9 @@ public sealed partial class Colony
     bool OffWork(int i) => BadDay(i) || DayOff(i);
 
     /// <summary>What an hour in bed takes off, by what bed and shower they have: a whole night (sleep_h) is sleep_base, sleep_bed and sleep_wash.</summary>
-    double RestPerH(int i) => (CD.Out("sleep_base") + (OwnBed(i) ? CD.Out("sleep_bed") : 0) + (HasShower(i) ? CD.Out("sleep_wash") : 0) + RoomThing(_bed[i], "sleep")) / CD.Out("sleep_h");
+    double RestPerH(int i) => (CD.Out("sleep_base") + (OwnBed(i) ? CD.Out("sleep_bed") : 0) + (HasShower(i) ? CD.Out("sleep_wash") : 0) + RoomThing(_bed[i], "sleep")) / CD.Out("sleep_h") * (ColdBed(i) ? CD.Out("cold_bed_share") : 1);
+    /// <summary>Their room is too cold to sleep well in.</summary>
+    bool ColdBed(int i) => HomeOf(i) is var h && h >= 0 && M.BVolume[h] is var v && v >= 0 && _volT[v] < 273.15 + CD.Out("cold_bed_c");
 
     /// <summary>Any rest counts, hour by hour: in bed all of it, on a day off or sent inside to rest most, an idle hour or a meal some. A bench indoors neither tires nor rests.</summary>
     double RestShare(int i)
@@ -398,6 +400,9 @@ public sealed partial class Colony
 
     /// <summary>How tired they are past the point where it shows, 0 to 1.</summary>
     double TiredPast(int i) => i < _outPay.Length && CD.Outside.Count > 0 ? Math.Clamp((_outPay[i] - CD.Out("slow_from")) / Math.Max(0.01, 1 - CD.Out("slow_from")), 0, 1) : 0;
+    double TiredOf(int i) => i < _outPay.Length ? _outPay[i] : 0;
+    /// <summary>How deep the storm is now, 0 to 1.</summary>
+    double StormDeep { get { double f = 0; for (int k = 0; k < _stStartS.Length; k++) f = Math.Max(f, StormDepth(k, _time)); return f; } }
     double PaySpeed(int i) => 1 - CD.Out("slow_most") * TiredPast(i);
     double PayMood(int i) => i < _outPay.Length && CD.Outside.Count > 0 ? -CD.Out("mood_most") * Math.Clamp((_outPay[i] - CD.Out("mood_from")) / Math.Max(0.01, 1 - CD.Out("mood_from")), 0, 1) : 0;
 

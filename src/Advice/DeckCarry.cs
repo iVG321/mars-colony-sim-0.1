@@ -75,6 +75,7 @@ public static partial class Deck
         else if (able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
             yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. At 5% they stay in.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         if (GoalRow(s, data) is { } goal) yield return goal;
+        if (BrushRow(s, data) is { } brush) yield return brush;
         if (StormRow(s) is { } keep) yield return keep;
         if (s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level) is var kg && kg < 80)
             yield return kg <= data.Carry.Out("suit_keep_kg") + 1
@@ -129,6 +130,21 @@ public static partial class Deck
     }
 
     // ---- the storm: what the battery pays for
+
+    /// <summary>In a storm dust chokes the reactor's radiator (data/buildings/power.json dust_loss_per_sol): somebody goes out and brushes it, or everything makes do with less.</summary>
+    static Need? BrushRow(ColonySnapshot s, GameData data)
+    {
+        if (s.Buildings.Where(b => b.Work == null && b.Cleaning != null && b.Dust < 0.85 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "fission")).MinBy(b => b.Dust) is not { } pile) return null;
+        string at = string.Format(Inv, "{0:0}%", pile.Dust * 100);
+        if (s.Colonists.FirstOrDefault(c => c.Alive && (c.JobFor == pile.Id || c.OrderAt is { } o && Math.Abs(o.X - pile.X) + Math.Abs(o.Y - pile.Y) < 0.5)) is { } on)
+            return new Need($"{FirstName(on.Name)} brushes off the reactor: {at}", "Two or three hours out there. They will come back tired.", Tone.Calm, "power", pile.Id);
+        var who = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder).MaxBy(c => c.Rested);
+        if (who == null) return null;
+        bool spent = who.Rested < WarnRested;
+        return new Need($"Dust chokes the reactor: {at}", spent ? string.Format(Inv, "Nobody is rested. {0} is the best we have, at {1:0}%. A storm tires them twice as fast.", FirstName(who.Name), who.Rested * 100)
+            : "Somebody has to brush it off. Three hours in the storm, and it tires twice as fast.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
+            { Verb = spent ? $"Send {FirstName(who.Name)} all the same" : $"Send {FirstName(who.Name)}", Press = $"brush:{who.Index.ToString(Inv)}:{pile.Id}" };
+    }
 
     static bool StormNear(ColonySnapshot s) => StormNow(s) is { } st && s.Sol >= st.StartSol - 1.5;
 

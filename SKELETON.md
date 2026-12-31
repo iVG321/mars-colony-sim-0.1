@@ -39,6 +39,28 @@ Made of the workshop's own beams, one per room, no slot, one job for one or two 
 - They are left out of Earth's "upgrades fitted" goal: nobody on Earth pays for a table.
 - All five are seen with the roof open.
 
+## 4. A storm that tests you
+
+Before, the reactor and the turbine carried the base through the storm and nothing had to be given up.
+
+- **Dust chokes the reactor.** Its radiator silts up, down to about half power in a sol at the peak. Somebody has to walk out there and brush it off, about three hours. HALE-9 asks and names who: "Send Bram". You decide who pays.
+- **An hour out in the storm tires nearly twice as much** (1.8 times). That is why rest matters before it: whoever comes in worn out has nobody to send. Left alone, people go by themselves only when it is under 60%, and only someone with 40% rest or more.
+- **8% of the sun at the peak** (was 15%).
+- **A cold bed is a bad bed.** Under 14 °C a night takes off 40% of what it would. So a storm without warm rooms is paid for in tired people, and those can't go and brush.
+- That is the whole circle: battery, warm rooms, rested people, reactor, battery. The choice "what does the battery pay for" now costs something whatever you pick.
+
+What I saw in runs to sol 20:
+
+| Run | Battery at its lowest | People |
+|---|---|---|
+| industry first | 10% | tired up to 35%, mood 0.75 |
+| people first | 19% | hardly tired, mood 0.80 |
+| your pace | 21% | tired up to 76%, mood 0.45 |
+| careless | 10-16% for five sols | tired up to 62%, mood falls to 0.36 |
+| **your own sol 11 save, nothing pressed at all** | **0% on sol 17** | rooms at 10-12 °C, one unheated room at -24 °C, all alive |
+
+Nobody died in any of them. Life support comes before everything, so it takes sols of doing nothing. The warnings come first: the dark battery is forecast three sols ahead, then the reactor's percentage, then the cold rooms.
+
 ---
 
 # Before that: the first 18 sols (30 December, branch task/skeleton-18-chain)
