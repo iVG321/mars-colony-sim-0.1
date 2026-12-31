@@ -118,7 +118,7 @@ public static partial class Deck
         if (pays.Count > 0 && !pays.Any(c => HoursUp(c) || c.Rested < WarnRested))   // then HALE-9 has said it already, with names (DeckCarry.cs)
             yield return Row("pays", pays, "", string.Format(Inv, "Too long in a suit. They work at {0:0}% speed. Sleep, a shower, a real bed.", pays.Min(c => c.WorkSpeed) * 100), Tone.Notice, "crew") with { As = "tired", N = pays.Count };
         tired.RemoveAll(c => c.OutsidePay > 0.5);
-        if (tired.Count > 0)
+        if (tired.Count > 0 && tired.Min(c => c.WorkSpeed) < 0.95)   // "worn out" at 99% speed is no news
         {
             tired.Sort((a, b) => a.WorkSpeed.CompareTo(b.WorkSpeed));
             int floor = tired.Count(c => !c.HasBed);
