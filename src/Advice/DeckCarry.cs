@@ -173,20 +173,8 @@ public static partial class Deck
 
     // ---- the three ways to begin
 
-    /// <summary>The card "way:" opens: industry, people or the lab first. Nothing is shut by it, only what HALE-9 suggests first.</summary>
-    public static DismantleOffer WayOffer(ColonySnapshot s, GameData data)
-    {
-        return new DismantleOffer("What first?", "Four people, too much to do before the storm. All three help. The order is yours.", new[]
-        {
-            Pick("way:industry", "Industry", "Smelter, then the workshop. Then beams for the solar cells on the pad.", "Steel first", ("You get", "power, early", "Each framed panel is half a kilowatt in the sun"), ("It costs", "tired people", "Two weeks in one suit and a landing bunk. By sol 7 they are slow")),
-            Pick("way:people", "People", "A shower and real beds. A night gives back twice as much.", "Beds first", ("You get", "rested crew", "Tired people work up to 40% slower and then stay in"), ("It costs", "2 kW, all day", "Warm rooms want heat. The smelter gets less")),
-            Pick("way:lab", "The lab", "Clean cells, lighter suits, then Martian steel.", "Lab first", ("You get", "more from the rest", "A fifth more sun power, and people who tire a third less"), ("It costs", "one pair of hands", "Somebody has to be at the bench. Three studies, 14 hours each")),
-        }, "You can change your mind. Everything can be placed whatever you pick here.", Tone.Calm);
-    }
-
     static DismantleChoice Pick(string press, string head, string blurb, string verb, params (string L, string R, string Tip)[] rows) => new(head, blurb, rows.Select(r => new DeckRow(r.L, r.R, Tone.Calm, r.Tip)).ToList(), verb, press);
 
-    public static string WayToast(string way) => way switch { "industry" => "Industry first. Bring gloves.", "people" => "People first. They will like that.", _ => "The lab first. Quiet work." };
 
     /// <summary>The way to water, while a free bench holds the one place HALE-9 has for a next step (DeckGoals.cs): it asked for a study, and the last hole or the drill was never spoken of again.</summary>
     static Need? IceRow(ColonySnapshot s, GameData data)
@@ -421,7 +409,7 @@ public static partial class Deck
 
     public static string StormToast(string keep) => keep switch { "works" => "The works go on. I will watch the battery. So should you.", "bench" => "One bench, one lamp. Beams for when the sky clears.", "both" => "Bench and lab, both lit. I will watch the battery.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", "water" => "The drill goes on. We will be dry last of all.", _ => "Lights low. We sit on the battery." };
 
-    /// <summary>The steps of the way that was chosen take the first of the places all three ways' steps have.</summary>
+    /// <summary>The steps of the way the player builds along (ColonySnapshot.Way) take the first of the places all three ways' steps have.</summary>
     static List<StepDef> ByWay(List<StepDef> left, string way)
     {
         if (way.Length == 0) return left;

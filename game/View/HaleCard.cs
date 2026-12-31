@@ -80,7 +80,8 @@ public sealed partial class HaleCard : Control
         };
         _act.RightPressed += () =>
         {
-            if (Talk == null && Card.Press is { } p && (p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal))) KeyPressed?.Invoke("auto:" + p.Split('@')[0]);
+            // while he is telling something else too: it is the key that counts, not what stands over it
+            if (AutoOf(Talk != null ? Talk.Press : Card.Press) is { } auto) { KeyPressed?.Invoke(auto); if (Talk is { } told) Acted?.Invoke(told); }
             else if (Talk == null && Card.From is { } from) Cleared?.Invoke(from);
         };
         _show.Pressed += Go;
@@ -99,6 +100,9 @@ public sealed partial class HaleCard : Control
         AcceptEvent();
         Cleared?.Invoke(from);
     }
+
+    /// <summary>What a right click on a key that sends this does: it goes on by itself (the ice holes, the rover's look for ice). Null: nothing.</summary>
+    static string? AutoOf(string? press) => press != null && (press.StartsWith("core:", StringComparison.Ordinal) || press.StartsWith("survey:", StringComparison.Ordinal)) ? "auto:" + press.Split('@')[0] : null;
 
     void Go()
     {
@@ -226,6 +230,7 @@ public sealed partial class HaleCard : Control
         {
             _show.Visible = false;
             Put(_act, t.Verb, x, room, true, t.Verb ?? "");
+            _act.Auto = AutoOf(t.Press) != null ? false : null;
             if (keys2) y += keyH + Gap;
             float skipW = t.Skip != null ? Mathf.Floor((rowW - Gap) * 0.45f) : 0;
             Put(_skip, t.Skip, x, skipW, false, "No more lessons. The menu's settings bring them back");
@@ -240,6 +245,7 @@ public sealed partial class HaleCard : Control
             float lookW = look == null ? 0 : act ? Mathf.Floor(rowW * 0.34f) : rowW;
             Put(_act, act ? c.Verb : null, x, rowW - (look != null ? lookW + Gap : 0), !_dark, act && c.After.Length > 0 ? c.Verb + "\n" + c.After : c.Verb ?? "");
             Put(_show, look, x + rowW - lookW, lookW, !act);
+            _act.Auto = AutoOf(c.Press) != null ? false : null;
         }
         _more.Lit = ListOpen;
         _more.Visible = more;

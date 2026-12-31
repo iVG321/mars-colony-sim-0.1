@@ -42,6 +42,7 @@ sealed class QuickBot
         "worse" => p is "place:wash_station" or "place:battery_bank" or "place:crew_quarters" or "place:ice_drill" or "place:ice_melter" || p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal),
         _ => false,
     };
+    static string? FirstOf => Way switch { "industry" => "smelter", "people" or "rooms" => "wash_station", "lab" => "science_lab", _ => null };
     readonly Dictionary<string, double> _waits = new(); double _idleH, _workH;
     /// <summary>Skeleton check: hands with nothing to do against jobs nobody is at, by day.</summary>
     void Hands(ColonySnapshot s, double dtH)
@@ -185,11 +186,14 @@ sealed class QuickBot
         bool broke = false;
         for (int i = 0; i < MostPresses; i++)
         {
+            // its opening: right after the digger it places the first building of its way by itself, and HALE-9's list follows
+            if (FirstOf is { } own && _host.Snapshot().Buildings is var stand && stand.Any(b => b.Kind == "regolith_digger") && stand.All(b => b.Kind != own) && done.TryAdd("own", 1))
+                Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: its own first: {1}", _sol, Press("place:" + own).Split('\n')[0]));
             var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !Skips(p) && !(n.Title.StartsWith("Goal: beams", StringComparison.Ordinal) && p != "place:regolith_panel")   && !(p == "storm:" && n.Title.StartsWith("In the storm", StringComparison.Ordinal)) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" or "dry" or "ivo" ? "industry" : Way) : press == "storm:" ? "storm:" + (_handsKeep != null && before.BatteryFrac > 0.2 ? _handsKeep : before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "hands:" ? (Way is "bad" or "worse" or "ivo" ? "hands:" : Deck.HandsOffer(before, _host.Data).Choices.Select(x => x.Press).FirstOrDefault(x => !x.StartsWith("hands:brush", StringComparison.Ordinal)) ?? "hands:") : press == "hands:storm" ? StormPick(before) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            string said = Press(press == "storm:" ? "storm:" + (_handsKeep != null && before.BatteryFrac > 0.2 ? _handsKeep : before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "hands:" ? (Way is "bad" or "worse" or "ivo" ? "hands:" : Deck.HandsOffer(before, _host.Data).Choices.Select(x => x.Press).FirstOrDefault(x => !x.StartsWith("hands:brush", StringComparison.Ordinal)) ?? "hands:") : press == "hands:storm" ? StormPick(before) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press == "hands:") _handsKeep = before.StormKeep != _host.Snapshot().StormKeep ? _host.Snapshot().StormKeep : _handsKeep;   // it stays with what it lit for them
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it

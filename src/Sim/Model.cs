@@ -45,6 +45,33 @@ internal sealed class Model
 
     // buildings
     public readonly string[] BId, BKind, BName;
+    /// <summary>
+    /// Nobody asks what comes first: what is placed says it. The way with the largest share of its kinds of building laid out or standing,
+    /// and of two that are as far, the one begun first (a building's number goes up with every one placed).
+    /// So following HALE-9's list never turns it round, and placing something of another way can.
+    /// </summary>
+    static string WayOf(GameData data, string[] ids, string[] kinds)
+    {
+        static int No(string id) => int.TryParse(id.AsSpan(id.LastIndexOf('-') + 1), out int n) ? n : 0;
+        string best = ""; double far = 0; int since = 0;
+        foreach (var path in data.Steps.Steps.Where(d => d.Path != null && d.Place != null).GroupBy(d => d.Path!))
+        {
+            var of = path.Select(d => d.Place!).Distinct().ToArray();
+            int have = 0, first = int.MaxValue;
+            foreach (var kind in of)
+            {
+                int at = int.MaxValue;
+                for (int b = 0; b < kinds.Length; b++) if (kinds[b] == kind) at = Math.Min(at, No(ids[b]));
+                if (at < int.MaxValue) { have++; first = Math.Min(first, at); }
+            }
+            double share = (double)have / of.Length;
+            if (have > 0 && (share > far + 1e-9 || share > far - 1e-9 && first < since)) (best, far, since) = (path.Key, share, first);
+        }
+        return best;
+    }
+
+    /// <summary>Skeleton: the way the player builds along (steps.json path), "" while nothing of any is laid out.</summary>
+    public readonly string Way;
     public readonly int[] BSite, BBand;
     public readonly int[] BVolume;      // its air volume's heat index, -1 if none
     public readonly int[] BCools;  // a radiator panel: the building whose waste heat it sheds (-1: none in reach, or not a panel)
@@ -852,6 +879,7 @@ internal sealed class Model
         }
 
         BId = bId.ToArray(); BKind = bKind.ToArray(); BDef = bDef.ToArray(); BFits = bFits.ToArray(); BName = bName.ToArray(); BSite = bSite.ToArray(); BBand = bBand.ToArray(); BVolume = bVol.ToArray();
+        Way = WayOf(data, BId, BKind);
         GThermalRatio = gTr.ToArray(); GRadiatorW = gRadW.ToArray(); GCleanS = gClean.ToArray(); GWear = gWear.ToArray(); CWear = cWear.ToArray(); CHeatShare = cHeat.ToArray(); CLight = cLight.ToArray(); CLightK = cLightK.ToArray(); CLab = cLab.ToArray();
         VBuilding = vB.ToArray(); VSite = vS.ToArray(); VUA = vUA.ToArray(); VCap = vCap.ToArray(); VHeaterW = vHeat.ToArray();
         VDamp = vDamp.ToArray();

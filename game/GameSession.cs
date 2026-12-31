@@ -930,13 +930,6 @@ public partial class GameSession : Node3D
                     else Press(id[6..]);
                     _hudDirty = true;
                 }
-                else if (id.StartsWith("way:", StringComparison.Ordinal))
-                {
-                    CloseAsk();
-                    if (id.Length == 4) _hud.Dismantle.Show(Deck.WayOffer(s, _data));
-                    else { _live.Order(new PathOrder(id[4..])); Said?.Invoke(Deck.WayToast(id[4..])); }
-                    _hudDirty = true;
-                }
                 else if (id == "robots:")
                 {
                     // HALE-9's step: which machine gets the kit from Earth
@@ -999,6 +992,12 @@ public partial class GameSession : Node3D
                     _live.Order(new IceHuntOrder(dep, false, !off));
                     Said?.Invoke(Deck.HuntToast(s, _data, !off, false, dep));
                     if (!IcePicked) { Select("ice:" + dep.ToString(Inv)); LookAt("ice:" + dep.ToString(Inv)); }
+                    _hudDirty = true;
+                }
+                else if (id.StartsWith("calloff:", StringComparison.Ordinal))
+                {
+                    int dep = int.Parse(id[8..], Inv);
+                    if (s.IceHunt is { } on && on.Deposit == dep) { _live.Order(new IceHuntOrder(dep, on.Keep, false)); Said?.Invoke(Deck.HuntToast(s, _data, false, on.Keep, dep)); }
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("auto:core:", StringComparison.Ordinal))

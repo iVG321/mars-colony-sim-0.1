@@ -446,7 +446,6 @@ public sealed class Door
                 if (rest != "off") return Press(s, rest);
                 foreach (var c in Deck.IdleHands(s)) Give(new DayOffOrder(c.Index, true));
                 return "the day off for them";
-            case "way": if (rest.Length == 0) return string.Join("\n", Deck.WayOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb}")); Give(new PathOrder(rest)); return Deck.WayToast(rest);
             case "dayoff": { int who = p.Length > 1 ? int.Parse(rest, Inv) : crew; if (who < 0) return NoKey; Give(new DayOffOrder(who, double.IsNaN(s.Colonists[who].OffTillS))); return Deck.DayOffToast(s.Colonists[who]); }
             case "robots": return Deck.RobotOffer(s, _data) is { } off ? off.Title + "\n" + off.Lead + "\n" + Dump(off.Choices) : "No kit to give, or no machine that could take it now";
             case "crewto": { if (B(rest) is not { } x) return "gone"; var hands = Deck.Hands(s, x); foreach (var w in hands) Give(new CrewOrder(w.Index, x.Id)); return Deck.HandsToast(x, hands); }

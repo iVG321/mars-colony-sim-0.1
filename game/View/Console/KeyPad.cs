@@ -54,6 +54,7 @@ public sealed partial class KeyPad : Control
         bool still = i >= Fixed;
         k.PrintWord = still;
         k.Letter = key.Letter;
+        k.Auto = key.Auto != null ? key.Lit : null;
         k.Disabled = !key.Enabled;
         k.Show(word, null, null, MetalPaint.Amber, still ? MetalPaint.InkDim : null, MetalPaint.Tip(key.Tip), under);
         k.Lit = key.Lit;

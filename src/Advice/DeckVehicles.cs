@@ -50,7 +50,7 @@ public static partial class Deck
         }
         if (v.KeepSurvey)
             state.Add(new DeckRow("By itself", v.Trip == VehicleTrip.Survey ? "surveying" : double.IsInfinity(v.OpenHintM) && v.Docked ? "every hint scanned" : v.ToDarkS <= 0 ? "goes on at first light" : "goes on when it can",
-                v.Trip != VehicleTrip.Survey && double.IsInfinity(v.OpenHintM) && v.Docked ? Tone.Notice : Tone.Good, "Keep surveying is on: by day it goes round the orbital hints one after the other, whenever it has the charge and the daylight to be back in time"));
+                v.Trip != VehicleTrip.Survey && double.IsInfinity(v.OpenHintM) && v.Docked ? Tone.Notice : Tone.Good, "It looks for ice by itself: by day it goes round the orbital hints one after the other, whenever it has the charge and the daylight to be back in time"));
         if (v.Cabin) state.Add(new DeckRow("In a flare", string.Format(Inv, "{0:0}% gets in", v.CabinFlareShare * 100), Tone.Calm, "The share of a solar flare's dose that reaches the people inside while it drives. The hull is thin: it still heads home"));
         bool night = v.DrivesAtNight;   // the dark does not stop it
         bool battLimit = night || v.ReachBatteryM <= v.ReachDarkM;

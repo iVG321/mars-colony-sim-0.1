@@ -73,6 +73,19 @@ public sealed partial class RubberKey : Button
     /// <summary>The keyboard's key for it, small and amber in the corner.</summary>
     public string Letter { get => _letter; set { if (_letter == value) return; _letter = value; QueueRedraw(); } }
     string _letter = "";
+    /// <summary>A right click on it sets it going by itself: a small mark in its other corner, dim while it only can, lit while it does. Null: it can't.</summary>
+    public bool? Auto { get => _auto; set { if (_auto == value) return; _auto = value; QueueRedraw(); } }
+    bool? _auto;
+    /// <summary>An arrow that goes round, the same on every key.</summary>
+    void DrawAuto(Vector2 mid, bool on)
+    {
+        const float r = 4.2f;
+        var ink = on ? MetalPaint.Amber : MetalPaint.InkDim with { A = 0.62f };
+        if (on) DrawCircle(mid, r + 3.5f, MetalPaint.Amber with { A = 0.22f });
+        DrawArc(mid, r, -0.35f * Mathf.Pi, 1.25f * Mathf.Pi, 20, ink, on ? 2.0f : 1.6f, antialiased: true);
+        var tip = mid + r * Vector2.FromAngle(-0.35f * Mathf.Pi);   // its head, back towards where it began
+        DrawColoredPolygon(new[] { tip + new Vector2(-3.8f, -0.4f), tip + new Vector2(1.4f, -3.2f), tip + new Vector2(1.6f, 2.8f) }, ink);
+    }
     /// <summary>Both lines of a two-line word in one size (a key of the pad: "SWITCH / OFF").</summary>
     public bool Even { get; set; }
     /// <summary>The word stands in the middle whatever is in the corner: keys side by side keep one line.</summary>
@@ -248,6 +261,7 @@ public sealed partial class RubberKey : Button
         if (Disabled) rest = rest with { A = 0.45f };
         if (_art is { } art) { art(this, pad, down - 1, rest.Lerp(lit, on)); return; }
         if (_card is { } card) { DrawCard(card, pad, down - 1, rest.Lerp(lit, on)); return; }
+        if (_auto is { } auto) DrawAuto(new Vector2(pad.Position.X + 11, pad.Position.Y + 11), auto);
         if (_letter.Length > 0)
         {
             int px = Math.Max(9, FontPx - 2);

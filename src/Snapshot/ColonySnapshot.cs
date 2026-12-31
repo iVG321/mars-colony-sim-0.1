@@ -846,7 +846,7 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
 
 public sealed class ColonySnapshot
 {
-    /// <summary>Skeleton: what the player goes for first (industry, people, lab), "" for nothing chosen.</summary>
+    /// <summary>Skeleton: the way the player builds along (industry, people, lab), read from what stands and what is laid out; "" while nothing of any way is.</summary>
     public string Way { get; init; } = "";
     /// <summary>What the battery pays for in a storm (skeleton 18), "" not chosen yet.</summary>
     /// <summary>The standing word to drill holes in the ice of this deposit: once (Keep false: at first light or when somebody is free), or going on by itself. And where the player aimed.</summary>

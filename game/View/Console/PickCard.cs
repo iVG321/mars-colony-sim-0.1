@@ -88,7 +88,7 @@ public sealed partial class PickCard : Control
             // the letter stands beside the word or not at all: it is in the hover too
             k.Letter = key.Letter.Length > 0 && (k.Size.X - MetalPaint.Width(MetalPaint.Bold, word, k.FontPx)) / 2 < MetalPaint.Width(MetalPaint.Bold, key.Letter, k.FontPx) + 11 ? "" : key.Letter;
             k.Show(word, null, null, MetalPaint.Amber, null, MetalPaint.Tip(key.Tip), under);
-            k.Lit = key.Lit;
+            k.Lit = key.Lit; k.Auto = key.Auto != null ? key.Lit : null;
             k.QueueRedraw();
         }
         string of = card.Kind + ":" + card.Title;

@@ -90,9 +90,9 @@ public static partial class Deck
         if (at.Find is not { } f)
         {
             const string send = "Send rover";
-            return IceRover(s, at) is { } on ? new(send, null, $"The {Low(on.Name)} is on its way round this spot")
+            return IceRover(s, at) is { } on ? new(send, null, $"The {Low(on.Name)} is on its way round this spot. {RightAuto}", on.Radar > 0 && !on.KeepsToTracks ? "auto:survey:" + on.Id : null, on.KeepSurvey)
                 : IceGoers(s, at).Count > 0 ? new(send, null, "Somebody is on it already")
-                : SurveyVehicle(s, data, v => SpotReach(v, at)) is { } go ? new(send, $"survey:{go.Id}@{at.Hint.ToString(Inv)}", $"The {Low(go.Name)} drives round it with its radar, and home again. {RightAuto}", "auto:survey:" + go.Id)
+                : SurveyVehicle(s, data, v => SpotReach(v, at)) is { } go ? new(send, $"survey:{go.Id}@{at.Hint.ToString(Inv)}", $"The {Low(go.Name)} drives round it with its radar, and home again. {RightAuto}", "auto:survey:" + go.Id, go.KeepSurvey)
                 : s.Vehicles.FirstOrDefault(v => v.Radar > 0 && !v.KeepsToTracks && v.KeepSurvey) is { } self ? new(send, null, RoverNo(s, data, at) + ". Right click: stop that", "auto:survey:" + self.Id, true)
                 : LaterVehicle(s, data, at) is { } dawn ? new(send, $"survey:{dawn.Id}@{at.Hint.ToString(Inv)}", $"Too late today. The {Low(dawn.Name)} leaves at first light. {RightAuto}", "auto:survey:" + dawn.Id)
                 : new(send, null, RoverNo(s, data, at));
@@ -105,7 +105,7 @@ public static partial class Deck
             if (s.IceHunt is { Keep: true } h && h.Deposit == f.Index) return new(core, null, $"{so}They go by themselves, by daylight. Right click stops it", auto, true);
             if (s.Vehicles.FirstOrDefault(v => v.HolesAt == f.Index) is { } out2) return new(core, null, $"{so}They are out with the {Low(out2.Name)}. {RightAuto}", auto);
             if (IceGoers(s, at).Count > 0) return new(core, null, $"{so}Somebody is on it already. {RightAuto}", auto);
-            if (s.IceHunt is { } once && once.Deposit == f.Index) return new("Call it off", CorePress(f), so + HuntWaits(s, data, f), auto);
+            if (s.IceHunt is { } once && once.Deposit == f.Index) return new(core, null, $"{so}{HuntWaits(s, data, f)}. {RightAuto}", auto);
             return CoreNo(s, data, f) is { } no ? new(core, null, so + no, auto) : new(core, CorePress(f), $"{so}{(CoreLater(s, data) ?? HoleWay(f, data))}. {RightAuto}", auto);
         }
         if (taker == null) return null;

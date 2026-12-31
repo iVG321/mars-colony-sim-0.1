@@ -331,7 +331,7 @@ public sealed partial class Colony
         var (homeNightW, nightWallW, nightMadeW, nightH) = HomeNights();
         return new ColonySnapshot
         {
-            Way = Plan.Way, IceHunt = Plan.IceHunt, IceAim = Plan.IceAim, StormKeep = Plan.StormKeep, StormKeptSol = Plan.StormKeptSol,
+            Way = m.Way, IceHunt = Plan.IceHunt, IceAim = Plan.IceAim, StormKeep = Plan.StormKeep, StormKeptSol = Plan.StormKeptSol,
             Upgrades = m.UpgradesAll, Covers = m.Covers, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
             Stocks = StockSnapshot(), Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands, BandNames = m.Spine.BandNames, BandFloors = m.Spine.ReserveFloor,

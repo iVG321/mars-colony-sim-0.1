@@ -93,13 +93,12 @@ public sealed partial class Hud
             string blind = radar ? "It keeps to its tracks" : "It has no ground radar";
             return (card, new DeckKey?[]
             {
-                new("survey", "Survey", "I", !surveys ? blind : v.Trip == VehicleTrip.Survey ? "It is out on a survey already"
-                    : (v.WaitsForNext ? "It is dark: planned now, it leaves at first light. " : "") + "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat. Right click: it goes on by itself, spot after spot", surveys && v.Trip != VehicleTrip.Survey, surveys && v.KeepSurvey, surveys ? "auto:survey:" + v.Id : null),
+                new("survey", radar ? "Look for ice" : "Survey", "I", !surveys ? blind : v.Trip == VehicleTrip.Survey ? "It is out looking for ice already. Right click: it goes on by itself, spot after spot"
+                    : (v.WaitsForNext ? "It is dark: planned now, it leaves at first light. " : "") + "Off round the nearest orbital hint nobody has looked at yet, and home again. A colonist who does drive work takes the seat. Right click: it goes on by itself, spot after spot; right click again stops that", surveys && v.Trip != VehicleTrip.Survey, surveys && v.KeepSurvey, surveys ? "auto:survey:" + v.Id : null),
                 new("route", "Draw route", "T", (radar ? "Draw a survey route out from the base: its radar maps ice along the way." : "Draw a route for it to drive (no radar: it maps nothing).") + " Click or drag; a right click takes the last step back; a double click, or a click on the base, sends it"),
                 v.Docked && v.Trip != VehicleTrip.None && !v.Moving ? new("home", "Stay home", "H", "Call off the trip it waits to go on") : new("home", "Come home", "H", v.Docked ? "It is home" : "Drive home now (its own pad, else a free one)", !v.Docked),
                 new("follow", "Follow", "F", "The camera follows it until you pan", true, sel.Following),
-                new("keepsurvey", "Keep going", "", !surveys ? blind : v.KeepSurvey ? "On: by day it goes round the orbital hints one after the other. Press to stop that"
-                    : "Let it go round the orbital hints by itself, one after the other, by day, home between them", surveys, v.KeepSurvey),
+                null,
                 null,
             });
         }
@@ -110,7 +109,8 @@ public sealed partial class Hud
             {
                 next != null ? new(next.Press ?? "", next.Verb, "", next.Why, next.Press != null, next.AutoOn, next.Auto) : null,
                 new("look", "Look there", "", "The camera goes to it"),
-            }, NoKeys);
+            }, s.IceHunt is { } hunt && ice.Find is { } hf && hunt.Deposit == hf.Index
+                ? new DeckKey?[] { new("calloff:" + hf.Index, "Call it off", "", "Nobody goes to this ice any more till you say so. Who is out there finishes the hole they are at"), null, null, null, null, null } : NoKeys);
         }
         if (sel.Site is { } known)
         {

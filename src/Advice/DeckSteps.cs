@@ -78,7 +78,6 @@ public static partial class Deck
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
             "radar" => IceToProve(s) != null || CorePending(s) != null || IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),
             "robot" => EarthKit(data) is not { } kit || SetsFree(s, data, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
-            "way" => s.Way.Length > 0 || s.Sol >= 8,   // a question for the first evenings: a save from before it was asked would get it in the middle of the storm
             "fit" => s.Buildings.Any(b => b.Kind == d.Node && b.Work == null && UpgradeRows(s, data, b).Any(r => r.Def.Id == d.Exp && r.Fitted)),
             "research" => s.Tech!.Nodes.FirstOrDefault(x => x.Id == d.Node) is not { } rn || rn.Known,
             "make" => s.Stocks.Any(x => x.Resource == d.Make && x.EverMade),
@@ -146,7 +145,6 @@ public static partial class Deck
                 yield return press != null ? Do(verb!, press, why) : Is(step, null, why);
             }
             else if (d.Do == "robot") yield return Do(d.Verb ?? d.Label, "robots:", RobotWhy(s, data, d));
-            else if (d.Do == "way") yield return Do(d.Verb ?? d.Label, "way:", d.Why);
             else if (d.Do == "research")
             {
                 string job = "node:" + d.Node, lab = s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id ?? "";

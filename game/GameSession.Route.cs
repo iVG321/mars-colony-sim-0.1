@@ -178,8 +178,8 @@ public partial class GameSession
     void KeepSurveying(VehicleSnap v, bool on, ColonySnapshot s)
     {
         _live.Order(KeepSurveyOrder.For(_data, v.Id, on, s.SolS));
-        Said?.Invoke(on ? $"{v.Name}: keeps surveying · by day it goes round the orbital hints, one after the other, and comes home between them"
-            : $"{v.Name}: no more surveys by itself{(v.Trip == VehicleTrip.Survey ? " · it finishes this one" : "")}");
+        Said?.Invoke(on ? $"{v.Name}: looks for ice by itself · by day it goes round the orbital hints, one after the other, and comes home between them"
+            : $"{v.Name}: no longer looks for ice by itself{(v.Trip == VehicleTrip.Survey ? " · it finishes this one" : "")}");
     }
 
     void ComeHome(VehicleSnap v, ColonySnapshot s)
@@ -187,7 +187,7 @@ public partial class GameSession
         if (v.KeepSurvey) _live.Order(KeepSurveyOrder.For(_data, v.Id, false, s.SolS));   // or it would be off again within the hour
         _live.Order(new VehicleHomeOrder(v.Id));
         DropRoute();
-        Said?.Invoke($"{v.Name}: {(v.Docked && !v.Moving ? "its trip is called off, it stays home" : "coming home")}{(v.KeepSurvey ? " · Keep surveying is off" : "")}");
+        Said?.Invoke($"{v.Name}: {(v.Docked && !v.Moving ? "its trip is called off, it stays home" : "coming home")}{(v.KeepSurvey ? " · it no longer looks for ice by itself" : "")}");
     }
 
     /// <summary>The route card's numbers for the route being drawn: worked out off the frame (a plan takes tens of ms), the newest draft wins.</summary>
