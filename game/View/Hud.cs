@@ -100,9 +100,6 @@ public sealed partial class Hud : CanvasLayer
         _more.GrowVertical = Control.GrowDirection.Begin;
         root.AddChild(_more);
         _more.CloseWanted += () => KeyPressed?.Invoke("more");
-        root.AddChild(_upgrades);
-        _upgrades.CloseWanted += () => KeyPressed?.Invoke("upgrades");
-        _upgrades.Pressed += id => KeyPressed?.Invoke(id);
         var mv = new VBoxContainer { CustomMinimumSize = new Vector2(430, 0) };
         mv.AddThemeConstantOverride("separation", 4);
         _more.Put(mv);
@@ -152,7 +149,6 @@ public sealed partial class Hud : CanvasLayer
         float Right(Control w) => w.GetCombinedMinimumSize().Y > free ? -(Hale.Reach.X + 14) : -14;
         _more.OffsetRight = Right(_more);
         _more.OffsetBottom = -(_deck.TotalH + 10);
-        _upgrades.OffsetRight = Right(_upgrades); _upgrades.OffsetBottom = -(_deck.TotalH + 10);
         _keysHelp.Size = _keysHelp.GetCombinedMinimumSize();
         _keysHelp.Position = (view - _keysHelp.Size) / 2;
     }
@@ -216,8 +212,9 @@ public sealed partial class Hud : CanvasLayer
             if (sel.Building is { } b)
             {
                 var card = Deck.Building(s, b, _data, f);
-                if (sel.Alike > 1) card = card with { Title = Deck.ManyNames(sel.Many!), Why = (sel.Many!.Any(x => x.Kind != b.Kind) ? Deck.ManyKinds(sel.Many!) + ". " : "") + $"The numbers are the first one's. {card.Why}" };
-                body.ShowSelection(card, _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null, cardKeys, sel.Alike > 1 ? b.Work is { Down: false } ? "Every key goes to all of them. Shift and a click: one more, or one less." : "Every key but Copy goes to all of them. Shift and a click: one more, or one less." : "");
+                if (b.Id != _tileOf) (_tileOf, TileOpen) = (b.Id, null);
+                if (sel.Alike > 1) card = card with { Upgrades = null, Title = Deck.ManyNames(sel.Many!), Why = (sel.Many!.Any(x => x.Kind != b.Kind) ? Deck.ManyKinds(sel.Many!) + ". " : "") + $"The numbers are the first one's. {card.Why}" };
+                body.ShowSelection(card, _data.Buildings.TryGetValue(b.Kind, out var def) ? Thumb(def) : null, cardKeys, sel.Alike > 1 ? b.Work is { Down: false } ? "Every key goes to all of them. Shift and a click: one more, or one less." : "Every key but Copy goes to all of them. Shift and a click: one more, or one less." : "", tile: TileOpen);
             }
             else if (sel.Colonist is { } c) body.ShowSelection(Deck.Colonist(s, c), null, cardKeys, "Right click a building, a site or the pad: they do that now.", _faces.Of(c));
             else if (sel.Group is { Count: > 0 } g) body.ShowSelection(Deck.Group(s, g), null, cardKeys, "Right click a building, a site or the pad: they all go.");
@@ -228,6 +225,7 @@ public sealed partial class Hud : CanvasLayer
             else if (sel.Site is { } site) body.ShowSelection(Deck.Site(s, _data, site), Thumb("site_" + site.Model), cardKeys, Deck.SiteRefusal(s, _data, site) is { } no && site.State == SiteState.Open ? no : "");
         }
         if (tabOver) SeatFor = null;
+        if (tabOver || sel.Building == null) TileOpen = null;
         if (SeatFor != null && sel.Building is { } sb && Deck.SeatChoices(s, sb, SeatPicker.Most) is var (who, others)) _deck.Body.Choose($"Who {(sb.Work is { Down: false } ? "builds" : "works at")} {sb.Name}?", who, others);
         else _deck.Body.Choose("", null, 0);
         // a tab opened over the selection: the tab shows, and its hint says what is still picked
@@ -257,17 +255,14 @@ public sealed partial class Hud : CanvasLayer
 
         Minimap(s, overlay, cameraGround, timeNowS);
         MoreCard(s, sel);
-        bool ups = UpgradesOpen && sel.Building is { } ub && Improves(s, ub);
-        _upgrades.Visible = ups;
-        if (ups) { _more.Visible = false; _upgrades.Show(s, f, _data, sel.Building!, GetViewport().GetVisibleRect().Size.Y - _deck.TotalH - _strip.StripH - 90); PlaceMore(); }
     }
 
     /// <summary>What the pad's tools for the whole base could do now.</summary>
     public BaseTools Tools { get; set; }
 
-    /// <summary>The upgrades card is asked for (it shows while a building that takes one is picked).</summary>
-    public bool UpgradesOpen { get; set; }
-    readonly UpgradeCard _upgrades = new();
+    /// <summary>The upgrade whose plate stands open over its tile on the building's card (Deck.Tiles). Null: none.</summary>
+    public string? TileOpen { get; set; }
+    string? _tileOf;
 
     /// <summary>The Jobs tab: every living colonist, the ones picked last lit and first.</summary>
     static List<JobRow> JobRows(ColonySnapshot s, IReadOnlySet<int>? lit)

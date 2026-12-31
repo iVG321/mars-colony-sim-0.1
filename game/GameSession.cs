@@ -657,8 +657,7 @@ public partial class GameSession : Node3D
                     else _live.Order(new SwitchOrder(b.Id, b.Off));
                 }
                 break;
-            case "more": if (!sel.None) _moreOpen = !_moreOpen; if (_moreOpen) _hud.UpgradesOpen = false; break;
-            case "upgrades": _hud.UpgradesOpen = !_hud.UpgradesOpen; if (_hud.UpgradesOpen) _moreOpen = false; _hudDirty = true; break;
+            case "more": if (!sel.None) _moreOpen = !_moreOpen; if (_moreOpen) _hud.TileOpen = null; break;
             case "card": _tabOverOn = false; _hudDirty = true; break;   // the gold hint under a tab: back to the picked thing's card
             case "home":
                 if (sel.Colonist is { } c) Select(c.HomeId);
@@ -784,7 +783,7 @@ public partial class GameSession : Node3D
                 {
                     if (Deck.FirstStep(s, id[6..]) is { } on) { _live.Order(new MakeFirstOrder(id[6..], on)); Said?.Invoke(Deck.FirstToast(s, id[6..], on)); _hudDirty = true; }
                 }
-                else if (id.StartsWith("seat:", StringComparison.Ordinal)) { _hud.SeatFor = _hud.SeatFor == id[5..] ? null : id[5..]; _hudDirty = true; }
+                else if (id.StartsWith("seat:", StringComparison.Ordinal)) { _hud.TileOpen = null; _hud.SeatFor = _hud.SeatFor == id[5..] ? null : id[5..]; _hudDirty = true; }
                 else if (id.StartsWith("goto:", StringComparison.Ordinal)) GoTo(id[5..]);
                 else if (id.StartsWith("seatany:", StringComparison.Ordinal))
                 {
@@ -878,6 +877,13 @@ public partial class GameSession : Node3D
                         Said?.Invoke(Deck.DismantleNo(s, old) is { } no ? $"{old.Name}: {no}" : Deck.DismantleToast(old, strip));
                     }
                     CloseAsk();
+                    _hudDirty = true;
+                }
+                else if (id.StartsWith("tile:", StringComparison.Ordinal))
+                {
+                    // an upgrade's tile on the building's card: its plate opens over it, a second press shuts it
+                    _hud.TileOpen = _hud.TileOpen == id[5..] ? null : id[5..];
+                    if (_hud.TileOpen != null) { _moreOpen = false; _hud.SeatFor = null; }
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("upgrade:", StringComparison.Ordinal))
@@ -1826,6 +1832,7 @@ public partial class GameSession : Node3D
                     else if (_cancelling || _goHere) Cancelling(false);
                     else if (_hud.CrewBack()) { }
                     else if (_hud.SeatFor != null) { _hud.SeatFor = null; _hudDirty = true; }
+                    else if (_hud.TileOpen != null && _selected != null) { _hud.TileOpen = null; _hudDirty = true; }
                     else if (_selected != null || _group != null || _moreOpen) { _selected = null; _group = null; _moreOpen = false; _hudDirty = true; }
                     else MenuWanted?.Invoke();
                     break;
