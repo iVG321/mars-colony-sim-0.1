@@ -321,7 +321,7 @@ public sealed partial class Colony
         }
         // how to get there: a leg, or the airlock first
         int goal = _cGoal[i];
-        bool goalOut = !m.BIndoor[goal] || _cJob[i] == JobPatch; // a hole is patched from outside
+        bool goalOut = StandsOut(i, goal); // a hole is patched from outside, goods go in and out by a machine room's own hatch
         if (_cJob[i] == JobDrive && _cAt[i] == goal && _cOut[i] && !cut && _cPhase[i] == AtPlace)
         {
             int v = _cRide[i];
@@ -628,7 +628,7 @@ public sealed partial class Colony
                 ? (bx + dx * (reach + 1.2) - dy * side, by + dy * (reach + 1.2) + dx * side)
                 : (bx - dx * reach * 0.3 - dy * side * 0.5, by - dy * reach * 0.3 + dx * side * 0.5);
         }
-        if (m.BIndoor[b])
+        if (m.BIndoor[b] && !outside)
         {
             if (_cJob[i] == JobUse && b == _cFor[i] && _cPick[i] >= 0 && m.BUse[b] is var use and >= 0) // washing, working out: the room's own spots, in a row
                 return box.World(hx * 0.55 * (m.USeats[use] > 1 ? 2.0 * _cPick[i] / (m.USeats[use] - 1) - 1 : 0), hy * 0.5);

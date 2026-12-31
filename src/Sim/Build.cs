@@ -310,7 +310,7 @@ public sealed partial class Colony
     bool AtSource(int i, int k)
     {
         int src = Src(k);
-        return src >= 0 && _cPhase[i] == AtPlace && _cAt[i] == src && _cOut[i] == !M.BIndoor[src];
+        return src >= 0 && _cPhase[i] == AtPlace && _cAt[i] == src && _cOut[i] == StandsOut(i, src);
     }
 
     bool CanProgress(int w)

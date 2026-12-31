@@ -117,7 +117,7 @@ public sealed partial class Colony
             if (!_alive[i] || _cPhase[i] == Riding || Ordered(i)) continue;
             // out, or on the way out: in now (a load in hand is put down first; the lock's cycle runs its course)
             if (!_cOut[i] && _cPhase[i] == AtPlace) _cNext[i] = Math.Min(_cNext[i], _time);   // inside: they look up from their work
-            if ((_cOut[i] || !m.BIndoor[_cGoal[i]]) && _cPhase[i] != InLock) { _cCut[i] = true; _cNext[i] = Math.Min(_cNext[i], _time); }
+            if ((_cOut[i] || StandsOut(i, _cGoal[i])) && _cPhase[i] != InLock) { _cCut[i] = true; _cNext[i] = Math.Min(_cNext[i], _time); }
         }
         RoversHome();
     }

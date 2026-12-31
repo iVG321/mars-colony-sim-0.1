@@ -98,7 +98,7 @@ public static partial class Deck
     {
         return new DismantleOffer("What first?", "Four people, too much to do before the storm. All three help. The order is yours.", new[]
         {
-            Pick("way:industry", "Industry", "Smelter, then the workshop. Then frames for the solar cells on the pad.", "Steel first", ("You get", "power, early", "Each framed panel is half a kilowatt in the sun"), ("It costs", "tired people", "Two weeks in one suit and a landing bunk. By sol 7 they are slow")),
+            Pick("way:industry", "Industry", "Smelter, then the workshop. Then beams for the solar cells on the pad.", "Steel first", ("You get", "power, early", "Each framed panel is half a kilowatt in the sun"), ("It costs", "tired people", "Two weeks in one suit and a landing bunk. By sol 7 they are slow")),
             Pick("way:people", "People", "A shower and real beds. Then nobody wears out.", "Beds first", ("You get", "rested crew", "Tired people work up to 40% slower and then stay in"), ("It costs", "2 kW, all day", "Warm rooms want heat. The smelter gets less")),
             Pick("way:lab", "The lab", "Clean cells, a hood for the smelter, lighter suits.", "Lab first", ("You get", "more from the rest", "A fifth more sun power, a third less smelter power, people who tire a third less"), ("It costs", "one pair of hands", "Somebody has to be at the bench. Three studies, 14 hours each")),
         }, "You can change your mind. Everything can be placed whatever you pick here.", Tone.Calm);
@@ -110,7 +110,7 @@ public static partial class Deck
 
     // ---- the goal of the first sols, and what it still waits for, worked backwards
 
-    /// <summary>"16 solar panels lie here without frames": the good the opening is for, and the one link of its chain that is missing now.</summary>
+    /// <summary>"16 solar panels lie here without beams": the good the opening is for, and the one link of its chain that is missing now.</summary>
     static Need? GoalRow(ColonySnapshot s, GameData data)
     {
         int kits = KitsWaiting(s, data, Stores(s), "regolith_panel");
@@ -120,13 +120,13 @@ public static partial class Deck
         double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
         BuildingSnap? One(string kind) => s.Buildings.FirstOrDefault(b => b.Kind == kind && b.Work == null) ?? s.Buildings.FirstOrDefault(b => b.Kind == kind);
         var (dig, smelt, shop) = (One("regolith_digger"), One("smelter"), One("workshop"));
-        string next = shop is { Work: null } ? string.Format(Inv, "Frames {0:0} kg, 4 a panel. Steel {1:0} kg.", Kg("beams"), Kg("steel"))
-            : shop != null ? string.Format(Inv, "The workshop makes frames. It wants 40 kg of steel: {0:0} so far.", Kg("steel") + (shop.Work?.Materials.Where(m => m.Resource == "steel").Sum(m => m.HaveKg + m.CarriedKg) ?? 0))
-            : smelt is { Work: null } ? "Frames come from a workshop. Place it. The steel is on its way."
-            : smelt != null ? "Workshop makes frames, of steel. The smelter is going up."
-            : dig != null ? "Workshop makes frames, of steel. Steel wants a smelter."
-            : "Frames: workshop. Steel: smelter. Iron sand: digger.";
-        return new Need(up == 0 ? $"Goal: frames for {all} solar panels" : $"Goal: {up} of {all} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id);
+        string next = shop is { Work: null } ? string.Format(Inv, "Beams {0:0} kg, 4 a panel. Steel {1:0} kg.", Kg("beams"), Kg("steel"))
+            : shop != null ? string.Format(Inv, "The workshop makes beams. It wants 40 kg of steel: {0:0} so far.", Kg("steel") + (shop.Work?.Materials.Where(m => m.Resource == "steel").Sum(m => m.HaveKg + m.CarriedKg) ?? 0))
+            : smelt is { Work: null } ? "Beams come from a workshop. Place it. The steel is on its way."
+            : smelt != null ? "Workshop makes beams, of steel. The smelter is going up."
+            : dig != null ? "Workshop makes beams, of steel. Steel wants a smelter."
+            : "Beams: workshop. Steel: smelter. Iron sand: digger.";
+        return new Need(up == 0 ? $"Goal: beams for {all} solar panels" : $"Goal: {up} of {all} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id);
     }
 
     // ---- the storm: what the battery pays for
@@ -169,7 +169,7 @@ public static partial class Deck
     {
         bool Has(string kind) => s.Buildings.Any(b => b.Kind == kind && b.Work == null);
         var picks = new List<DismantleChoice>();
-        if (Has("smelter") || Has("workshop")) picks.Add(Pick("storm:works", "The works", "Digger, smelter and workshop go on. They eat a full battery in seven hours.", "Keep them running", ("It makes", "frames, all storm long", "1.5 kg of steel an hour, and the workshop bends it"), ("It takes", "8 to 10 kW", "More than anything else we have. Watch the battery and change your mind in time")));
+        if (Has("smelter") || Has("workshop")) picks.Add(Pick("storm:works", "The works", "Digger, smelter and workshop go on. They eat a full battery in seven hours.", "Keep them running", ("It makes", "beams, all storm long", "1.5 kg of steel an hour, and the workshop bends it"), ("It takes", "8 to 10 kW", "More than anything else we have. Watch the battery and change your mind in time")));
         if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds and a shower. Everybody comes out rested.", "Keep them warm", ("Rest now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.Rested).DefaultIfEmpty(1).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
         if (Has("science_lab")) picks.Add(Pick("storm:lab", "The lab", "A study or two while nobody can go far.", "Run the lab", ("Studies done", (s.Tech?.Nodes.Count(n => n.Known && n.Id is "steel" or "cells" or "suits" or "safe") ?? 0).ToString(Inv), "After the first three: safe water, so the ice drill can go up when the sky clears"), ("It takes", "about 2.5 kW", "Bench, air and heat")));
         if (Has("ice_drill")) picks.Add(Pick("storm:water", "The ice drill", "Drill and melter go on. The tanks fill while it is dark.", "Keep it drilling", ("Clean water", string.Format(Inv, "{0:0} kg", s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level)), "Nobody works outside for long in a storm, so the suits use little"), ("It takes", "about 3 kW", "All day and all night")));

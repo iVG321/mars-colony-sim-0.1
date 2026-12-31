@@ -28,7 +28,7 @@
     "regolith": { "tray_kg": 600, "out_kg": 1200, "load_kg": 100, "word": "dirt", "tip_back": true },
     "slag":     { "tray_kg": 300, "out_kg": 300, "load_kg": 50, "word": "slag", "dump": true },
     "steel":    { "tray_kg": 60,  "out_kg": 200, "load_kg": 20, "word": "steel" },
-    "beams":    { "tray_kg": 60,  "out_kg": 200, "load_kg": 10, "word": "frames" },
+    "beams":    { "tray_kg": 60,  "out_kg": 200, "load_kg": 10, "word": "beams" },
     "bricks":   { "tray_kg": 300, "out_kg": 600, "load_kg": 100, "word": "bricks" },
     "polymer":  { "tray_kg": 10,  "out_kg": 40, "load_kg": 5, "word": "plastic" },
     "glass":    { "tray_kg": 40,  "out_kg": 80, "load_kg": 20, "word": "glass" }

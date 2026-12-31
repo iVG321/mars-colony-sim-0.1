@@ -88,7 +88,7 @@ public static partial class Deck
             : run.Held is HeldWhy.Crew && b.NoPower ? ("Waiting for power", Tone.Calm)
             : run.Held is HeldWhy.Crew && b.OperateSeats > 0 ? (b.OperateComing > 0 ? "Somebody is on the way" : wanted ? "Next in line" : past ? "Nobody at it now" : "Waiting: nobody here", Tone.Notice)
             : held != null ? (Sentence(InShort(held)), Tone.Notice)
-            : ("Resting", Tone.Calm);
+            : (b.Operating > 0 ? "About to start" : "Nobody at it now", Tone.Calm);
 
         string tip = name + (past ? $" from {source}" : "") + ": " + Low(state) + (held is { } h && h.Contains(" (", StringComparison.Ordinal) && !runs ? $"\n{Sentence(h)}" : "")
             + (still is { } says && wanted ? "\n" + says.Tip : "")
@@ -120,14 +120,22 @@ public static partial class Deck
     }
 
     /// <summary>A plant of several recipes in one short line: the rest stands on its tiles. Null: it has fewer.</summary>
-    static string? PlantBrief(DeckColumn? made)
+    static string? PlantBrief(ColonySnapshot s, BuildingSnap b, DeckColumn? made)
     {
         if (made?.Tiles is not { Count: > 1 } tiles || tiles.Select(t => t.Key.Split(':')[1]).Distinct().Count() < 2) return null;
         var on = tiles.Where(t => t.Tone == Tone.Good).Select(t => Low(t.Name)).ToList();
         if (on.Count > 0) return $"Making {string.Join(" and ", on)}.";
         return tiles.FirstOrDefault(t => t.First?.Lit == true && !t.Enough) is { } first ? $"{first.Name} first: {Low(first.State)}."
-            : tiles.FirstOrDefault(t => t.Tone == Tone.Notice) is { } next ? $"{next.Name}: {Low(next.State)}." : "It has made enough for now.";
+            : tiles.FirstOrDefault(t => t.Tone == Tone.Notice) is { } next ? $"{next.Name}: {Low(next.State)}."
+            : tiles.FirstOrDefault(t => Short(t)) is { } low ? $"{low.Name}, {low.Here.Replace(" kg", "")} of {low.Keep!.Label}: {Low(low.State)}.{SavesBattery(s, b)}" : "It has made enough for now.";
+        static bool Short(ItemTile t) => t.Keep != null && !t.Enough && !t.Dim;   // under its mark: then "enough" is no reason, whatever holds it is
     }
+
+    /// <summary>Why there is no power for a shop that waits for it: what of the battery it leaves alone. "" when it waits for something else.</summary>
+    static string SavesBattery(ColonySnapshot s, BuildingSnap b)
+        => !b.NoPower ? "" : StepAt(s, b) is > 0 and var floor && s.BatteryFrac < floor
+            ? string.Format(Inv, " The battery is at {0:0}%, and under {1:0}% it is kept for what matters more.", s.BatteryFrac * 100, floor * 100)
+            : " It goes on once the battery has filled up a little more.";
 
     static string Amount(double kg) => string.Format(Inv, kg >= 100 ? "{0:#,0} kg" : kg >= 1 ? "{0:0.#} kg" : "{0:0.##} kg", kg);
 

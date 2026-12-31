@@ -50,7 +50,7 @@ public static partial class Deck
         string? trays = TrayLine(s, b);
         string why = trays ?? Why.Starved(b, s, data) ?? Why.PlantShort(b, said) ?? Why.Line(b, said);
         bool lone = b.Name.Length > 0 && why.StartsWith(b.Name, StringComparison.Ordinal);   // the name stands right beside the line: say it once
-        if (trays == null && PlantBrief(tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, said) != null) (why, lone) = (brief, false);
+        if (trays == null && PlantBrief(s, b, tiles) is { } brief && Why.Starved(b, s, data) == null && Why.PlantShort(b, said) != null) (why, lone) = (brief, false);
         if (lone) why = Sentence(why[b.Name.Length..].TrimStart(' ', ':'));
         if (cuts.Count == 0 && why.StartsWith("Running (", StringComparison.Ordinal)) why = "Running. Each machine takes only what is needed right now.";   // each one's share is in the hover below
         if (b.Lock != null && cuts.Count == 0 && why == "Running") why = "Running. The crew climb into the suits from indoors, so the dust stays out and the air stays in.";
@@ -62,7 +62,9 @@ public static partial class Deck
             (status, tone, why) = ("Idle", Tone.Notice, "No job set. Pick research or an experiment on the tech map (K).");
 
         // one bench of several without feed is that tile's business, the shop itself runs
-        if (status == "Running short" && PlantBrief(tiles) != null && tiles!.Tiles!.Any(t => t.Tone == Tone.Good) && !cuts.Any(c => c.Resource == "power" && c.Reason != CutWhy.InputShort)) (status, tone) = ("Running", Tone.Good);
+        if (status == "Running short" && PlantBrief(s, b, tiles) != null && tiles!.Tiles!.Any(t => t.Tone == Tone.Good) && !cuts.Any(c => c.Resource == "power" && c.Reason != CutWhy.InputShort)) (status, tone) = ("Running", Tone.Good);
+        // a shop that stands still under its marks for want of power is not at rest: the word says what it waits for
+        if (trays == null && b.NoPower && status is ("Resting" or "Idle" or "Running short") && tiles?.Tiles is { } made && !made.Any(t => t.Tone == Tone.Good) && made.Any(t => t.State == "Waiting for power")) (status, tone) = ("Waiting for power", Tone.Notice);
         if (DishCard(s, b, data) is { } dc && b is { Off: false } && !b.Wear.Any(w => w.Broken)) (status, tone, why) = dc;
         // a turbine in a dust storm, or with one on its way: the player learns here what it is good for
         if (tone == Tone.Good && data != null && StormNow(s) is { MoreWind: true } && kind != null && kind.Parts.Any(p => p.Type == PartType.Generator && p.Law == "wind"))
@@ -148,7 +150,7 @@ public static partial class Deck
             : Why.Crop(b, cuts) is { } crop ? (crop.Status, crop.Tone)
             : Why.RestsAll(cuts) ? (Why.RestWord(b, cuts), Tone.Calm)
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && !Why.Makes(b) ? "Stopped" : "Running short", Tone.Warning)
-            : b.NoPower && !Why.Makes(b) ? ("Resting", Tone.Calm)
+            : b.NoPower && !Why.Makes(b) ? ("Waiting for power", Tone.Calm)
             : b.Parts.Count > 0 && !Why.Makes(b) && !b.Parts.Any(p => p.Operated && p.Run > 0) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
 
     /// <summary>What goes in and what comes out in a day, a resource a row, power first; what it makes is green. Gas let out to Mars goes in the hover. Null when nothing does.</summary>

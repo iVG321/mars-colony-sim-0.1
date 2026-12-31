@@ -261,7 +261,7 @@ public sealed partial class Colony
         void Done() { _hKg[i] = 0; _cJob[i] = JobNone; _cFor[i] = -1; _hFrom[i] = _hTo[i] = ""; }
         if (to < 0 || from < 0) { Done(); return false; }
         int r = _hRes[i], n = m.SiteNet[_home[i], r];
-        if (_hKg[i] <= 0 && _cAt[i] == from && _cOut[i] == !m.BIndoor[from])
+        if (_hKg[i] <= 0 && _cAt[i] == from && _cOut[i] == StandsOut(i, from))
         {
             double lies = LiesAt(from, n);
             int tray = -1;
@@ -272,12 +272,23 @@ public sealed partial class Colony
             _hKg[i] = kg; _cNext[i] = t + CD.LoadS;
             return true;
         }
-        if (_hKg[i] > 0 && _cAt[i] == to && _cOut[i] == !m.BIndoor[to])
+        if (_hKg[i] > 0 && _cAt[i] == to && _cOut[i] == StandsOut(i, to))
         {
             for (int q = 0; q < _trKey.Length; q++) if (_trIn[q] && _trB[q] == to && _trN[q] == n) { _trKg[q] += _hKg[i]; break; }   // no tray there: it lies loose from now on
             Done();
         }
         return false;
+    }
+
+    /// <summary>Does colonist i do what they came for at building b from outside? Everything in the open, a hull patch, and goods: a machine room has an outside hatch
+    /// by its trays, so nobody wheels steel through the airlock and the living rooms. From one room to another they stay indoors.</summary>
+    bool StandsOut(int i, int b)
+    {
+        var m = M;
+        if (!m.BIndoor[b] || _cJob[i] == JobPatch) return true;
+        if (!CD.On || Array.IndexOf(_trB, b) < 0) return false;
+        if (_cJob[i] == JobCarry) return B(_hFrom[i]) is var f && B(_hTo[i]) is var g && (f < 0 || g < 0 || !m.BIndoor[f] || !m.BIndoor[g]);
+        return _cJob[i] == JobHaul && _cMat[i] is var k and >= 0 && b == Src(k) && b != m.WBuilding[m.MWork[k]] && !m.BIndoor[m.WBuilding[m.MWork[k]]];
     }
 
     int CarryGoal(int i) => B(_hKg[i] > 0 ? _hTo[i] : _hFrom[i]) is var g and >= 0 ? g : HomeOf(i);

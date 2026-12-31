@@ -53,10 +53,11 @@ What I saw in runs to sol 20:
 
 | Run | Battery at its lowest | People |
 |---|---|---|
-| industry first | 10% | tired up to 35%, mood 0.75 |
-| people first | 19% | hardly tired, mood 0.80 |
-| your pace | 21% | tired up to 76%, mood 0.45 |
-| careless | 10-16% for five sols | tired up to 62%, mood falls to 0.36 |
+| industry first | 10% | tired up to 41%, mood 0.75 |
+| people first | 20% | hardly tired, mood 0.80 |
+| lab first | 29% | hardly tired, mood 0.80 |
+| your pace | 14% | tired up to 80%, mood 0.45 |
+| careless | 10% | tired up to 63%, mood falls to 0.36 |
 | **your own sol 11 save, nothing pressed at all** | **0% on sol 17** | rooms at 10-12 °C, one unheated room at -24 °C, all alive |
 
 Nobody died in any of them. Life support comes before everything, so it takes sols of doing nothing. The warnings come first: the dark battery is forecast three sols ahead, then the reactor's percentage, then the cold rooms.
@@ -68,6 +69,12 @@ Nobody died in any of them. Life support comes before everything, so it takes so
 - Lighter or nearer things stay with people and carts, so the carrying you liked does not disappear. The ice, the steel and the dirt are as before.
 - In a storm the rover stays home, so a kit that is not out there by sol 14 waits till sol 18.
 - The build menu says it before you place: "131 m out: the haul rover takes the kit".
+
+## 6. Small ones
+
+- **Goods go in at the workshop's outside wall.** Whoever brings steel or fetches beams stays in the suit and tips the cart there, by the trays. No cart in the airlock or the living rooms any more. The same holds for every machine room with trays. From one room to another people still carry indoors, because a trip outside for that would be silly.
+- **Beams are called beams again**, in the stores, on the trays, in the goal and in what HALE-9 says. The building made of them is still the "Framed solar panel": that is what it looks like, and it is a different thing from the good.
+- **The workshop says why it stands still.** Under its mark it never says "made enough". Your case now reads: "Beams, 37 of 50 kg: waiting for power. The battery is at 48%, and under 50% it is kept for what matters more." The status word is "Waiting for power" instead of "Resting", also on the map. After loading it says "about to start".
 
 ---
 
