@@ -388,7 +388,7 @@ public static partial class Deck
             : rests.Count > 0 ? new DeckRow("Saving the battery", Plural(rests.Count, "building"), Tone.Calm, "The battery is at their step: they rest or go slow till the sun and the wind give enough, or it has charged. The Power tab says which") : new DeckRow("Everything has power", "", Tone.Good));
 
         DeckRow Store(StoreSnap x, string tip = "") => new(x.Name, Mass(x.Level), x.Level >= x.Capacity * 0.995 && x.Capacity > 0 && tip.Length > 0 ? Tone.Notice : Tone.Calm,
-            $"{x.Name}: {Mass(x.Level)} of {Mass(x.Capacity)}" + (tip.Length > 0 ? ". " + tip : "")) { Bar = x.Capacity > 0 ? Math.Clamp(x.Level / x.Capacity, 0, 1) : null };
+            $"{x.Name}: {Mass(x.Level)}{(double.IsInfinity(x.Capacity) ? "" : " of " + Mass(x.Capacity))}" + (tip.Length > 0 ? ". " + tip : "")) { Bar = x.Capacity > 0 ? Math.Clamp(x.Level / x.Capacity, 0, 1) : null };
         var stores = new List<DeckRow>();
         foreach (var l in s.Labels.Values.Where(l => l.Cell is "water" or "food" or "stores").OrderBy(l => l.Cell == "stores").ThenBy(l => l.Order))   // what the crew eat and drink first
         {
@@ -411,7 +411,7 @@ public static partial class Deck
         var earth = new List<DeckRow>();
         if (QuietRow(s, data) is { } quiet) earth.Add(quiet);
         earth.AddRange(LinkLine(s));
-        earth.Add(new DeckRow("Forecast", f == null ? "running…" : $"{f.HorizonSols:0} sols ahead", Tone.Calm, "The game played ahead on a copy, as things stand"));
+        earth.Add(new DeckRow("Forecast", f == null ? "running…" : $"{f.HorizonSols:0} sols ahead", Tone.Calm, "How it goes if you change nothing"));
         foreach (var l in s.Labels.Values.Where(l => l.PieceKg > 0))   // what comes in whole pieces from Earth, while there are any
             if (st.TryGetValue(l.Id, out var x) && Math.Floor(x.Level / l.PieceKg + 1e-6) is var n && n >= 1)
                 earth.Add(new DeckRow(Cap(l.Pieces), n.ToString("0", Inv), Tone.Calm, $"{Cap(Why.Amount(s.Labels, l.Id, x.Level))}. {l.Tip}"));

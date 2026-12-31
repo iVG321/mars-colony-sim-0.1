@@ -108,7 +108,7 @@ public static partial class Deck
         }
         string keep = StockAmount(x, x.Keep), what = x.PieceKg > 0 && data.Resources[item].Pieces is { Length: > 0 } p2 ? Low(p2) : word;
         bool up = x.Up > x.Keep + 1e-6, down = x.Down < x.Keep - 1e-6;
-        string rule = $"Keep {keep} of {what} in stock: one number for the whole colony, the same on every building that makes them.\nUnder it somebody goes and makes more, even while others build. At it the work stops and they are free."
+        string rule = $"Keep {keep} of {what} in stock: one number for the whole colony, the same on every building that makes them.\nWith less than that, somebody makes more, even while others build. Once it is there, the work stops and they are free."
             + (x.ForSites > 0.5 ? $"\nBuilding sites still want {StockAmount(x, x.ForSites)}: that is made on top" : "\nWhat a building site needs is made on top");
         return new ItemTile(key, name, res.Picture, state, tone, cannot, tip, StockAmount(x, x.Level), x.Keep > 0 ? Math.Clamp(x.Level / x.Keep, 0, 1) : 1, x.Level >= x.Keep - 1e-6, takes)
         {

@@ -2,7 +2,16 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
-**Latest (31 Dec, a second new game by hand on another map, lab first and as sloppy as I could, sol 0 to 23: no crash, nobody stuck, nobody hurt)**
+**Last round (31 Dec, a third new game on a new map, industry first, pressing only what HALE-9 offers, sol 0 to 20: nobody hurt, no button refused)**
+
+- **HALE-9 no longer goes quiet after the storm.** It said "Nothing is wrong" while a room stood half built. Now it says what is going on.
+- **A hood, beds or a table say what they wait for** ("Waiting: beams, 3 kg here"). For days it was the same sentence.
+- **No false promise:** the lab no longer offers a hood for the smelter; you can fit it without the lab.
+- **The power tab** no longer says a full battery is being saved.
+- **After you choose what the storm battery pays for,** the card says "Under way", not "To do".
+- **Clearer words** on the rover, stock, ship and store cards ("Slag: 408 kg of Infinity t" is gone), and the Goals tab no longer says "All of them met" too early.
+
+**Before that (31 Dec, a second new game by hand on another map, lab first and as sloppy as I could, sol 0 to 23: no crash, nobody stuck, nobody hurt)**
 
 - **Idle people rest.** With nothing to do they walked round the machines in a suit, up to 5 hours a day, and came home tired. Now it is one short round a day, and only when rested.
 - **"Send 4 people" to dusty panels:** they go from panel to panel until all are clean. It was one panel each.

@@ -33,7 +33,7 @@ public static class Cards
                 : s.Labels.TryGetValue(st.Resource, out var lb) && lb.PieceKg > 0 ? "Holds " + Why.Amount(s.Labels, st.Resource, st.Level)
                 : double.IsPositiveInfinity(st.Capacity) ? string.Format(Inv, "Holds {0:0.0} kg {1}", st.Level, Why.Res(s.Labels, st.Resource))
                 : string.Format(Inv, "Holds {0:0.0} of {1:0} kg {2}", st.Level, st.Capacity, Why.Res(s.Labels, st.Resource)));
-        if (b.Flows.Count == 0 && b.Stores.Count == 0 && !b.Off) lines.Add("Nothing flowing this tick");
+        if (b.Flows.Count == 0 && b.Stores.Count == 0 && !b.Off) lines.Add("Nothing going on right now");
         if (b.Heat is { } v)
         {
             lines.Add(string.Format(Inv, "Temperature {0} (outside {1}); heaters hold {2} (life support) and {3} (homes), the radiator sheds over {4}",

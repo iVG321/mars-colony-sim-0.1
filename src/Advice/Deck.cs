@@ -259,7 +259,7 @@ public static partial class Deck
             // steel being made this tick (kg a sol): the workshop takes it as it comes, so the rate says more than the rack
             double steelKgSol = s.Buildings.SelectMany(b => b.Flows).Where(x => x.Resource == made && x.PerS > 0).Sum(x => x.PerS) * s.SolS;
             var tip = new List<DeckRow> { new($"{NameOf(industry, 0)} being made now", string.Format(Inv, "{0:0.0} kg a sol", steelKgSol), steelKgSol > 0 ? Tone.Good : Tone.Calm,
-                $"What the plants made this tick, as a sol's worth") };
+                $"At the pace of right now, over a whole sol") };
             tip.AddRange(ind);
             foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0).OrderBy(l => l.Order))
                 if (st.TryGetValue(l.Id, out var full) && full.Capacity > 0 && full.Level >= full.Capacity * 0.995) { tip.Add(new DeckRow($"{Cap(l.Store)} full", "", Tone.Notice)); break; }
@@ -297,7 +297,7 @@ public static partial class Deck
         if (second != null) tip.Add(new DeckRow(secondName, string.Format(Inv, "{0:0.0} of {1:0} kg", second.Level, second.Capacity)));
         if (store != null) tip.AddRange(FlowRows(f, store.Resource, store.Resource == "food" ? "Eaten" : "Used"));
         tip.Add(new DeckRow("Forecast", f == null ? "running…" : clock is { } v ? $"runs out in {Sols(v)}" : $"lasts past {f.HorizonSols:0} sols", auxTone,
-            "The copy run ahead lands the ships on the way, so their cargo is in this clock"));
+            "The cargo of the ships on their way is counted in"));
         if (store != null) tip.AddRange(ShipsBringing(s, store.Resource));
         return new StripCell(id, label, store != null ? Num(store.Level, "#,0") : "–", "kg", tip);
     }

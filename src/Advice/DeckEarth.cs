@@ -44,6 +44,7 @@ public static partial class Deck
             first.Add(new DeckRow(cur.Goal.Label, Pays(cur.Goal), Tone.Good, Tip(cur.Goal), cur.BuildingId) { Bar = GoalShare(cur.Goal, data) });
             first.Add(new DeckRow(GoalMeasure(cur.Goal, data), cur.Step == GoalStep.Going ? data.Hale.Card["going"].ToLowerInvariant() : "", Tone.Calm, cur.Why));
         }
+        else if (e.Goals.FirstOrDefault(g => g.State == GoalState.Open) is { } next) first.Add(new DeckRow(next.Label, Pays(next), Tone.Calm, Tip(next)));   // the steps of the opening have the card: Earth still pays for its own list
         else first.Add(new DeckRow("All of them met", ""));
         var after = goals.Where(g => g != cur).ToList();
         var open = after.Take(shown).Select(g => new DeckRow(g.Goal.Label, Pays(g.Goal), Tone.Calm, Tip(g.Goal) + (g.Why.Length > 0 ? "\n" + g.Why : ""), g.BuildingId)).ToList();
@@ -131,7 +132,7 @@ public static partial class Deck
         double next = e.Depot.Where(d => d.NextSol >= 0).Select(d => d.NextSol).DefaultIfEmpty(-1).Min();
         rows.Add(new DeckRow("Orbital depot", $"{Plural(left, "drop")} left", left == 0 ? Tone.Notice : Tone.Calm,
             string.Format(Inv, "Earth parked it in orbit before sol 0. A drop lands on the cargo pad {0:0.0} sols after you buy it. {1}", e.DropSols,
-                next >= 0 ? string.Format(Inv, "Ships top it up as they come: the next sol {0:0}, with {1}", next, string.Join(", ", e.Depot.Where(d => d.NextSol == next).Select(d => $"{d.NextCount} {d.Label.ToLowerInvariant()}"))) : "No ship on its way brings it more")));
+                next >= 0 ? string.Format(Inv, "Ships top it up as they come: the next sol {0:0}, with {1}", next, string.Join(", ", e.Depot.Where(d => d.NextSol == next).Select(d => $"{d.NextCount}× {Low(d.Label)}"))) : "No ship on its way brings it more")));
         return rows;
 
     }
@@ -202,7 +203,7 @@ public static partial class Deck
 
     static DeckRow ShipRow(ShipSnap sh)
     {
-        string what = string.Join(", ", (sh.Seats > 0 ? new[] { $"{sh.Seats} crew" } : Array.Empty<string>()).Concat(sh.Cargo.Select(c => $"{c.Count} {c.Label}")));
+        string what = string.Join(", ", (sh.Seats > 0 ? new[] { $"{sh.Seats} crew" } : Array.Empty<string>()).Concat(sh.Cargo.Select(c => $"{c.Count}× {Low(c.Label)}")));
         return sh.State switch
         {
             ShipState.Parked => new DeckRow($"{sh.Label}: {(sh.CargoDown ? "crew waits" : "waits")} in orbit", InSols("{0:0} sols left", sh.SuppliesLeftSols), sh.SuppliesLeftSols < 10 ? Tone.Critical : Tone.Warning,
@@ -292,7 +293,7 @@ public static partial class Deck
             double kg = sh.Cargo.Where(c => c.Resource == resource).Sum(c => c.Kg);
             if (kg <= 0) continue;
             yield return new DeckRow(string.Format(Inv, "{0} arrives sol {1:0}", sh.Label, sh.LandSol), string.Format(Inv, "+{0:0} kg", kg), Tone.Calm,
-                sh.State == ShipState.Parked ? $"Parked in orbit: {sh.Why}" : "In the forecast: the copy run ahead lands it");
+                sh.State == ShipState.Parked ? $"Parked in orbit: {sh.Why}" : "The forecast counts it already");
         }
     }
 

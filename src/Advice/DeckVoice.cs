@@ -87,7 +87,8 @@ public static partial class Deck
             return Rest(new OneCard(CardKind.Todo, sky.Tone, w["sky"], sky.Title) { Why = Brief(sky.Detail), BuildingId = sky.BuildingId, Who = sky.Who, From = sky,
                 After = board.Now is { } back ? Said(w["goal_is"], ("goal", back.Goal.Label)) : "", GoalId = board.Now?.Goal.Id });
         // a quiet stretch: the goal that time or the machines bring, and how far it is
-        if (board.Now is { Step: GoalStep.Going or GoalStep.Wait } slow) return Rest(GoalCard(s, data, slow, null, after, ""));
+        // (the goal in front may have been pressed already, a kit on its way down: then what the crew are building, never "nothing going on")
+        if ((board.Now is { Step: GoalStep.Going or GoalStep.Wait } at0 ? at0 : board.Open.FirstOrDefault(g => g.Step == GoalStep.Going) ?? board.Open.FirstOrDefault(g => g.Step == GoalStep.Wait)) is { } slow) return Rest(GoalCard(s, data, slow, null, after, ""));
 
         var calm = data.Hale.Calm;
         return Rest(new OneCard(CardKind.Calm, Tone.Calm, w["calm"], calm[(int)Math.Max(0, Math.Floor(s.Sol)) % calm.Count]) { Folded = true, GoalId = board.Now?.Goal.Id });
