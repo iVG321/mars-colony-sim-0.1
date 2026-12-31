@@ -444,7 +444,7 @@ public sealed partial class Colony
 
     /// <summary>A load for site work w that its source has and its store has room for (the material furthest behind), only from source
     /// building `from` if given; -1 if none.</summary>
-    int HaulPick(int w, int from)
+    int HaulPick(int w, int from, bool turn = false)
     {
         var m = M;
         int pick = -1; double pickFrac = double.MaxValue;
@@ -453,11 +453,30 @@ public sealed partial class Colony
             if (m.MSource[q] < 0 || Holed(Src(q)) || (from >= 0 && Src(q) != from) || (m.MIsKit[q] && !_mKitOk[q])) continue;
             double crate = _solidOf.Length > 0 && !m.MIsKit[q] && _solidOf[m.MRes[q]] is { } sd ? Math.Min(m.MCrate[q], sd.LoadKg) : m.MCrate[q], going = (_mHaulers[q] + _mWaiting[q]) * crate;
             double load = Math.Min(crate, MatRoom(q) - going);
-            if (load <= KitEps || ForSiteKg(q) < going + load - KitEps) continue;
+            if (load <= KitEps || ForSiteKg(q) - (turn ? KeptAhead(w, q) : 0) < going + load - KitEps) continue;
             double frac = (_mHave[q] + _mInflight[q] + going) / m.MCap[q];
             if (frac < pickFrac) { pick = q; pickFrac = frac; }
         }
         return pick;
+    }
+
+    /// <summary>What lies in material q's source and is meant for a battery, or a site the player wants first, further up the queue (kg): beams come a few at a time, and without this every small thing behind the battery
+    /// took them before there were enough for it. Only for what is made here, and only for sites that could take it now.</summary>
+    double KeptAhead(int w, int q)
+    {
+        var m = M;
+        if (_solidOf.Length == 0 || m.MIsKit[q] || _solidOf[m.MRes[q]] == null || m.MNet[q] < 0) return 0;
+        var queue = WorkQueue();
+        double kept = 0;
+        for (int k = m.SiteWorkStart[m.WSite[w]]; k < m.SiteWorkStart[m.WSite[w] + 1] && queue[k] is var o && o != w; k++)
+        {
+            if (!_workFirst[o] && m.BDef[m.WBuilding[o]].Id != "battery_bank") continue;
+            if (m.WDown[o] || SiteHeld(m.WBuilding[o]) || RideNow(m.WBuilding[o])) continue;
+            double want = 0; bool ready = true;
+            for (int x = m.WMatStart[o]; x < m.WMatEnd[o]; x++) { ready &= !m.MIsKit[x] || _mKitOk[x]; if (m.MNet[x] == m.MNet[q]) want += MatRoom(x); }
+            if (ready) kept += want;
+        }
+        return kept;
     }
 
     /// <summary>Where the player's word to colonist i points, for the view's line: the order waiting on them, else the job they were given.</summary>

@@ -253,7 +253,7 @@ public sealed partial class Colony
             if (doBuild && (_cAt[i] == b && _cPhase[i] == AtPlace ? CanProgress(w) : WorthBuilding(w)) && _wBuilders[w] < m.WSeats[w]) return (JobBuild, w, -1);
             if (m.WDown[w] || !doHaul) continue;
             // a load of the material furthest behind that its source has and its store has room for (a full cart, or the last of it)
-            int pick = HaulPick(w, -1);
+            int pick = HaulPick(w, -1, true);
             if (pick >= 0 && !SiteHeld(Src(pick))) return (JobHaul, w, pick);
         }
         return (JobNone, -1, -1);
