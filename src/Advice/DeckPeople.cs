@@ -122,7 +122,7 @@ public static partial class Deck
         else if (bad.Count > 0)
             yield return new Need(bad.Count == 1 ? $"{bad[0].Name} is having a bad day" : $"{bad.Count} are having a bad day",
                 MoodReasons(s, bad[0], 2) + $". Back at work {SolClock(s, bad[0].BadDayEndS / s.SolS)}; life support repairs still come first", Tone.Notice, "crew", null);
-        else if (s.Crew.Alive > 0 && s.Crew.LowMoods >= Math.Max(1, data.People.Num("colony_low_share") * s.Crew.Alive))
+        else if (s.Crew.Alive > 0 && !(s.Crew.MoodCause == MoodTerm.Rest && s.Colonists.Any(c => c.Alive && HoursUp(c))) && s.Crew.LowMoods >= Math.Max(1, data.People.Num("colony_low_share") * s.Crew.Alive))
             yield return new Need($"{Plural(s.Crew.LowMoods, "colonist")} low", (ColonyCause(s) is { Length: > 0 } why ? why + ". " : "") + "They build and research slower; repairs and life support go on as ever", Tone.Notice, "crew", null);
     }
 }

@@ -53,11 +53,11 @@ What I saw in runs to sol 20:
 
 | Run | Battery at its lowest | People |
 |---|---|---|
-| industry first | 10% | tired up to 41%, mood 0.75 |
-| people first | 20% | hardly tired, mood 0.80 |
-| lab first | 29% | hardly tired, mood 0.80 |
-| your pace | 14% | tired up to 80%, mood 0.45 |
-| careless | 10% | tired up to 63%, mood falls to 0.36 |
+| industry first | 23% | a room at 2 °C, mood 0.76 |
+| people first | 27% | a room at 2 °C, hardly tired, mood 0.73 |
+| lab first | 25% | tired up to 59%, mood falls to 0.60 |
+| your pace | 1% | tired up to 79%, mood falls to 0.40 |
+| careless | 10% | tired up to 48%, mood falls to 0.38 |
 | **your own sol 11 save, nothing pressed at all** | **0% on sols 17 and 18** | coldest room -38 °C on sol 17, all four alive, warm again by sol 19 |
 
 Nobody died in any of them. Life support comes before everything, so it takes sols of doing nothing. The warnings come first: the dark battery is forecast three sols ahead, then the reactor's percentage, then the cold rooms.
@@ -77,6 +77,17 @@ Nobody died in any of them. Life support comes before everything, so it takes so
 - **Beams are called beams again**, in the stores, on the trays, in the goal and in what HALE-9 says. The building made of them is still the "Framed solar panel": that is what it looks like, and it is a different thing from the good.
 - **The workshop says why it stands still.** Under its mark it never says "made enough". Your case now reads: "Beams, 37 of 50 kg: waiting for power. The battery is at 48%, and under 50% it is kept for what matters more." The status word is "Waiting for power" instead of "Resting", also on the map. After loading it says "about to start".
 
+## 7. Then I played it at your pace
+
+What was dull or unclear, and what I did about it:
+
+- **Two days of "nothing to do".** By sol 3 all four are worn out, and they stood about till they had slept it off. Now whoever is worn out lies down in the daytime too and is back after about a sol. The bench indoors still gets them first.
+- **HALE-9 said it three times** (worn out, tired, low spirits). Now once, with names, and the button places what helps: the crew quarters or the wash station, if they still lie on the pad.
+- **"Cold harm in 8 sols: a home under the cold harm line"** had no reason. It now says that it is the storm, and what helps: one battery more, or one room less to keep warm.
+- **A study that runs** shows how far it is and why it is paused. Before, the card repeated the advice to start it.
+- **"Goal: panels" has a button** as soon as beams for a panel lie there.
+- **The storm asks more of the reactor.** Before, a brushed reactor made 6.6 kW and homes with life support wanted 6.5, so once the machines rested nobody lost anything more. Dust now settles 1.6 times as fast (data/buildings/power.json). In the people and industry openings one room falls to 2 °C on sol 17. The lab opening pays in mood, 0.77 down to 0.60.
+
 ## Your saves
 
 Your sol 11 save loads, in the game and in the text version, checked on the copy. It ran on to sol 22 with nobody dead. Your real save folder was not touched: this version has its own ("Mars Colony Sim SKELETON 18b"), so the save has to be copied over to be played here.
@@ -84,9 +95,8 @@ Your sol 11 save loads, in the game and in the text version, checked on the copy
 ## Checks, and what is weak
 
 - Five ways played by the bot to sol 20: industry, people and lab first, your pace, careless. Nobody dead, nothing out of the books. The save checks pass. One of them had been testing nothing since the reactor went from 8 to 7 kW in the first skeleton; it works again.
-- The storm is a real test only for a colony that is not ready. Lab first never went under 29%.
 - With nothing pressed the storm is hard but kills nobody. Whether that is the right hardness is yours to say.
-- Not tried by hand with a mouse: right click on a console key. The haul rover was seen working only on its card and in the runs, not photographed with the kit on it.
+- A real right click on "Survey" and on "Drill holes" lights the lamp and it goes on by itself (tried with real mouse input). The haul rover was seen working only on its card and in the runs, not photographed with the kit on it.
 - A steel load is sometimes only 10 kg, one walk for little.
 
 ---

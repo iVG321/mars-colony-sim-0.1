@@ -149,7 +149,7 @@ public static partial class Deck
             {
                 string job = "node:" + d.Node, lab = s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id ?? "";
                 var why = s.Tech!.Nodes.First(x => x.Id == d.Node).Research;
-                yield return why == LabWhy.Running ? Is(GoalStep.Going, lab) : why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:" + job, d.Why) : Is(GoalStep.Later);
+                yield return why == LabWhy.Running ? Is(GoalStep.Going, lab, LabLine(s, data) is { } on ? on.Replace("LAB · ", "") + "." : "") : why == LabWhy.Ok ? Do(d.Verb ?? d.Label, "lab:" + job, d.Why) : Is(GoalStep.Later);
             }
             else if (d.Do == "fit")
             {

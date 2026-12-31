@@ -64,13 +64,26 @@ public static partial class Deck
 
     public static string DayOffToast(CrewMemberSnap c) => !double.IsNaN(c.OffTillS) ? $"{FirstName(c.Name)}: back to work" : $"{FirstName(c.Name)} has the day off. No alarms before breakfast";
 
+    /// <summary>What makes a home go cold ahead: in or right after a storm it is the storm, and there is something to do about it.</summary>
+    static string ColdWhy(ColonySnapshot s, string? what, double inSols)
+        => what?.Contains("cold", StringComparison.Ordinal) == true && StormNow(s) is { } st && s.Sol + inSols >= st.StartSol && s.Sol + inSols <= st.EndSol + 1
+            ? "In the storm there is no power left to heat every room. One battery more, or one room less to keep warm." : what ?? "";
+
     /// <summary>One plain line for whatever waits for a load or a pair of hands.</summary>
     static IEnumerable<Need> CarryNeeds(ColonySnapshot s, GameData data)
     {
         var able = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).ToList();
         var worn = able.Where(HoursUp).ToList();
         if (worn.Count > 0)
-            yield return new Need(worn.Count == able.Count ? "Everybody is worn out" : And(worn.Select(c => FirstName(c.Name)).ToList()) + (worn.Count == 1 ? " is" : " are") + " worn out", "They stay in till they are rested. Send one all the same and they go. " + (worn[0].HasShower && worn[0].OwnBed ? "A night or two." : worn[0].HasShower ? "Real beds would help." : worn[0].OwnBed ? "A shower would help." : "A shower and real beds would help."), Tone.Notice, "crew", null) { Verb = worn.Any(c => double.IsNaN(c.OffTillS)) ? "Day off" : null, Press = worn.FirstOrDefault(c => double.IsNaN(c.OffTillS)) is { } w ? "dayoff:" + w.Index.ToString(Inv) : null };
+{
+            // what would help and lies on the pad: one press from here. A day off is no help, they rest already
+            bool shower = worn[0].HasShower, bed = worn[0].OwnBed;
+            string? kind = new[] { (bed, "crew_quarters"), (shower, "wash_station") }.Where(x => !x.Item1 && s.Buildings.All(b => b.Kind != x.Item2) && data.Buildings.TryGetValue(x.Item2, out var d) && KitsLeft(s, d) is { Left: > 0 }).Select(x => x.Item2).FirstOrDefault();
+            string? going = new[] { (bed, "crew_quarters"), (shower, "wash_station") }.Where(x => !x.Item1 && s.Buildings.Any(b => b.Kind == x.Item2 && b.Work != null)).Select(x => data.Buildings[x.Item2].Name).FirstOrDefault();
+            yield return new Need(worn.Count == able.Count ? "Everybody is worn out" : And(worn.Select(c => FirstName(c.Name)).ToList()) + (worn.Count == 1 ? " is" : " are") + " worn out",
+                "They lie down till they can go out again, a sol or so. " + (shower && bed ? "Your word still sends them out, slowly." : going != null ? $"The {Low1(going)} will help. It is not finished." : !bed && s.Buildings.Any(b => b.Kind == "crew_quarters" && b.Work == null) ? "Real beds stand ready. They move in when they get up, once the room is warm." : !bed ? "Real beds would halve that." : "A shower would help."),
+                Tone.Notice, "crew", null) { Verb = kind == null ? null : "Place " + Low1(data.Buildings[kind].Name), Press = kind == null ? null : "place:" + kind };
+        }
         // well before that: who will be worn out soon, and the one thing to do about it
         else if (able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
             yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. At 5% they stay in.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
@@ -126,7 +139,8 @@ public static partial class Deck
             : smelt != null ? "Workshop makes beams, of steel. The smelter is going up."
             : dig != null ? "Workshop makes beams, of steel. Steel wants a smelter."
             : "Beams: workshop. Steel: smelter. Iron sand: digger.";
-        return new Need(up == 0 ? $"Goal: beams for {all} solar panels" : $"Goal: {up} of {all} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id);
+        bool place = kits > 0 && Kg("beams") >= 4 * (1 + s.Buildings.Count(b => b.Kind == "regolith_panel" && b.Work != null));   // beams for one more than what is laid out already
+        return new Need(up == 0 ? $"Goal: beams for {all} solar panels" : $"Goal: {up} of {all} framed panels up", next, Tone.Calm, "industry", (shop ?? smelt ?? dig)?.Id) { Verb = place ? "Place a panel" : null, Press = place ? "place:regolith_panel" : null };
     }
 
     // ---- the storm: what the battery pays for

@@ -115,7 +115,7 @@ public static partial class Deck
         }
         // skeleton: too long outside yesterday. The player chose it, so it is a quiet row and never the trouble on the card
         var pays = tired.Where(c => c.OutsidePay > 0.5).ToList();
-        if (pays.Count > 0)
+        if (pays.Count > 0 && !pays.Any(c => HoursUp(c) || c.Rested < WarnRested))   // then HALE-9 has said it already, with names (DeckCarry.cs)
             yield return Row("pays", pays, "", string.Format(Inv, "Too long in a suit. They work at {0:0}% speed. Sleep, a shower, a real bed.", pays.Min(c => c.WorkSpeed) * 100), Tone.Notice, "crew") with { As = "tired", N = pays.Count };
         tired.RemoveAll(c => c.OutsidePay > 0.5);
         if (tired.Count > 0)

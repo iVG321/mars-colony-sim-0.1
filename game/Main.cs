@@ -286,7 +286,8 @@ public partial class Main : Node3D
     }
 
     /// <summary>Where a click script's target is, in window pixels: faked input counts those, the camera the points of the interface scale.</summary>
-    Vector2? InWindow(string target) => _session?.ScreenOf(target) * GetTree().Root.ContentScaleFactor;
+    Vector2? InWindow(string target) => target.StartsWith("px:", StringComparison.Ordinal) && target[3..].Split(',') is { Length: 2 } p ? new Vector2(float.Parse(p[0], Inv), float.Parse(p[1], Inv))   // px:X,Y a spot of the window itself: a key on the console
+        : _session?.ScreenOf(target) * GetTree().Root.ContentScaleFactor;
 
     /// <summary>One step of a --press script: a button by its first words, Esc (through the real input), or a wait.</summary>
     void Press(string step)
