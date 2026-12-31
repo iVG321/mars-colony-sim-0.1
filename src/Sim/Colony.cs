@@ -423,6 +423,7 @@ public sealed partial class Colony
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout, rooms);
+        if (CD.On) CarrySize();   // the trays of the layout as it is now: a fresh copy, or a site just placed, has none yet, and the posts look into them
         SeatsFromPlan();
         PostsFromPlan();
         SeatsCallBack();

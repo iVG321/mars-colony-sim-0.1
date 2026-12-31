@@ -369,7 +369,7 @@ public sealed partial class Colony
 
     /// <summary>The apply phase's work step: crates into the hands of those waiting at the pad (what the solver granted), work done at the
     /// seats (as fast as the crew at them and the share of tool power they got). Returns the works that finished.</summary>
-    [NotSaved] readonly HashSet<int> _mTook = new();
+    [NotSaved] readonly Dictionary<int, double> _mTook = new();   // per material: kg that got into hands this tick
     List<int>? Work(double dt)
     {
         _doneBy.Clear();
@@ -392,12 +392,12 @@ public sealed partial class Colony
                 if (k < 0 || _mWaiting[k] == 0 || !AtSource(i, k)) continue;
                 _cCarry[i] = _r.Grant[m.MPickup[k]] / _mWaiting[k];
                 if (_cCarry[i] > 0 && !m.MIsKit[k]) TakeAt(_cAt[i], m.MNet[k], _cCarry[i]);
-                if (_cCarry[i] > 0) { _cNext[i] = _time + _loadS; _mTook.Add(k); } // loading the cart, then off to the site
+                if (_cCarry[i] > 0) { _cNext[i] = _time + _loadS; _mTook[k] = _mTook.GetValueOrDefault(k) + _cCarry[i]; } // loading the cart, then off to the site
             }
-        // skeleton 18: where a load is fetched can change between the asking and the taking (Src): what nobody took goes back to the store
+        // skeleton 18: where a load is fetched can change between the asking and the taking (Src): what nobody took goes back to the store (all of it, or the share of one of two: the first load can move the source to the other digger)
         if (anyPickup)
             for (int k = 0; k < m.MatCount; k++)
-                if (m.MAir[k] < 0 && !m.MIsKit[k] && m.MNet[k] >= 0 && !m.BRide[m.WBuilding[m.MWork[k]]] && _mWaiting[k] > 0 && _r.Grant[m.MPickup[k]] is var back and > 0 && !_mTook.Contains(k)) PutInNet(m.MNet[k], back);
+                if (m.MAir[k] < 0 && !m.MIsKit[k] && m.MNet[k] >= 0 && !m.BRide[m.WBuilding[m.MWork[k]]] && _mWaiting[k] > 0 && _r.Grant[m.MPickup[k]] is var got and > 0 && got - _mTook.GetValueOrDefault(k) is var back && back > 1e-9 * got) PutInNet(m.MNet[k], back);
         _mTook.Clear();
         List<int>? done = null;
         for (int w = 0; w < m.WorkCount; w++)
