@@ -99,7 +99,7 @@ public static partial class Deck
             var g = new GoalSnap(StepMark + d.Id, d.Label, 0, GoalState.Open, double.NaN, 0, 1, "");
             GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
             GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
-            if (s.Sol < d.FromSol) yield return Is(GoalStep.Later);
+            if (s.Sol < d.FromSol || d.Place is "smelter" or "regolith_digger" && s.Storms.Any(x => s.Sol >= x.StartSol && s.Sol < x.EndSol - 0.3)) yield return Is(GoalStep.Later);   // nothing for a machine that would only rest
             else if (d.After is { } first && !StepDone(at, data.Steps.Steps.First(x => x.Id == first))) yield return Is(GoalStep.Later);
             else if (d.LabAfter is { } lead && s.Way == "lab" && data.Steps.Steps.First(x => x.Id == lead).Place is { } first2 && at.Placed.GetValueOrDefault(first2) < 1) yield return Is(GoalStep.Later);
             else if (d.AfterCore && CorePending(s) != null) yield return Is(GoalStep.Later);

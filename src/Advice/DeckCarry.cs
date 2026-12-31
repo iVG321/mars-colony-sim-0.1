@@ -92,9 +92,9 @@ public static partial class Deck
     }
 
     /// <summary>What makes a home go cold ahead: in or right after a storm it is the storm, and there is something to do about it.</summary>
-    static string ColdWhy(ColonySnapshot s, string? what, double inSols)
+    static string ColdWhy(ColonySnapshot s, GameData data, string? what, double inSols)
         => !StormCold(s, what, inSols) ? what ?? ""
-            : "In the storm there is no power left to heat every room. " + (s.Buildings.Any(b => b.Kind == "battery_bank" && b.Work != null) ? "The next battery is laid out. Get it done first." : s.Buildings.Any(b => b.Kind == "workshop") ? "A battery helps, and so does dirt against the walls." : "One battery more, or one room less to keep warm.");
+            : "In the storm there is no power left to heat every room. " + (s.Buildings.Any(b => b.Kind == "battery_bank" && b.Work != null) ? "The next battery is laid out. Get it done first." : KitsWaiting(s, data, Stores(s), "battery_bank") > 0 ? "A battery helps, and so does dirt against the walls." : DirtRow(s, data) != null ? "Dirt against the walls helps." : s.Buildings.Any(b => b.Kind == "workshop") ? "What still helps: a clean reactor, and warm rooms on the battery." : "One battery more, or one room less to keep warm.");
 
     /// <summary>Cold that far off comes from a storm nobody has told them about yet. HALE-9 says it when he has announced the storm, with the reason.</summary>
     static bool ColdUnsaid(ColonySnapshot s, string? what, double inSols)
