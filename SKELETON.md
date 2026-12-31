@@ -10,7 +10,7 @@ You played to sol 11 and said the pressure fizzled out once everything was built
 - **Day off** button on every person's card (and for a group). It lasts till the next morning. Given after 19:00 it covers all of tomorrow. Any other order ends it. Only a broken life support machine calls them out.
 - **One number: Rest,** 100% fresh, 5% worn out. "Tired" is gone from the card. I kept "Rest" because every other bar on the card is bad when low.
 - **Mood follows the same day.** It was a real bug: tiredness moved the arrow on the card but never the mood itself. It weighs from 65% rest down.
-- **HALE-9 warns at 28% rest,** with the Day off button on his line. At 5% they stay in, and only your own order sends them out. The "Send 2 people" buttons no longer pick worn-out people.
+- **HALE-9 warns at 28% rest,** with the Day off button on his line. Near 5% (everybody has a limit of their own) they stay in, and only your own order sends them out. The "Send 2 people" buttons no longer pick worn-out people.
 - An hour in a suit now takes 3.6% (was 2.8%), because rest comes back faster than before.
 
 ## 2. The ice hunt without the clicking
@@ -43,7 +43,7 @@ Made of the workshop's own beams, one per room, no slot, one job for one or two 
 
 Before, the reactor and the turbine carried the base through the storm and nothing had to be given up.
 
-- **Dust chokes the reactor.** Its radiator silts up, down to about half power in a sol at the peak. Somebody has to walk out there and brush it off, about three hours. HALE-9 asks and names who: "Send Bram". You decide who pays.
+- **Dust chokes the reactor.** Its radiator silts up, down to a third in a sol at the peak. Somebody has to walk out there and brush it off, about three hours with the way there and back, once or twice a sol. HALE-9 asks and names who: "Send Bram". You decide who pays.
 - **An hour out in the storm tires nearly twice as much** (1.8 times). That is why rest matters before it: whoever comes in worn out has nobody to send. Left alone, people go by themselves only when it is under 60%, and only someone with 40% rest or more.
 - **8% of the sun at the peak** (was 15%).
 - **A cold bed is a bad bed.** Under 14 °C a night takes off 40% of what it would. So a storm without warm rooms is paid for in tired people, and those can't go and brush.
@@ -51,14 +51,16 @@ Before, the reactor and the turbine carried the base through the storm and nothi
 
 What I saw in runs to sol 20:
 
-| Run | Battery at its lowest | People |
+| Run | Battery at its lowest | People at their worst |
 |---|---|---|
-| industry first | 23% | a room at 2 °C, mood 0.76 |
-| people first | 27% | a room at 2 °C, hardly tired, mood 0.73 |
-| lab first | 25% | tired up to 59%, mood falls to 0.60 |
-| your pace | 1% | tired up to 79%, mood falls to 0.40 |
-| careless | 10% | tired up to 48%, mood falls to 0.38 |
-| **your own sol 11 save, nothing pressed at all** | **0% on sols 17 and 18** | coldest room -38 °C on sol 17, all four alive, warm again by sol 19 |
+| industry first | 14% | tired up to 70%, mood 0.48 |
+| people first | 6% | hardly tired, mood 0.69 |
+| lab first | 15% | hardly tired, mood 0.71 |
+| your pace | 3% | tired up to 62%, mood 0.52 |
+| careless | 0% for three sols | tired up to 85%, mood 0.17 |
+| **your own sol 11 save, nothing pressed at all** | **0% on sols 16 to 18** | coldest room -40 °C, all four alive |
+
+In every run the smelter and the digger stand still for about three sols.
 
 Nobody died in any of them. Life support comes before everything, so it takes sols of doing nothing. The warnings come first: the dark battery is forecast three sols ahead, then the reactor's percentage, then the cold rooms.
 
@@ -86,18 +88,27 @@ What was dull or unclear, and what I did about it:
 - **"Cold harm in 8 sols: a home under the cold harm line"** had no reason. It now says that it is the storm, and what helps: one battery more, or one room less to keep warm.
 - **A study that runs** shows how far it is and why it is paused. Before, the card repeated the advice to start it.
 - **"Goal: panels" has a button** as soon as beams for a panel lie there.
-- **The storm asks more of the reactor.** Before, a brushed reactor made 6.6 kW and homes with life support wanted 6.5, so once the machines rested nobody lost anything more. Dust now settles 1.6 times as fast (data/buildings/power.json). In the people and industry openings one room falls to 2 °C on sol 17. The lab opening pays in mood, 0.77 down to 0.60.
+- **The storm asks more of the reactor.** Before, a brushed reactor made 6.6 kW and homes with life support wanted 6.5, so once the machines rested nobody lost anything more. Dust now settles about twice as fast (`dust_loss_per_sol` in data/buildings/power.json). Nobody wipes solar panels in the middle of the storm any more: it was work for nothing.
+- **"Send Bram" at ten in the evening did nothing till the morning.** He slept on it while the reactor fell to a third. Your word now gets them out of bed, and the order ends when the reactor is clean, so they go back to sleep.
+- **The cold warning has a button**, "Place a battery", while a battery still lies on the pad. If one is laid out already, it says so.
+- **An empty battery** no longer asks what it should pay for. It says that only a clean reactor helps now.
+- **Everybody wears out at a limit of their own**, so not all four drop on the same evening. HALE-9 never sends the last one to bed. Nobody is called tired or worn out who works at 95% or more.
+- **The small things say what they do.** When spring beds or the drying rack are finished, HALE-9 says what is different now. A person's card shows "A night gives +30%", so you see what a real bed, spring beds and a shower are worth.
+- **Steel trips are worth the walk:** 30 kg and more, not 10.
+- **The haul rover's trailer shows the kit's crates**, not a heap of dirt.
 
 ## Your saves
 
-Your sol 11 save loads, in the game and in the text version, checked on the copy. It ran on to sol 22 with nobody dead. Your real save folder was not touched: this version has its own ("Mars Colony Sim SKELETON 18b"), so the save has to be copied over to be played here.
+Your sol 11 save loads, in the game and in the text version, checked on the copy with this last version. With nothing pressed the storm is very hard on it: battery empty on sols 16 to 18 and a room at -40 °C, but nobody died, and it goes on after the storm. Your real save folder was not touched: this version has its own ("Mars Colony Sim SKELETON 18b"), so the save has to be copied over to be played here.
 
 ## Checks, and what is weak
 
 - Five ways played by the bot to sol 20: industry, people and lab first, your pace, careless. Nobody dead, nothing out of the books. The save checks pass. One of them had been testing nothing since the reactor went from 8 to 7 kW in the first skeleton; it works again.
-- With nothing pressed the storm is hard but kills nobody. Whether that is the right hardness is yours to say.
-- A real right click on "Survey" and on "Drill holes" lights the lamp and it goes on by itself (tried with real mouse input). The haul rover was seen working only on its card and in the runs, not photographed with the kit on it.
-- A steel load is sometimes only 10 kg, one walk for little.
+- A real right click on "Survey" and on "Drill holes" lights the lamp and it goes on by itself (tried with real mouse input). The haul rover with a kit on it was looked at in a picture.
+- **Weak: the middle of the storm is quiet.** On sols 16 and 17 a well prepared crew has 20 to 30 idle hours a sol of about 45. The machines rest, and what is left is the reactor and the last panels.
+- **Weak: the lab opening gets through the storm easiest.** It loses its machines for three sols and little else.
+- **Weak: I played one game in the text version up to the storm, and your sol 11 through it.** The rest is the bot, which obeys at once.
+- With nothing pressed the storm kills nobody by sol 21. Whether that is the right hardness is yours to say.
 
 ---
 
