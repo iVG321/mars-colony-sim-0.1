@@ -1,3 +1,31 @@
+# What is in this version
+
+18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18b").
+
+- **Sols 0 to 7:** you choose what comes first: industry, people or the lab. Machines run by themselves, people carry and build. Suits tire them.
+- **The ice hunt:** the rover finds the ice, people drill 14 holes. Right click a button and it goes on by itself.
+- **Sols 8 to 13:** the storm is known and beams are short. A battery, a panel, spring beds, the ice drill or dirt against the walls: four people can't do it all.
+- **Sols 14 to 18:** the storm. Every few hours: who brushes the reactor, what gets the battery, which room gets dirt, who goes out before they go stir-crazy.
+
+**Good first moves**
+
+1. Press what HALE-9 says first: check-ups, dusty panels, digger. Then pick a way.
+2. Smelter by sol 2, workshop by sol 4 to 6. Nothing is built without beams.
+3. Shower and beds before sol 4 if you like your people awake.
+4. Right click "Drill holes", then right click the ground near the brightest dots.
+5. From sol 8: one battery, then dirt against the main hab. It needs no beams.
+6. In the storm brush the reactor before it falls under 60%. "The workshop" is the cheap choice, "The smelters" empty the battery in an hour or two.
+
+What each way ends up with (the bot, sol 20):
+
+| | Best at | Pays with |
+|---|---|---|
+| Industry | 4 batteries, steel | tired up to 81%, mood 0.47 |
+| People | water, rest, small things in the rooms | 2 batteries, little steel, 1 study |
+| Lab | 6 studies, rest | people idle in the storm, mood 0.67 |
+
+---
+
 # The first 18 sols, second pass (31 December, branch task/skeleton-18-pass2)
 
 A throwaway version to play, not to merge. It saves in its own folder ("Mars Colony Sim SKELETON 18b"). Start it with `play.bat`.
@@ -43,9 +71,12 @@ Made of the workshop's own beams, one per room, no slot, one job for one or two 
 
 Before, the reactor and the turbine carried the base through the storm and nothing had to be given up.
 
-- **Dust chokes the reactor.** Its radiator silts up, down to a third in a sol at the peak. Somebody has to walk out there and brush it off, about three hours with the way there and back, once or twice a sol. HALE-9 asks and names who: "Send Bram". You decide who pays.
-- **An hour out in the storm tires nearly twice as much** (1.8 times). That is why rest matters before it: whoever comes in worn out has nobody to send. Left alone, people go by themselves only when it is under 60%, and only someone with 40% rest or more.
-- **8% of the sun at the peak** (was 15%).
+- **Dust chokes the reactor.** Its radiator silts up, down to a third in a sol at the peak. Somebody has to walk out there and brush it off, about three hours with the way there and back, two or three times a sol. HALE-9 asks and names who: "Send Bram". You decide who pays.
+- **An hour out in the storm tires more than twice as much** (2.2 times). That is why rest matters before it: whoever comes in worn out has nobody to send. Left alone, people go by themselves only when it is under 60%, and only someone with 40% rest or more.
+- **5% of the sun at the peak** (was 15%).
+- **Dirt against the walls** (new, sol 8 on). The digger's leftover dirt had no use. 600 kg and half a day in suits, and a room loses a fifth less heat. There is dirt for about two or three of the four rooms. It goes through the upgrade system, like the small things. The big regolith bags would take 11 to 18 tons.
+- **"The workshop" as a choice for the battery** (new). Before, it only came with the smelters, which ate the battery in under an hour while everybody slept. One bench needs about 2.5 kW by day and turns the steel that lies there into beams. The card says how many hours the battery would last with the smelters.
+- **Shut in by the storm** was already in the game, weak and the same for all. Now each person has their own: indoors it grows for three sols, hours outside take it off. So a rested crew that sits inside pays with its mood, and one that goes out pays with rest.
 - **A cold bed is a bad bed.** Under 14 °C a night takes off 40% of what it would. So a storm without warm rooms is paid for in tired people, and those can't go and brush.
 - That is the whole circle: battery, warm rooms, rested people, reactor, battery. The choice "what does the battery pay for" now costs something whatever you pick.
 
@@ -53,16 +84,15 @@ What I saw in runs to sol 20:
 
 | Run | Battery at its lowest | People at their worst |
 |---|---|---|
-| industry first | 21% | tired up to 61%, mood 0.59 |
-| people first | 13% | hardly tired, mood 0.72 |
-| lab first | 23% | hardly tired, mood 0.76 |
-| your pace | 3% | tired up to 62%, mood 0.52 |
-| careless | 0% for three sols | tired up to 85%, mood 0.17 |
-| **your own sol 11 save, nothing pressed at all** | **0% on sols 16 to 18** | coldest room -40 °C, all four alive |
+| industry first | 27% | tired up to 81%, mood 0.47 |
+| people first | 28% | tired up to 43%, mood 0.69 |
+| lab first | 35% | tired up to 34%, mood 0.67 |
+| your pace | 7% | tired up to 80%, mood 0.40 |
+| careless | 0% | tired up to 78%, mood 0.18 |
+| people first, played by me | 10% on sol 16, where I stopped | one worn out |
+| **your own sol 11 save, nothing pressed at all** | **0% on sols 17 and 18** | all four alive, 85% again by sol 21 |
 
-In every run the smelter and the digger stand still for about three sols.
-
-Nobody died in any of them. Life support comes before everything, so it takes sols of doing nothing. The warnings come first: the dark battery is forecast three sols ahead, then the reactor's percentage, then the cold rooms.
+Nobody died in any of them. The smelter and the digger stand still for about three sols in every run.
 
 ## 5. The haul rover works
 
@@ -101,17 +131,26 @@ What was dull or unclear, and what I did about it:
 - **Steel trips are worth the walk:** 30 kg and more, not 10.
 - **The haul rover's trailer shows the kit's crates**, not a heap of dirt.
 
+**Then people first, by hand, from sol 0:**
+
+- **The first thing a new colony heard was "First death by sol 49: the water runs out".** It pushed the check-ups and "what comes first?" aside. What runs out more than 25 sols off now stays quiet till sol 10.
+- **"Steel wants a smelter" and "Workshop. Place it." had no button,** though both lay on the pad. They have one now.
+- **"13 of 14 holes" for two and a half sols.** People went out, both holes were dust, and nobody said so. HALE-9 now says what the last hole was, and after dust they go back to where the ice was good.
+- **"People first: then nobody wears out" was not true.** It now says that a night gives back twice as much.
+- **In the storm** he no longer asks for a second digger, and the cold warning names only what can still help.
+
 ## Your saves
 
-Your sol 11 save loads, in the game and in the text version, checked on the copy with this last version. With nothing pressed the storm is very hard on it: battery empty on sols 16 to 18 and a room at -40 °C, but nobody died, and it goes on after the storm. Your real save folder was not touched: this version has its own ("Mars Colony Sim SKELETON 18b"), so the save has to be copied over to be played here.
+Your sol 11 save loads, in the game and in the text version, checked on the copy with this last version. With nothing pressed the battery is empty on sols 17 and 18, nobody dies, and by sol 21 it is at 85%. Your real save folder was not touched: this version has its own ("Mars Colony Sim SKELETON 18b"), so the save has to be copied over to be played here.
 
 ## Checks, and what is weak
 
 - Five ways played by the bot to sol 20: industry, people and lab first, your pace, careless. Nobody dead, nothing out of the books. The save checks pass. One of them had been testing nothing since the reactor went from 8 to 7 kW in the first skeleton; it works again.
 - A real right click on "Survey" and on "Drill holes" lights the lamp and it goes on by itself (tried with real mouse input). The haul rover with a kit on it was looked at in a picture.
-- **Weak: the middle of the storm is quiet.** On sols 16 and 17 a well prepared crew has 20 to 30 idle hours a sol of about 45. The machines rest, and what is left is the reactor and the last panels.
-- **Weak: people first and lab first get through the storm easily.** Their machines and the lab bench stand still for three sols, but nobody gets tired and moods stay fine. Your pace and industry first pay more.
-- **Weak: I played three stretches in the text version: a new game to the storm, your pace from sol 11 through it, and lab first from sol 7 to 13.** The rest is the bot, which obeys at once.
+- **Weak: lab first is still the easiest storm.** It pays with mood and with beams it can't make, but its battery never fell under 35%.
+- **Weak: whoever presses nothing new still has idle people.** In the bot's people and lab games up to 27 idle hours a sol (of about 45) on sols 16 and 17. When I played people first there was a decision about every eight hours, but in "warm rooms" three people still stood about on sol 16.
+- **Weak: only one opening played by hand from the start,** people first, up to sol 16. The rest is the bot, which obeys at once.
+- The numbers of the storm (dust, 5% sun, how fast people go stir-crazy) are tuned by me, not measured on Mars.
 - With nothing pressed the storm kills nobody by sol 21. Whether that is the right hardness is yours to say.
 
 ---
