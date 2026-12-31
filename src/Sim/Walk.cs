@@ -196,7 +196,7 @@ public sealed partial class Colony
         {
             // a meal: the table at home, whatever they were on (an ordered job and a load in hand come first)
             // (a standing order waits for the meal and goes on after it; a one-off order comes first)
-            int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0 || AtOwnSeat(i)) && !Laden(i) && _cJob[i] is not (JobEat or JobShelter or JobPatch) ? MealDue(i, t) : -1;
+            int meal = (_cByYou[i] < 0 || _cOrderFor[i] >= 0 || AtOwnSeat(i)) && !Laden(i) && !UpToBrush(i) && _cJob[i] is not (JobEat or JobShelter or JobPatch) ? MealDue(i, t) : -1;
             if (meal >= 0 && LunchAtWork(i, meal)) { _cMeal[i] = meal; meal = -1; }
             if (meal >= 0)
             {
@@ -534,7 +534,7 @@ public sealed partial class Colony
     /// <summary>Bedtime for colonist i at t: at night (or tired out, Rest.cs), with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
     bool NightFor(int i, double t) => !UpToBrush(i) && (_cNap[i] || OwnNight(i, t) || Sick(i)) && !Laden(i) && _cJob[i] is not (JobShelter or JobPatch) && !SitsTight(i) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0 || AtOwnSeat(i));
 
-    /// <summary>Sent to brush the reactor: that can't wait for the morning, so the player's word gets them out of bed.</summary>
+    /// <summary>Sent to brush the reactor: that can't wait for the morning, so the player's word gets them out of bed, and nobody walks home for dinner with the brush half way.</summary>
     bool UpToBrush(int i)
     {
         int f = _cOrderFor[i];

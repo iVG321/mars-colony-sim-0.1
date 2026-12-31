@@ -49,7 +49,7 @@ public static partial class Deck
             if (from is { Count: 0 }) continue;
             string takes = string.Join(", ", cost.Local.Select(l => Why.Amount(s.Labels, l.Key, l.Value)
                 + (!on && !here && s.Stores.Where(x => x.Resource == l.Key).Sum(x => x.Level) is var have && have < l.Value - 1e-6 && u.Covers == null && !u.FromEarth ? string.Format(Inv, " ({0:0} here)", have) : ""))) + string.Format(Inv, "; {0:0} crew-hours", cost.CrewHours);
-            string? no = here ? (job!.Work!.Down ? "The crew are taking it out" : "The crew are fitting it") : busy ? "The crew are at this building already" : null;
+            string? no = here ? (job!.Work!.Down ? "The crew are taking it out" : "The crew are fitting it") : busy ? $"One thing at a time in here: {Low((job ?? s.Buildings.First(o => o.Work != null && o.Id != b.Id && Math.Abs(o.X - b.X) < 0.01 && Math.Abs(o.Y - b.Y) < 0.01)).Name)} first" : null;
             string? press = null, verb = null;
             IReadOnlyList<string> Lines(IReadOnlyList<UpgradeChange> of) => of.Select(g => RoundsIn(u, CoverWords(s, u, b.Kind, g.Words))).ToList();
             if (from != null)
@@ -94,6 +94,7 @@ public static partial class Deck
             case FitWhy.Fitted: return "It is on already";
             case FitWhy.NotForThis: return "It does not go on this building";
         }
+        if (u.People.ContainsKey("sleep") && s.Colonists.All(c => !c.Alive || c.HomeId != b.Id)) return "Nobody sleeps in here";
         if (u.Global && s.Buildings.Any(o => data.Buildings[o.Kind].Fit == u)) return "The crew are fitting it at another one";
         if (s.Tech is { } t && t.Locks.TryGetValue(u.JobKind(b.Kind), out var lk))
             return lk.ByTier ? TierWords(lk, data) : lk.NeedsResearch ? $"Research {NodeLabel(t, lk.Node)} in the science lab first (K)" : $"Needs {string.Join(" and ", lk.DarkParents.Select(p => NodeLabel(t, p)))} first (tech map, K)";

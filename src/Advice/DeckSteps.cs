@@ -78,7 +78,7 @@ public static partial class Deck
             "survey" => IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),   // nothing to look for near this base, or nothing to look with
             "radar" => IceToProve(s) != null || CorePending(s) != null || IceKnown(s, data) || s.Scout is not { NearHints: > 0 } || !s.Vehicles.Any(v => v.Radar > 0),
             "robot" => EarthKit(data) is not { } kit || SetsFree(s, data, kit) == 0 || RobotJobs(s, data, kit).Count == 0,   // none left to give, or nothing to give it to
-            "way" => s.Way.Length > 0,
+            "way" => s.Way.Length > 0 || s.Sol >= 8,   // a question for the first evenings: a save from before it was asked would get it in the middle of the storm
             "fit" => s.Buildings.Any(b => b.Kind == d.Node && b.Work == null && UpgradeRows(s, data, b).Any(r => r.Def.Id == d.Exp && r.Fitted)),
             "research" => s.Tech!.Nodes.FirstOrDefault(x => x.Id == d.Node) is not { } rn || rn.Known,
             "make" => s.Stocks.Any(x => x.Resource == d.Make && x.EverMade),
@@ -99,7 +99,7 @@ public static partial class Deck
             var g = new GoalSnap(StepMark + d.Id, d.Label, 0, GoalState.Open, double.NaN, 0, 1, "");
             GoalNow Is(GoalStep step, string? building = null, string why = "") => new(g, step, why, null, building);
             GoalNow Do(string verb, string press, string why = "") => new(g, GoalStep.Do, why, new Need("", "", Tone.Notice, "goals", null) { Verb = verb, Press = press }, null);
-            if (s.Sol < d.FromSol || d.Place is "smelter" or "regolith_digger" && s.Storms.Any(x => s.Sol >= x.StartSol && s.Sol < x.EndSol - 0.3)) yield return Is(GoalStep.Later);   // nothing for a machine that would only rest
+            if (s.Sol < d.FromSol || d.Place is "smelter" or "regolith_digger" && StormNow(s) is { } st && s.Sol >= st.StartSol - 2.5 && s.Sol < st.EndSol - 0.3) yield return Is(GoalStep.Later);   // nothing for a machine that would only rest
             else if (d.After is { } first && !StepDone(at, data.Steps.Steps.First(x => x.Id == first))) yield return Is(GoalStep.Later);
             else if (d.LabAfter is { } lead && s.Way == "lab" && data.Steps.Steps.First(x => x.Id == lead).Place is { } first2 && at.Placed.GetValueOrDefault(first2) < 1) yield return Is(GoalStep.Later);
             else if (d.AfterCore && CorePending(s) != null) yield return Is(GoalStep.Later);
@@ -118,7 +118,9 @@ public static partial class Deck
                 // short of what is still being dug: the site can be laid out all the same, and takes the rest as it comes
                 // (in the one line the card always shows, with the machine that has to keep going meanwhile)
                 string? later = now.Step == GoalStep.Do && now.Row?.Press == "place:" + kind ? ComesLater(s, data, data.Buildings[kind]) : null, seat = later != null || now.Step == GoalStep.Going ? Unseated(s, data, kind) : null;
-                yield return seat != null ? now with { Why = Said(data.Steps.Words[later != null ? "early_seat" : "keep_seat"], ("kind", KindWord(data, seat).Split(' ')[^1])) }
+                if (kind == "regolith_panel" && now.Step == GoalStep.Do && StormNow(s) is { } dark && s.Sol >= dark.StartSol && s.Sol < dark.EndSol - 0.5)
+                    yield return now with { Why = $"Hardly any sun now, so no power from it before sol {SolDay(s, dark.EndSol)}. Work for idle hands, in a suit." };
+                else yield return seat != null ? now with { Why = Said(data.Steps.Words[later != null ? "early_seat" : "keep_seat"], ("kind", KindWord(data, seat).Split(' ')[^1])) }
                     : later != null ? now with { Why = Said(data.Steps.Words["early"], ("what", later)) } : now;
             }
             else if (d.Do == "check")
