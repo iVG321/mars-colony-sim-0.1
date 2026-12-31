@@ -151,12 +151,12 @@ public static partial class Deck
         if (s.Buildings.Where(b => b.Work == null && b.Cleaning != null && b.Dust < 0.85 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "fission")).MinBy(b => b.Dust) is not { } pile) return null;
         string at = string.Format(Inv, "{0:0}%", pile.Dust * 100);
         if (s.Colonists.FirstOrDefault(c => c.Alive && (c.JobFor == pile.Id || c.OrderAt is { } o && Math.Abs(o.X - pile.X) + Math.Abs(o.Y - pile.Y) < 0.5)) is { } on)
-            return new Need($"{FirstName(on.Name)} brushes off the reactor: {at}", "Two or three hours out there. They will come back tired.", Tone.Calm, "power", pile.Id);
+            return new Need($"{FirstName(on.Name)} brushes off the reactor: {at}", "Half a day out there. They will come back tired.", Tone.Calm, "power", pile.Id);
         var who = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder).MaxBy(c => c.Rested);
         if (who == null) return null;
         bool spent = who.Rested < WarnRested;
         return new Need($"Dust chokes the reactor: {at}", spent ? string.Format(Inv, "Nobody is rested. {0} is the best we have, at {1:0}%. A storm tires them twice as fast.", FirstName(who.Name), who.Rested * 100)
-            : "Somebody has to brush it off. Three hours in the storm, and it tires twice as fast.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
+            : "Somebody has to brush it off. Half a day in the storm, and it tires twice as fast.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
             { Verb = spent ? $"Send {FirstName(who.Name)} all the same" : $"Send {FirstName(who.Name)}", Press = $"brush:{who.Index.ToString(Inv)}:{pile.Id}" };
     }
 

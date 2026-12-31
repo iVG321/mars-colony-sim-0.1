@@ -169,8 +169,8 @@ public sealed partial class Colony
     /// <summary>Building work outdoors holds whatever band its tools ask in: a power source's tools ask with life support, the crew at them are not it.</summary>
     bool SiteHeld(int b) => _outsideHold && b >= 0 && !M.BIndoor[b] && TooFarNow(b);
 
-    /// <summary>A maintenance job holds outside: as any outside work, and a panel cleaning in any band (the storm only lays more dust on).</summary>
-    bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && (ShutDown(M.JBuilding[j]) || Holed(M.JBuilding[j])) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] && (!CD.On || TooFarNow(M.JBuilding[j])) : HeldOutside(M.JBuilding[j], M.JBand[j]));
+    /// <summary>A maintenance job holds outside: as any outside work, and a panel cleaning in any band (the storm only lays more dust on), but for the reactor's radiator: that is what keeps the base going.</summary>
+    bool JobHeldOutside(int j) => M.JBuilding[j] >= 0 && (ShutDown(M.JBuilding[j]) || Holed(M.JBuilding[j])) || _outsideHold && (M.JWear[j] < 0 ? M.JBuilding[j] >= 0 && !M.BIndoor[M.JBuilding[j]] && (!CD.On || M.GLaw[M.JGen[j]] != 1 || TooFarNow(M.JBuilding[j])) : HeldOutside(M.JBuilding[j], M.JBand[j]));
 
     /// <summary>For the goals: storm id's end (s), or -1 if no such storm has been announced yet.</summary>
     double StormEndOf(string id)
