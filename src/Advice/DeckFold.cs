@@ -145,7 +145,7 @@ public static partial class Deck
         else if (!loud && storm != null && f != null && StormBites(f, data))
             head = f.StormMinBatteryFrac < 0.005 && f.BatteryEmptySols is { } be   // SKELETON 18d: the hour moves with every battery, panel and wall of dirt: that is what building before the storm is for
                 ? StormLackKwh(s, f, data) is >= 1 and var lack
-                    ? new Need(string.Format(Inv, "The {0} is {1:0} kWh short", storm.Label.ToLowerInvariant(), lack), $"That is air and warm rooms. The battery is empty {ClockAt(s, f, be)}, the sky clears {SolClock(s, storm.EndSol)}.", Tone.Notice, "power", null)
+                    ? new Need(string.Format(Inv, "The {0} is {1:0} kWh short", storm.Label.ToLowerInvariant(), lack), $"That is air and warm rooms. The battery is empty {ClockAt(s, f, be)}, the sky clears {SolClock(s, storm.EndSol)}." + (BatterySites(s, data).N > 0 ? " The battery you are building is counted in." : ""), Tone.Notice, "power", null)
                     : new Need($"The {storm.Label.ToLowerInvariant()} empties the battery {ClockAt(s, f, be)}", $"The sky clears {SolClock(s, storm.EndSol)}. " + (BatterySites(s, data).Kwh > 0 ? "The battery you are building covers it, once it is full. " : "") + Said(w["ahead_do"]), Tone.Notice, "power", null)
                 : Head("ahead", ("storm", storm.Label), ("when", when), ("pct", (f.StormMinBatteryFrac * 100).ToString("0", Inv)), ("bands", who));
         else { quiet = !loud; head = Head(loud ? "short" : "quiet", ("bands", who)); }

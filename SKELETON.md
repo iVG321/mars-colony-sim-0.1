@@ -9,9 +9,29 @@
 - **No room flat against another without a door,** and no crack nobody fits through (1.2 m at least). Such a spot is refused, and the ghost says why. Corner to corner is fine.
 - **A room can still go.** Its neighbours' doors close to plain wall.
 - **One wall to the outside.** A room that would leave itself or a neighbour without one says so while you place it ("Careful: it boxes in the workshop ... its goods come in through the airlock"). You may build it all the same. The ghost, where one door spot gives a choice, and the bot take the way that keeps a wall open. This is a proposal: two pictures to compare, tight and middle.
+- **Big homes have the dark collar too,** and their earth stops upright at the wall of a room beside them. It used to lie inside the hab.
+- **Beds on the second and third deck never stand across a door.** The hab's own furniture is spread out, with a bench, plants, crates and a bookshelf made from pieces we had.
 - **Older saves open with their old rooms,** also for what is built in them later. Checked with three.
 
+**The storm: what is short, and three ways to help (31 Dec, night)**
+
+- **HALE-9 no longer counts batteries for you.** Before the storm he says "The dust storm is 76 kWh short". That is what air and warm rooms will go without.
+- **"What helps?"** opens a page with a battery, dirt on a wall and a panel side by side: what each gives in the storm and what it costs. Or nothing.
+- **A battery takes 20 kg of beams, not 10.**
+- Measured with idle people and warm rooms (the whole storm wants about 216 kWh):
+
+| | In the storm | Costs |
+|---|---|---|
+| Battery | 50 kWh, once | 20 kg of beams |
+| Panel | 1.3 kWh, but about 5 kWh every sunny sol | 4 kg of beams |
+| Dirt on the main hab | 32 kWh | two people, half a day, no beams |
+| Dirt on crew quarters / lab / workshop | 24 / 13 / 10.5 kWh | the same |
+
 **What I chose, and why**
+
+- 20 kg for a battery: at 10 kg it beat dirt and panels every time. It still gives the most, but now it costs the beams of something else.
+- The steps "second, third, fourth battery" are gone from HALE-9's list. How many you build is up to you.
+- The power system itself is not redesigned; that is yours to design first.
 
 - The airlock stays 4 x 3: only its inner end and its two long sides join rooms. Its outer end must stay free, as before.
 - No 3 m passage: a 6 x 3 one laid sideways bridges 3 m.
@@ -20,9 +40,9 @@
 - Furniture stands between the door spots; what would stand in a door goes when that door opens.
 - The big test bases (200 people and more) keep the old rooms.
 
-**Weak or not checked:** the big homes have no dark collar. The airlock's two later upgrades (a porch on its south side) reach into a room standing there. Upgrades inside the second and third deck were moved by numbers, not looked at. Frame times were taken while another game ran (about 8 ms), so they say little. The full gate to sol 300 was not run; the build check still fails its one old line.
+**Weak or not checked:** after the storm the general hint about short nights still offers one more battery. In the hand game the drill was not up by sol 21 (7 of 14 holes) and the gym was bought but not placed, for want of buffer gas. The build check still fails its one old line. The layout that keeps a wall open is only a proposal.
 
-**Checked:** four bots to sol 20, normal start to sol 100, tight start to sol 100 and again to sol 50 on the last version, nobody dead; a new game played by hand to sol 21 with five rooms side by side, one taken away again; a leak shut at the doors in 2 minutes; saves; the solver; 1,000 people as fast as before (2.3 ms a tick). Wild bots lose their crew about as often as before (10 of 21 maps, 9 before).
+**Checked:** four bots to sol 20 and the tight start to sol 100, nobody dead; normal start to sol 300, nobody dead; three other maps to sol 20; saves (three old ones keep their old rooms); the solver. A new game by hand, industry first, sol 0 to 21, seven rooms, through the storm with warm rooms: the battery was empty for about a sol, nobody died. Second and third deck with every upgrade, the big homes and the airlock's south side looked at on screen. Frame times (1920x1080, quiet PC): new game 4.6 ms (216 fps), a base with every room 4.8 ms (210 fps).
 
 **Last round (31 Dec, a third new game on a new map, industry first, pressing only what HALE-9 offers, sol 0 to 20: nobody hurt, no button refused)**
 
@@ -75,7 +95,7 @@
 - **Sols 7 to 14 are a race now, and you can see it (new):** the first card says when the storm empties the battery, "sol 16 03:26". Every battery, panel and dirt wall moves that hour later. From your sol 11 save I moved it from sol 16 07:46 to sol 17 21:37 with two batteries, spring beds, one dirt wall and one panel. When people stand about, "Find them something" now offers panels too, if there are beams.
 - **Who rides, how far, how much air (new):** the tag on the ice says "0 of 14 holes, 185 m, by rover". The crew list says "6 h air" in front of what each one outside does. No card to open.
 
-- **Your sol 11 save:** see "Your save, played into the storm" below. Press "Place a battery" first, everything else after it.
+- **Your sol 11 save:** see "Your save, played into the storm" below. Press "What helps?" first, everything else after it.
 
 **Good first moves**
 
@@ -83,7 +103,7 @@
 2. Smelter by sol 2, workshop by sol 4 to 6. Nothing is built without beams.
 3. Shower and beds before sol 4 if you like your people awake.
 4. Right click "Drill holes", then right click the ground near the brightest dots.
-5. From sol 8: one battery, then dirt against the main hab. It needs no beams.
+5. From sol 8: press "What helps?". Dirt against the main hab needs no beams, a battery needs 20 kg.
 6. In the storm brush the reactor before it falls under 60%. "Bench and lab" gives people work, "The smelters" empty the battery in a few hours.
 
 What each way ends up with (the bot, sol 20):
@@ -268,7 +288,7 @@ Your sol 11 save loads, in the game and in the text version, checked on the copy
 I pressed what a newcomer would press. What was wrong on that road, and is fixed:
 
 - **Whoever brushed the reactor went home for dinner half way,** through the storm, and walked back to finish. Now they finish first.
-- **The second battery never got built.** It wants 10 kg of beams at once, and panels behind it took them 4 kg at a time. Beams for a battery now wait in the rack for it, and so do beams for whatever you mark "Build first". In your save it now stands before the storm. HALE-9 also says when it waits for beams, and how many.
+- **The second battery never got built.** It wants 10 kg of beams at once (20 now), and panels behind it took them 4 kg at a time. Beams for a battery now wait in the rack for it, and so do beams for whatever you mark "Build first". In your save it now stands before the storm. HALE-9 also says when it waits for beams, and how many.
 - **Bad advice.** A second smelter two sols before the storm. "More power" from panels with no sun. "What comes first: industry, people or the lab?" on sol 15, because your save is older than that question. All gone.
 - **"Cold harm" named warm rooms as the cure and had no button.** Now it has. Pressed on sol 15 it moved the harm from 1.2 to 2.3 sols off.
 - **Dirt walls could be ordered with too little dirt** and stood half done, because the digger rests in the storm. Now the button says so.
@@ -320,7 +340,7 @@ Each thing waits for one thing:
 | Smelter | 200 kg of dirt from the digger |
 | Workshop | 40 kg of steel |
 | Solar panel | 4 kg of frames |
-| Battery | 10 kg of frames |
+| Battery | 20 kg of frames |
 | Ice drill | 14 holes in the ice |
 | Hood on the smelter | the lab's first steel study (and 10 kg of frames) |
 

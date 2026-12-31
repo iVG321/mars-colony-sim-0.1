@@ -359,6 +359,10 @@ public static partial class Deck
     /// <summary>What the storm ahead still lacks for air and warm rooms (kWh), less what the batteries being built will bring.</summary>
     static double StormLackKwh(ColonySnapshot s, ForecastSnapshot f, GameData data) => f.StormSeen ? Math.Max(0, f.StormLackJ / 3.6e6 - BatterySites(s, data).Kwh) : 0;
 
+    /// <summary>How much of what the walls lose now dirt really saves over a storm: the people and the machines in a room warm it too, and by night it is let cool. Measured, not worked out:
+    /// four idle people, warm rooms on the battery, with and without the dirt (Main Hab 32 kWh, crew quarters 24).</summary>
+    const double DirtTrue = 0.55;
+
     /// <summary>The card "hands:storm" opens: what brings the storm's missing kWh, side by side, each with what it is worth in the storm and what it takes from something else.</summary>
     public static DismantleOffer StormReadyOffer(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
@@ -375,7 +379,7 @@ public static partial class Deck
         if (DirtRow(s, data) is { Press: { } dirt, BuildingId: { } room })
         {
             double w = s.Volumes.Where(v => v.BuildingId == room).Sum(v => v.WallsW), keeps = 1 - data.Upgrades[DirtBank].Gives.SelectMany(g => g.Times).Where(t => t.Key == "wall_u").Select(t => t.Value).DefaultIfEmpty(1).First();
-            Add(dirt, "Dirt on a wall", $"{s.Buildings.First(b => b.Id == room).Name} has bare walls. It warms that room only.", "Pile it up", string.Format(Inv, "about {0:0} kWh", w / 1000 * keeps * hours), "Heat that does not get out. For good, storm or not", "two people, half a day", "Outside in suits, and the dirt is gone for another room. No beams");
+            Add(dirt, "Dirt on a wall", $"{s.Buildings.First(b => b.Id == room).Name} has bare walls. It warms that room only.", "Pile it up", string.Format(Inv, "about {0:0} kWh", w / 1000 * keeps * hours * DirtTrue), "Heat that does not get out. For good, storm or not", "two people, half a day", "Outside in suits, and the dirt is gone for another room. No beams");
         }
         if (picks.Count > 0 && KitsWaiting(s, data, Stores(s), "regolith_panel") > 0)
             Add("place:regolith_panel", "A panel", "No sun, no power. It is for the days before and after. " + Have(), "Place a panel", "about 1 kWh", "About 5 kWh on every sunny sol", string.Format(Inv, "{0:0} kg of beams", Beams(data, "regolith_panel")), "And two hours of somebody outside");
