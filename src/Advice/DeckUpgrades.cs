@@ -35,7 +35,7 @@ public static partial class Deck
                 + (!on && !here && s.Stores.Where(x => x.Resource == l.Key).Sum(x => x.Level) is var have && have < l.Value - 1e-6 && u.Covers == null && !u.FromEarth ? string.Format(Inv, " ({0:0} here)", have) : ""))) + string.Format(Inv, "; {0:0} crew-hours", cost.CrewHours);
             string? no = here ? (job!.Work!.Down ? "The crew are taking it out" : "The crew are fitting it") : busy ? $"One thing at a time in here: {Low((job ?? s.Buildings.First(o => o.Work != null && o.Id != b.Id && Math.Abs(o.X - b.X) < 0.01 && Math.Abs(o.Y - b.Y) < 0.01)).Name)} first" : null;
             string? press = null, verb = null;
-            IReadOnlyList<string> Lines(IReadOnlyList<UpgradeChange> of) => of.Select(g => RoundsIn(u, CoverWords(s, u, b.Kind, g.Words))).ToList();
+            IReadOnlyList<string> Lines(IReadOnlyList<UpgradeChange> of) => u.Stops && on && of == u.Costs ? new[] { "Taking them out stops it in the same way" } : of.Select(g => StopIn(s, data, b, u, RoundsIn(u, CoverWords(s, u, b.Kind, g.Words)))).ToList();
             if (from != null)
             {
                 no ??= FitNo(s, data, b, u);
@@ -65,6 +65,16 @@ public static partial class Deck
     /// <summary>And of a robotics kit, with its hours and its speed.</summary>
     static string RoundsIn(UpgradeDef u, string words) => u.Rounds is not { } r ? words : words.Replace("{speed}", string.Format(Inv, "{0:0}%", r.Speed * 100))
         .Replace("{every_h}", r.EveryH.ToString("0", Inv)).Replace("{slow_h}", r.SlowH.ToString("0", Inv)).Replace("{stop_h}", r.StopH.ToString("0", Inv));
+
+    /// <summary>And of one its machine stands still for: how long, and what the battery has to carry meanwhile (the hours off, a quarter more than the bare work for the meal in between, and half of the climb back).</summary>
+    static string StopIn(ColonySnapshot s, GameData data, BuildingSnap b, UpgradeDef u, string words)
+    {
+        if (!u.Stops || !words.Contains('{')) return words;
+        var cost = u.CostOn(b.Kind);
+        double off = Math.Ceiling(cost.CrewHours / Math.Max(1, cost.Crew) * 1.25), ramp = data.Buildings[b.Kind].Parts.Where(p => p.Type == PartType.Generator).Select(p => p.Get("ramp_h", 0)).DefaultIfEmpty(0).Max(), cover = off + ramp / 2;
+        return words.Replace("{off_h}", off.ToString("0", Inv)).Replace("{ramp_h}", ramp.ToString("0", Inv)).Replace("{cover_h}", cover.ToString("0", Inv))
+            .Replace("{kwh}", ((b.Radiator?.RatedW ?? 0) / 1000 * cover).ToString("0", Inv)).Replace("{has_kwh}", (s.BatteryFrac * s.BatteryCapacityJ / 3.6e6).ToString("0", Inv));
+    }
 
     static string Pct(double share) => string.Format(Inv, share < 0.1 ? "{0:0.#}%" : "{0:0}%", share * 100);
 

@@ -282,7 +282,7 @@ public sealed partial class Colony
         _level = (double[])o._level.Clone();
         CopyPools(o);
         CopySoil(o);
-        _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone();
+        _dust = (double[])o._dust.Clone(); _genAge = (double[])o._genAge.Clone(); _genCold = (double[])o._genCold.Clone();
         _lockQueue = (int[])o._lockQueue.Clone(); _lockProgress = (double[])o._lockProgress.Clone(); _lockWaitS = (double[])o._lockWaitS.Clone();
         _name = (string[])o._name.Clone(); _home = (int[])o._home.Clone(); _slot = (int[])o._slot.Clone();
         _alive = (bool[])o._alive.Clone();
@@ -520,7 +520,7 @@ public sealed partial class Colony
             double w = m.GLaw[g] switch
             {
                 0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g] * cells,
-                1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], _genAge[g], m.GRampS[g]) * _dust[g],
+                1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], UpS(g), m.GRampS[g]) * _dust[g],
                 _ => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d0.Law("wind_reference_height"), m.GHub[g], d0.Law("wind_roughness_length")),
                         d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]),
             };

@@ -108,7 +108,7 @@ public sealed partial class UpgradePlate : Control
             string word = now!.Verb!.ToUpperInvariant();
             _key.FontPx = MetalPaint.FitSize(MetalPaint.Bold, word, 15, 10, _key.Size.X - 14);
             string tip = now.No ?? (now.Press is { } p ? p.StartsWith("cancel:", StringComparison.Ordinal) ? "The crew stop, and its parts go back to the stores" : p.StartsWith("unfit:", StringComparison.Ordinal) ? "The crew take it off; its parts go back to the stores"
-                : p.StartsWith("upgrade:", StringComparison.Ordinal) ? "The crew build it over this one, which runs on meanwhile" : "The crew carry the parts over and fit them. The building runs on" : "");
+                : p.StartsWith("upgrade:", StringComparison.Ordinal) ? "The crew build it over this one, which runs on meanwhile" : t.Stops ? "The crew carry the parts over and fit them. It stands still while they are at it" : "The crew carry the parts over and fit them. The building runs on" : "");
             _key.Show(word, null, null, MetalPaint.Amber, null, MetalPaint.Tip(tip));
             _key.Disabled = now.No != null;
             _key.Lit = now.No == null && t.State is TileState.Open;

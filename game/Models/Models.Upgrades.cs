@@ -70,6 +70,7 @@ public static partial class Models
         "liner" => FitLiner,
         "lamps" => FitLamps,
         "control_room" => FitControlRoom,
+        "wings" => FitWings,
         "film" => FitFilm,
         "beds" => FitBeds,
         "seals" => FitSeals,
@@ -481,8 +482,20 @@ public static partial class Models
         var hut = At(f.N("hut_x"), 0, f.N("hut_z"));
         for (int i = first; i < p.Parts.Count; i++) p.Parts[i] = (p.Parts[i].Item1, hut * p.Parts[i].Item2, p.Parts[i].Item3);
         for (int i = lamp; i < p.Lamps.Count; i++) p.Lamps[i] = (p.Lamps[i].Item1, hut * p.Lamps[i].Item2, p.Lamps[i].Item3);
-        // the wing: white panels in a frame beside the reactor's own, a red header along its foot
-        float x0 = f.N("wing_x"), z0 = f.N("wing_z"), foot = f.N("wing_y"), wh = f.N("wing_h"), ww = f.N("wing_w");
+        Wing(f, f.N("wing_x"));
+    }
+
+    /// <summary>Radiator wings: manned control's wing twice, side by side behind the reactor.</summary>
+    private static void FitWings(FitBuild f)
+    {
+        foreach (float s in Sides) Wing(f, s * f.N("wing_x"));
+    }
+
+    /// <summary>A wing: white panels in a frame beside the reactor's own, a red header along its foot.</summary>
+    private static void Wing(FitBuild f, float x0)
+    {
+        var p = f.P;
+        float z0 = f.N("wing_z"), foot = f.N("wing_y"), wh = f.N("wing_h"), ww = f.N("wing_w");
         int panels = Math.Max(3, (int)Mathf.Round(wh / 1.2f));
         for (int i = 0; i < panels; i++) p.Box(ww, wh / panels - 0.06f, 0.07f, x0, foot + wh * (i + 0.5f) / panels, z0, i % 2 == 0 ? ViewStyle.HullWhite : ViewStyle.HullWhite.Darkened(0.08f));
         foreach (float s in Sides) p.Box(0.10f, wh + 0.2f, 0.14f, x0 + s * (ww / 2 + 0.02f), foot + wh / 2, z0, UpRed);

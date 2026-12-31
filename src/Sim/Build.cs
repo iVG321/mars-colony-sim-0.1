@@ -391,7 +391,7 @@ public sealed partial class Colony
                 int k = _cMat[i];
                 if (k < 0 || _mWaiting[k] == 0 || !AtSource(i, k) || !HandsDone(i)) continue;
                 _cCarry[i] = _r.Grant[m.MPickup[k]] / _mWaiting[k];
-                if (_cCarry[i] > 0 && !m.MIsKit[k]) TakeAt(_cAt[i], m.MNet[k], _cCarry[i]);
+                if (_cCarry[i] > 0 && !m.MIsKit[k]) TakeAt(_cAt[i], m.MNet[k], _cCarry[i], FromTrays(k));
                 if (_cCarry[i] > 0) { _cNext[i] = _time; _hdAt[i] = 0; _mTook[k] = _mTook.GetValueOrDefault(k) + _cCarry[i]; } // in their hands at last: off to the site
             }
         // skeleton 18: where a load is fetched can change between the asking and the taking (Src): what nobody took goes back to the store (all of it, or the share of one of two: the first load can move the source to the other digger)
@@ -405,6 +405,7 @@ public sealed partial class Colony
             int b = m.WBuilding[w];
             if (_wWorkers[w] > 0 && CanProgress(w))
             {
+                StopUnder(b, _time + dt);
                 double share = m.WToolsW[w] > 0 ? Share(m.WToolDemand[w]) : 1;
                 double cap = m.WDown[w] ? m.WNeedS[w] : WorkCap(w);
                 double was = _bDone[b];
@@ -610,10 +611,10 @@ public sealed partial class Colony
         RelayoutSoil(old, m, over);
         var gOld = Index(old.GKey);
         var dust = new double[m.GBuilding.Length]; var age = new double[m.GBuilding.Length]; var genW = new double[m.GBuilding.Length];
-        var waste = new double[m.GBuilding.Length]; var capped = new bool[m.GBuilding.Length];
+        var cold = new double[m.GBuilding.Length]; var waste = new double[m.GBuilding.Length]; var capped = new bool[m.GBuilding.Length];
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
-            if (gOld.TryGetValue(m.GKey[g], out int j)) { dust[g] = _dust[j]; age[g] = _genAge[j]; genW[g] = _genWBy[j]; waste[g] = _genWasteW[j]; capped[g] = _genCapped[j]; }
+            if (gOld.TryGetValue(m.GKey[g], out int j)) { dust[g] = _dust[j]; age[g] = _genAge[j]; genW[g] = _genWBy[j]; waste[g] = _genWasteW[j]; capped[g] = _genCapped[j]; if (j < _genCold.Length) cold[g] = _genCold[j]; }
             else dust[g] = 1;
         }
 
@@ -688,7 +689,7 @@ public sealed partial class Colony
             if (m.ResKind[m.SRes[i]] == ResourceKind.Energy) before[i] = level[i] - (sOld.TryGetValue(m.SKey[i], out int j) ? _level[j] - _levelBefore[j] : 0);
         _level = level; _levelBefore = before;
         _mHave = have; _bDone = done;
-        _dust = dust; _genAge = age; _genWBy = genW; _genWasteW = waste; _genCapped = capped;
+        _dust = dust; _genAge = age; _genCold = cold; _genWBy = genW; _genWasteW = waste; _genCapped = capped;
         _volT = volT;
         (_volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap)
             = (vPic[0], vPic[1], vPic[2], vPic[3], vPic[4], vPic[5], vPic[6], vPic[7], vPic[8], vPic[9]);

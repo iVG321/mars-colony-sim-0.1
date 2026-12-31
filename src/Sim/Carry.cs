@@ -146,10 +146,18 @@ public sealed partial class Colony
 
     double LiesAt(int b, int n) => (OutTray(b, n) is var t and >= 0 ? _trKg[t] : 0) + (LoosePlace(n) == b ? Loose(n) : 0);
 
-    /// <summary>Takes kg of n from where it lies at b (the tray first).</summary>
-    void TakeAt(int b, int n, double kg)
+    /// <summary>The tray in front of building b with net n in it, -1.</summary>
+    int InTray(int b, int n) { for (int t = 0; t < _trKey.Length; t++) if (_trIn[t] && _trB[t] == b && _trN[t] == n) return t; return -1; }
+
+    /// <summary>Material k is for an upgrade: a few kilos, which it may take out of the tray in front of a machine where nothing else has them, and only the whole load at once. The steel "here" on its tile is mostly that.
+    /// Never dirt: bags against a wall take tonnes, and emptied the brick press's tray as fast as it was filled (everybody busy for sols, and nothing done).</summary>
+    bool FromTrays(int k) => M.MCap[k] <= CD.CartKg && M.BDef[M.WBuilding[M.MWork[k]]].Fit != null && M.ResId[M.MRes[k]] != "regolith";
+
+    /// <summary>Takes kg of n from where it lies at b (the tray first; into: or the one in front of it).</summary>
+    void TakeAt(int b, int n, double kg, bool into = false)
     {
-        if (OutTray(b, n) is var t and >= 0) _trKg[t] = Math.Max(0, _trKg[t] - kg);
+        if (into && OutTray(b, n) < 0 && InTray(b, n) is var f and >= 0) _trKg[f] = Math.Max(0, _trKg[f] - kg);
+        else if (OutTray(b, n) is var t and >= 0) _trKg[t] = Math.Max(0, _trKg[t] - kg);
     }
 
     /// <summary>Where a building site's people fetch material k: a carried solid lies in some machine's tray or on the pad, whichever has a load of it.</summary>
@@ -162,10 +170,13 @@ public sealed partial class Colony
         if (most >= load) return best;
         for (int t = 0; t < _trKey.Length; t++)
             if (!_trIn[t] && _trN[t] == n && _trKg[t] > most + 1e-6) { most = _trKg[t]; best = _trB[t]; }
+        if (most < load && FromTrays(k))
+            for (int t = 0; t < _trKey.Length; t++)
+                if (_trIn[t] && _trN[t] == n && _trKg[t] >= load) { most = _trKg[t]; best = _trB[t]; }
         return best >= 0 ? best : m.MSource[k];
     }
 
-    double SrcKg(int k) => CD.On && !M.MIsKit[k] && M.MNet[k] >= 0 && _solidOf[M.MRes[k]] != null && Src(k) is var b and >= 0 ? LiesAt(b, M.MNet[k]) : double.PositiveInfinity;
+    double SrcKg(int k) => CD.On && !M.MIsKit[k] && M.MNet[k] >= 0 && _solidOf[M.MRes[k]] != null && Src(k) is var b and >= 0 ? LiesAt(b, M.MNet[k]) + (FromTrays(k) && OutTray(b, M.MNet[k]) < 0 && InTray(b, M.MNet[k]) is var f and >= 0 ? _trKg[f] : 0) : double.PositiveInfinity;
 
     /// <summary>How far converter c can run on what lies in its trays, and into them.</summary>
     double TrayWant(int c, double dt, out byte held, out int net)

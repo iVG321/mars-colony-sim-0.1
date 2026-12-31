@@ -15,7 +15,11 @@ public sealed record TileKey(string? Verb, string? Press, string? No);
 /// <summary>An upgrade as a picture tile on the building's card, with all its plate says. Picture: game/art/upgrades/ID.png, or items/NAME for one that is a good itself; Next: it is the
 /// building's next tier, and Picture its model's. Done: how far the crew are, 0 to 1. Notes: what the crew lack for it and who makes that. Keys: more than one where a kit can come off several machines.</summary>
 public sealed record UpgradeTile(string Id, string Label, string Picture, bool Next, TileState State, double Done, string Blurb, string Note, IReadOnlyList<string> Gives, IReadOnlyList<string> Costs,
-    IReadOnlyList<TilePrice> Price, double Hours, IReadOnlyList<string> Notes, IReadOnlyList<TileKey> Keys);
+    IReadOnlyList<TilePrice> Price, double Hours, IReadOnlyList<string> Notes, IReadOnlyList<TileKey> Keys)
+{
+    /// <summary>The building stands still while the crew are at it.</summary>
+    public bool Stops { get; init; }
+}
 
 /// <summary>All the tiles of a building, the next tier first, and its slots.</summary>
 public sealed record UpgradeTiles(string Building, int Used, int Slots, IReadOnlyList<UpgradeTile> Tiles);
@@ -40,9 +44,9 @@ public static partial class Deck
             string note = u.Global ? r.Fitted ? "On all of them" : "Once, for all of them" : r.Fitted ? "Fitted" : u.TakesSlot ? "Takes a slot" : "Needs no slot";
             if (job != null) note = string.Format(Inv, "{0}, {1:0}%", job.Down ? "Coming out" : "Being fitted", Math.Floor(job.Done * 100));
             bool moves = r.Press?.StartsWith("refit:", StringComparison.Ordinal) == true;
-            tiles.Add(new UpgradeTile(u.Id, u.Label, u.FromEarth && cost.Local.Count > 0 ? "items/" + data.Resources[cost.Local.First().Key].Picture : "upgrades/" + u.Id, false, state, job?.Done ?? 0, u.Blurb, note, r.Gives,
+            tiles.Add(new UpgradeTile(u.Id, u.Label, u.FromEarth && cost.Local.Count > 0 ? "items/" + data.Resources[cost.Local.First().Key].Picture : u.Picture ?? "upgrades/" + u.Id, false, state, job?.Done ?? 0, u.Blurb, note, r.Gives,
                 r.Costs.Count > 0 ? r.Costs : Array.Empty<string>(), r.Fitted || job != null ? Array.Empty<TilePrice>() : Prices(s, data, cost, moves), r.Fitted || job != null ? 0 : cost.CrewHours * (moves ? 1 + data.Spine.TeardownShare : 1),
-                Array.Empty<string>(), of.Select(x => new TileKey(x.Verb, x.Press, x.No)).ToList()));
+                Array.Empty<string>(), of.Select(x => new TileKey(x.Verb, x.Press, x.No)).ToList()) { Stops = u.Stops });
         }
         return tiles.Count == 0 ? null : new UpgradeTiles(b.Id, Upgrading.SlotsUsed(data, b.Fits), data.Buildings[b.Kind].Slots, tiles);
     }

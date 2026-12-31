@@ -15,6 +15,22 @@ public sealed partial class Colony
 {
     string[] _upAll = Array.Empty<string>();   // upgrades every building of their kinds has, in the order they were fitted; replaced whole on a change
 
+    /// <summary>Per generator: when somebody last worked at an upgrade that stops it (s, 0 never). It gives nothing then, and ramps up from cold after it.</summary>
+    [SaveMayLack] double[] _genCold = Array.Empty<double>();
+
+    /// <summary>Somebody works at this site: is it an upgrade that stops the machine under it, that one is cold.</summary>
+    void StopUnder(int site, double t)
+    {
+        var m = M;
+        if (m.BDef[site].Fit is not { Stops: true }) return;
+        if (_genCold.Length < m.GBuilding.Length) Array.Resize(ref _genCold, m.GBuilding.Length);
+        for (int g = 0; g < m.GBuilding.Length; g++)
+            if (m.GBuilding[g] is var b && b != site && Math.Abs(m.BX[b] - m.BX[site]) < 0.01 && Math.Abs(m.BY[b] - m.BY[site]) < 0.01) _genCold[g] = t;
+    }
+
+    /// <summary>How long a generator has been running since it was last switched on or stopped (s): what its ramp goes by.</summary>
+    double UpS(int g) => g < _genCold.Length && _genCold[g] > 0 ? Math.Min(_genAge[g], Math.Max(0, _time - _genCold[g])) : _genAge[g];
+
     static bool SameSpot(in LayoutEntry a, in LayoutEntry b) => Math.Abs(a.X - b.X) < 0.01 && Math.Abs(a.Y - b.Y) < 0.01;
 
     /// <summary>The crew are building, upgrading or taking something out on this building's spot.</summary>

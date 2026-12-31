@@ -171,12 +171,13 @@ public sealed partial class Colony
         }
         var radOf = new RadiatorSnap?[m.BuildingCount];
         var dustOf = Enumerable.Repeat(1.0, m.BuildingCount).ToArray();
-        var cleanJob = new JobSnap?[m.BuildingCount];
+        var cleanJob = new JobSnap?[m.BuildingCount]; var rampH = new double[m.BuildingCount];
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
             int b = m.GBuilding[g];
             if (m.GThermalRatio[g] > 0) radOf[b] = new RadiatorSnap(_genWasteW[g], m.GRadiatorW[g], _genCapped[g])
                 { Panels = m.GPanels[g], PanelsFull = m.PanelsFull(g), RatedW = m.GRatedW[g], AllowedW = Math.Min(m.GRatedW[g], m.GRadiatorW[g] / m.GThermalRatio[g]) };
+            if (m.GLaw[g] == 1 && m.BState[b] == LayoutEntry.Standing) rampH[b] = Math.Max(rampH[b], (m.GRampS[g] - UpS(g)) / 3600);
             if (m.GDustPerSol[g] > 0) dustOf[b] = Math.Min(dustOf[b], _dust[g]);
             if (cleanOf[g] >= 0 && JobOpen(cleanOf[g])) cleanJob[b] = JobOf(cleanOf[g]);
         }
@@ -205,7 +206,7 @@ public sealed partial class Colony
                 Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) && !RunsAlone(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
                 Rounds = m.BOperate[b] is var al and >= 0 && RunsAlone(al) ? new RoundsSnap(m.OAlone[al], SeatShare(al), SinceVisitS(al) / 3600, m.OVisitEveryS[al] / 3600, m.OVisitSlowS[al] / 3600, m.OVisitStopS[al] / 3600, PlantHasWork(al)) : null,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
-                Heat = volOf[b], Radiator = radOf[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
+                Heat = volOf[b], Radiator = radOf[b], RampLeftH = rampH[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 UseKind = m.BUse[b] >= 0 ? (PlaceUse)(m.UServes[m.BUse[b]] + 1) : PlaceUse.None, UseSpots = m.BUse[b] >= 0 ? m.USeats[m.BUse[b]] : 0, Using = m.BUse[b] >= 0 ? _uAt[m.BUse[b]] : 0, UseHeld = m.BUse[b] >= 0 ? UseHeld(m.BSite[b], m.UServes[m.BUse[b]]) : PlaceHold.None,
                 Trays = TraysOf(b),
                 ViewOpen = m.BOpen[b],

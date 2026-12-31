@@ -38,6 +38,30 @@ static class RestRun
             }
             return;
         }
+        if (args[0] == "wings")   // FILE SOLS [save DIR]: the radiator wings: the first morning they can be paid they are ordered; what the reactor and the battery do till it is back at full power
+        {
+            var h = ColonyHost.LoadSave(data, args[1]); var gd = MarsColony.Data.Loader.Load(data); var u = gd.Upgrades["reactor_wings"]; double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS; bool asked = false; int hour = -1; double begun = double.NaN; bool kept = false;
+            foreach (var both in new[] { new[] { u }, new[] { u, gd.Upgrades["reactor_watch"] }, new[] { gd.Upgrades["reactor_watch"] } })
+            { var d = MarsColony.Data.Upgrading.Apply(gd.Buildings["kilopower"], both); var gen = d.Parts.First(p => p.Num.ContainsKey("rated_kw")); Console.WriteLine($"{string.Join(" + ", both.Select(x => x.Label))}: rated {gen.Num["rated_kw"]:0.00} kW, radiator {d.Parts.First(p => p.Num.ContainsKey("radiator_m2")).Num["radiator_m2"]:0.0} m2"); }
+            while (h.TimeS < till)
+            {
+                h.Step(1); var s = h.Snapshot(); var r = s.Buildings.First(b => b.Kind == "kilopower"); double Has(string x) => s.Stores.Where(y => y.Resource == x).Sum(y => y.Level);
+                if (!asked && s.LocalHour is > 7 and < 11 && MarsColony.Advice.Deck.UpgradeRows(s, gd, r).First(x => x.Def == u) is { No: null } row && u.Cost.Local.All(l => Has(l.Key) >= l.Value))
+                {
+                    asked = true; Console.WriteLine($"sol {s.Sol:0.00} {s.LocalHour:0.0}h ordered. gives {string.Join("; ", row.Gives)} | costs {string.Join("; ", row.Costs)} | takes {row.Takes}");
+                    if (args.Length > 3) h.Save(Path.Combine(args[3], "wings0.mcsave"));
+                    h.Order(new FitOrder(r.Id, u.Id, true)); h.ApplyOrders(); hour = -1;
+                }
+                if (asked && double.IsNaN(begun) && r.RampLeftH > 1) { begun = h.TimeS; Console.WriteLine($"  sol {s.Sol:0.00} {s.LocalHour:0.0}h the reactor goes cold"); }
+                if (args.Length > 3 && !kept && !double.IsNaN(begun) && h.TimeS > begun + 5400) { kept = true; h.Save(Path.Combine(args[3], "wings1.mcsave")); }
+                if ((int)s.LocalHour == hour) continue; hour = (int)s.LocalHour;
+                if (!asked && hour != 8) continue;
+                Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "  sol {0:0.00} {1:00}h reactor {2:0.0} kW, up in {3:0.0} h, battery {4:0}% of {5:0} kWh, steel {6:0} beams {7:0}, fitted {8}, site {9:0}%, alive {10}", s.Sol, s.LocalHour, r.Radiator!.ShedW / 3330, r.RampLeftH, s.BatteryFrac * 100, s.BatteryCapacityJ / 3.6e6, Has("steel"), Has("beams"),
+                    r.Fits.Contains(u.Id), (s.Buildings.FirstOrDefault(b => b.Work != null && b.Kind == u.JobKind("kilopower"))?.Work!.Done ?? 0) * 100, s.Colonists.Count(c => c.Alive)));
+                if (r.Fits.Contains(u.Id) && r.RampLeftH <= 0.05) { if (args.Length > 3) h.Save(Path.Combine(args[3], "wings2.mcsave")); return; }
+            }
+            return;
+        }
         if (args[0] == "souls")   // SCENARIO: what the crew tab's list and the one face cost, in ms
         {
             var h = ColonyHost.Load(data, args[1]); h.Step(60); var s = h.Snapshot(); var at = new MarsColony.Advice.TroubleLines(0.9, 0.5, 0.5, 0.25, 0.4); int hit = 0; var gd = MarsColony.Data.Loader.Load(data);

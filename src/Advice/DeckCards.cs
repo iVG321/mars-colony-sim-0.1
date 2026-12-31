@@ -139,7 +139,7 @@ public static partial class Deck
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
         => b.Hole is { } hole ? (hole switch { HolePhase.Open => "Hull holed", HolePhase.Shut => "Holed, shut", HolePhase.Curing => "Patch curing", _ => "Filling with air" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)
-            : b.WornOut ? ("Broken", Tone.Critical) : b.Wear.Any(w => w.Broken) ? ("Part broken", Tone.Critical)
+            : b.WornOut ? ("Broken", Tone.Critical) : b.RampLeftH > 0.05 ? (b.Radiator is { ShedW: < 100 } ? "Cold" : "Warming up", Tone.Notice) : b.Wear.Any(w => w.Broken) ? ("Part broken", Tone.Critical)
             : b.Room is { Stage: not RoomStage.InUse } room ? (RoomWord(room.Stage), Tone.Notice)
             : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
@@ -273,6 +273,7 @@ public static partial class Deck
         if (b.Ground is { } gr)
             rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "Left in the ground", b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
                 $"{gr.Name} held {Mass(gr.CapKg)} of {Why.Res(b.Labels, gr.Yield)} at the start; every digger on it shares what is left") { Bar = gr.CapKg > 0 ? Math.Clamp(gr.LeftKg / gr.CapKg, 0, 1) : null });
+        if (b.RampLeftH > 0.05) rows.Add(new DeckRow("Full power", string.Format(Inv, "in {0:0.0} h", b.RampLeftH), Tone.Notice, "It comes up slowly from cold. While somebody works on its cooling loop it gives nothing"));
         if (b.Radiator is { } rad)
         {
             if (rad.PanelsFull > 0)

@@ -58,6 +58,10 @@ public sealed class UpgradeDef
     /// <summary>Per kind, for one that Covers: worked out by the loader from the room's own size.</summary>
     internal readonly Dictionary<string, BuildCost> CostBy = new(StringComparer.Ordinal);
     public BuildCost CostOn(string hostKind) => CostBy.TryGetValue(hostKind, out var c) ? c : Cost;
+    /// <summary>The building's generator stands still while somebody works at this, and comes up from cold after that (data "stops"): fitting it and taking it out.</summary>
+    public bool Stops { get; init; }
+    /// <summary>Its tile's picture (game/art), where it is not upgrades/ID.</summary>
+    public string? Picture { get; init; }
     /// <summary>It takes one of the building's slots (all do but what lies on the outside of it, data "slot": 0).</summary>
     public bool TakesSlot { get; init; } = true;
     public required IReadOnlyList<UpgradeChange> Gives { get; init; }
@@ -180,6 +184,7 @@ public static class Upgrading
     static PartDef Changed(PartDef p, UpgradeChange c, string where)
     {
         var num = Changed(p.Num, c, where);
+        if (num.TryGetValue("most_kw", out double most) && num.TryGetValue("rated_kw", out double rated) && rated > most) num["rated_kw"] = most;   // what the type is built for, whatever is fitted to it
         IReadOnlyList<Flow> ins = p.In, outs = p.Out;
         if (c.Times.TryGetValue("flow", out double q))
         {
@@ -248,7 +253,7 @@ public static partial class Loader
             {
                 Id = id, Label = Str(e, "label"), Global = Str(e, "scope") switch { "building" => false, "kind" => true, var o => throw new DataException($"{path}: {id}: scope '{o}': building or kind") },
                 Fits = Names(e, "fits"), Blurb = Text("blurb"), Group = e.TryGetProperty("group", out var gr) ? gr.GetString() : null, Unlock = Str(e, "unlock"),
-                TakesSlot = Num(e, "slot", 1) > 0,
+                TakesSlot = Num(e, "slot", 1) > 0, Stops = e.TryGetProperty("stops", out var st) && st.ValueKind == JsonValueKind.True, Picture = e.TryGetProperty("picture", out var pic) ? pic.GetString() : null,
                 People = e.TryGetProperty("people", out var pp) ? Numbers(pp) : new Dictionary<string, double>(),
                 Covers = e.TryGetProperty("covers", out var cv) ? new UpgradeCover(Str(cv, "with"), Num(cv, "thick_m", 0), Num(cv, "heap_share", 1), Num(cv, "crew_hours_t", 0)) : null,
                 Rounds = e.TryGetProperty("rounds", out var rv) ? new UpgradeRounds(Num(rv, "speed", 0), Num(rv, "every_h", 0), Num(rv, "slow_h", 0), Num(rv, "stop_h", 0), Num(rv, "visit_min", 0)) : null,

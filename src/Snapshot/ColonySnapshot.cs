@@ -133,6 +133,8 @@ public sealed record BuildingSnap(
     public double OpenDoseMsvYr { get; init; }
     /// <summary>A machine that sheds waste heat (the Kilopower): its radiator. Null for anything else.</summary>
     public RadiatorSnap? Radiator { get; init; }
+    /// <summary>A reactor that comes up from cold: hours to full power, 0 when it is there.</summary>
+    public double RampLeftH { get; init; }
     /// <summary>A radiator panel: the building it sheds heat for ("" when no plant stands in reach); null for anything else.</summary>
     public string? Cools { get; init; }
     /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>

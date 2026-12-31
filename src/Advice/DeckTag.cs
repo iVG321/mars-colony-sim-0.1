@@ -113,6 +113,7 @@ public static partial class Deck
             return (res == "power" ? "Low power" : $"Short of {Why.Res(b.Labels, res)}", Tone.Warning);
         }
         if (b.NoPower && !Why.Makes(b)) return ("Waits for power", Tone.Calm);
+        if (b.RampLeftH > 0.5) return (string.Format(Inv, "Warming up, {0:0} h", b.RampLeftH), Tone.Notice);
         if (b.Radiator is { Capped: true }) return ("Needs radiators", Tone.Warning);
         if (b.Wear.Where(x => x.Worn).MinBy(x => x.Condition) is { } worn) return (string.Format(Inv, "Worn, {0:0}%", worn.Condition * 100), Tone.Notice);
         if (b.Cleaning != null) return (string.Format(Inv, "Dusty, {0:0}%", b.Dust * 100), Tone.Notice);

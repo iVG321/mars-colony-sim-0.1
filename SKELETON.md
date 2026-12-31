@@ -30,6 +30,16 @@
 - **"What first?" is gone.** What you place is the choice. HALE-9 follows the way you are furthest along with, and of two that are equal the one you began first. So doing what he says never turns his order round, and placing something else can.
 - **He puts no battery forward for short nights any more,** nor once a storm is on: a battery makes no power. Before a storm "What helps?" still shows one beside dirt and panels.
 
+*The reactor*
+
+- **Radiator wings, a first upgrade for the Kilopower.** 7 kW becomes 8.5, day and night, for 20 kg of steel, 10 kg of beams and 8 hours of work. No Earth parts, no research. It is the first tile on the reactor's card. In your sol 8 save, played on by itself, it can be paid on the morning of sol 10.
+- **The catch: the reactor is off while they work on it,** then takes 6 hours back to full power. The tile says so before you press: about 5 hours off, 8 hours for the battery and panels to cover (56 kWh), and what the battery holds now. In that save it went cold at 08:30 and was back at full power by 21:00. A meal in between lets it warm up and go cold again. Taking them out stops it too.
+- **Against panels:** 1.5 kW is about 37 kWh a sol, as much as seven framed panels in sun, for the steel their frames take (about 30 kg). But it comes all at once, it works at night and in the storm, and it costs you the evening.
+- **With manned control it stops at 10 kW,** what this type of reactor is built for. Manned control itself is unchanged: alone it still gives a quarter more, on top of the wings only what is left up to 10.
+- Looks: manned control's wing, twice, behind the reactor. The tile's picture is the big reactor's radiator.
+- **Upgrades may take steel out of the tray in front of the workshop,** when the whole load lies there. The tile said "28 kg here", yet the crew waited two and a half sols, because all of it lay in that tray. Never dirt: my first version let the big bag jobs empty the brick press's tray, and a 300-sol run ended with 12 dead. That is gone.
+- HALE-9 does not bring the wings up by himself.
+
 *Rooms and rover*
 
 - **Doors between rooms are shut while one side has no safe air.** A small lamp by the door is red till it is safe, then green. The same for a room that loses its air later: the door shuts when the room is shut off. While a hole still leaks and the room is open, the door is drawn open, because it is.
@@ -38,6 +48,8 @@
 **Checked:** four bots to sol 20 (three openings and your pace), two ways to sol 300, the tight start to sol 100: nobody dead. Copies of both your saves open and play on: in your sol 3 save Chen goes from 30% to 73% the next morning, and 100% the one after. By hand from sol 0 to 5: people wake up with 81-100, 87-100, 83-98, 78-100 and 100% rest. Frame time in your sol 3 save, with your own game open beside it: 10.7 to 11.2 ms, before 10.3 to 11.1. One of three passes ran at 17 to 23 ms while something else used the graphics card.
 
 **Checked again after the loads, the face and the tired line:** the same bots, sol 300 twice and the tight start to sol 100, nobody dead, and not one far load walked in the four 20-sol games. Water never got under about 235 kg and then climbed. Your sol 8 save plays on: Chen finishes the walk they had begun, after that the rover brings the ice (sols 10 and 13), water 259 to 514 kg by sol 15. The words for a walked load were seen only by raising the water line on purpose.
+
+**Checked for the wings:** bought and built in the copy of your sol 8 save, on sol 10, and the reactor made 8.5 kW after it. That game then ran on by itself through the storm to sol 20, all four alive. Bots to sol 20, two ways to sol 300, the tight start to sol 100, saves and the solver again: nobody dead. The bots never buy the wings.
 
 **Weak:** on sol 5 of the hand game the battery was down to its last third, which is kept for life support, so the shower and the new quarters stood without power that morning. I had built six things and no panel. HALE-9 had said on sol 2 that it would come. Not seen on screen: the round arrow on HALE-9's own key, and the green lamp by an open door. The red face was not seen either, only calm and amber. In a small window (1280 wide) two people in one tray leave little room for what they do.
 
