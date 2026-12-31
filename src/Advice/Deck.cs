@@ -448,7 +448,8 @@ public static partial class Deck
             Supply("water", "water_clean", "runs dry", DeathCause.Thirst);
             Supply("food", "food", "runs out", DeathCause.Hunger);
             // a full battery that empties later does it in the storm on its way: say so, or it reads as wrong
-            if (f.BatteryEmptySols is { } be && Near(be, data)) needs.Add(new Need(InStorm(s, f, be) is { } dusty1 ? $"The {dusty1.Label.ToLowerInvariant()} empties the battery {ClockAt(s, f, be)}" : $"Battery empty in {Sols(be)}",
+            // further off than the red lead it is said only with its reason: "empty in 14 sols" on sol 2 was the storm nobody had been told of (SKELETON 18e)
+            if (f.BatteryEmptySols is { } be && (be <= data.Hints.AlarmCriticalWithinSols || InStorm(s, f, be) != null)) needs.Add(new Need(InStorm(s, f, be) is { } dusty1 ? $"The {dusty1.Label.ToLowerInvariant()} empties the battery {ClockAt(s, f, be)}" : $"Battery empty in {Sols(be)}",
                 (InStorm(s, f, be) != null ? string.Format(Inv, "it holds {0:0}% now; ", s.BatteryFrac * 100) : "") + "everything but life support goes dark first", Clock(be), "battery", null) { Of = "power", Left = be, Key = "battery" });
             needs.AddRange(FloorNeeds(s, f));
             // a dug patch running out: loud inside the forecast, a quiet heads-up within twice its length (carried on at this rate)

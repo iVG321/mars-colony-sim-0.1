@@ -89,6 +89,18 @@ public sealed partial class Colony
         return null;
     }
 
+    [NotSaved] double _ridesAt = double.NaN;   // when the rides below were worked out
+    [NotSaved] ScoutSnap? _ridesOf, _ridesNow;
+
+    /// <summary>The survey picture is kept while the map stands still; which rover could go changes by the hour, so its words are set anew every few minutes.</summary>
+    ScoutSnap WithRides(ScoutSnap s)
+    {
+        if (CD.HolesFromM <= 0) return s;
+        if (ReferenceEquals(_ridesOf, s) && _ridesNow != null && _time - _ridesAt < 300 && _time >= _ridesAt) return _ridesNow;
+        _ridesOf = s; _ridesAt = _time;
+        return _ridesNow = s with { Found = s.Found.Select(f => HoleRideWord(f.Index, out bool far, out var soon) is var by && by == f.RidesBy && soon == f.RidesSoon && far == f.FarIce ? f : f with { RidesBy = by, RidesSoon = soon, FarIce = far }).ToList() };
+    }
+
     /// <summary>Where the rover stops: a few steps short of the next hole, on the side it comes from, on ground it can stand on.</summary>
     (double X, double Y) HoleSpot(int v, int k)
     {
