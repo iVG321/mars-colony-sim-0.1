@@ -90,6 +90,8 @@ public static class Cards
             CrewDoing.Cleaning => $"Cleaning {Name(c.AtId)} (suited)",
             CrewDoing.Operating => $"Running {Name(c.AtId)}" + (c.Outside ? " (suited)" : ""),
             CrewDoing.Eating => $"Eating at the table in {Name(c.AtId)}",
+            CrewDoing.Resting when c.AtBench == 1 => $"Servicing their suit in {Name(c.AtId)}",
+            CrewDoing.Resting when c.AtBench == 2 => $"Cleaning the airlock's seals in {Name(c.AtId)}",
             CrewDoing.Resting => $"Resting in {Name(c.AtId)}",
             CrewDoing.Sheltering => $"Sheltering from the solar flare in {Name(c.AtId)}",
             CrewDoing.Washing => $"Having a wash in {Name(c.AtId)}",

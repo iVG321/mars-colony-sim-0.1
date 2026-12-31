@@ -51,7 +51,7 @@ public sealed partial class Colony
     }
 
     /// <summary>In bed: at home, inside, off their feet, and it is night, a nap, or a rest the player ordered.</summary>
-    bool InBed(int i, bool night) => _cPhase[i] == AtPlace && !_cOut[i] && _cAt[i] == HomeOf(i) && (night && _cByYou[i] < 0 || _cNap[i] || _cJob[i] == JobRest);
+    bool InBed(int i, bool night) => _cPhase[i] == AtPlace && !_cOut[i] && _cAt[i] == HomeOf(i) && (night && _cByYou[i] < 0 || _cNap[i] || _cJob[i] == JobRest && !AtBench(i));
 
     void RestTick(int i, bool night)
     {

@@ -82,6 +82,7 @@ sealed class QuickBot
     double _low = 1, _high; int _loads; readonly HashSet<int> _laden = new(); readonly Dictionary<string, double> _still = new();
     int _twoH; readonly HashSet<string> _carried = new();
 
+    readonly HashSet<string> _suitSaid = new();
     /// <summary>Every few ticks.</summary>
     public void Tick(ColonySnapshot s)
     {
@@ -101,6 +102,12 @@ sealed class QuickBot
         }
         if (Skel)
         {
+            foreach (var c in s.Colonists)
+            {
+                void Once(string what, bool on) { if (on ? !_suitSaid.Add(c.Name + what) : !_suitSaid.Remove(c.Name + what)) return; if (on) Console.WriteLine(string.Format(Inv, "  SUIT sol {0:0.00} {1:00.0}h {2} {3}: air {4:0.0} h", s.Sol, s.LocalHour, c.Name, what, c.SuitH)); }
+                Once("low", c.SuitLow); Once("empty", c.SuitH <= 0.01); Once("bench", c.AtBench == 1); Once("seals", c.AtBench == 2);
+            }
+            foreach (var v in s.Vehicles) if (v.Aboard != _suitSaid.Contains(v.Id)) { if (v.Aboard) _suitSaid.Add(v.Id); else _suitSaid.Remove(v.Id); Console.WriteLine(string.Format(Inv, "  DRIVE sol {0:0.00} {1:00.0}h {2} {3} {4} o2 {5:0.00}: {6}", s.Sol, s.LocalHour, v.Kind, v.Aboard ? "off" : "back", v.DriverName, v.O2Kg, v.Status)); }
             double dtH = double.IsNaN(_eAt) ? 0 : (s.Sol - _eAt) * 24.66; _eAt = s.Sol;
             foreach (var d in s.PowerDraws) { string k = s.Buildings.FirstOrDefault(b => b.Id == d.BuildingId)?.Kind + (d.Heating ? "+heat" : ""); _kwh[k] = _kwh.GetValueOrDefault(k) + d.GotW * dtH / 1000; }
             // jams: hours a finished tray stood full, and why each person is where they are when they come in early

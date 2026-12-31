@@ -37,7 +37,7 @@ public sealed partial class Colony
     {
         _trKey = (string[])o._trKey.Clone(); _trKg = (double[])o._trKg.Clone(); _hKg = (double[])o._hKg.Clone(); _hRes = (int[])o._hRes.Clone();
         _hFrom = (string[])o._hFrom.Clone(); _hTo = (string[])o._hTo.Clone();
-        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone();
+        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); CopySuits(o);
     }
 
     void CarrySize()
@@ -320,6 +320,8 @@ public sealed partial class Colony
 
     void OutsideTick(double dt)
     {
+        SuitsSize(); RoverTanks(dt);
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i]) SuitTick(i, dt);
         if (CD.Outside.Count == 0) return;
         CarrySize();
         int day = (int)Math.Floor(_time / M.SolS + (M.Data.Law("start_hour") - _sleepTo) / 24);
@@ -338,7 +340,7 @@ public sealed partial class Colony
             if (_alive[i] && _cOut[i] && _cPhase[i] != Riding)
             {
                 int siteOf = _home[i];
-                tire = tire0 * SiteFactor(siteOf, "tire") * (1 + CD.Out("storm_tire_more") * StormDeep);
+                tire = tire0 * SiteFactor(siteOf, "tire") * (1 + CD.Out("storm_tire_more") * StormDeep) * (1 + SU("worn_tire_more") * SuitWorse(i));
                 _outH[i] += dt / 3600;
                 _outPay[i] = Math.Min(1, _outPay[i] + tire * dt);
                 double boil = CD.Out("suit_water_kg_h") * SiteFactor(siteOf, "suit_water") * dt / 3600; int tank = M.SiteNet[siteOf, M.ResWaterClean];
@@ -368,7 +370,7 @@ public sealed partial class Colony
     /// <summary>Any rest counts, hour by hour: in bed all of it, on a day off or sent inside to rest most, an idle hour or a meal some. A bench indoors neither tires nor rests.</summary>
     double RestShare(int i)
     {
-        if (_cOut[i] || _cPhase[i] is Riding or InLock) return 0;
+        if (_cOut[i] || _cPhase[i] is Riding or InLock || AtBench(i)) return 0;
         if (_cPhase[i] == AtPlace && _cAt[i] == HomeOf(i) && (NightFor(i, _time) || _cNap[i])) return 1;
         if (OffWork(i) || _cJob[i] == JobRest) return CD.Out("rest_off");
         return _cJob[i] is JobNone or JobEat or JobUse ? CD.Out("rest_idle") : 0;

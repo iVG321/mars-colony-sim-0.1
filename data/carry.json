@@ -41,6 +41,13 @@
     "tire_per_h": 0.036, "sleep_h": 8, "sleep_base": 0.12, "sleep_bed": 0.07, "sleep_wash": 0.06, "rest_off": 0.8, "rest_idle": 0.25, "mood_from": 0.35, "tired_mood_sols": 0.6,
     "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "worn_out_spread": 0.18, "back_out": 0.6, "mood_most": 0.3, "suit_water_kg_h": 0.45, "suit_keep_kg": 15, "water_enough_kg": 320, "far_death_sols": 25, "far_death_from_sol": 10, "dry_sweat_per_h": 0.06, "dry_in_at": 0.4, "wash_from_sol": 3, "send_rested": 0.35
   },
+  "suits_note": "SKELETON 18c. air_h: a full suit, a range per trip, no limit a day (old repo: a 1 kg tank; NASA suits are sized for 7 to 8 h). They turn round once what is left is the walk home (straight line times home_detour) plus home_spare_h; under look_below_h it is looked at each tick. o2_kg_h: what a suit costs the base's tanks above the breathing the books have already (leak and purge, placeholder). fill_h for an empty suit, pump_w a suit meanwhile; without power or tank oxygen at by_hand of that pace. Out again from out_again of a full one. service_h outside (old repo: 40 h), then bench_h in a workshop or table_h at home; worst_after_h past it a suit uses worn_air_more more air and tires worn_tire_more more. seal_trips suits coming in wear the airlock's seals (twice as fast in a storm); then seal_h of cleaning, or each cycle loses up to seal_gas_more times more air. rover_o2_kg: every rover with a seat has this small tank; riders' suits breathe ride_air of the walking use and fill up from it; it fills on the pad in rover_fill_h and leaves the last rover_leaves_kg to the rooms",
+  "suits": {
+    "air_h": 8, "o2_kg_h": 0.08, "fill_h": 0.5, "pump_w": 150, "by_hand": 0.3, "home_spare_h": 0.4, "home_detour": 1.4, "look_below_h": 4, "out_again": 0.9,
+    "service_h": 40, "bench_h": 1, "table_h": 1.5, "worst_after_h": 40, "worn_air_more": 0.6, "worn_tire_more": 0.3,
+    "seal_trips": 60, "seal_h": 1, "seal_gas_more": 3,
+    "ride_air": 0.3, "rover_o2_kg": 0.6, "rover_fill_h": 2, "rover_leaves_kg": 5
+  },
   "rover": { "note": "A kit of at least this many kg for a site farther out than this from the main hab goes on the haul rover, with a driver who builds there. What is lighter or nearer people carry", "from_m": 90, "from_kg": 200 },
   "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
   "studies": { "suits_tire": 0.67, "cells_sun": 1.2 },

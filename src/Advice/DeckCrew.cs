@@ -109,7 +109,7 @@ public static partial class Deck
             CrewDoing.Exercising => "Working out",
             CrewDoing.Meeting => "With the others",
             CrewDoing.Sheltering => "Sheltering from the flare",
-            CrewDoing.Resting => "Resting",
+            CrewDoing.Resting => c.AtBench == 1 ? "Servicing the suit" : c.AtBench == 2 ? "Cleaning seals" : "Resting",
             CrewDoing.Driving => VehicleOf(s, c) is { } ride ? $"Aboard the {Low(ride.Name)}" : "Aboard a rover",
             CrewDoing.WaitingLock => c.Outside ? "Coming in through the airlock" : "Going out through the airlock",
             CrewDoing.Chore => c.SurveyShare >= 0 ? "Surveying for ice" : c.Job == CrewJob.Patch ? "Fetching a patch kit" : c.Job == CrewJob.Go ? "Where you sent them" : $"Checking {at}",

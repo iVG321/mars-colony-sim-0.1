@@ -689,8 +689,8 @@ public sealed partial class Colony
                     _p.DMin[d] = 0;
                     break;
                 }
-                case 3: // airlock pump, while a cycle waits
-                    _p.DFull[d] = _lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? Math.Min(_lockQueue[idx], m.APorts[idx]) * m.APumpW[idx] * dt : 0; // a pump per suitport cycling
+                case 3: // airlock pump, while a cycle waits, and the suit pumps
+                    _p.DFull[d] = SuitPumpW(idx) * dt * (Stopped(m.ABuilding[idx]) ? 0 : 1) + (_lockQueue[idx] > 0 && !Stopped(m.ABuilding[idx]) ? Math.Min(_lockQueue[idx], m.APorts[idx]) * m.APumpW[idx] * dt : 0); // a pump per suitport cycling
                     _p.DMin[d] = 0;
                     break;
                 case 4: // a work's tools, for the crew at it
@@ -889,7 +889,7 @@ public sealed partial class Colony
             foreach (int r in new[] { m.ResO2, m.ResN2, m.ResCo2 })
             {
                 int n = m.SiteNet[s, r];
-                double share = Math.Min(1, cycled * m.AVestibuleM3[a] / m.NetVolume[n] * Math.Min(1, m.APumpDownPa[a] / pTotal));
+                double share = Math.Min(1, cycled * (1 + SU("seal_gas_more") * SealWorse(a)) * m.AVestibuleM3[a] / m.NetVolume[n] * Math.Min(1, m.APumpDownPa[a] / pTotal));
                 double lost = NetLevelNow(n) * share;
                 TakeFromNet(n, lost);
                 _vented[lockVent] += lost;

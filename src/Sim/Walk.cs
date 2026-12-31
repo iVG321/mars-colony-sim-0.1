@@ -121,7 +121,7 @@ public sealed partial class Colony
             {
                 int a = m.BAirlock[_cAt[i]];
                 if (_lockDone[a] < _cTicket[i]) { _cNext[i] = tEnd + m.Dt; return; } // still cycling: look again next tick
-                _cOut[i] = !_cOut[i];
+                _cOut[i] = !_cOut[i]; if (!_cOut[i]) DustIn(a);
                 var (x, y) = Spot(i, _cAt[i], _cOut[i]);
                 Stand(i, x, y, tEnd);
                 t = tEnd;
@@ -131,7 +131,7 @@ public sealed partial class Colony
         if (i < _cCut.Length) _cCut[i] = false;
         // a one-off job the player gave them (go there, a turn at a seat) goes on through the night; a standing order (build, haul, fix)
         // stops for bed and goes on in the morning; a load in hand is put down at its site first (not held at the airlock all night)
-        bool night = NightFor(i, t);
+        bool night = NightFor(i, t) || InForAir(i);
 
         // a job's own step where they stand: a load put down at its site, or a turn at its source for one (Build.cs)
         if (_cJob[i] == JobHaul && _cPhase[i] == AtPlace)
@@ -176,19 +176,18 @@ public sealed partial class Colony
         if (_cJob[i] != JobNone && !JobStillOn(i, night)) { if (_cTask[i] >= 0) DropTask(i); else { _cJob[i] = JobNone; _cFor[i] = -1; } }
         if (_cJob[i] == JobNone) _cByYou[i] = -1; // their ordered job is done: back to their own day
         // the player's word, taken now (a load in hand is delivered first)
-        if (_cOrderKind[i] != OrderNone && !Laden(i))
+        if (_cOrderKind[i] != OrderNone && !Laden(i) && !AirLow(i))
         {
             TakeOrder(i, t);
         }
-        night = NightFor(i, t);
+        night = NightFor(i, t) || InForAir(i);
 
         // what they want: bed at night; by day a job for the colony if there is one, else a stay indoors, now and then a chore outside
         if (night)
         {
             if (_cTask[i] >= 0) DropTask(i);
             _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1;
-            ForgetStops(i);
-            LeavePost(i);
+            if (!InForAir(i)) { ForgetStops(i); LeavePost(i); }
             if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; }
             if (_cPick[i] >= 0 && _cAt[i] == home && !_cOut[i] && _cPhase[i] == AtPlace) { _cPick[i] = -1; Leg(i, home, t); return; } // to bed
         }
@@ -214,6 +213,7 @@ public sealed partial class Colony
                 if (PickLifeRepair(i) is { Job: not JobNone } fix) { _cJob[i] = fix.Job; _cFor[i] = fix.For; _cPick[i] = -1; _cStay[i] = double.PositiveInfinity; }
                 else if (_cGoal[i] != home) { _cGoal[i] = home; _cStay[i] = t; } // home, wherever they were
             }
+            else if (GoToBench(i, t)) { }
             else if (_cJob[i] is JobNone or JobTend or JobOperate && !Laden(i) && _cByYou[i] < 0)
             {
                 // an operator looks again too: a repair or a site may come first, or their plant has run out of work
@@ -261,7 +261,7 @@ public sealed partial class Colony
             else if (_cJob[i] == JobPatch) _cGoal[i] = _cCarry[i] > 0 ? _cFor[i] : m.SiteKitPad[_home[i]];
             else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay is up, at a spot or at a building
             else if (_cJob[i] == JobEat && t < _cStay[i]) _cGoal[i] = _cFor[i] >= 0 && RoomThing(_cFor[i], "meal") > 0 ? _cFor[i] : home;
-            else if (_cJob[i] == JobRest && t < _cStay[i]) _cGoal[i] = home;
+            else if (_cJob[i] == JobRest && t < _cStay[i]) _cGoal[i] = AtBench(i) ? _cFor[i] : home;
             else if (_cJob[i] == JobUse && t < _cStay[i]) _cGoal[i] = _cFor[i];
             else if (_cJob[i] is JobHaul or JobBuild)
             {

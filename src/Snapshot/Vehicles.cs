@@ -79,6 +79,9 @@ public enum VehicleWord : byte { None, TurnedBackBattery, Blocked, Done, TurnedB
 /// </summary>
 public sealed record VehicleSnap(string Id, string Kind, string Name, double X, double Y, double Heading, string Status, double ChargeJ, double CapacityJ)
 {
+    /// <summary>The tank its riders' suits drink from (kg).</summary>
+    public double O2Kg { get; init; }
+    public double O2CapKg { get; init; }
     public int DriverIndex { get; init; } = -1;
     public string? DriverName { get; init; }
     public bool Aboard { get; init; }

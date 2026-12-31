@@ -54,6 +54,13 @@ public static partial class Deck
         };
         if (!double.IsNaN(c.OffTillS)) yield return new DeckRow("Day off", c.OffTillS - s.TimeS > 0.45 * s.SolS ? "till tomorrow morning" : "till the morning", Tone.Good, "They rest, eat and wash. Only a broken life support machine calls them. Any order of yours ends it");
         else if (HoursUp(c)) yield return new DeckRow("Worn out", "stays in", Tone.Warning, "Nobody that tired goes out by themselves. If you send them they go, and pay for it. " + has);
+        if (c.SuitFullH > 0)
+        {
+            double due = c.SuitDueH;
+            yield return new DeckRow("Suit", c.AtBench == 1 ? "on the bench" : c.SuitLow ? c.Outside ? "coming in for air" : "filling up" : string.Format(Inv, "{0:0.0} h of air", c.SuitH), c.SuitLow && c.Outside ? Tone.Notice : Tone.Calm,
+                string.Format(Inv, "A full suit lasts {0:0} hours. They turn round in time to walk home, and it fills up indoors from the base's oxygen. Riding a rover hardly uses it", c.SuitFullH)) { Bar = Math.Clamp(c.SuitH / c.SuitFullH, 0, 1), Meter = Meter.Level };
+            yield return new DeckRow("Suit service", due > 0 ? string.Format(Inv, "in {0:0} h outside", due) : "due", due > 0 ? Tone.Calm : Tone.Notice, "An hour at the workshop's bench, longer at the table at home. They go by themselves once nothing else is in their hands. Put off, the suit uses more air and tires them more");
+        }
         yield return new DeckRow("Outside today", string.Format(Inv, "{0:0.0} h", c.OutsideH), Tone.Calm, "Every hour in a suit takes about 4% off their rest. " + has);
     }
 

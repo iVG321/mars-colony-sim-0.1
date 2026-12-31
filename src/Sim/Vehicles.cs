@@ -658,7 +658,7 @@ public sealed partial class Colony
             return;
         }
         // out on a route, not yet heading home: turn for home when the way back would spend the reserve
-        if (_vLPoints[v] && _vLHome[v] && def.Battery != null && !HomeFits(v))
+        if (_vLPoints[v] && _vLHome[v] && (def.Battery != null && !HomeFits(v) || RideAirLow(v)))
         {
             _vWhy[v] = 1;
             _vTrip[v] = TripHome;
@@ -976,6 +976,7 @@ public sealed partial class Colony
             {
                 DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
                 Riders = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).ToArray(), RiderNames = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).Select(i => _name[i]).ToArray(),
+                O2Kg = v < _vO2.Length ? _vO2[v] : 0, O2CapKg = TankCap(v),
                 KeepSurvey = Plan.KeepsSurveying(_vId[v]),
                 Radar = def.Sensor("ground_radar") is { } rd ? rd.Need("strip_m") : 0, OpenHintM = _vMode[v] == VDocked && def.Sensor("ground_radar") != null ? OpenHintReach(v) : double.PositiveInfinity,
                 Route = route, Trip = (VehicleTrip)_vTrip[v], Moving = _vMode[v] == VDriving, Docked = _vMode[v] == VDocked, PadId = _vAt[v].Length > 0 ? _vAt[v] : null,

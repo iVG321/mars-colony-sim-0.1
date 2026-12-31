@@ -20,6 +20,7 @@ public static partial class Deck
         var state = new List<DeckRow>
         {
             new("Battery", string.Format(Inv, "{0:0}% · {1:0.0} kWh", v.ChargeFrac * 100, v.ChargeJ / 3.6e6), v.ChargeFrac < 0.3 ? Tone.Warning : Tone.Calm, "Charges on a pad (the pad's charger is a demand in the life support band)"),
+            new("Oxygen", v.O2CapKg <= 0 ? "none" : string.Format(Inv, "{0:0}% · {1:0.00} kg", 100 * v.O2Kg / v.O2CapKg, v.O2Kg), Tone.Calm, "A small tank. Suits fill up from it while they ride. On its pad it fills again from the base's oxygen") { Bar = v.O2CapKg > 0 ? v.O2Kg / v.O2CapKg : null, Meter = Meter.Level },
             new("Driver", v.DriverName ?? (v.HasSeat ? "none" : "drives itself"), Tone.Calm, "A colonist who does drive work takes the seat when it has a trip, like a plant seat"),
             new("Seats", v.Seats > 1 ? v.RiderNames.Length > 0 ? "with " + string.Join(", ", v.RiderNames) : $"{v.Seats}" : v.HasSeat ? "1" : "none", Tone.Calm, v.Seats > 1 ? "Up to three more come along when there is work at the other end, and all of them work there. Never more than half the people here" : "Only the driver rides in it"),
             new("Driven", string.Format(Inv, "{0:0.0} km", v.OdometerM / 1000)),

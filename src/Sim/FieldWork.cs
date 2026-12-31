@@ -336,7 +336,7 @@ public sealed partial class Colony
     bool HomeTime(int v, double tEnd)
     {
         double driveS = HomeM(v, _vX[v], _vY[v]) / CarFor(v).Speed;
-        return !KindOf(v).DrivesAtNight && ToDarkS(tEnd) <= driveS || IsNight(LocalHourAt(tEnd + driveS));
+        return RideAirLow(v) || !KindOf(v).DrivesAtNight && ToDarkS(tEnd) <= driveS || IsNight(LocalHourAt(tEnd + driveS));
     }
 
     /// <summary>Daylight left (s), less the margin the route card keeps too.</summary>

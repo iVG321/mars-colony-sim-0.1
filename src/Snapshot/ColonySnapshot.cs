@@ -376,6 +376,12 @@ public sealed record CrewMemberSnap(
     public bool HasShower { get; init; }
     public bool OwnBed { get; init; }
     /// <summary>How much rest a whole night gives them back as things stand, 0 to 1: the bed, the shower, the small things, and less in a cold room.</summary>
+    /// <summary>Their suit: hours of air left and full (0: no suits here), hours outside till its service, whether they are in for air, and what they do at the bench (1 their suit, 2 the airlock's seals).</summary>
+    public double SuitH { get; init; }
+    public double SuitFullH { get; init; }
+    public double SuitDueH { get; init; }
+    public bool SuitLow { get; init; }
+    public byte AtBench { get; init; }
     public double NightGives { get; init; }
     public string? JobFor { get; init; }
     /// <summary>They are still loading what they are to carry, where it lay: when (sim s) they are done and walk off. NaN: not loading.</summary>

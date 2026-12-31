@@ -38,6 +38,9 @@ public sealed class CarryDef
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Storm { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     public bool KeptIn(string pick, string kind) => Storm.TryGetValue(pick, out var l) && l.Contains(kind);
     public double Out(string k) => Outside.TryGetValue(k, out var v) ? v : 0;
+    /// <summary>SKELETON 18c: the suits' air, service and dust, and the rovers' tanks.</summary>
+    public IReadOnlyDictionary<string, double> Suits { get; init; } = new Dictionary<string, double>();
+    public double Suit(string k) => Suits.TryGetValue(k, out var v) ? v : 0;
     public string Word(string res) => Solids.TryGetValue(res, out var s) ? s.Word : res;
 
     public static CarryDef Load(string path)
@@ -57,6 +60,7 @@ public sealed class CarryDef
             Studies = r.TryGetProperty("studies", out var st) ? st.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(), ShopFromSol = N(r, "shop_from_sol", 0),
             Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!, g.GetProperty("count").GetInt32()) : null,
             Storm = r.TryGetProperty("storm", out var sm) ? sm.EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.Array).ToDictionary(x => x.Name, x => (IReadOnlyList<string>)x.Value.EnumerateArray().Select(y => y.GetString()!).ToList(), StringComparer.Ordinal) : new Dictionary<string, IReadOnlyList<string>>(),
+            Suits = r.TryGetProperty("suits", out var su) ? su.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(),
             Outside = r.GetProperty("outside").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal),
         };
     }
