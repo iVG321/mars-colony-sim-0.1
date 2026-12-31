@@ -17,6 +17,9 @@
 - **Sols 14 to 18:** the storm. Every few hours: who brushes the reactor, what gets the battery, which room gets dirt, who goes out before they go stir-crazy.
 - **Idle hands:** when two or more stand about, HALE-9 says who. "Find them something" shows what they could do, with the gain and the price of each.
 
+- **Sols 7 to 14 are a race now, and you can see it (new):** the first card says when the storm empties the battery, "sol 16 03:26". Every battery, panel and dirt wall moves that hour later. From your sol 11 save I moved it from sol 16 07:46 to sol 17 21:37 with two batteries, spring beds, one dirt wall and one panel. When people stand about, "Find them something" now offers panels too, if there are beams.
+- **Who rides, how far, how much air (new):** the tag on the ice says "0 of 14 holes, 185 m, by rover". The crew list says "6 h air" in front of what each one outside does. No card to open.
+
 - **Your sol 11 save:** see "Your save, played into the storm" below. Press "Place a battery" first, everything else after it.
 
 **Good first moves**
@@ -26,7 +29,7 @@
 3. Shower and beds before sol 4 if you like your people awake.
 4. Right click "Drill holes", then right click the ground near the brightest dots.
 5. From sol 8: one battery, then dirt against the main hab. It needs no beams.
-6. In the storm brush the reactor before it falls under 60%. "The workshop" is the cheap choice, "The smelters" empty the battery in an hour or two.
+6. In the storm brush the reactor before it falls under 60%. "Bench and lab" gives people work, "The smelters" empty the battery in a few hours.
 
 What each way ends up with (the bot, sol 20):
 
@@ -71,10 +74,10 @@ The bot, four openings to sol 20, nobody dead:
 
 | | Lowest battery, sols 15-19 | Idle hours, sols 15-19 |
 |---|---|---|
-| Industry first | 10% | 10 (38 before) |
-| People first | 30% | 1 (25 before) |
-| Lab first | 19% (36% before) | 10 (25 before) |
-| At your pace | 3% | 1 |
+| Industry first | 10% | 1 (38 before) |
+| People first | 32% | 0 (25 before) |
+| Lab first | 21% (36% before) | 8 (25 before) |
+| At your pace | 5% | 1 |
 
 - **Why people stood about in the storm: a false alarm.** There was real work, the bench and the lab. But HALE-9 warned of "Cold harm" whenever the main hab cooled down at night, when everybody sleeps in the quarters and nobody is in it. "Warm the rooms" then put out bench and lab. Now he warns only of cold that somebody sits in for an hour.
 - **Bench and lab can be lit together** ("Light both"). Before, giving idle people one of them took the other away.
