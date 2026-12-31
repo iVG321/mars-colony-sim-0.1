@@ -996,7 +996,7 @@ public partial class GameSession : Node3D
                 }
                 else if (id.StartsWith("auto:core:", StringComparison.Ordinal))
                 {
-                    bool off = s.IceHunt is { Keep: true };
+                    bool off = s.IceHunt is { Keep: true } kept && kept.Deposit == int.Parse(id[10..], Inv);
                     _live.Order(new IceHuntOrder(int.Parse(id[10..], Inv), true, !off));
                     Said?.Invoke(Deck.HuntToast(s, _data, !off, true, int.Parse(id[10..], Inv)));
                     _hudDirty = true;

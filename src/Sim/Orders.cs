@@ -382,6 +382,23 @@ public sealed partial class Colony
         if (why == OrderEndWhy.Done && b >= 0) Checked(b);
     }
 
+    /// <summary>Sent to wipe panel b, and it is clean: the nearest dusty one nobody is at, or -1. "Send 4 people" is for the panels, not for four of twenty (SKELETON 18g).</summary>
+    int NextPanel(int b)
+    {
+        var m = M;
+        int best = -1, site = m.BSite[b]; double near = double.MaxValue; bool panel = false;
+        for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
+        {
+            int j = m.SiteJobList[k], at = m.JBuilding[j];
+            if (m.JWear[j] >= 0 || m.GLaw[m.JGen[j]] == 1) continue;
+            if (at == b) { panel = true; continue; }
+            if (_jCrew[j] > 0 || !JobOpen(j)) continue;
+            double d = (m.BX[at] - m.BX[b]) * (m.BX[at] - m.BX[b]) + (m.BY[at] - m.BY[b]) * (m.BY[at] - m.BY[b]);
+            if (d < near) (near, best) = (d, at);
+        }
+        return panel ? best : -1;
+    }
+
     /// <summary>A standing order, picked up again (after a load was put down, a meal, a night): the next step of the job at its building,
     /// or its end, with why (built, nothing left to carry, no kit, fixed).</summary>
     bool ContinueOrder(int i)
@@ -398,6 +415,12 @@ public sealed partial class Colony
         }
         if (job == JobOperate && f >= 0) _oCrew[m.BOperate[f]]--; // JobAt counted a seat it will not take
         if (job == JobGo && KitComing(b)) { _cJob[i] = JobGo; _cFor[i] = b; _cByYou[i] = b; _cPick[i] = -1; _cStay[i] = double.PositiveInfinity; return true; }
+        if (was == JobRepair && NextPanel(b) is var p and >= 0 && JobAt(i, p) is { Job: JobRepair } next)
+        {
+            Checked(b); _cOrderFor[i] = p;
+            _cJob[i] = next.Job; _cFor[i] = next.For; _cByYou[i] = next.For; _cPick[i] = -1; _cStay[i] = double.PositiveInfinity;
+            return true;
+        }
         bool done = m.BWork[b] < 0 || m.BKind[b] == "cargo_pad" || was == JobRepair || (m.WDown[m.BWork[b]] && !CanProgress(m.BWork[b]));
         EndOrder(i, b, done ? OrderEndWhy.Done : OrderEndWhy.NoKit, was);
         return false;

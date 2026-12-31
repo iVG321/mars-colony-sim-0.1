@@ -450,7 +450,7 @@ public sealed class Door
             case "crewto": { if (B(rest) is not { } x) return "gone"; var hands = Deck.Hands(s, x); foreach (var w in hands) Give(new CrewOrder(w.Index, x.Id)); return Deck.HandsToast(x, hands); }
             case "check": { var trip = Deck.CheckTrip(s, _data, id); foreach (var (w, at) in trip) Give(new CrewOrder(w.Index, at.Id)); return Deck.CheckToast(trip); }
             case "core": { bool stop = s.IceHunt is { Keep: false } h && h.Deposit == int.Parse(rest, Inv); Give(new IceHuntOrder(int.Parse(rest, Inv), false, !stop)); return Deck.HuntToast(s, _data, !stop, false, int.Parse(rest, Inv)); }
-            case "auto" when rest.StartsWith("core:", StringComparison.Ordinal): { bool stop = s.IceHunt is { Keep: true }; Give(new IceHuntOrder(int.Parse(rest[5..], Inv), true, !stop)); return Deck.HuntToast(s, _data, !stop, true, int.Parse(rest[5..], Inv)); }
+            case "auto" when rest.StartsWith("core:", StringComparison.Ordinal): { bool stop = s.IceHunt is { Keep: true } kept && kept.Deposit == int.Parse(rest[5..], Inv); Give(new IceHuntOrder(int.Parse(rest[5..], Inv), true, !stop)); return Deck.HuntToast(s, _data, !stop, true, int.Parse(rest[5..], Inv)); }
             case "auto" when rest.StartsWith("survey:", StringComparison.Ordinal): { string rv = rest[7..]; bool stop = s.Vehicles.FirstOrDefault(v => v.Id == rv)?.KeepSurvey == true; return Give(KeepSurveyOrder.For(_data, rv, !stop, _host.SolS)); }
             case "callin": { var out_ = Deck.OutOnOrders(s); foreach (var w in out_) Give(new StopOrder(w.Index)); return out_.Count > 0 ? Deck.Stopped(out_) : "nobody is out there on your word"; }
             case "brush": { Give(new CrewOrder(int.Parse(p[1], Inv), p[2])); return "on the way to the reactor"; }
