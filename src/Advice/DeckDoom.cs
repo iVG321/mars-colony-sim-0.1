@@ -43,7 +43,12 @@ public static partial class Deck
     static Offer? KindOffer(ColonySnapshot s, GameData data, Dictionary<string, StoreSnap> st, IReadOnlyList<string> kinds)
     {
         foreach (var kind in kinds)
-            if (CanRaise(s, data, st, kind))
+            if (CanRaise(s, data, st, kind) && !GroundFor(s, data.Buildings[kind].SitsOn))
+            {
+                var way = IceWay(s, data);   // it stands on ice nobody has proved yet: the way to that, never a button that does nothing
+                return new Offer(way.Press, way.Press != null ? way.Verb : null, way.Why.Length > 0 ? way.Why.TrimEnd('.') : "the ice has to be found first");
+            }
+            else if (CanRaise(s, data, st, kind))
                 return new Offer("place:" + kind, "Place " + KindWord(data, kind),
                     data.Buildings[kind].Cost.KitKg > 0 ? $"the {data.Buildings[kind].KitName.ToLowerInvariant()} is here" : $"the materials for a {KindWord(data, kind)} are here");
         if (s.Earth is not { } e) return null;

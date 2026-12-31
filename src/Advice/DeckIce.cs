@@ -102,7 +102,7 @@ public static partial class Deck
         if (f.ByRadar && (f.Near || taker == null || BaseFar(s, f.X, f.Y) <= data.Steps.CoreWalkM))
         {
             string core = f.HolesWanted > 0 ? "Drill holes" : "Take ice core", auto = "auto:" + CorePress(f), so = f.HolesWanted > 0 ? $"{HolesSo(f)}. " : "";
-            if (s.IceHunt is { Keep: true } h && h.Deposit == f.Index) return new(core, null, $"{so}They go by themselves, {CoreClock(data)}, till the ice is proved. Right click: stop that", auto, true);
+            if (s.IceHunt is { Keep: true } h && h.Deposit == f.Index) return new(core, null, $"{so}They go by themselves, by daylight. Right click stops it", auto, true);
             if (IceGoers(s, at).Count > 0) return new(core, null, $"{so}Somebody is on it already. {RightAuto}", auto);
             if (s.IceHunt is { } once && once.Deposit == f.Index) return new("Call it off", CorePress(f), so + HuntWaits(s, data), auto);
             return CoreNo(s, data, f) is { } no ? new(core, null, so + no, auto) : new(core, CorePress(f), $"{so}{(CoreLater(s, data) ?? $"{data.Steps.CorePeople} people walk out, three hours a hole")}. {RightAuto}", auto);

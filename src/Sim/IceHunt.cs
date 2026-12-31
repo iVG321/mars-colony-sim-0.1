@@ -42,7 +42,7 @@ public sealed partial class Colony
         foreach (var b in Bores()) if (b.Dep == k && (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y) < CD.HoleApartM * CD.HoleApartM * 0.5) return 0;
         var (tx, ty) = ThickestAt(k);
         double f = Math.Sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y)) / Math.Max(1, Scout.Deposits[k].RadiusM);
-        return f < 0.28 ? 3 : f < 0.55 ? 2 : f < 1.0 ? 1 : 0;
+        return f < 0.24 ? 3 : f < 0.45 ? 2 : f < 0.85 ? 1 : 0;
     }
 
     void Bored(int k, double x, double y, int worth)
