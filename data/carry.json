@@ -46,9 +46,10 @@
     "air_h": 8, "o2_kg_h": 0.08, "fill_h": 0.5, "pump_w": 150, "by_hand": 0.3, "home_spare_h": 0.4, "home_detour": 1.4, "look_below_h": 4, "out_again": 0.9,
     "service_h": 40, "bench_h": 1, "table_h": 1.5, "worst_after_h": 40, "worn_air_more": 0.6, "worn_tire_more": 0.3,
     "seal_trips": 60, "seal_h": 1, "seal_gas_more": 3,
-    "ride_air": 0.3, "rover_o2_kg": 0.6, "rover_fill_h": 2, "rover_leaves_kg": 5
+    "ride_air": 0.3, "ride_tire": 0.25, "ride_work": 0.7, "rover_o2_kg": 0.6, "rover_fill_h": 2, "rover_leaves_kg": 5
   },
-  "rover": { "note": "A kit of at least this many kg for a site farther out than this from the main hab goes on the haul rover, with a driver who builds there. What is lighter or nearer people carry", "from_m": 90, "from_kg": 200 },
+  "rover": { "note": "A kit of at least this many kg for a site farther out than this from the main hab goes on the haul rover, with a driver who builds there. What is lighter or nearer people carry", "from_m": 90, "from_kg": 200, "tray_from_m": 70, "tray_least_kg": 200,
+    "tray_note": "SKELETON 18c. What lies farther than this from the tray that wants it goes by rover, this much at the least, up to its 1,000 kg: one ride instead of up to ten walks. Nearer, or by night, in a storm or with a flat battery, people carry it. An hour aboard tires ride_tire of an hour on foot, at work beside it ride_work (suits, above)" },
   "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
   "studies": { "suits_tire": 0.67, "cells_sun": 1.2 },
   "shop_from_sol": 18,

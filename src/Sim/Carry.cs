@@ -37,7 +37,7 @@ public sealed partial class Colony
     {
         _trKey = (string[])o._trKey.Clone(); _trKg = (double[])o._trKg.Clone(); _hKg = (double[])o._hKg.Clone(); _hRes = (int[])o._hRes.Clone();
         _hFrom = (string[])o._hFrom.Clone(); _hTo = (string[])o._hTo.Clone();
-        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); CopySuits(o);
+        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); CopySuits(o); CopyTrayHaul(o);
     }
 
     void CarrySize()
@@ -111,7 +111,7 @@ public sealed partial class Colony
     {
         double s = 0;
         for (int i = 0; i < _hKg.Length; i++) if (_hKg[i] > 0 && _hRes[i] == M.NetRes[n] && M.SiteNet[_home[i], _hRes[i]] == n) s += _hKg[i];
-        return s;
+        return s + OnRovers(n);
     }
 
     /// <summary>What lies in no tray and on no cart.</summary>
@@ -217,7 +217,7 @@ public sealed partial class Colony
             if (room < load && !urgent) continue;
             double least = urgent ? LeastLoad(r, load) : load;
             int from = SourceOf(n, b, least);
-            if (from < 0 || SpentFor(i, JobCarry, from)) continue;
+            if (from < 0 || SpentFor(i, JobCarry, from) || !urgent && FarHaul(from, b) && RoverServes(site)) continue;   // far: by rover, unless the machine is about to run dry
             double empty = here / _trCap[t];
             if (empty < best) { best = empty; bFrom = from; bTo = b; bRes = r; }
         }
@@ -235,7 +235,7 @@ public sealed partial class Colony
         double s = 0;
         for (int i = 0; i < _hKg.Length; i++)
             if (_alive[i] && _cJob[i] == JobCarry && _hRes[i] == r && (into ? _hTo[i] : _hKg[i] > 0 ? "" : _hFrom[i]) == M.BId[b]) s += into ? Math.Max(_hKg[i], Math.Min(CD.CartKg, _solidOf[r]!.LoadKg)) : 1;
-        return s;
+        return s + RoverComing(b, r, into);
     }
 
     /// <summary>Where a load of n for building b lies: the place that has most of it, past what others are on their way for. -1: nowhere has least kg.</summary>
@@ -318,10 +318,10 @@ public sealed partial class Colony
     /// <summary>They are worn out, and this work is out there.</summary>
     bool SpentFor(int i, byte job, int b) => Spent(i) && (job is JobBuild or JobHaul || b < 0 || !M.BIndoor[b]);
 
-    void OutsideTick(double dt)
+    void OutsideTick(double dtAll)
     {
-        SuitsSize(); RoverTanks(dt);
-        for (int i = 0; i < _alive.Length; i++) if (_alive[i]) SuitTick(i, dt);
+        SuitsSize(); RoverTanks(dtAll);
+        for (int i = 0; i < _alive.Length; i++) if (_alive[i]) SuitTick(i, dtAll);
         if (CD.Outside.Count == 0) return;
         CarrySize();
         int day = (int)Math.Floor(_time / M.SolS + (M.Data.Law("start_hour") - _sleepTo) / 24);
@@ -337,8 +337,9 @@ public sealed partial class Colony
         double tire = CD.Out("tire_per_h") * (Known("node:suits") ? CD.Study("suits_tire") : 1) / 3600;
         double tire0 = tire;
         for (int i = 0; i < _alive.Length; i++)
-            if (_alive[i] && _cOut[i] && _cPhase[i] != Riding)
+            if (_alive[i] && _cOut[i])
             {
+                double ride = _cPhase[i] == Riding ? RideLoad(i) : 1, dt = dtAll * ride;   // aboard a rover it is a fraction of it
                 int siteOf = _home[i];
                 tire = tire0 * SiteFactor(siteOf, "tire") * (1 + CD.Out("storm_tire_more") * StormDeep) * (1 + SU("worn_tire_more") * SuitWorse(i));
                 _outH[i] += dt / 3600;
@@ -350,7 +351,7 @@ public sealed partial class Colony
             }
             else if (_alive[i] && RestShare(i) is > 0 and var share)
             {
-                _outPay[i] = Math.Max(0, _outPay[i] - share * RestPerH(i) * dt / 3600);
+                _outPay[i] = Math.Max(0, _outPay[i] - share * RestPerH(i) * dtAll / 3600);
                 if (_outPay[i] < CD.Out("back_out")) _outPush[i] = false;
             }
         for (int i = 0; i < _offTill.Length; i++) if (_offTill[i] > 0 && _time >= _offTill[i]) _offTill[i] = 0;

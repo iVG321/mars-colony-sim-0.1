@@ -64,7 +64,7 @@ public sealed partial class Colony
     RoutePlanner.Car CarFor(int v)
     {
         var def = KindOf(v);
-        double extra = (def.Cargo?.Get("trailer_kg", 0) ?? 0) + CargoKg(v);
+        double extra = (def.Cargo?.Get("trailer_kg", 0) ?? 0) + CargoKg(v) + TrayAboard(v);
         if (extra <= 0) return CarOf(v);
         double step = Math.Round(extra / 25) * 25;   // a car per 25 kg of load: a handful per kind
         _cars ??= new Dictionary<string, RoutePlanner.Car>(StringComparer.Ordinal);
@@ -98,7 +98,7 @@ public sealed partial class Colony
     {
         string id = M.BId[b];
         for (int v = 0; v < VehicleCount; v++)
-            if (_vHaul[v] == HaulLoad && _vMode[v] == VOut && _vHaulFrom[v] == id && (_vAboard[v] || KindOf(v).Seat == null)) return v;
+            if (_vHaul[v] == HaulLoad && _vMode[v] == VOut && _vHaulFrom[v] == id && !TrayTrip(v) && (_vAboard[v] || KindOf(v).Seat == null)) return v;
         return -1;
     }
 
@@ -144,6 +144,7 @@ public sealed partial class Colony
         }
         ClearWaits();
         FieldWants(tEnd);
+        TrayWants(tEnd);
         BladeWants(tEnd);
         HaulWants(tEnd);
         RetryHome(tEnd);
@@ -157,6 +158,7 @@ public sealed partial class Colony
         int nr = m.ResId.Length;
         if (_vHaul[v] == HaulBlade) { BladeStep(v, tEnd); return; }
         if (FieldStage(_vHaul[v])) { FieldStep(v, tEnd); return; }
+        if (TrayTrip(v)) { TrayHaulStep(v, tEnd); return; }
         var cargo = KindOf(v).Cargo!;
         double waitS = VR.Need("haul_wait_h") * 3600;
         if (_vHaul[v] == HaulLoad)
@@ -400,7 +402,7 @@ public sealed partial class Colony
         var m = M;
         int from = Array.IndexOf(m.BId, _vHaulFrom[v]), to = Array.IndexOf(m.BId, _vHaulTo[v]);
         string fromName = from >= 0 ? m.BName[from].ToLowerInvariant() : "the dig site", toName = to >= 0 ? m.BName[to].ToLowerInvariant() : "the base";
-        double kg = CargoKg(v);
+        double kg = CargoKg(v) + TrayAboard(v);
         return _vHaul[v] switch
         {
             HaulOut when _vMode[v] != VDriving => _vDriver[v] >= 0 ? $"haul: waiting for {_name[_vDriver[v]]} to climb in" : "haul: waiting for a driver",

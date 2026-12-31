@@ -67,6 +67,9 @@ public sealed partial class Colony
         return SU("home_spare_h") + d * SU("home_detour") / _walkSpeed / 3600;
     }
 
+    /// <summary>What an hour aboard takes out of somebody, next to an hour on foot: little on the seat, more at work beside it, nothing in a cabin.</summary>
+    double RideLoad(int i) => _cRide[i] is var v && (v < 0 || v >= VehicleCount) || KindOf(v).HasCabin ? 0 : _vMode[v] == VOut ? SU("ride_work") : SU("ride_tire");
+
     /// <summary>One tick: riding, outside or in.</summary>
     void SuitTick(int i, double dt)
     {
