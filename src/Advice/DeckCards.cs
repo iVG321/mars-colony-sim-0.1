@@ -85,7 +85,6 @@ public static partial class Deck
                 new("One trip through", string.Format(Inv, "{0:0} min", lk.CycleS / 60), Tone.Calm),
             }));
         if (FillColumn(s, b) is { } fill) cols.Add(fill);
-        if (data != null && UpgradeColumn(s, data, b) is { } ups && ups.Rows.Any(r => r.Left != "Slots")) cols.Add(ups);   // free slots alone: they stand beside the name
         bool bank = data != null && !b.OwnGrid && b.Stores.Count == 1 && b.Stores[0].Resource == "power";   // a battery and nothing else
         if (marked) cols.Add(SpotColumn(s, b));
         else if (HoldRows(s, b, told) is { Count: > 0 } holds)
@@ -131,8 +130,7 @@ public static partial class Deck
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
         if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));
         var notes = new List<string> { marked ? "A spot on the ground" : PriorityWords(s, b) };
-        if (data != null && SlotWords(data, b) is { Length: > 0 } slots) notes.Add($"Slots {slots}");
-        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(s, b), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes };
+        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(s, b), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes, Upgrades = data == null ? null : Tiles(s, f, data, b) };
     }
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)

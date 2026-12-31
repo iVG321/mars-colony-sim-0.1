@@ -39,7 +39,7 @@ public sealed partial class ItemBoard : Control
     }
 
     /// <summary>The width of so many tiles, each as wide as its share of the room: whole pixels, never under what it can be read at.</summary>
-    public static float Wide(int tiles, float room) => tiles * (Mathf.Floor(Mathf.Clamp((room + L.Gap) / tiles - L.Gap, L.LeastWide, L.MostWide)) + L.Gap) - L.Gap;
+    public static float Wide(int tiles, float room, bool tight = false) => tiles * (Mathf.Floor(Mathf.Clamp((room + L.Gap) / tiles - L.Gap, tight ? L.TightWide : L.LeastWide, L.MostWide)) + L.Gap) - L.Gap;
     public static float Least(int tiles) => tiles * (L.LeastWide + L.Gap) - L.Gap;
 
     /// <summary>How high the row of keys is in a panel with this much room, and whether the stock has a line of its own over the lamps: only where the keys stay big enough.
@@ -166,6 +166,7 @@ public sealed partial class ItemBoard : Control
             int lines = takes ? 2 : 3, line = L.StatePx + 1;
             var ink = t.Dim ? MetalPaint.InkFaint : t.Tone == Tone.Calm ? MetalPaint.InkDim : MetalPaint.ToneInk(t.Tone, MetalPaint.InkDim).Lerp(Colors.White, 0.15f);
             float y = top + L.StatePx - 1;
+            if (wide >= 40)     // narrower than a word: the lamps and the hover say it
             foreach (var says in MetalPaint.Wrap(MetalPaint.Face, t.State, L.StatePx, wide, lines)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(side, y), says, L.StatePx, ink); y += line; }
             _tips.Add((new Rect2(c.At.Position, new Vector2(c.At.Size.X, foot)), t.Tip));
             float at = side;
@@ -185,7 +186,7 @@ public sealed partial class ItemBoard : Control
             float here = MetalPaint.Width(MetalPaint.Bold, t.Here, L.StockPx), words = _line ? c.Strip.Position.Y - L.LampHigh - 8 : c.Strip.Position.Y - 5;
             if (_line) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, words), "IN STOCK", 10, Faded(MetalPaint.InkFaint));
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + room - here, words + 0.5f), t.Here, L.StockPx, Faded(MetalPaint.Ink));
-            if (!level && !_line && !t.Foot.StartsWith("Room", StringComparison.Ordinal)) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, words), "IN STOCK", 10, Faded(MetalPaint.InkFaint));
+            if (!level && !_line && room - here > MetalPaint.Width(MetalPaint.Caps, "IN STOCK", 10) + 4 && !t.Foot.StartsWith("Room", StringComparison.Ordinal)) MetalPaint.Text(this, MetalPaint.Caps, new Vector2(x, words), "IN STOCK", 10, Faded(MetalPaint.InkFaint));
             var lamps = new Rect2(x, c.Strip.Position.Y - L.LampHigh - 4, _line ? room : Mathf.Max(30, room - Mathf.Max(here, 42) - 5), L.LampHigh);
             // amber while it fills, green once there is enough; with no level to reach the lamps only say how full its store is
             if (level || t.Foot.StartsWith("Room", StringComparison.Ordinal)) _leds.Put(t.Key, lamps, LedKind.Along, t.Share, level && t.Enough ? Meter.Level : Meter.Progress, level && !t.Enough ? Tone.Warning : Tone.Calm);
