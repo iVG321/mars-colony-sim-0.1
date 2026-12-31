@@ -6,6 +6,7 @@
 - **The ice hunt:** the rover finds the ice, people drill 14 holes. Right click a button and it goes on by itself.
 - **Sols 8 to 13:** the storm is known and beams are short. A battery, a panel, spring beds, the ice drill or dirt against the walls: four people can't do it all.
 - **Sols 14 to 18:** the storm. Every few hours: who brushes the reactor, what gets the battery, which room gets dirt, who goes out before they go stir-crazy.
+- **Idle hands (new):** when two or more stand about, HALE-9 says who. "Find them something" shows what they could do, with the gain and the price of each.
 
 - **Your sol 11 save:** see "Your save, played into the storm" below. Press "Place a battery" first, everything else after it.
 
@@ -23,8 +24,8 @@ What each way ends up with (the bot, sol 20):
 | | Best at | Pays with |
 |---|---|---|
 | Industry | steel, all 16 panels | tired up to 67%, mood 0.59 |
-| People | small things in the rooms, mood, water | little steel, 1 study |
-| Lab | 6 studies, rest | 13 of 16 panels, people idle in the storm |
+| People | small things in the rooms, mood, water | little steel, 2 studies |
+| Lab | 5 studies, rest, mood | little beams and steel to spare, idle on sol 17 |
 
 ---
 
@@ -87,8 +88,8 @@ What I saw in runs to sol 20:
 | Run | Battery at its lowest | People at their worst |
 |---|---|---|
 | industry first | 28% | tired up to 67%, mood 0.59 |
-| people first | 35% | tired up to 42%, mood 0.70 |
-| lab first | 37% | tired up to 8%, mood 0.75 |
+| people first | 35% | tired up to 42%, mood 0.72 |
+| lab first | 37% | tired up to 20%, mood 0.75 |
 | your pace | 3% | tired up to 93%, mood 0.42 |
 | careless | 10% | tired up to 85%, mood 0.20 |
 | your sol 11 save, played by me | 10% on sols 17 and 18 | nobody hurt, 46% again by the afternoon of sol 18 |
@@ -157,12 +158,22 @@ I pressed what a newcomer would press. What was wrong on that road, and is fixed
 - **Dirt walls could be ordered with too little dirt** and stood half done, because the digger rests in the storm. Now the button says so.
 - Smaller: what happens if you ignore the battery question, what the last 10% is for, why the lab stands still, what an upgrade waits for.
 
+## Idle hands are a choice
+
+On sol 16 in the lab game four people had nothing to do. 142 kg of steel lay there, the bench was dark, and the sites wanted 23 kg of beams. The battery had 41%. Nobody told the player.
+
+- **HALE-9 now names who stands about, from the storm warning on.** One card puts the choices side by side: brush the reactor (+kW, a quarter of somebody's rest), light the workshop (beams, about 12% of the battery a day), study (the same price), a small thing for a room (beams a panel would take), dirt against a wall, or a day off.
+- **Nothing in it is new.** All of these were orders already, on six different cards. That is why it is a card and not a rule: doing nothing stays allowed, and costs mood as before.
+- **It shows the price later too.** I lit the bench and ignored the brush: the reactor fell to 23% by the next morning.
+- "Warm rooms" now says that people will have little to do by day. That choice was where most idle hours came from.
+- Lab first, sols 16 to 18: from 51 idle hours to 24, and all 16 panels get built (13 before). People first got no better: 23 before, 26 now.
+
 ## Checks, and what is weak
 
 - Five ways played by the bot to sol 20: industry, people and lab first, your pace, careless. Nobody dead, nothing out of the books. The save checks pass. One of them had been testing nothing since the reactor went from 8 to 7 kW in the first skeleton; it works again.
 - A real right click on "Survey" and on "Drill holes" lights the lamp and it goes on by itself (tried with real mouse input). The haul rover with a kit on it was looked at in a picture.
-- **Weak: lab first is still the easiest storm.** Its battery never fell under 37%, and more so now that every battery gets built. It pays with three panels fewer and beams it can't make.
-- **Weak: whoever presses nothing new still has idle people.** In the bot's industry, people and lab games up to 25 idle hours a sol (of about 45) on sols 16 and 17. When I played people first there was a decision about every eight hours, but in "warm rooms" three people still stood about on sol 16.
+- **Weak: lab first is still the easiest storm.** Its battery never fell under 37%. It has more to do now, but nothing there really hurts.
+- **Weak: sol 17 still has idle hours.** 17 to 25 of about 45 in the bot's industry, people and lab games. In industry a good part of that is worn-out people lying down. When I played people first there was a decision about every eight hours, but in "warm rooms" three people still stood about on sol 16.
 - **Weak: only one opening played by hand from the start,** people first, up to sol 16, and your save from sol 11 to 18. The rest is the bot, which obeys at once.
 - The numbers of the storm (dust, 5% sun, how fast people go stir-crazy) are tuned by me, not measured on Mars.
 - With nothing pressed the storm kills nobody by sol 21. Whether that is the right hardness is yours to say.
