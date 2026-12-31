@@ -484,7 +484,7 @@ public static partial class Why
     }
 
     /// <summary>The placement rule's answer as words: "too close to Wind turbine: move it 3 m off (needs 12 m)".</summary>
-    public static string Placement(PlaceCheck c, GameData data)
+    public static string Placement(PlaceCheck c, GameData data, string? holes = null)
     {
         string name = c.BlockerKind != null && data.Buildings.TryGetValue(c.BlockerKind, out var d) ? d.Name : c.BlockerKind ?? "something";
         return c.Problem switch
@@ -499,6 +499,7 @@ public static partial class Why
             PlaceProblem.TooFar => string.Format(Inv, "must stand within {0:0.#} m of a {1}", c.NeedM, name.ToLowerInvariant()),
             PlaceProblem.NotOver => c.BlockerId != null ? "it is being upgraded already" : $"goes on top of a {(c.BlockerKind is { } uk && data.Buildings.TryGetValue(uk, out var ud) ? ud.Name : "building")}: point at one that stands",
             PlaceProblem.MustDock => "must join the base: move it next to a free hatch and it snaps on",
+            PlaceProblem.NoGround when holes is { Length: > 0 } => holes + " so far. At all of them this can stand on the ice",
             PlaceProblem.NoGround => "no ice found yet: a rover surveys for it, then somebody drills an ice core and the lab looks at it. After that this can stand on it",
             PlaceProblem.OffGround => $"must stand on {(c.BlockerKind != null && data.Ground.TryGetValue(c.BlockerKind, out var g) ? Deck.Low(g.Name) : "its ground")}: move it inside the marked patch",
             _ => "not a building this game has",

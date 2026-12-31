@@ -49,6 +49,10 @@ public sealed record StopOrder(int Colonist, double AtS = double.NaN) : Order;
 public sealed record PushOrder(int Colonist) : Order;
 /// <summary>Skeleton: Colonist has the rest of the day off (till they get up next), or comes back to work. Any other order to them ends it.</summary>
 public sealed record DayOffOrder(int Colonist, bool On) : Order;
+/// <summary>Skeleton 18b: people go and drill holes in the ice of Deposit as soon as they can: once, or (Keep) again and again till it is proved. On = false calls it off.</summary>
+public sealed record IceHuntOrder(int Deposit, bool Keep, bool On) : Order;
+/// <summary>Skeleton 18b: the next holes in the ice of Deposit go round this spot.</summary>
+public sealed record IceAimOrder(int Deposit, double X, double Y) : Order;
 /// <summary>Skeleton: what the colony goes for first: "industry", "people" or "lab".</summary>
 public sealed record PathOrder(string Way) : Order;
 /// <summary>SKELETON 18: what the battery pays for in a storm (data/carry.json storm: workshop, homes, lab; "nothing": it is saved).</summary>
@@ -181,6 +185,18 @@ public sealed class ColonyPlan
             return;
         }
         if (order is StormOrder storm) { _standing.RemoveAll(s => s.Order == StormWord); _standing.Add(new Standing(StormWord, storm.Keep, storm.Sol, double.PositiveInfinity)); Version++; return; }
+        if (order is IceHuntOrder ih)
+        {
+            _standing.RemoveAll(s => s.Order == HuntWord);
+            if (ih.On) _standing.Add(new Standing(HuntWord, ih.Deposit.ToString(System.Globalization.CultureInfo.InvariantCulture), ih.Keep ? 1 : 0, double.PositiveInfinity));
+            return;
+        }
+        if (order is IceAimOrder ia)
+        {
+            _standing.RemoveAll(s => s.Order == AimWord);
+            _standing.Add(new Standing(AimWord, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0};{1:0.0};{2:0.0}", ia.Deposit, ia.X, ia.Y), 0, double.PositiveInfinity));
+            return;
+        }
         if (order is PathOrder way) { _standing.RemoveAll(s => s.Order == PathWord); _standing.Add(new Standing(PathWord, way.Way, 0, double.PositiveInfinity)); return; }
         if (order is BuildFirstOrder bf)
         {
@@ -300,7 +316,11 @@ public sealed class ColonyPlan
     public bool KeepsSurveying(string vehicleId) => _standing.Exists(s => s.Order == SurveyWord && s.Target == vehicleId);
 
     // the sites to build first are standing orders that are never due, the last given on top: no part of the save's own, so older saves load and older games read these
-    const string PathWord = "path", StormWord = "storm_keep";
+    const string PathWord = "path", StormWord = "storm_keep", HuntWord = "ice_hunt", AimWord = "ice_aim";
+    /// <summary>The standing word to drill holes in the ice, null: none.</summary>
+    public (int Deposit, bool Keep)? IceHunt => _standing.FirstOrDefault(s => s.Order == HuntWord) is { } h ? (int.Parse(h.Target, System.Globalization.CultureInfo.InvariantCulture), h.EverySols > 0) : null;
+    public (int Deposit, double X, double Y)? IceAim => _standing.FirstOrDefault(s => s.Order == AimWord)?.Target.Split(';') is { Length: 3 } a
+        ? (int.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture), double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)) : null;
     /// <summary>The sol of the last answer: the question comes again every sol of the storm.</summary>
     public double StormKeptSol => _standing.FirstOrDefault(s => s.Order == StormWord)?.EverySols ?? 0;
     public string StormKeep => _standing.FirstOrDefault(s => s.Order == StormWord)?.Target ?? "";

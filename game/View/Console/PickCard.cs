@@ -36,6 +36,7 @@ public sealed partial class PickCard : Control
         for (int i = 0; i < _keys.Length; i++)
         {
             int at = i;
+            _keys[i].RightPressed += () => { if (_now[at] is { Auto: { } go }) KeyPressed?.Invoke(go); };
             _keys[i].Pressed += () => { if (_now[at] is { Enabled: true } k) KeyPressed?.Invoke(k.Id); };
             _keyStrip.AddKey(_keys[i]);
         }

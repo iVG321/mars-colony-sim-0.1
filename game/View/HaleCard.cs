@@ -78,6 +78,11 @@ public sealed partial class HaleCard : Control
             if ((told != null ? told.Press : Card.Press) is { } p) KeyPressed?.Invoke(p); else if (told?.Look is { } look) Picked?.Invoke(look);
             if (told != null) Acted?.Invoke(told);
         };
+        _act.RightPressed += () =>
+        {
+            if (Talk == null && Card.Press is { } p && (p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal))) KeyPressed?.Invoke("auto:" + p.Split('@')[0]);
+            else if (Talk == null && Card.From is { } from) Cleared?.Invoke(from);
+        };
         _show.Pressed += Go;
         _next.Pressed += () => KeyPressed?.Invoke("talk:next");
         _skip.Pressed += () => KeyPressed?.Invoke("talk:skip");

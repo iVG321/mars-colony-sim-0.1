@@ -793,10 +793,15 @@ public sealed class EarthSnap
     public double ShipDescentSols { get; init; }
 }
 
+/// <summary>A test hole in the ice: where, and what it counts for the drill (3 clean ice, 2 frost all through, 1 a little frost, 0 dust).</summary>
+public sealed record BoreSnap(double X, double Y, int Worth);
+
 /// <summary>A water deposit the crew have found by surveying: its family ("icy regolith" or "buried glacier"), middle and bounding radius
 /// (world metres), the water share of the material, the cover over it, and the water it holds.</summary>
 public sealed record FoundDepositSnap(int Index, string Family, double X, double Y, double RadiusM, double WaterFraction, double DepthM, double WaterKg)
 { public int Holes { get; init; } public int HolesWanted { get; init; }
+    /// <summary>The holes drilled so far, the oldest first.</summary>
+    public IReadOnlyList<BoreSnap> Bores { get; init; } = Array.Empty<BoreSnap>();
     /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>
     public bool ByRadar { get; init; }
     public double Confidence { get; init; } = 1;
@@ -828,6 +833,9 @@ public sealed class ColonySnapshot
     /// <summary>Skeleton: what the player goes for first (industry, people, lab), "" for nothing chosen.</summary>
     public string Way { get; init; } = "";
     /// <summary>What the battery pays for in a storm (skeleton 18), "" not chosen yet.</summary>
+    /// <summary>The standing word to drill holes in the ice of this deposit: once (Keep false: at first light or when somebody is free), or going on by itself. And where the player aimed.</summary>
+    public (int Deposit, bool Keep)? IceHunt { get; init; }
+    public (int Deposit, double X, double Y)? IceAim { get; init; }
     public string StormKeep { get; init; } = ""; public double StormKeptSol { get; init; }
     /// <summary>The items with a stock level (spine.json store_targets keep), one level each for the whole colony.</summary>
     public IReadOnlyList<StockSnap> Stocks { get; init; } = Array.Empty<StockSnap>();

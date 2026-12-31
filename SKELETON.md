@@ -13,6 +13,14 @@ You played to sol 11 and said the pressure fizzled out once everything was built
 - **HALE-9 warns at 28% rest,** with the Day off button on his line. At 5% they stay in, and only your own order sends them out. The "Send 2 people" buttons no longer pick worn-out people.
 - An hour in a suit now takes 3.6% (was 2.8%), because rest comes back faster than before.
 
+## 2. The ice hunt without the clicking
+
+- **Right click a button and it goes on by itself,** with its lamp burning round the edge: "Drill holes" on the ice's card, "Survey" and "Send rover" on the rover's. HALE-9's own button takes the right click too. Right click again to stop. The rover stops by itself once it has found the ice near the base.
+- **An order is taken at any hour.** Too late today means they go at first light, and the card says so. The same for the rover. If nobody is free or rested, the next two who are go.
+- **The number is said everywhere:** "2 of 14 holes" on the card, on HALE-9's line, and where the ice drill is refused.
+- **Every hole tells you something.** The ice is thickest at one hidden place in the circle, another place in every game. A hole in clean ice counts for three, frost for two, a little frost for one, dust for nothing. A dot on the ground marks every hole, brighter with more ice. With the ice's card open, right click the ground in the circle and the next holes go there. Someone who reads the dots needs about half the holes. Left alone, people work outwards from the middle and need about as many as before. That keeps the luck, and gives the clicks you still make a reason.
+- Worn-out people are never sent, and going on by itself needs 35% rest. If you send somebody yourself they go.
+
 ---
 
 # Before that: the first 18 sols (30 December, branch task/skeleton-18-chain)

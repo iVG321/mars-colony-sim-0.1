@@ -347,7 +347,7 @@ public sealed class Door
         else if (Spots.Find(_data, s, d.Id, _host.World) is { } spot) at = spot;
         else return $"{d.Name}: no spot takes it";
         var c = _host.CheckPlace(d.Id, at.X, at.Y, at.Rot);
-        if (!c.Ok) return $"{d.Name}: red, {Why.Placement(c, _data)}";
+        if (!c.Ok) return $"{d.Name}: red, {Why.Placement(c, _data, Deck.HolesNow(s))}";
         Give(new PlaceOrder(d.Id, at.X, at.Y, at.Rot));
         var now = _host.Snapshot().Buildings.Where(b => s.Buildings.All(x => x.Id != b.Id)).Select(b => b.Id);
         return string.Format(Inv, "{0} laid out at {1:0.#},{2:0.#}: {3}. Its id: {4}", d.Name, at.X, at.Y, Why.Placement(c, _data), string.Join(",", now));
@@ -444,11 +444,13 @@ public sealed class Door
             case "robots": return Deck.RobotOffer(s, _data) is { } off ? off.Title + "\n" + off.Lead + "\n" + Dump(off.Choices) : "No kit to give, or no machine that could take it now";
             case "crewto": { if (B(rest) is not { } x) return "gone"; var hands = Deck.Hands(s, x); foreach (var w in hands) Give(new CrewOrder(w.Index, x.Id)); return Deck.HandsToast(x, hands); }
             case "check": { var trip = Deck.CheckTrip(s, _data, id); foreach (var (w, at) in trip) Give(new CrewOrder(w.Index, at.Id)); return Deck.CheckToast(trip); }
-            case "core": { var trip = Deck.CoreTrip(s, _data, id); foreach (var one in trip) Give(new GoOrder(one.Colonist, one.X, one.Y)); return Deck.CoreToast(trip); }
+            case "core": { bool stop = s.IceHunt is { Keep: false } h && h.Deposit == int.Parse(rest, Inv); Give(new IceHuntOrder(int.Parse(rest, Inv), false, !stop)); return Deck.HuntToast(s, _data, !stop, false); }
+            case "auto" when rest.StartsWith("core:", StringComparison.Ordinal): { bool stop = s.IceHunt is { Keep: true }; Give(new IceHuntOrder(int.Parse(rest[5..], Inv), true, !stop)); return Deck.HuntToast(s, _data, !stop, true); }
+            case "auto" when rest.StartsWith("survey:", StringComparison.Ordinal): { string rv = rest[7..]; bool stop = s.Vehicles.FirstOrDefault(v => v.Id == rv)?.KeepSurvey == true; return Give(KeepSurveyOrder.For(_data, rv, !stop, _host.SolS)); }
             case "callin": { var out_ = Deck.OutOnOrders(s); foreach (var w in out_) Give(new StopOrder(w.Index)); return out_.Count > 0 ? Deck.Stopped(out_) : "nobody is out there on your word"; }
             case "clean": { var (trips, why) = Deck.CleanTrips(s); foreach (var (w, x) in trips) Give(new CrewOrder(w.Index, x.Id)); return trips.Count > 0 ? $"{trips.Count} go and wipe panels" : why; }
             case "lab": Give(LabOrder.Read(rest)); return Deck.LabToast(s, _data, rest) is { Length: > 0 } said ? said : "ok";
-            case "survey" when p.Length > 1 || veh != null: { veh = p.Length > 1 ? rest : veh!; if (ColonyHost.Survey(_data, _host.World, s, veh) is not { } loop) return ColonyHost.NoSurveyWords(_data, _host.World, s, veh); Give(new VehicleRouteOrder(veh, VehicleRouteOrder.Encode(loop.Loop))); return "It goes round the next hint; a driver walks out first"; }
+            case "survey" when p.Length > 1 || veh != null: { veh = p.Length > 1 ? rest : veh!; if (ColonyHost.Survey(_data, _host.World, s, veh) is not { } loop) return ColonyHost.NoSurveyWords(_data, _host.World, s, veh); Give(new VehicleRouteOrder(veh, VehicleRouteOrder.Encode(loop.Loop))); if (loop.Cost.Morning) Give(new VehicleMorningOrder(veh)); return "It goes round the next hint; a driver walks out first"; }
             case "keepsurvey" when veh != null: return Give(KeepSurveyOrder.For(_data, veh, true, _host.SolS));
             case "site": { if (s.Sites.FirstOrDefault(x => x.Id == rest) is not { } known) return "gone"; if (Deck.SiteVehicle(s, _data, known, morning: true) is not { } go) return Deck.SiteRefusal(s, _data, known) ?? "no vehicle"; Give(new VehicleGoOrder(go.Vehicle.Id, known.X, known.Y), new VehicleMorningOrder(go.Vehicle.Id)); return $"{go.Vehicle.Name}: to the {known.Label}"; }
             case "place": return Place(s, new[] { "place", rest });

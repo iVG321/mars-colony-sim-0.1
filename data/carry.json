@@ -10,6 +10,8 @@
   "self_run": ["regolith_digger", "smelter", "steelworks", "polymer_plant", "polymer_works", "brick_press", "glass_furnace", "ice_drill", "ice_melter", "soil_oven"],
   "ice_holes": 14,
   "ice_holes_note": "Ice under a circle is proved by this many short holes, one a person a trip (world.json fog.survey_time each): the effort sets when the drill can go down, no date and no lock",
+  "hole_apart_m": 5,
+  "hole_note": "The ice is thickest at one hidden place in the circle. A hole near it counts for 3 (clean ice), farther off for 2, then 1, and out at the edge for nothing (src/Sim/IceHunt.cs)",
   "cart_kg": 100,
   "arm_kg": 25,
   "load_min": 10,
@@ -35,7 +37,7 @@
   "suit_water_note": "A suit cools by boiling water off into the thin air: about 3.6 kg a spacewalk (NASA NTRS 20120004284 and its sister papers), suits sized for 7 to 8 h, so 0.45 kg an hour. No recycler gets it back. The last suit_keep_kg in the tank is for drinking: from there on the suits run dry and hot, people sweat dry_sweat_per_h of their body water away (1 is all of it) and tire twice as fast, and under dry_in_at they come in by themselves. Only the player's own order keeps somebody out past that",
   "outside": {
     "tire_per_h": 0.036, "sleep_h": 8, "sleep_base": 0.12, "sleep_bed": 0.07, "sleep_wash": 0.06, "rest_off": 0.8, "rest_idle": 0.25, "mood_from": 0.35, "tired_mood_sols": 0.6,
-    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "back_out": 0.6, "mood_most": 0.3, "suit_water_kg_h": 0.45, "suit_keep_kg": 15, "dry_sweat_per_h": 0.06, "dry_in_at": 0.4, "wash_from_sol": 3
+    "slow_from": 0.5, "slow_most": 0.4, "worn_out": 0.95, "back_out": 0.6, "mood_most": 0.3, "suit_water_kg_h": 0.45, "suit_keep_kg": 15, "dry_sweat_per_h": 0.06, "dry_in_at": 0.4, "wash_from_sol": 3, "send_rested": 0.35
   },
   "studies_note": "What two of the lab's first studies do by themselves (Martian steel opens the furnace hood in data/upgrades.json)",
   "studies": { "suits_tire": 0.67, "cells_sun": 1.2 },

@@ -24,6 +24,7 @@ public sealed partial class KeyPad : Control
             int at = i;
             var k = _keys[i] = new RubberKey { Latches = false, Even = true, Visible = false };
             k.Pressed += () => { if (_now[at] is { Enabled: true } key) KeyPressed?.Invoke(key.Id); };
+            k.RightPressed += () => { if (_now[at] is { Auto: { } go }) KeyPressed?.Invoke(go); };
             _rows[i / 3].AddKey(k);
         }
         Resized += Lay;

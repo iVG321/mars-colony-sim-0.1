@@ -20,7 +20,8 @@ public sealed record IceSpot(string Id, double X, double Y, double RadiusM)
 }
 
 /// <summary>The one next thing to do about a picked spot: the key's word, what it presses (null: not now) and why.</summary>
-public sealed record IceMove(string Verb, string? Press, string Why);
+/// <param name="Auto">What a right click on the key does (it goes on by itself, or stops doing so); null: nothing.</param>
+public sealed record IceMove(string Verb, string? Press, string Why, string? Auto = null, bool AutoOn = false);
 
 public static partial class Deck
 {
@@ -91,22 +92,59 @@ public static partial class Deck
             const string send = "Send rover";
             return IceRover(s, at) is { } on ? new(send, null, $"The {Low(on.Name)} is on its way round this spot")
                 : IceGoers(s, at).Count > 0 ? new(send, null, "Somebody is on it already")
-                : SurveyVehicle(s, data, v => SpotReach(v, at)) is { } go ? new(send, $"survey:{go.Id}@{at.Hint.ToString(Inv)}", $"The {Low(go.Name)} drives round it with its radar, and home again")
+                : SurveyVehicle(s, data, v => SpotReach(v, at)) is { } go ? new(send, $"survey:{go.Id}@{at.Hint.ToString(Inv)}", $"The {Low(go.Name)} drives round it with its radar, and home again. {RightAuto}", "auto:survey:" + go.Id)
+                : s.Vehicles.FirstOrDefault(v => v.Radar > 0 && !v.KeepsToTracks && v.KeepSurvey) is { } self ? new(send, null, RoverNo(s, data, at) + ". Right click: stop that", "auto:survey:" + self.Id, true)
+                : LaterVehicle(s, data, at) is { } dawn ? new(send, $"survey:{dawn.Id}@{at.Hint.ToString(Inv)}", $"Too late today. The {Low(dawn.Name)} leaves at first light. {RightAuto}", "auto:survey:" + dawn.Id)
                 : new(send, null, RoverNo(s, data, at));
         }
         if (f.Core != IceCoreStage.None) return CoreAt(s, data, f) is var held ? held.Press is { } help ? new(held.Verb!, Lock(s, help["place:".Length..]) == null ? help : null, held.Why) : new("Wait for the lab", null, held.Why) : null;
         var taker = IceTaker(f, data);
         if (f.ByRadar && (f.Near || taker == null || BaseFar(s, f.X, f.Y) <= data.Steps.CoreWalkM))
         {
-            const string core = "Take ice core";
-            if (IceGoers(s, at).Count > 0) return new(core, null, "Somebody is on it already");
-            return CoreNo(s, data, f) is { } no ? new(core, null, no) : new(core, CorePress(f), $"{SendWord(data, CoreHands(s, data).Count)} for an ice core: the walk, then an hour there");
+            string core = f.HolesWanted > 0 ? "Drill holes" : "Take ice core", auto = "auto:" + CorePress(f), so = f.HolesWanted > 0 ? $"{HolesSo(f)}. " : "";
+            if (s.IceHunt is { Keep: true } h && h.Deposit == f.Index) return new(core, null, $"{so}They go by themselves, {CoreClock(data)}, till the ice is proved. Right click: stop that", auto, true);
+            if (IceGoers(s, at).Count > 0) return new(core, null, $"{so}Somebody is on it already. {RightAuto}", auto);
+            if (s.IceHunt is { } once && once.Deposit == f.Index) return new("Call it off", CorePress(f), so + HuntWaits(s, data), auto);
+            return CoreNo(s, data, f) is { } no ? new(core, null, so + no, auto) : new(core, CorePress(f), $"{so}{(CoreLater(s, data) ?? $"{data.Steps.CorePeople} people walk out, three hours a hole")}. {RightAuto}", auto);
         }
         if (taker == null) return null;
         string kind = KindWord(data, taker.Id);
         return s.Tech is { } t && Lock(s, taker.Id) is { } lk ? new($"Place {kind}", "place:" + taker.Id, LockWords(t, lk, data))
             : new(IceDigger(s, data, at) != null ? $"Place another {kind}" : $"Place {kind}", "place:" + taker.Id, $"Pick the exact place for the {kind} on this ice");
     }
+
+    const string RightAuto = "Right click: it goes on by itself";
+
+    /// <summary>A rover at home that could go round this spot, only not today.</summary>
+    static VehicleSnap? LaterVehicle(ColonySnapshot s, GameData data, IceSpot at)
+        => s.Vehicles.FirstOrDefault(v => v.Radar > 0 && !v.KeepsToTracks && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && SpotReach(v, at) <= Math.Min(v.DawnBatteryM, v.DawnDarkM) * data.Hints.SurveyReachShare);
+
+    static string CoreClock(GameData data) => $"{Cards.Clock(data.Steps.CoreHours.From)} to {Cards.Clock(data.Steps.CoreHours.To)}";
+
+    /// <summary>"4 of 14 holes": how far the ice is proved.</summary>
+    public static string HolesSo(FoundDepositSnap f) => string.Format(Inv, "{0} of {1} holes", Math.Min(f.Holes, f.HolesWanted), f.HolesWanted);
+
+    /// <summary>What a hole said, in a few words, and what it counts.</summary>
+    public static string BoreWord(int worth) => worth switch { 3 => "Clean ice, thick as a wall", 2 => "Frost all through it", 1 => "A little frost", _ => "Dry dust" };
+
+    /// <summary>The news of the last hole: what came up, and whether that is warmer or colder than the one before.</summary>
+    public static string BoreToast(FoundDepositSnap f)
+    {
+        var b = f.Bores;
+        int now = b[^1].Worth, was = b.Count > 1 ? b[^2].Worth : now;
+        return $"{BoreWord(now)}{(now > was ? ", better than the last one" : now < was ? ", worse than the last one" : "")}. {(now == 3 ? "Counts for three. " : now == 2 ? "Counts for two. " : now == 0 ? "Counts for nothing. " : "")}{HolesSo(f)}";
+    }
+
+    /// <summary>The player's word stands and nobody has gone yet: when they do.</summary>
+    static string HuntWaits(ColonySnapshot s, GameData data)
+        => CoreLater(s, data) is { } later ? $"{data.Steps.CorePeople} people go at first light ({Cards.Clock(data.Steps.CoreHours.From)})" : "The next two who are free and rested go";
+
+    /// <summary>Too late or too early to set out now: they go at first light. Null: they can go now.</summary>
+    static string? CoreLater(ColonySnapshot s, GameData data)
+        => s.LocalHour > data.Steps.CoreHours.To || s.LocalHour < data.Steps.CoreHours.From ? $"Too late today: they go at first light ({Cards.Clock(data.Steps.CoreHours.From)})".Replace("Too late today", s.LocalHour < data.Steps.CoreHours.From ? "Still dark" : "Too late today", StringComparison.Ordinal) : null;
+
+    public static string HuntToast(ColonySnapshot s, GameData data, bool on, bool keep)
+        => !on ? "Called off. Nobody goes to the ice by themselves" : keep ? $"They keep drilling by themselves, {CoreClock(data)}. Worn-out people stay home" : (CoreLater(s, data) ?? "Two people get their suits on") + ". Click the ground there to pick where";
 
     /// <summary>The card of a picked spot.</summary>
     public static DeckCard Ice(ColonySnapshot s, GameData data, IceSpot at)
@@ -127,6 +165,12 @@ public static partial class Deck
         double sure = at.Dry ? 0 : f == null ? at.Odds : f.ByRadar ? f.Confidence : 1;
         var know = new List<DeckRow> { new("Sure it is ice", string.Format(Inv, "{0:0}%", sure * 100), Tone.Calm, "Orbit guesses, a radar sees, an ice core proves") { Bar = sure } };
         if (f == null && !at.Dry && at.Mapped >= 0.02) know.Add(new("Searched", string.Format(Inv, "{0:0}%", at.Mapped * 100)) { Bar = at.Mapped });
+        if (f is { ByRadar: true, HolesWanted: > 0 })
+        {
+            know.Add(new("Holes", string.Format(Inv, "{0} of {1}", Math.Min(f.Holes, f.HolesWanted), f.HolesWanted), Tone.Calm, "At all of them the ice drill can stand here. The ice is thickest in one place: a hole in clean ice counts for three, frost for two, dust for nothing") { Bar = Math.Clamp(f.Holes / (double)f.HolesWanted, 0, 1) });
+            for (int i = f.Bores.Count - 1; i >= 0 && i >= f.Bores.Count - 3; i--)
+                know.Add(new(i == f.Bores.Count - 1 ? "Last hole" : "Before that", BoreWord(f.Bores[i].Worth).Split(',')[0], f.Bores[i].Worth >= 2 ? Tone.Good : Tone.Calm, "Every hole is a dot on the ground: the brighter, the more ice. Right click the ground in the circle and the next ones go there"));
+        }
         if (core != null) know.Add(new("Ice core", core.Share is { } tested ? string.Format(Inv, "{0:0}% tested", tested * 100) : f!.Core == IceCoreStage.Carried ? "on its way in" : "in the base", Tone.Calm, "The lab looks at the first one before anybody drills") { Bar = core.Share });
         var there = goers.Select(c => new DeckRow(c.Name, ThereIn(s, c), Tone.Good, $"{c.Name}: click for their card. They stand there for an hour; then we know", $"crew:{c.Index}") { Bar = c.SurveyShare >= 0 ? c.SurveyShare : null }).ToList();
         if (rover != null) there.Add(new DeckRow(rover.Name, rover.Moving ? "on its way" : "waits for its driver", Tone.Good, $"{rover.Name}: click for its card", "veh:" + rover.Id));

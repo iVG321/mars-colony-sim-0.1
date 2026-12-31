@@ -24,6 +24,9 @@ public sealed class IceTags
         internal bool Shown, Dot;
     }
 
+    /// <summary>The test holes: a dot on the ground each, the brighter the more ice came up (worth 0 to 3).</summary>
+    public readonly List<(Vector3 At, int Worth)> Bores = new();
+    readonly List<(Vector2 At, int Worth)> _boreAt = new();
     public readonly List<Mark> Marks = new();
     public Mark? Hovered { get; private set; }
     /// <summary>The pointer is on its plate, not on its dot.</summary>
@@ -50,10 +53,12 @@ public sealed class IceTags
     {
         Hovered = null; OnPlate = false;
         (_free, _corner) = (free, corner);
-        if (Marks.Count == 0) return;
+        if (Marks.Count == 0) { _boreAt.Clear(); return; }
         var toCam = cam.GlobalTransform.AffineInverse();
         float f = screen.Y / 2 / Mathf.Tan(Mathf.DegToRad(cam.Fov) / 2);
         Vector2? On(Vector3 p) { var q = toCam * p; return q.Z > -cam.Near ? null : new Vector2(screen.X / 2 - q.X * f / q.Z, screen.Y / 2 + q.Y * f / q.Z); }
+        _boreAt.Clear();
+        foreach (var (p, worth) in Bores) if (On(p) is { } spot && free.HasPoint(spot) && !corner.HasPoint(spot)) _boreAt.Add((spot, worth));
         bool any = false;
         foreach (var m in Marks)
         {
@@ -129,8 +134,16 @@ public sealed class IceTags
         return s;
     }
 
+    static readonly Color[] BoreInk = { new(0.42f, 0.38f, 0.35f), new(0.45f, 0.62f, 0.70f), new(0.55f, 0.85f, 0.98f), new(0.97f, 1f, 1f) };
+
     public void Paint(CanvasItem on)
     {
+        foreach (var (at, worth) in _boreAt)
+        {
+            float r = 3.4f + worth;
+            on.DrawCircle(at, r + 1.8f, new Color(0, 0, 0, 0.6f), antialiased: true);
+            on.DrawCircle(at, r, BoreInk[Math.Clamp(worth, 0, 3)], antialiased: true);
+        }
         foreach (var m in Marks)
         {
             var ink = m.Maybe ? ConsoleLook.IceMaybeInk : ConsoleLook.IceInk;

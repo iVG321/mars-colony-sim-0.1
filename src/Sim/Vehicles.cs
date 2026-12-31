@@ -856,6 +856,7 @@ public sealed partial class Colony
     void RadarFound(int k, int v)
     {
         _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
+        if (CD.IceHoles > 0 && Scout.Deposits[k].Family == MarsColony.World.Scouting.ShallowIce) Plan.Give(new KeepSurveyOrder(_vId[v], false, 0));   // what it was looking for: the rover's own surveys end here
         SamplesFromRadar(v, k);   // its samples ride aboard to the pad (Tech.cs)
         NoteBy(LogKind.Found, Scout.Deposits[k].Family, _vAboard[v] ? _vDriver[v] : -1);
     }

@@ -222,6 +222,8 @@ public sealed partial class ScoutLayer : Node3D
         var had = _finds.ToDictionary(p => p.Value, p => p.Key);
         var maybe = _hints.ToDictionary(p => p.Value.Id, p => p.Key);
         Tags.Marks.Clear();
+        Tags.Bores.Clear();
+        foreach (var f in fog.Found) if (f.ByRadar) foreach (var b in f.Bores) Tags.Bores.Add((Local(b.X, b.Y, 0.2f) + Position, b.Worth));
         foreach (var f in fog.Found.OrderBy(f => RichName(f.Index) == null).ThenByDescending(f => f.WaterKg))
         {
             string? rich = RichName(f.Index);

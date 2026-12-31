@@ -977,11 +977,24 @@ public partial class GameSession : Node3D
                 }
                 else if (id.StartsWith("core:", StringComparison.Ordinal))
                 {
-                    // the core step: two people walk to the ice, the ordinary "go here"
-                    var trip = Deck.CoreTrip(s, _data, id);
-                    foreach (var one in trip) _live.Order(new GoOrder(one.Colonist, one.X, one.Y));
-                    Said?.Invoke(Deck.CoreToast(trip));
-                    if (trip.Count > 0 && !IcePicked) Select("crew:" + trip[0].Colonist.ToString(Inv));
+                    // people go and drill holes: now, or at first light (Sim/IceHunt.cs)
+                    int dep = int.Parse(id[5..], Inv);
+                    bool off = s.IceHunt is { Keep: false } h && h.Deposit == dep;
+                    _live.Order(new IceHuntOrder(dep, false, !off));
+                    Said?.Invoke(Deck.HuntToast(s, _data, !off, false));
+                    if (!IcePicked) { Select("ice:" + dep.ToString(Inv)); LookAt("ice:" + dep.ToString(Inv)); }
+                    _hudDirty = true;
+                }
+                else if (id.StartsWith("auto:core:", StringComparison.Ordinal))
+                {
+                    bool off = s.IceHunt is { Keep: true };
+                    _live.Order(new IceHuntOrder(int.Parse(id[10..], Inv), true, !off));
+                    Said?.Invoke(Deck.HuntToast(s, _data, !off, true));
+                    _hudDirty = true;
+                }
+                else if (id.StartsWith("auto:survey:", StringComparison.Ordinal))
+                {
+                    if (s.Vehicles.FirstOrDefault(x => x.Id == id[12..]) is { Radar: > 0 } going) KeepSurveying(going, !going.KeepSurvey, s);
                     _hudDirty = true;
                 }
                 else if (id == "callin:") { foreach (var late in Deck.OutOnOrders(s)) _live.Order(new StopOrder(late.Index)); _hudDirty = true; }
@@ -1090,7 +1103,7 @@ public partial class GameSession : Node3D
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
         string words = shut is { } grey ? Why.ShutHatch(grey.Why, _data) : carried ? "bring it to a green square and it snaps on"
             : room && _hatches.Count == 0 ? "no free hatch with room beside it: it has to join the base"
-            : Why.Placement(_placeCheck, _data);
+            : Why.Placement(_placeCheck, _data, Deck.HolesNow(s));
         if (_placeCheck.Ok)
         {
             var spot = (def.Id, x, y, rot, s.LayoutVersion);
@@ -2144,18 +2157,25 @@ public partial class GameSession : Node3D
             if (now.Dry) Said?.Invoke(Deck.IceRock);
             else if (now.Find is { Core: not IceCoreStage.None } up) { _coreSeen.Add(up.Index); Said?.Invoke(Deck.IceCoreUp(s, _data, up)); }
             else if (now.Find is { ByRadar: false } f) { if (_findsSeen!.Contains(f.Index)) Said?.Invoke(Deck.IceProved(f, _data)); }   // else it is news of its own (SayFinds)
-            else if (share is >= 0 and < 0.9 && Deck.IceGoers(s, now).Count == 0 && s.Colonists[who] is { LastOrder: not { Why: OrderEndWhy.Stopped } } c) Said?.Invoke(Deck.IceEmptyHanded(c.Name));
+            else if (share is >= 0 and < 0.9 && now.Find is not { HolesWanted: > 0 } && Deck.IceGoers(s, now).Count == 0 && s.Colonists[who] is { LastOrder: not { Why: OrderEndWhy.Stopped } } c) Said?.Invoke(Deck.IceEmptyHanded(c.Name));
         }
         // the lab has looked at it
         foreach (var f in fog.Found)
             if (f.Core != IceCoreStage.None) _coreSeen.Add(f.Index);
             else if (!f.ByRadar && _coreSeen.Remove(f.Index)) Said?.Invoke(Deck.IceProved(f, _data));
+        foreach (var f in fog.Found)
+        {
+            if (f.Bores.Count == 0) continue;
+            if (_boresSeen.TryGetValue(f.Index, out int n) && n < f.Bores.Count) Said?.Invoke(Deck.BoreToast(f));
+            _boresSeen[f.Index] = f.Bores.Count;
+        }
         _iceOut.Clear();
         foreach (var c in s.Colonists)
             if (c is { Alive: true, ToSpot: true, OrderAt: { } o } && _scout.OpenNear(o.X, o.Y, fog.CoreReachM) is { } id && (!_iceOut.TryGetValue(id, out var had) || c.SurveyShare > had.Share)) _iceOut[id] = (c.Index, c.SurveyShare);
         _scout.Working(_iceOut);
     }
     readonly HashSet<int> _coreSeen = new();
+    readonly Dictionary<int, int> _boresSeen = new() ;
     readonly Dictionary<string, (int Who, double Share)> _iceOut = new(StringComparer.Ordinal);
     bool _tellScouting;
     ulong _tellFrom;
@@ -2270,6 +2290,17 @@ public partial class GameSession : Node3D
             _live.Order(new VehicleGoOrder(veh.Id, spot.X, spot.Y));
             Said?.Invoke(veh.HasSeat && !veh.Aboard ? $"{veh.Name}: drive there (your order) · {(veh.WaitsForNext ? "it leaves at first light" : "a driver walks out first")}" : $"{veh.Name}: drive there (your order)");
             _marks.Ping(spot.X, spot.Y, 2f, ok: true);
+            _hudDirty = true;
+            return;
+        }
+        if (crew.Count == 0 && IcePicked && s.Scout is { } fog && _scout.Spot(_selected!, fog) is { Find: { ByRadar: true, HolesWanted: > 0 } ice } && GroundAt(screen) is { } aim)
+        {
+            // the ice's own card is open: the next holes go round this spot
+            if ((aim.X - ice.X) * (aim.X - ice.X) + (aim.Y - ice.Y) * (aim.Y - ice.Y) > ice.RadiusM * ice.RadiusM) { Said?.Invoke("That is outside the ice"); return; }
+            _live.Order(new IceAimOrder(ice.Index, aim.X, aim.Y));
+            if (s.IceHunt == null) _live.Order(new IceHuntOrder(ice.Index, false, true));
+            Said?.Invoke("The next holes go here. " + Deck.HuntToast(s, _data, true, s.IceHunt is { Keep: true }).Split(". Click")[0]);
+            _marks.Ping(aim.X, aim.Y, 2f, ok: true);
             _hudDirty = true;
             return;
         }

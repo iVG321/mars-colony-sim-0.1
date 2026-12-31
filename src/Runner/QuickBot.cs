@@ -30,8 +30,12 @@ sealed class QuickBot
     readonly Queue<string> _last = new();
     public static bool Skel;
     /// <summary>What a bot that plays badly on purpose never presses: bad has no showers and no spare battery, worse has no beds and no water either.</summary>
+    /// <summary>Ivo's own pace of 30 December, by what stood when: each is laid out about as long before as it took him, and nothing else of HALE-9's list goes ahead of it.</summary>
+    static readonly (string Kind, double Sol)[] IvoPace = { ("regolith_digger", 0.05), ("smelter", 0.9), ("science_lab", 1.3), ("workshop", 2.2), ("wash_station", 2.6), ("wind_turbine", 3.6), ("crew_quarters", 6.2), ("battery_bank", 7.2), ("ice_drill", 7.6), ("ice_melter", 7.7), ("common_room", 10) };
+    static double _sol;
     static bool Skips(string p) => Way switch
     {
+        "ivo" => p.StartsWith("dayoff:", StringComparison.Ordinal) || p.StartsWith("place:", StringComparison.Ordinal) && (_sol < 8.5 && IvoPace.Any(x => "place:" + x.Kind == p && _sol < x.Sol) || _sol < 8.5 && !IvoPace.Any(x => "place:" + x.Kind == p) && p != "place:regolith_panel" || _sol < 14 && p is "place:smelter" && _sol > 2),
         "rooms" => p is "place:regolith_digger" or "place:smelter" or "place:workshop",
         "bad" => p is "place:wash_station" or "place:battery_bank",
         "dry" => p is "place:ice_drill" or "place:ice_melter" or "depot:" || p.StartsWith("core:", StringComparison.Ordinal) || p.StartsWith("survey:", StringComparison.Ordinal),
@@ -149,6 +153,11 @@ sealed class QuickBot
     void Advice()
     {
         if (_ahead != null) { _door.LastForecast = _ahead.GetAwaiter().GetResult(); _ahead = null; }   // waited for: the run never depends on how fast this machine is
+        _sol = _host.Snapshot().Sol;
+        if (Way == "ivo")
+            foreach (var (kind, sol) in IvoPace)
+                if (_sol >= sol && _host.Snapshot().Buildings.Count(b => b.Kind == kind) < (kind == "battery_bank" ? 2 : 1)) Press("place:" + kind);
+        if (Way == "ivo" && _sol > 4 && _host.Snapshot() is { IceHunt: null } hs && hs.Scout?.Found.FirstOrDefault(f => f.Near && f.ByRadar) is { } ice) Press("auto:core:" + ice.Index.ToString(Inv));
         if (Way is "bad" or "worse" or "dry")   // goes round what it will not build: the next step it does like, two sites at a time
             foreach (var d in _host.Data.Steps.Steps.Where(d => d.Place != null && d.FromSol <= 0 && !Skips("place:" + d.Place)))
             {
@@ -164,7 +173,7 @@ sealed class QuickBot
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" or "dry" ? "industry" : Way) : press == "storm:" ? "storm:" + (before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
+            string said = Press(press == "way:" ? "way:" + (Way == "rooms" ? "people" : Way is "bad" or "worse" or "dry" or "ivo" ? "industry" : Way) : press == "storm:" ? "storm:" + (before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
             Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} -> {2}: {3}", before.Sol, row.Title, row.Verb, said.Split('\n')[0]));

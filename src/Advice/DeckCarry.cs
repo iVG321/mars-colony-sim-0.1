@@ -44,7 +44,7 @@ public static partial class Deck
             t.In ? "It uses only what lies in this tray. Somebody carries it here" : "What it made, till somebody takes it away. Full, it stops") { Bar = t.CapKg > 0 ? Math.Clamp(t.Kg / t.CapKg, 0, 1) : null, Meter = Meter.Level }).ToList());
 
     /// <summary>How tired somebody is, and what a night gives back (data/carry.json outside).</summary>
-    static IEnumerable<DeckRow> HoursRows(CrewMemberSnap c)
+    static IEnumerable<DeckRow> HoursRows(ColonySnapshot s, CrewMemberSnap c)
     {
         if (!c.Alive || c.Child) yield break;
         string has = (c.HasShower, c.OwnBed) switch

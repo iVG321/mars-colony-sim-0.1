@@ -327,7 +327,7 @@ public static partial class Deck
             int level = c.Priorities.Count > w ? c.Priorities[w] : WorkKind.Normal;
             work.Add(new DeckRow(Cap(WorkKind.Names[w]), LevelWord(level), level == WorkKind.Never ? Tone.Notice : level == 1 ? Tone.Good : Tone.Calm, "How soon they take this work. Set it in the Job order (J)"));
         }
-        now.InsertRange(0, HoursRows(c));
+        now.InsertRange(0, HoursRows(s, c));
         if (OrderRows(s, c) is { Count: > 0 } order) now.InsertRange(0, order);
         var mood = c.Alive ? MoodColumn(s, c) : null;
         if (mood != null) mood = mood with { Rows = mood.Rows.Take(1).Select(r => r with { Left = "Mood" }).Concat(life.Where(r => r.Left is "Company" or "Comfort")).Concat(mood.Rows.Skip(1)).ToList(), Note = mood.Rows[0].Left };

@@ -261,13 +261,20 @@ public static partial class Deck
         if (CorePending(s) is { } core)
             return CoreAt(s, data, core) is var now && now.Press is { } help && Lock(s, help["place:".Length..]) == null ? (GoalStep.Do, now.Why, now.Verb, help) : (now.Goes ? GoalStep.Going : GoalStep.Wait, now.Why, null, null);
         if (IceToProve(s) is { } f)
-            return IceGoers(s, f.X, f.Y, FindReach(s, f)).Count > 0 ? (GoalStep.Going, w["core_out"], null, null)
-                : CoreNo(s, data, f) == null ? (GoalStep.Do, f.HolesWanted > 0 ? Said(w["holes"], ("n", f.Holes.ToString(Inv)), ("all", f.HolesWanted.ToString(Inv))) : w["found"], SendWord(data, CoreHands(s, data).Count), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
+            return IceGoers(s, f.X, f.Y, FindReach(s, f)).Count > 0 ? (GoalStep.Going, f.HolesWanted > 0 ? $"{HolesSo(f)}. They are out there, drilling." : w["core_out"], null, null)
+                : s.IceHunt is { } hunt && hunt.Deposit == f.Index ? (GoalStep.Going, hunt.Keep ? $"{HolesSo(f)}. They go by themselves, by daylight." : $"{HolesSo(f)}. {HuntWaits(s, data)}.", null, null)
+                : CoreNo(s, data, f) == null ? (GoalStep.Do, f.HolesWanted > 0 ? Said(w["holes"], ("n", f.Holes.ToString(Inv)), ("all", f.HolesWanted.ToString(Inv))) : w["found"], SendWord(data, data.Steps.CorePeople), CorePress(f)) : (GoalStep.Wait, w["found_wait"], null, null);
         if (s.Vehicles.Any(v => v.Radar > 0 && v.Trip == VehicleTrip.Survey)) return (GoalStep.Going, w["radar_out"], null, null);
         int left = s.Scout?.NearLeft ?? 0;
         string missed = left == 0 || left == s.Scout!.NearHints ? "" : left == 1 ? w["missed_last"] : Said(w["missed"], ("n", left.ToString(Inv)));
-        return SurveyVehicle(s, data) is { } v ? (GoalStep.Do, missed, Said(w["send_rover"], ("rover", Low(v.Name))), "survey:" + v.Id) : (GoalStep.Wait, missed.Length > 0 ? missed : w["rover_wait"], null, null);
+        return SurveyVehicle(s, data) is { } v ? (GoalStep.Do, missed, Said(w["send_rover"], ("rover", Low(v.Name))), "survey:" + v.Id)
+            : s.Vehicles.Any(v => v.Radar > 0 && v.KeepSurvey) ? (GoalStep.Going, "The rover goes by itself, by daylight.", null, null)
+            : s.Vehicles.FirstOrDefault(v => v.Radar > 0 && !v.KeepsToTracks && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.OpenHintM <= Math.Min(v.DawnBatteryM, v.DawnDarkM) * data.Hints.SurveyReachShare) is { } dawn && s.LocalHour > 12 ? (GoalStep.Do, "Too late today: it leaves at first light.", Said(w["send_rover"], ("rover", Low(dawn.Name))), "survey:" + dawn.Id)
+            : (GoalStep.Wait, missed.Length > 0 ? missed : w["rover_wait"], null, null);
     }
+
+    /// <summary>"2 of 14 holes" while the ice near the base is being proved, null otherwise.</summary>
+    public static string? HolesNow(ColonySnapshot s) => IceToProve(s) is { HolesWanted: > 0 } f ? HolesSo(f) : null;
 
     static string CorePress(FoundDepositSnap f) => "core:" + f.Index.ToString(Inv);
 
@@ -281,14 +288,11 @@ public static partial class Deck
     /// <summary>Why nobody can go for a core of this find now, or null when they can: HALE-9's button and the find's own card ask here.</summary>
     static string? CoreNo(ColonySnapshot s, GameData data, FoundDepositSnap f)
     {
-        var (from, to) = data.Steps.CoreHours;
         double far = BaseFar(s, f.X, f.Y);
         return far > data.Steps.CoreWalkM ? $"Too far to walk there and back: {FarWords(far)}"
             : s.Flare is { Active: true } ? "Nobody goes outside in a flare"
             : OutsideHeld(s) ? "Nobody goes that far out in this storm"
-            : s.LocalHour > to ? $"Too late today. They can go from {Cards.Clock(from)} to {Cards.Clock(to)}"
-            : s.LocalHour < from ? $"Too early. They can go from {Cards.Clock(from)}"
-            : CoreHands(s, data).Count == 0 ? "Nobody is free to go now" : null;
+            : null;   // too late, too early, nobody free: they go as soon as they can (Sim/IceHunt.cs)
     }
 
     /// <summary>A row whose button places what stands on ice, with no ice on the map yet: finding it comes first. Null: it has its ground, or needs none.</summary>

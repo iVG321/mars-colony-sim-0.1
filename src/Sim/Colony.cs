@@ -424,6 +424,7 @@ public sealed partial class Colony
         PostsFromPlan();
         SeatsCallBack();
         FirstFromPlan();
+        IceHuntStep();
     }
 
     /// <summary>What the stores of net n keep from band b for everybody who lives at its site (kg; spine store_targets keep_per_person_kg).</summary>
