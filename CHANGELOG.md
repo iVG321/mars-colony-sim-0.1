@@ -2,6 +2,7 @@
 
 ## Next
 
+- A building's upgrades are pictures on its card, always there to see. Press one for what it gives, what it costs and the key. The old upgrades page is gone.
 - HALE-9 warns before a room or a deck goes up that the buffer gas tanks cannot fill, and a room that waits for its air says so, with a dial.
 - Only a big solar flare is an alarm. A weak one says what it costs.
 - New cells in a battery bank arrive half charged.
