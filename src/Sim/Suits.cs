@@ -32,6 +32,7 @@ public sealed partial class Colony
     void SuitsSize()
     {
         int n = _alive.Length, had = _suAir.Length;
+        if (_cCut.Length != n) _cCut = new bool[n];
         if (had < n)
         {
             Array.Resize(ref _suAir, n); Array.Resize(ref _suWorn, n); Array.Resize(ref _suLow, n); Array.Resize(ref _suAt, n); Array.Resize(ref _suDone, n);
@@ -81,7 +82,7 @@ public sealed partial class Colony
             if (v < 0 || v >= _vO2.Length) return;
             bool works = _vMode[v] == VOut && !KindOf(v).HasCabin;
             double use = (works ? 1 : SU("ride_air")) * h;
-            if (works) _suWorn[i] += h;
+            if (works) _suWorn[i] += h * (1 + SU("storm_wear_more") * StormDeep);
             double want = use + Math.Min(full - _suAir[i], full * h / SU("fill_h")), got = Math.Min(want, _vO2[v] / SU("o2_kg_h"));
             _vO2[v] = Math.Max(0, _vO2[v] - got * SU("o2_kg_h"));
             _suAir[i] = Math.Clamp(_suAir[i] + got - use, 0, full);
@@ -89,11 +90,11 @@ public sealed partial class Colony
         }
         if (_cOut[i])
         {
-            _suWorn[i] += h;
+            _suWorn[i] += h * (1 + SU("storm_wear_more") * StormDeep);   // fine dust in the joints
             _suAir[i] = Math.Max(0, _suAir[i] - h * (1 + SU("worn_air_more") * SuitWorse(i)));
             if (_suLow[i] || _suAir[i] > SU("look_below_h") || _suAir[i] > AirHomeH(i)) return;
             _suLow[i] = true; _cNext[i] = Math.Min(_cNext[i], _time);
-            if (i < _cCut.Length && !Laden(i)) _cCut[i] = true;
+            if (!Laden(i)) _cCut[i] = true;
             return;
         }
         if (_suAt[i] != 0) BenchTick(i, dt);
@@ -144,7 +145,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Somebody came in through lock a: the dust on their suit.</summary>
-    void DustIn(int a) { if (SuitsOn && a < _seDust.Length) _seDust[a] += 1 / SU("seal_trips") * (1 + StormDeep); }
+    void DustIn(int a) { if (SuitsOn && a < _seDust.Length) _seDust[a] += 1 / SU("seal_trips") * (1 + SU("storm_seal_more") * StormDeep); }
 
     // ---- the bench
 
