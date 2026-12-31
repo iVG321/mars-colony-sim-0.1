@@ -56,6 +56,9 @@ sealed class QuickBot
             Console.WriteLine(string.Format(Inv, "  ROOM {0:0.00} {1:00}h keep {2} bat {3:0}% idle {4} | {5} | {6}", s.Sol, s.LocalHour, s.StormKeep, s.BatteryFrac * 100, s.Colonists.Count(c => c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None), Room("workshop"), Room("science_lab")));
         }
         void W(string k, double n) { if (n > 0) _waits[k] = _waits.GetValueOrDefault(k) + n * dtH; }
+        W("hands", s.Colonists.Count(c => c.Hands != 0));
+        W("far-on-foot", s.Colonists.Count(c => c.Load is { OnFoot: > 0 }));
+        W("under40", s.Colonists.Count(c => c.Alive && c.Rested < 0.4) / 2.0);
         W("sites", s.Buildings.Count(b => b.Work is { Down: false } && s.Colonists.All(c => c.JobFor != b.Id)));
         W("bench", s.Buildings.Count(b => b.Work == null && b.Kind is "workshop" && b.Parts.Any(q => q.Name is "Beam bench" or "Spares lathe" && q.Held == HeldWhy.Crew)));
         W("lab", s.Buildings.Count(b => b.Work == null && b.Kind is "science_lab" && b.Parts.Any(q => q.Held == HeldWhy.Crew)));

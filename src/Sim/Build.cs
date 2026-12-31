@@ -286,7 +286,7 @@ public sealed partial class Colony
                 int k = _cMat[i];
                 if (k < 0 || m.MWork[k] != w) continue;
                 if (_cCarry[i] > 0) _mInflight[k] += _cCarry[i];
-                else if (AtSource(i, k)) _mWaiting[k]++;
+                else if (AtSource(i, k) && HandsDone(i)) _mWaiting[k]++;
                 else _mHaulers[k]++;
             }
         }
@@ -389,10 +389,10 @@ public sealed partial class Colony
             {
                 if (!_alive[i] || _cJob[i] != JobHaul || _cCarry[i] > 0) continue;
                 int k = _cMat[i];
-                if (k < 0 || _mWaiting[k] == 0 || !AtSource(i, k)) continue;
+                if (k < 0 || _mWaiting[k] == 0 || !AtSource(i, k) || !HandsDone(i)) continue;
                 _cCarry[i] = _r.Grant[m.MPickup[k]] / _mWaiting[k];
                 if (_cCarry[i] > 0 && !m.MIsKit[k]) TakeAt(_cAt[i], m.MNet[k], _cCarry[i]);
-                if (_cCarry[i] > 0) { _cNext[i] = _time + _loadS; _mTook[k] = _mTook.GetValueOrDefault(k) + _cCarry[i]; } // loading the cart, then off to the site
+                if (_cCarry[i] > 0) { _cNext[i] = _time; _hdAt[i] = 0; _mTook[k] = _mTook.GetValueOrDefault(k) + _cCarry[i]; } // in their hands at last: off to the site
             }
         // skeleton 18: where a load is fetched can change between the asking and the taking (Src): what nobody took goes back to the store (all of it, or the share of one of two: the first load can move the source to the other digger)
         if (anyPickup)

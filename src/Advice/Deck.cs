@@ -278,7 +278,7 @@ public static partial class Deck
                 new DeckRow("Dead", crew.Dead.ToString(Inv), crew.Dead > 0 ? Tone.Critical : Tone.Calm),
                 new DeckRow("Lowest O₂ / water / food", string.Format(Inv, "{0:0}% / {1:0}% / {2:0}%", crew.MinO2 * 100, crew.MinWater * 100, crew.MinFood * 100)),
                 ColonyMoodRow(s),
-                new DeckRow("Rest: lowest, mean", string.Format(Inv, "{0:0}%, {1:0}%", crew.MinSleep * 100, crew.MeanSleep * 100)),
+                new DeckRow("Rest: lowest, mean", string.Format(Inv, "{0:0}%, {1:0}%", s.Colonists.Where(c => c.Alive).Select(c => c.Rested).DefaultIfEmpty(1).Min() * 100, s.Colonists.Where(c => c.Alive).Select(c => c.Rested).DefaultIfEmpty(1).Average() * 100)),
                 new DeckRow("Deaths in the forecast", f == null ? "running…" : f.DeathsAhead > 0 ? $"{f.DeathsAhead}, the first {DeathWhen(s, f)}" : "0",
                     f?.DeathsAhead > 0 ? LeadTone(f.DeathSols ?? f.HorizonSols, data) : Tone.Calm),
             }));

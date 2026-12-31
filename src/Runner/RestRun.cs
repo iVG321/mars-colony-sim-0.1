@@ -1,3 +1,4 @@
+using System.Globalization;
 using MarsColony.Host;
 using MarsColony.Plan;
 using MarsColony.Snapshot;
@@ -22,6 +23,32 @@ static class RestRun
                 Keep(ref lay, "lies", s.LocalHour is > 8 and < 20 && s.Colonists.Any(c => c.Doing == CrewDoing.Resting && c.AtBench == 0));
                 Keep(ref bench, "bench", s.LocalHour is > 7 and < 21 && s.Colonists.Any(c => c.Doing == CrewDoing.Resting && c.AtBench == 1));
                 Keep(ref fill, "fill", s.Buildings.Any(b => b.Kind == "crew_quarters" && b.Work == null && b.ShutDown));
+            }
+            return;
+        }
+        if (args[0] == "hands")   // FILE DIR: saves the first time a cart is loaded, a cart is emptied, a crate is picked up and one is put down, each two minutes into it
+        {
+            var h = args[1] == "new" ? ColonyHost.Load(data, Path.Combine(data, "scenarios", "start_4crew.json")) : ColonyHost.LoadSave(data, args[1]); var had = new HashSet<string>(); double till = h.TimeS + 6 * h.SolS;
+            while (h.TimeS < till && had.Count < 4)
+            {
+                h.Step(1); var s = h.Snapshot();
+                foreach (var c in s.Colonists)
+                    if (c.Hands != 0 && c.Outside && s.LocalHour is > 8 and < 17 && had.Add((c.Load != null ? "cart" : "crate") + c.Hands))
+                    { h.Step(1); h.Save(Path.Combine(args[2], had.Last() + ".mcsave")); Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0}: sol {1:0.00} {2:0.0}h {3} at {4} {5:0},{6:0}: {7}", had.Last(), s.Sol, s.LocalHour, c.Name, c.AtId, c.X1, c.Y1, c.Doing)); break; }
+            }
+            return;
+        }
+        if (args[0] == "ice")   // FILE SOLS: who brings the ice, and what is left of the water
+        {
+            var h = ColonyHost.LoadSave(data, args[1]); double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS; var was = new Dictionary<string, string>(); int day = -1;
+            while (h.TimeS < till)
+            {
+                h.Step(5); var s = h.Snapshot();
+                void Say(string who, string now) { if (was.GetValueOrDefault(who) == now) return; was[who] = now; if (now.Length > 0) Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "  sol {0:0.00} {1:00.0}h {2}: {3}", s.Sol, s.LocalHour, who, now)); }
+                foreach (var c in s.Colonists) if (c.Load is { } l) Say(c.Name, l.Word == "ice" || l.OnFoot > 0 ? $"{MarsColony.Advice.Deck.LoadWords(s, c)}" : ""); else was.Remove(c.Name);
+                foreach (var v in s.Vehicles) if (v.CargoCapKg > 0) Say(v.Name, v.Trip == VehicleTrip.Haul ? v.Status : v.Waits ?? "");
+                if ((int)s.Sol == day) continue; day = (int)s.Sol;
+                Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "sol {0:0.0}: clean water {1:0} kg, ice {2}, alive {3}", s.Sol, s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level), string.Join(" ", s.Buildings.SelectMany(b => b.Trays.Where(t => t.Word == "ice").Select(t => $"{b.Kind} {t.Kg:0}"))), s.Colonists.Count(c => c.Alive)));
             }
             return;
         }

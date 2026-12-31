@@ -31,10 +31,13 @@ public static class CrewRules
     /// <summary>The most rows any drawer has: what the height is shared by.</summary>
     public static readonly int Rows = Math.Max(1, Drawers.Max(d => d.Rows.Count));
 
-    public static readonly TroubleLines Lines = new(At("lines", "air_low").GetDouble(), At("lines", "air_red").GetDouble(), At("lines", "need_low").GetDouble(), At("lines", "need_red").GetDouble(), At("lines", "worn").GetDouble());
+    public static readonly TroubleLines Lines = new(At("lines", "air_low").GetDouble(), At("lines", "air_red").GetDouble(), At("lines", "need_low").GetDouble(), At("lines", "need_red").GetDouble(), At("lines", "rest").GetDouble());
+
+    /// <summary>Where the word about their rest turns: the lines of the meter on their card.</summary>
+    public static readonly float RestAmber = (float)ConsoleLook.LedNeeds["rest"].Low, RestRed = (float)ConsoleLook.LedNeeds["rest"].Bad;
 
     public static readonly float RowLeast = N("row", "least"), RowMost = N("row", "most"), Header = N("row", "header"), Rail = N("row", "rail"), Gap = N("row", "gap");
-    public static readonly float NameWide = N("tiles", "name_wide"), DoingWide = N("tiles", "doing_wide"), Spread = N("tiles", "spread"), HelpMost = N("tiles", "help_most");
+    public static readonly float NameWide = N("tiles", "name_wide"), DoingWide = N("tiles", "doing_wide"), DoingLeast = N("tiles", "doing_least"), Spread = N("tiles", "spread"), HelpMost = N("tiles", "help_most");
     public static readonly float Fuller = N("order", "fuller"), And = N("order", "and"), AfterH = N("order", "after_h"), CloseH = N("order", "close_h"), CloseRedH = N("order", "close_red_h"),
         CloseS = N("order", "close_least_s"), CloseRedS = N("order", "close_red_least_s");
     public static readonly float Slide = N("motion", "slide"), Width = N("motion", "width"), Drag = N("motion", "drag"), Bolt = N("motion", "bolt"), LiftS = N("motion", "lift_s"), Glide = N("motion", "glide"),

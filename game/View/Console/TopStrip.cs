@@ -143,6 +143,39 @@ public sealed partial class TopStrip : Control
         if (!on) SetProcess(false);
     }
 
+    Ill? _worst;
+    int _with;
+    /// <summary>The crew's one face. worst: what is wrong with whoever is worst off (nothing: all are well), null for no face; with: how many have the same trouble.</summary>
+    public void ShowCrew(Ill? worst, int with) { (_worst, _with) = (worst, with); }
+
+    static float FaceSize(ConsoleLook.StripLook l) => Mathf.Round(l.Value * 1.35f);
+    /// <summary>The face, and beside it the badge: a sign over a number.</summary>
+    static float CrewWide(ConsoleLook.StripLook l) => FaceSize(l) + 4 + Mathf.Max(BadgeSign(l), W(MetalPaint.Bold, "888", l.Unit));
+    static float BadgeSign(ConsoleLook.StripLook l) => l.Unit + 3;
+
+    void DrawCrew(Rect2 r, ConsoleLook.StripLook l)
+    {
+        if (_worst is not { } ill) return;
+        bool well = ill.What == Ailment.None;
+        float size = FaceSize(l), u = size / 2, x = r.End.X - l.Pad - CrewWide(l);
+        var ink = well ? MetalPaint.InkDim : ill.Red ? MetalPaint.Red : MetalPaint.Amber;
+        var c = new Vector2(Mathf.Round(x + u), Mathf.Round(r.GetCenter().Y));
+        _face.DrawCircle(c, u, ink, true, -1, true);
+        var dark = new Color(0.03f, 0.04f, 0.045f);
+        foreach (int side in new[] { -1, 1 }) _face.DrawCircle(c + new Vector2(side * 0.36f, -0.22f) * u, 0.13f * u + 0.3f, dark, true, -1, true);
+        float line = Mathf.Max(1.3f, 0.13f * u);
+        if (well) _face.DrawArc(c + new Vector2(0, 0.02f * u), 0.52f * u, 0.2f * Mathf.Pi, 0.8f * Mathf.Pi, 12, dark, line, true);
+        else if (ill.Red) _face.DrawArc(c + new Vector2(0, 0.86f * u), 0.48f * u, 1.22f * Mathf.Pi, 1.78f * Mathf.Pi, 12, dark, line, true);
+        else _face.DrawLine(c + new Vector2(-0.38f, 0.42f) * u, c + new Vector2(0.38f, 0.42f) * u, dark, line, true);
+        if (well) return;
+        float left = c.X + u + 4, wide = CrewWide(l) - size - 4, sign = BadgeSign(l);
+        Signs.Draw(_face, SignOf(ill.What), new Vector2(left, r.Position.Y + 3), sign, ink);
+        string many = _with.ToString();
+        MetalPaint.Text(_face, MetalPaint.Bold, new Vector2(left + 1, r.End.Y - Mathf.Round(l.Value * 0.3f)), many, MetalPaint.FitSize(MetalPaint.Bold, many, l.Unit, 8, wide), ink);
+    }
+
+    static string SignOf(Ailment a) => a switch { Ailment.Air => "air", Ailment.Thirst => "water", Ailment.Hunger => "food", Ailment.Cold or Ailment.Heat => "heat", Ailment.Sick => "sick", Ailment.Tired => "tired", _ => "mood" };
+
     // ---- layout: by the window and by which displays there are, never by what they say --------------------------------
 
     static float W(Font font, string text, int size) => MetalPaint.Width(font, text, size);
@@ -167,7 +200,7 @@ public sealed partial class TopStrip : Control
     {
         if (c.Words.Parts.Count > 0) return Mathf.Ceil(PartsOf(c, l).Sum());
         if (c.Words.Sky != null) return Mathf.Ceil(SkyWidth(l) + 2 * PartPad(l) + Reading(c.Words.Id, l, true) + 2 * l.Pad);
-        return Mathf.Ceil(Mathf.Max(Reading(c.Words.Id, l, true), W(MetalPaint.Caps, LabelOf(c, l), l.Label)) + 2 * l.Pad);
+        return Mathf.Ceil(Mathf.Max(Reading(c.Words.Id, l, true), W(MetalPaint.Caps, LabelOf(c, l), l.Label)) + 2 * l.Pad + (c.Words.Id == "crew" ? 6 + CrewWide(l) : 0));
     }
 
     /// <summary>The sky's part of the weather display: the sign, the longest word there is, the longest count beside it.</summary>
@@ -301,6 +334,7 @@ public sealed partial class TopStrip : Control
             _face.DrawLine(new Vector2(divide - 0.5f, r.Position.Y + 6), new Vector2(divide - 0.5f, r.End.Y - 6), new Color(1, 1, 1, 0.14f), 1f);
             room = divide - PartPad(l) - x;
         }
+        if (w.Id == "crew") { DrawCrew(r, l); room -= 6 + CrewWide(l); }
         string label = LabelOf(c, l);
         if (w.Sky is { Small.Length: > 0 } && l.SkyStacked) (label, ink) = (w.Sky.Small, MetalPaint.InkDim);
         int px = MetalPaint.FitSize(MetalPaint.Caps, label, l.Label, 8, room);

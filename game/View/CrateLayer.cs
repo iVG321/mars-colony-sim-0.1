@@ -126,16 +126,18 @@ public sealed partial class CrateLayer : Node3D
         for (int i = 0; i < s.Colonists.Count && i < crew.Grip.Length; i++)
         {
             var c = s.Colonists[i];
-            if (!c.Alive || !Acting.Holds(c, now)) continue;
+            if (!c.Alive) continue;
+            bool empty = c.Hands == 1 && c.Outside && c.Load != null;   // the cart stands there while they load it
+            if (!empty && !Acting.Holds(c, now)) continue;
             var xf = CrewLayer.Place(c, now, indoorY);
-            if (c.Outside && c.Load is { Kg: > 0 } load) { _cartAt.Add(new Transform3D(xf.Basis, xf.Origin + xf.Basis * new Vector3(0, 0, 1.15f))); _cartOf.Add(load.Word); continue; }
+            if (c.Outside && c.Load is { } load && (empty || load.Kg > 0)) { _cartAt.Add(new Transform3D(xf.Basis, xf.Origin + xf.Basis * new Vector3(0, 0, 1.15f))); _cartOf.Add(empty ? "" : load.Word); continue; }
             _at.Add(new Transform3D(xf.Basis.Scaled(Vector3.One * HeldScale), crew.Grip[i] + xf.Basis * HeldAt));   // on their forearms, moving with them
         }
         if (_carts.InstanceCount != _cartAt.Count) _carts.InstanceCount = _heaps.InstanceCount = _cartAt.Count;
         for (int i = 0; i < _cartAt.Count; i++)
         {
-            _carts.SetInstanceTransform(i, _cartAt[i]); _heaps.SetInstanceTransform(i, _cartAt[i]);
-            _heaps.SetInstanceColor(i, _cartOf[i] switch { "ice" => new Color(0.75f, 0.88f, 0.95f), "slag" => new Color(0.16f, 0.15f, 0.15f), "steel" or "beams" => new Color(0.55f, 0.58f, 0.62f), "dirt" => new Color(0.55f, 0.27f, 0.14f), _ => new Color(0.8f, 0.76f, 0.7f) });
+            _carts.SetInstanceTransform(i, _cartAt[i]); _heaps.SetInstanceTransform(i, _cartOf[i].Length > 0 ? _cartAt[i] : new Transform3D(Basis.Identity.Scaled(Vector3.Zero), _cartAt[i].Origin));
+            _heaps.SetInstanceColor(i, _cartOf[i] switch { "ice" => new Color(0.75f, 0.88f, 0.95f), "slag" => new Color(0.16f, 0.15f, 0.15f), "steel" or "beams" => new Color(0.55f, 0.58f, 0.62f), "dirt" => new Color(0.55f, 0.27f, 0.14f), "iron sand" => new Color(0.24f, 0.17f, 0.15f), _ => new Color(0.8f, 0.76f, 0.7f) });
         }
         _cartAt.Clear(); _cartOf.Clear();
         if (_mm.InstanceCount != _at.Count) _mm.InstanceCount = _at.Count;

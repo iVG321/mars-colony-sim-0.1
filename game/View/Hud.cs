@@ -190,7 +190,15 @@ public sealed partial class Hud : CanvasLayer
         {
             if (n.Tone >= Tone.Warning && (!alarms.TryGetValue(n.Cell, out var t) || n.Tone > t)) alarms[n.Cell] = n.Tone;
         }
-        _strip.ShowCells(Deck.Strip(s, f, _data, voice.Card.GoalId), alarms);
+        // one face for the whole crew: the worst-off person's, from the very list the Crew tab's trays go by, and how many share that row with them
+        var souls = Deck.Souls(s, _data, CrewRules.Lines);
+        var worst = Deck.WorstOff(souls);
+        int with = 0;
+        if (worst is { } low) { var row = CrewRules.Of(low); foreach (var p in souls) if (CrewRules.Of(p) == row) with++; }
+        var cells = Deck.Strip(s, f, _data, voice.Card.GoalId).ToList();
+        if (cells.FindIndex(c => c.Id == "crew") is var at and >= 0) cells[at] = Deck.WithWorst(cells[at], s, worst);
+        _strip.ShowCrew(souls.Count > 0 ? worst?.Worst ?? default : null, with);
+        _strip.ShowCells(cells, alarms);
         _strip.ClockTip(Deck.ClockCell(s, _data, _pace, _night, _held));
         Evening.Refresh(s, _data, voice, EveningCard.Is(Hale.Talk) && Visible, f != null);
         Found.Refresh(s, _data, FoundCard.Is(Hale.Talk) && Visible, Tech.Open);

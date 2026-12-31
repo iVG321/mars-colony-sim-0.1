@@ -10,8 +10,12 @@ public static partial class Deck
 
     /// <summary>What a carrier is on: "Bringing 300 kg of dirt to the smelter", or null for anybody else.</summary>
     public static string? LoadWords(ColonySnapshot s, CrewMemberSnap c) => c.Load is not { } l ? null
-        : l.Kg > 0 ? c.T1 <= s.TimeS && c.AtId == l.FromId ? string.Format(Inv, "Loading {0:0} kg of {1}", l.Kg, l.Word) : string.Format(Inv, "Bringing {0:0} kg of {1} to {2}", l.Kg, l.Word, NameOf(s, l.ToId))
-        : $"Off to fetch {l.Word} from {NameOf(s, l.FromId)}, for {NameOf(s, l.ToId)}";
+        : (c.Hands == 1 ? $"Loading {l.Word} at {NameOf(s, l.FromId)}" : c.Hands == 2 ? string.Format(Inv, "Unloading {0:0} kg of {1} at {2}", l.Kg, l.Word, NameOf(s, l.ToId))
+        : l.Kg > 0 ? string.Format(Inv, "Bringing {0:0} kg of {1} to {2}", l.Kg, l.Word, NameOf(s, l.ToId))
+        : $"Off to fetch {l.Word} from {NameOf(s, l.FromId)}, for {NameOf(s, l.ToId)}") + WhyOnFoot(l.OnFoot);
+
+    /// <summary>A far load is the rover's: whoever carries one on foot says why no rover does.</summary>
+    static string WhyOnFoot(byte why) => why switch { 0 => "", 1 => ", on foot: no rover goes out in this", 2 => ", on foot: too dark for the rover", 3 => ", on foot: the rover is flat", 4 => ", on foot: no rover here", _ => ", on foot: the rover could not get there" };
 
     /// <summary>Why a machine stands still over its trays, in one plain sentence; null when that is not it.</summary>
     public static string? TrayLine(ColonySnapshot s, BuildingSnap b)

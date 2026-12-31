@@ -22,6 +22,11 @@ public sealed partial class Colony
     int[] _hRes = Array.Empty<int>();
     string[] _hFrom = Array.Empty<string>(), _hTo = Array.Empty<string>();
 
+    // hands on a load: where (building + 1, minus while they put it down, 0 nowhere) and till when
+    [SaveMayLack] int[] _hdAt = Array.Empty<int>();
+    [SaveMayLack] double[] _hdTill = Array.Empty<double>();
+    [SaveMayLack] byte[] _hWhy = Array.Empty<byte>();   // why a far load goes on foot (NoRover), 0 it is near
+
     // ---- scratch, from the model
     [NotSaved] Model? _trModel;
     [NotSaved] int[] _trB = Array.Empty<int>(), _trN = Array.Empty<int>();
@@ -37,6 +42,7 @@ public sealed partial class Colony
     {
         _trKey = (string[])o._trKey.Clone(); _trKg = (double[])o._trKg.Clone(); _hKg = (double[])o._hKg.Clone(); _hRes = (int[])o._hRes.Clone();
         _hFrom = (string[])o._hFrom.Clone(); _hTo = (string[])o._hTo.Clone();
+        _hdAt = (int[])o._hdAt.Clone(); _hdTill = (double[])o._hdTill.Clone(); _hWhy = (byte[])o._hWhy.Clone();
         _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); _fell = (bool[])o._fell.Clone(); _ruin = (double[])o._ruin.Clone(); _fellAt = (bool[])o._fellAt.Clone(); CopySuits(o); CopyTrayHaul(o); CopyHoleRide(o);
     }
 
@@ -50,6 +56,7 @@ public sealed partial class Colony
             for (int i = had; i < n; i++) _hFrom[i] = _hTo[i] = "";
         }
         if (_offTill.Length < n) Array.Resize(ref _offTill, n);
+        if (_hdAt.Length < n) { Array.Resize(ref _hdAt, n); Array.Resize(ref _hdTill, n); Array.Resize(ref _hWhy, n); }
         if (_fell.Length < n) { Array.Resize(ref _fell, n); Array.Resize(ref _ruin, n); Array.Resize(ref _fellAt, n); }
         if (ReferenceEquals(_trModel, M)) return;
         var m = M; _trModel = m;
@@ -194,7 +201,7 @@ public sealed partial class Colony
     {
         if (!CD.On || _trKey.Length == 0 || FlareHold) return (JobNone, -1);
         var m = M; int site = _home[i];
-        double best = double.MaxValue; int bFrom = -1, bTo = -1, bRes = -1;
+        double best = double.MaxValue; int bFrom = -1, bTo = -1, bRes = -1; byte why = 0;
         for (int t = 0; t < _trKey.Length; t++)
         {
             int n = _trN[t], b = _trB[t], r = m.NetRes[n]; var s = _trSolid[t];
@@ -214,18 +221,23 @@ public sealed partial class Colony
             double here = _trKg[t] + Coming(b, r, true), room = _trCap[t] - here;
             // a machine with an empty tray stands still: its first load goes ahead of the building sites, the rest wait their turn
             if ((life || CD.EmptyFirst && here < 1) != (rank == CarryLife)) continue;
-            bool urgent = here < Math.Min(_trRate[t] * CD.UrgentH * 3600, (m.ResId[r] == "ice" ? 1 : CD.UrgentShare) * _trCap[t]);   // a shop that could eat its whole tray in six hours was always "about to run dry": ten kilos of steel a walk
+            bool urgent = RunsDry(t, here);   // a shop that could eat its whole tray in six hours was always "about to run dry": ten kilos of steel a walk
             if (room < load && !urgent) continue;
             double least = urgent ? LeastLoad(r, load) : load;
             int from = SourceOf(n, b, least);
-            if (from < 0 || SpentFor(i, JobCarry, from) || !urgent && FarHaul(from, b) && RoverServes(site)) continue;   // far: by rover, unless the machine is about to run dry
+            if (from < 0 || SpentFor(i, JobCarry, from)) continue;
+            byte walks = 0;
+            if (FarHaul(from, b) && (walks = OnFoot(site, r)) == 0) continue;   // far: that is the rover's, however empty the tray is
             double empty = here / _trCap[t];
-            if (empty < best) { best = empty; bFrom = from; bTo = b; bRes = r; }
+            if (empty < best) { best = empty; bFrom = from; bTo = b; bRes = r; why = walks; }
         }
         if (bFrom < 0) return (JobNone, -1);
-        _hFrom[i] = m.BId[bFrom]; _hTo[i] = m.BId[bTo]; _hRes[i] = bRes; _hKg[i] = 0;
+        _hFrom[i] = m.BId[bFrom]; _hTo[i] = m.BId[bTo]; _hRes[i] = bRes; _hKg[i] = 0; _hWhy[i] = why;
         return (JobCarry, bTo);
     }
+
+    /// <summary>The machine behind tray t is about to run dry.</summary>
+    bool RunsDry(int t, double here) => here < Math.Min(_trRate[t] * CD.UrgentH * 3600, (M.ResId[M.NetRes[_trN[t]]] == "ice" ? 1 : CD.UrgentShare) * _trCap[t]);
 
     /// <summary>The smallest load worth the walk for a machine about to run dry.</summary>
     double LeastLoad(int r, double load) => M.ResId[r] == "ice" && CleanWaterKg() < CD.IceDireSols * AliveCount * M.CrewWater * M.SolS ? Math.Min(CD.ArmKg, load) : load * CD.PartLoad;
@@ -254,6 +266,20 @@ public sealed partial class Colony
         return from;
     }
 
+    /// <summary>Colonist i's hands are on a load of kg here, picking it up or putting it down (Laden): true, and they look again when that is done. False: it is done.
+    /// Walking off (Leg) forgets it.</summary>
+    bool Hands(int i, double kg, double t)
+    {
+        int at = Laden(i) ? -_cAt[i] - 1 : _cAt[i] + 1;
+        if (_hdAt[i] != at) { _hdAt[i] = at; _hdTill[i] = t + CD.HandsS(kg); }
+        if (t >= _hdTill[i] - 1e-6) return false;
+        _cNext[i] = _hdTill[i];
+        return true;
+    }
+    bool HandsDone(int i) => _hdAt[i] == _cAt[i] + 1 && _time >= _hdTill[i] - 1e-6;
+    /// <summary>1 picking a load up, 2 putting it down, 0 neither.</summary>
+    byte HandsOn(int i) => i < _hdAt.Length && _hdAt[i] != 0 && _cPhase[i] == AtPlace && _time < _hdTill[i] && _cJob[i] is JobHaul or JobCarry or JobSpares ? (byte)(_hdAt[i] > 0 ? 1 : 2) : (byte)0;
+
     /// <summary>The carrier's own step where they stand (Walk.cs Think): load the cart, or tip it. True: they stay where they are till _cNext.</summary>
     bool CarryStep(int i, double t, double tEnd)
     {
@@ -270,12 +296,15 @@ public sealed partial class Colony
             for (int q = 0; q < _trKey.Length; q++) if (_trIn[q] && _trB[q] == to && _trN[q] == n) tray = q;
             double kg = Math.Min(CD.CartKg, tray >= 0 ? Math.Min(lies, Math.Max(0, _trCap[tray] - _trKg[tray])) : lies);
             if (kg < Math.Min(5, _solidOf[r]!.LoadKg)) { Done(); return false; }
+            if (Hands(i, kg, t)) return true;
             TakeAt(from, n, kg);
-            _hKg[i] = kg; _cNext[i] = t + CD.LoadS;
-            return true;
+            _hKg[i] = kg; _hdAt[i] = 0;
+            return false;   // and off with it
         }
         if (_hKg[i] > 0 && _cAt[i] == to && _cOut[i] == StandsOut(i, to))
         {
+            if (Hands(i, _hKg[i], t)) return true;
+            _hdAt[i] = 0;
             for (int q = 0; q < _trKey.Length; q++) if (_trIn[q] && _trB[q] == to && _trN[q] == n) { _trKg[q] += _hKg[i]; break; }   // no tray there: it lies loose from now on
             Done();
         }

@@ -52,8 +52,7 @@
   },
 
   "fade_s": 0.28,
-  "_lift": "Loading a crate or spares takes crew.json crate_load_min. They kneel at the straps with empty hands (acts, loading); the load is in their arms for the last lift_s seconds of it (sim time), then they walk off.",
-  "lift_s": 90,
+  "_lift": "Picking a load up and putting it down takes the minutes of carry.json hands. They kneel at the straps all that time (acts, loading): with empty hands while it still lies there, with the load in them while they put it down.",
   "_closer": "The library stands with its legs apart; every standing clip has each leg this many degrees further in (a clip can say its own).",
   "closer_deg": 8,
   "_walks": "How they get about, the first line that fits. step_m: a step's length, so also how often they step at the pace the game shows (crew.json walk_speed_m_s, 3.6 m of screen a second at 1x); near the clip's own (--clips prints it), or the feet slide. rise_m: how far they float up between two steps, on top of the clip (a third of a gravity). A step longer than the clip's own is spent in the air: the foot on the ground still goes back under them as fast as they go forward. fast: the same from fast_from times 1x on (the small hours' own speed-up counts), where they cover twice the ground a second: longer steps instead of quicker ones.",

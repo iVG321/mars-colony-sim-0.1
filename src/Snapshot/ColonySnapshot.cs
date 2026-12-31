@@ -387,8 +387,8 @@ public sealed record CrewMemberSnap(
     public byte AtBench { get; init; }
     public double NightGives { get; init; }
     public string? JobFor { get; init; }
-    /// <summary>They are still loading what they are to carry, where it lay: when (sim s) they are done and walk off. NaN: not loading.</summary>
-    public double LoadedS { get; init; } = double.NaN;
+    /// <summary>Their hands are on a load where they stand: 1 picking it up (it still lies there), 2 putting it down (they still have it), 0 neither.</summary>
+    public byte Hands { get; init; }
     /// <summary>Warmth: 1 fine, drains past the cold or hot harm line of their home's air, 0 dead.</summary>
     public double Warm { get; init; } = 1;
     /// <summary>The temperature of their home's air (K), or NaN with no home volume.</summary>
@@ -548,7 +548,7 @@ public sealed record CrewMemberSnap(
 /// <summary>Why a converter wanted less than full: its output store is full (Resource names it), there is no store for its output, a store
 /// is at its target, a part is worn, it is switched off, there are too few crew at its seat, or another resource (Resource names it) is made first.</summary>
 /// <summary>Skeleton: a load on its way.</summary>
-public sealed record LoadSnap(string Word, double Kg, string FromId, string ToId);
+public sealed record LoadSnap(string Word, double Kg, string FromId, string ToId, byte OnFoot = 0);   // OnFoot: a far load no rover can take: 1 storm, 2 dark, 3 flat, 4 none here, 5 could not get there
 /// <summary>Skeleton: a tray of solids at a building: in front of it (In) or what it made; ComingKg is on its way to it. Loose: lies here in no tray.</summary>
 public sealed record TraySnap(string Resource, string Word, bool In, double Kg, double CapKg, int ComingKg) { public bool Loose { get; init; } public double LeastKg { get; init; } }
 

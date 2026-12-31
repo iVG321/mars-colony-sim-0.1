@@ -6,7 +6,7 @@ namespace MarsColony.Sim;
 /// <summary>
 /// SKELETON 18c: far loads by rover (data/carry.json rover). What a machine wants in its tray and what lies farther off than tray_from_m goes on the haul
 /// rover with a driver, by the half tonne instead of by the cart: one ride instead of six walks. It is a haul like any other (Haul.cs), but what is aboard
-/// stays in the colony's books, as a cart's load does. Near loads stay with people; so does everything when the rover can't go (night, storm, empty battery).
+/// stays in the colony's books, as a cart's load does. Near loads stay with people. A far one waits for the rover; on foot only when none can go and the water runs low (OnFoot).
 /// </summary>
 public sealed partial class Colony
 {
@@ -22,13 +22,35 @@ public sealed partial class Colony
 
     bool TrayRover(int v) => KindOf(v).Seat != null && KindOf(v).Cargo != null;
 
-    /// <summary>A rover of the site that could take a far load soon: people leave it to that one.</summary>
-    bool RoverServes(int site)
+    /// <summary>Why no rover can take a far load now: 1 the storm (or a flare), 2 no daylight left, 3 flat with nothing to charge it, 4 none here, 5 it could not get there. 0: one can,
+    /// or will once it is back or charged, and then the load waits for it.</summary>
+    byte NoRover(int site)
     {
-        if (CD.TrayFromM <= 0 || StormHold || _tripsHold) return false;
+        if (StormHold || _tripsHold) return 1;
+        byte why = 4;
         for (int v = 0; v < VehicleCount; v++)
-            if (_vSite[v] == site && TrayRover(v) && (TrayTrip(v) || IdleAtHome(v) && _vCharge[v] >= 0.5 * BatteryJ(KindOf(v)) && !LateBlocked(v, _time) && CargoKg(v) <= 1)) return true;
+        {
+            if (_vSite[v] != site || !TrayRover(v)) continue;
+            if (TrayTrip(v)) return 0;
+            if (LateBlocked(v, _time)) why = 5;
+            else if (_vCharge[v] < CD.WalkFlat * BatteryJ(KindOf(v)) && !Charging(v)) why = 3;
+            else if (IsNight(LocalHour) || ToDarkS(_time) < CD.WalkDarkH * 3600) why = 2;
+            else return 0;
+        }
+        return why;
+    }
+
+    bool Charging(int v)
+    {
+        for (int k = 0; k < M.DkBuilding.Length; k++) if (OnDock(k) == v) return _r.Grant[M.DkDemand[k]] > 0;
         return false;
+    }
+
+    /// <summary>May somebody walk a far load of r now, and why (NoRover)? Ice only while the water runs low and no rover can go. Anything else only where there is no rover to wait for. 0: no.</summary>
+    byte OnFoot(int site, int r)
+    {
+        byte why = NoRover(site);
+        return why != 0 && (M.ResId[r] == "ice" ? CleanWaterKg() < CD.WalkWaterSols * AliveCount * M.CrewWater * M.SolS : why == 4) ? why : (byte)0;
     }
 
     /// <summary>Idle rovers at home by day: the emptiest tray whose load lies far off.</summary>
@@ -49,8 +71,9 @@ public sealed partial class Colony
                 int n = _trN[t], b = _trB[t], r = m.NetRes[n];
                 if (!_trIn[t] || m.BSite[b] != _vSite[v] || Holed(b) || _bOff[b] || m.BState[b] != LayoutEntry.Standing) continue;
                 double here = _trKg[t] + Coming(b, r, true), room = _trCap[t] - here;
-                if (room < CD.TrayLeastKg || here / _trCap[t] >= best) continue;
-                int from = SourceOf(n, b, CD.TrayLeastKg);
+                double least = !RunsDry(t, here) ? CD.TrayLeastKg : m.ResId[r] == "ice" && CleanWaterKg() < CD.WalkWaterSols * AliveCount * m.CrewWater * m.SolS ? CD.ArmKg : Math.Min(CD.TrayUrgentKg, 0.5 * _trCap[t]);
+                if (room < least || here / _trCap[t] >= best) continue;
+                int from = SourceOf(n, b, least);
                 if (from < 0 || !FarHaul(from, b)) continue;
                 best = here / _trCap[t]; bestKg = Math.Min(Math.Min(room, LiesAt(from, n)), cargo.Need("capacity_kg")); (bFrom, bTo, bRes) = (from, b, r);
             }

@@ -12,8 +12,8 @@ public readonly record struct Ill(Ailment What, bool Red, float Left);
 /// <summary>How somebody is doing, the worst first: in danger, unhappy or short of something, getting by, content.</summary>
 public enum CrewMark : byte { Danger, Unhappy, GettingBy, Content }
 
-/// <summary>Where a trouble starts (data/console.json "crew"): under Low somebody wants watching, under Red they need help now. Need: water and food. Worn: slower than this at their work.</summary>
-public sealed record TroubleLines(double AirLow, double AirRed, double NeedLow, double NeedRed, double Worn);
+/// <summary>Where a trouble starts (data/console.json "crew"): under Low somebody wants watching, under Red they need help now. Need: water and food. Rest: how rested they are, as their card says it.</summary>
+public sealed record TroubleLines(double AirLow, double AirRed, double NeedLow, double NeedRed, double Rest);
 
 /// <summary>One living colonist on the Crew tab, in numbers only: a thousand of these cost nothing, the words are made for those on the screen.
 /// Worst: what is most wrong with them. Digs: they run a machine that digs.</summary>
@@ -28,6 +28,29 @@ public static partial class Deck
     /// <summary>Everyone alive, the worst off first.</summary>
     public static List<Soul> People(ColonySnapshot s, GameData data, TroubleLines at)
     {
+        var all = Souls(s, data, at);
+        all.Sort((a, b) => a.Mark != b.Mark ? a.Mark.CompareTo(b.Mark) : a.Worst.What != b.Worst.What ? a.Worst.What.CompareTo(b.Worst.What) : a.Worst.Left != b.Worst.Left ? a.Worst.Left.CompareTo(b.Worst.Left)
+            : a.Mood != b.Mood ? a.Mood.CompareTo(b.Mood) : a.Index.CompareTo(b.Index));
+        return all;
+    }
+
+    /// <summary>Whoever is worst off, and never an average: help now before watching, then in the order of the list of troubles. Null when all are well.</summary>
+    public static Soul? WorstOff(IReadOnlyList<Soul> all)
+    {
+        Soul? worst = null;
+        foreach (var p in all) if (p.Worst.What != Ailment.None && (worst is not { } w || Worse(p.Worst, w.Worst))) worst = p;
+        return worst;
+    }
+
+    static bool Worse(in Ill a, in Ill b) => a.Red != b.Red ? a.Red : a.What != b.What ? a.What < b.What : a.Left < b.Left;
+
+    /// <summary>The crew display with a line about whoever is worst off, for its hover.</summary>
+    public static StripCell WithWorst(StripCell cell, ColonySnapshot s, Soul? worst)
+        => cell with { Tip = cell.Tip.Append(worst is { } p ? new DeckRow("Worst off", $"{FirstName(s.Colonists[p.Index].Name)}: {Low1(Said(s, s.Colonists[p.Index], p.Worst))}", MarkTone(p.Mark)) : new DeckRow("Worst off", "nobody in trouble", Tone.Good)).ToList() };
+
+    /// <summary>Everyone alive, as they come.</summary>
+    public static List<Soul> Souls(ColonySnapshot s, GameData data, TroubleLines at)
+    {
         var all = new List<Soul>(s.Colonists.Count);
         var digs = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in s.Buildings)
@@ -41,8 +64,6 @@ public static partial class Deck
             string? machine = c.Doing == CrewDoing.Operating ? c.AtId : c.Job == CrewJob.Operate ? c.JobFor ?? c.GoalId : null;
             all.Add(new Soul(c.Index, mark, (float)c.Mood, worst, c.Doing, c.Job, machine != null && digs.Contains(machine)));
         }
-        all.Sort((a, b) => a.Mark != b.Mark ? a.Mark.CompareTo(b.Mark) : a.Worst.What != b.Worst.What ? a.Worst.What.CompareTo(b.Worst.What) : a.Worst.Left != b.Worst.Left ? a.Worst.Left.CompareTo(b.Worst.Left)
-            : a.Mood != b.Mood ? a.Mood.CompareTo(b.Mood) : a.Index.CompareTo(b.Index));
         return all;
     }
 
@@ -55,7 +76,7 @@ public static partial class Deck
         if (c.Warm < data.Hale.UnwellLevel) yield return new Ill(!double.IsNaN(c.HomeK) && c.HomeK > data.Crew.Need("hot_harm_k") ? Ailment.Heat : Ailment.Cold, c.Warm < data.Hale.ChillRedLevel, (float)c.Warm);
         // sick and lying down: it passes. Sick and out in a suit: they need help
         if (c.Sick) yield return new Ill(Ailment.Sick, c.Outside, 0.5f);
-        if (c.WorkSpeed < at.Worn) yield return new Ill(Ailment.Tired, false, (float)c.WorkSpeed);
+        if (c.Rested < at.Rest) yield return new Ill(Ailment.Tired, false, (float)c.Rested);
         if (!double.IsNaN(c.BadDayEndS)) yield return new Ill(Ailment.BadDay, false, (float)c.Mood);
         else if (c.Feeling <= MoodWord.Low) yield return new Ill(Ailment.Mood, false, (float)c.Mood);
     }
@@ -84,7 +105,7 @@ public static partial class Deck
             Ailment.Cold => x.Red ? "Freezing" : "Cold",
             Ailment.Heat => x.Red ? "Overheating" : "Too hot",
             Ailment.Sick => "Radiation sickness",
-            Ailment.Tired => string.Format(Inv, c.OutsidePay > 0.5 ? "Tired from work outside, works at {0:0}% speed" : "Worn out, works at {0:0}% speed", c.WorkSpeed * 100),
+            Ailment.Tired => string.Format(Inv, "Tired, works at {0:0}% speed", c.WorkSpeed * 100),
             Ailment.BadDay => Mind() is { Length: > 0 } m ? "Bad day: " + Low1(m) : "Having a bad day",
             _ => Mind() is { Length: > 0 } m ? m : MoodName(c.Feeling),
         };
@@ -105,7 +126,7 @@ public static partial class Deck
             CrewDoing.Tending => $"Tending {at}",
             CrewDoing.Cleaning => $"Cleaning {at}",
             CrewDoing.Patching => $"Patching {at}",
-            CrewDoing.Hauling => c.CarryKg > 0 ? $"Hauling a load to {job}" : $"Fetching a load for {job}",
+            CrewDoing.Hauling => c.Hands == 1 ? $"Picking up a load for {job}" : c.Hands == 2 ? $"Putting a load down at {job}" : c.CarryKg > 0 ? $"Hauling a load to {job}" : $"Fetching a load for {job}",
             CrewDoing.FetchingSpares => $"Fetching spares for {job}",
             CrewDoing.Eating => "Eating",
             CrewDoing.Washing => "Having a wash",

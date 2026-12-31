@@ -326,7 +326,7 @@ public sealed partial class Colony
             if (_cJob[i] == JobSpares)
             {
                 if (_cCarry[i] > 0) _jInflight[j] += _cCarry[i];
-                else if (_cPhase[i] == AtPlace && _cOut[i] && _cAt[i] == m.SiteSparesPad[m.JSite[j]]) _jWaiting[j] = i;
+                else if (_cPhase[i] == AtPlace && _cOut[i] && _cAt[i] == m.SiteSparesPad[m.JSite[j]] && HandsDone(i)) _jWaiting[j] = i;
             }
             else if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == b && _cOut[i] == !m.BIndoor[b]) { _jWorkers[j]++; _jSpeed[j] += WorkSpeed(i); }
         }
@@ -356,7 +356,7 @@ public sealed partial class Colony
                 if (got <= 0) continue;
                 _cCarry[i] = got;
                 _jInflight[j] += got;
-                _cNext[i] = _time + _loadS; // the crate onto the cart, then off to the part
+                _cNext[i] = _time; _hdAt[i] = 0; // in their hands at last: off to the part
             }
         }
         for (int j = 0; j < m.JobCount; j++)

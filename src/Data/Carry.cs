@@ -15,7 +15,11 @@ public sealed class CarryDef
     public double ClearSoon { get; init; }
     public double CartKg { get; init; }
     public double ArmKg { get; init; }
-    public double LoadS { get; init; }
+    /// <summary>Hands on a load, at either end of its way (s): from the lightest up to a full cart.</summary>
+    public double HandsS(double kg) => HandsLeastS + (HandsFullS - HandsLeastS) * Math.Clamp(kg / HandsFullKg, 0, 1);
+    public double HandsLeastS { get; init; } public double HandsFullS { get; init; } public double HandsFullKg { get; init; } = 100;
+    /// <summary>Far loads (TrayFromM) on foot: only under so many sols of water, and the rover's least for a machine about to run dry.</summary>
+    public double TrayUrgentKg { get; init; } public double WalkWaterSols { get; init; } public double WalkDarkH { get; init; } public double WalkFlat { get; init; }
     public double SlowFresh { get; init; }
     public double SlowWorn { get; init; }
     public double UrgentH { get; init; }
@@ -58,11 +62,13 @@ public sealed class CarryDef
             solids[x.Name] = new CarrySolid(x.Name, N(x.Value, "tray_kg", 300), N(x.Value, "out_kg", 600), N(x.Value, "load_kg", 300), x.Value.GetProperty("word").GetString()!, x.Value.TryGetProperty("dump", out var d) && d.GetBoolean(), x.Value.TryGetProperty("tip_back", out var tb) && tb.GetBoolean());
         return new CarryDef
         {
-            On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), EmptyFirst = r.GetProperty("empty_first").GetBoolean(), IceHoles = (int)N(r, "ice_holes", 0), HoleApartM = N(r, "hole_apart_m", 5), ClearFree = N(r, "clear_free", 0.8), ClearSoon = N(r, "clear_soon", 0.9), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), LoadS = N(r, "load_min", 10) * 60,
+            On = r.GetProperty("on").GetBoolean(), Jams = r.GetProperty("jams").GetBoolean(), EmptyFirst = r.GetProperty("empty_first").GetBoolean(), IceHoles = (int)N(r, "ice_holes", 0), HoleApartM = N(r, "hole_apart_m", 5), ClearFree = N(r, "clear_free", 0.8), ClearSoon = N(r, "clear_soon", 0.9), CartKg = N(r, "cart_kg", 300), ArmKg = N(r, "arm_kg", 25), HandsLeastS = N(r, "hands_least_min", 4.5) * 60, HandsFullS = N(r, "hands_full_min", 10) * 60, HandsFullKg = N(r, "hands_full_kg", 100),
             SlowFresh = N(r, "slow_fresh", 1), SlowWorn = N(r, "slow_worn", 1), UrgentH = N(r, "urgent_h", 6), UrgentShare = N(r, "urgent_share", 0.25), IceUrgentSols = N(r, "ice_urgent_sols", 25), IceDireSols = N(r, "ice_dire_sols", 8), PartLoad = N(r, "part_load", 0.7), Solids = solids, SelfRun = r.GetProperty("self_run").EnumerateArray().Select(x => x.GetString()!).ToList(),
             RoverFromM = r.TryGetProperty("rover", out var rv) ? rv.GetProperty("from_m").GetDouble() : 0, RoverFromKg = r.TryGetProperty("rover", out var rw) ? rw.GetProperty("from_kg").GetDouble() : 0,
             HolesFromM = r.TryGetProperty("rover", out var h1) ? N(h1, "holes_from_m", 0) : 0, HolesStandOffM = r.TryGetProperty("rover", out var h2) ? N(h2, "holes_stand_off_m", 8) : 8, HolesEach = r.TryGetProperty("rover", out var h3) ? (int)N(h3, "holes_each", 2) : 2,
             HolesSpareH = r.TryGetProperty("rover", out var h4) ? N(h4, "holes_spare_h", 0.75) : 0.75, HolesTankM = r.TryGetProperty("rover", out var h5) ? N(h5, "holes_tank_m", 40) : 40, HolesWaitH = r.TryGetProperty("rover", out var h6) ? N(h6, "holes_wait_h", 12) : 12,
+            TrayUrgentKg = r.TryGetProperty("rover", out var w1) ? N(w1, "tray_urgent_kg", 100) : 100, WalkWaterSols = r.TryGetProperty("rover", out var w2) ? N(w2, "walk_water_sols", 5) : 5,
+            WalkDarkH = r.TryGetProperty("rover", out var w3) ? N(w3, "walk_dark_h", 1) : 1, WalkFlat = r.TryGetProperty("rover", out var w4) ? N(w4, "walk_flat", 0.3) : 0.3,
             TrayFromM = r.TryGetProperty("rover", out var rt) ? N(rt, "tray_from_m", 0) : 0, TrayLeastKg = r.TryGetProperty("rover", out var ru) ? N(ru, "tray_least_kg", 200) : 200,
             Studies = r.TryGetProperty("studies", out var st) ? st.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(), ShopFromSol = N(r, "shop_from_sol", 0),
             Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!, g.GetProperty("count").GetInt32()) : null,

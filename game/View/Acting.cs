@@ -50,9 +50,8 @@ public sealed class Acting
         return Fast ? own.Fast ?? own : own;
     }
 
-    /// <summary>What they carry is in their arms at sim time t. The sim hands it over when they start loading; until the last moments of that
-    /// they are at the straps with empty hands.</summary>
-    public static bool Holds(CrewMemberSnap c, double t) => c.CarryKg > 0 && !(t < c.LoadedS - Book.LiftS);
+    /// <summary>What they carry is in their arms or on their cart: from the end of picking it up to the end of putting it down (the sim says when).</summary>
+    public static bool Holds(CrewMemberSnap c, double t) => c.CarryKg > 0;
 
     /// <summary>The game runs fast: they take the walks' long steps.</summary>
     public static bool Fast;
@@ -90,7 +89,7 @@ public sealed class Acting
         if (walk != null || must != null) { want = walk?.Clip ?? must!; p.Rule = null; }
         else
         {
-            var key = new Key(c.Doing, spot, c.Outside, holds, c.CarryKg > 0 && !holds, c.Scoops ? "scoop" : c.Outside && c.SurveyShare >= 0 ? "ice" : c.AtId);
+            var key = new Key(c.Doing, spot, c.Outside, holds, c.Hands != 0, c.Scoops ? "scoop" : c.Outside && c.SurveyShare >= 0 ? "ice" : c.AtId);
             if (p.Rule == null || key != p.Key)
             {
                 p.Key = key;

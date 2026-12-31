@@ -36,7 +36,7 @@ public sealed partial class Colony
     ulong _crewRng;
 
     // ---- numbers (from crew.json)
-    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _loadS, _crowdShare, _bunkGridSeats, _standOutM, _standApartM, _chunkS, _chunkShare;
+    [NotSaved] double _walkSpeed, _rethinkS, _insideStayS, _choreShare, _choreS, _tendShare, _crowdShare, _bunkGridSeats, _standOutM, _standApartM, _chunkS, _chunkShare;
 
     void InitWalk(CrewDef crew)
     {
@@ -46,7 +46,7 @@ public sealed partial class Colony
         _insideStayS = crew.Need("inside_stay_h") * 3600; _choreShare = crew.Need("chore_share"); _choreS = crew.Need("chore_h") * 3600;
         _crewRng = (ulong)crew.Need("seed");
         _tendShare = crew.Need("tend_share");
-        _loadS = crew.Need("crate_load_min") * 60; _crowdShare = crew.Need("site_crowd_share");
+        _crowdShare = crew.Need("site_crowd_share");
         _bunkGridSeats = crew.Need("bunk_grid_seats");
         _chunkS = crew.Need("site_chunk_h") * 3600; _chunkShare = crew.Need("site_chunk_share");
         _standOutM = crew.Need("stand_out_m"); _standApartM = crew.Need("stand_apart_m");
@@ -82,7 +82,7 @@ public sealed partial class Colony
         _lockDone = (long[])o._lockDone.Clone();
         _cVia = (double[])o._cVia.Clone(); _cViaN = (byte[])o._cViaN.Clone();
         _crewRng = o._crewRng;
-        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _loadS = o._loadS; _crowdShare = o._crowdShare; _bunkGridSeats = o._bunkGridSeats; _standOutM = o._standOutM; _standApartM = o._standApartM; _chunkS = o._chunkS; _chunkShare = o._chunkShare;
+        _walkSpeed = o._walkSpeed; _rethinkS = o._rethinkS; _insideStayS = o._insideStayS; _choreShare = o._choreShare; _choreS = o._choreS; _tendShare = o._tendShare; _crowdShare = o._crowdShare; _bunkGridSeats = o._bunkGridSeats; _standOutM = o._standOutM; _standApartM = o._standApartM; _chunkS = o._chunkS; _chunkShare = o._chunkShare;
     }
 
     /// <summary>The apply phase's last step: every colonist whose think time has come thinks, at that time, in index order.</summary>
@@ -137,12 +137,12 @@ public sealed partial class Colony
         if (_cJob[i] == JobHaul && _cPhase[i] == AtPlace)
         {
             int f = _cFor[i], k = _cMat[i];
-            if (_cCarry[i] > 0 && _cAt[i] == f && _cOut[i]) { Drop(i); _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; }
+            if (_cCarry[i] > 0 && _cAt[i] == f && _cOut[i]) { if (Hands(i, _cCarry[i], t)) return; _hdAt[i] = 0; Drop(i); _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; }
             else if (!Laden(i) && f >= 0 && k >= 0 && AtSource(i, k) && !night)
             {
                 int d = m.MPickup[k];
                 bool refused = _p.DFull[d] > 0 && _r.Grant[d] <= 0;
-                if (!refused && (!m.MIsKit[k] || _mKitOk[k]) && MatRoom(k) > KitEps && ForSiteKg(k) >= Load(k) - KitEps) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
+                if (!refused && (!m.MIsKit[k] || _mKitOk[k]) && MatRoom(k) > KitEps && ForSiteKg(k) >= Load(k) - KitEps) { if (!Hands(i, Math.Min(m.MCrate[k], MatRoom(k)), t)) _cNext[i] = tEnd + m.Dt; return; } // unstrapped, then the pickup is next tick's ask
                 _cJob[i] = JobNone; _cFor[i] = -1; _cMat[i] = -1; // none at the source for it now (or its band was cut): something else
             }
         }
@@ -153,6 +153,8 @@ public sealed partial class Colony
             int j = _cTask[i], b = m.JBuilding[j];
             if (_cCarry[i] > 0 && _cAt[i] == b && _cOut[i] == !m.BIndoor[b])
             {
+                if (Hands(i, _cCarry[i], t)) return;
+                _hdAt[i] = 0;
                 _jSpares[j] += _cCarry[i]; _cCarry[i] = 0;
                 _cJob[i] = JobRepair; // and stay to fit them
             }
@@ -160,7 +162,7 @@ public sealed partial class Colony
             {
                 int d = m.SiteSparesDemand[_home[i]];
                 bool refused = d >= 0 && _p.DFull[d] > 0 && _r.Grant[d] <= 0;
-                if (!refused && SparesShort(j) > KitEps && NetLevelNow(m.SiteNet[_home[i], m.ResSpares]) > KitEps) { _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
+                if (!refused && SparesShort(j) > KitEps && NetLevelNow(m.SiteNet[_home[i], m.ResSpares]) > KitEps) { if (!Hands(i, SparesShort(j), t)) _cNext[i] = tEnd + m.Dt; return; } // the pickup is next tick's ask
                 DropTask(i); // none on the pad (or its band was cut): the part waits
             }
         }
@@ -575,6 +577,7 @@ public sealed partial class Colony
     void Leg(int i, int to, double t)
     {
         var m = M;
+        if (i < _hdAt.Length) _hdAt[i] = 0;
         var (x, y) = Spot(i, to, _cOut[i]);
         double fx = _cX1[i], fy = _cY1[i];
         var via = _cVia.AsSpan(i * ViaMax * 2, ViaMax * 2);

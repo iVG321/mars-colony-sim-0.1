@@ -62,8 +62,6 @@ public sealed class Motions
     public readonly List<ActRule> Acts = new();
     public WalkStyle Stroll = null!, Careful = null!;
     public float FadeS;
-    /// <summary>How long (sim s) before they walk off with a load it is in their arms.</summary>
-    public float LiftS;
     /// <summary>From how many times 1x the walks' fast half is used, how much one person's pace differs from the next one's, from how far built they finish a
     /// room from inside, and how far along it a builder goes to be in sight (m).</summary>
     public float FastFrom, PaceSpread, InsideFrom, InSightM, BehindM, LaneM, TogetherM;
@@ -115,7 +113,7 @@ public sealed class Motions
 
         using var doc = JsonDocument.Parse(File.ReadAllText(json));
         var root = doc.RootElement;
-        FadeS = root.GetProperty("fade_s").GetSingle(); LiftS = root.GetProperty("lift_s").GetSingle();
+        FadeS = root.GetProperty("fade_s").GetSingle();
         _closer = root.GetProperty("closer_deg").GetSingle();
         var rows = new List<float>[] { new(), new() };
         foreach (var p in root.GetProperty("clips").EnumerateObject()) Clips[p.Name] = Lay(p.Name, p.Value, rows);

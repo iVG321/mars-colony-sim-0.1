@@ -47,8 +47,6 @@ public sealed partial class CrewPage : Control
     IReadOnlyDictionary<string, BuildingSnap> _byId = new Dictionary<string, BuildingSnap>();
     static readonly RowLook KeysLook = new(26, 0, 3, 11, 13, 7, 5);
     const float HeadH = 26;
-    /// <summary>Up to so many people the page is one list, with a face, their rest and a day-off key on every row.</summary>
-    const int Handful = 12;
 
     /// <summary>No room for the page's keys beside the tabs: they stand here, over the page.</summary>
     public bool OwnKeys { get => _keys.Visible; set { if (_keys.Visible == value) return; _keys.Visible = value; Lay(); } }
@@ -166,20 +164,13 @@ public sealed partial class CrewPage : Control
         }
         foreach (var (c, on) in new (Control, bool)[] { (Grid, _page == Jobs), (Staff, _page == Workplaces) })
             (c.Visible, c.Position, c.Size) = (on, new Vector2(_inset.X - RowPad, top + _inset.Y), new Vector2(Mathf.Max(0, Size.X - 2 * (_inset.X - RowPad)), Size.Y - top - _inset.Y));
-        // a handful of people: everybody in one list from the start, with how rested they are and their day off. The drawers are for a crowd
-        bool people = _page == People, few = people && _all.Count is > 0 and <= Handful && !Searching && _group == null, list = people && (Searching || _group != null);
+        bool people = _page == People, list = people && (Searching || _group != null);
         _drawers.Position = new Vector2(0, top);
         _drawers.Size = new Vector2(Size.X, Size.Y - top);
-        bool back = !_drawers.Visible && people && !list && !few;
-        _drawers.Visible = people && !list && !few;
+        bool back = !_drawers.Visible && people && !list;
+        _drawers.Visible = people && !list;
         if (!_drawers.Visible) Hover(-1, default);
-        _head.Visible = list;
-        _list.Visible = list || few;
-        if (few && _s != null)
-        {
-            (_list.Position, _list.Size) = (new Vector2(_inset.X - RowPad, top + 3), new Vector2(Size.X - 2 * (_inset.X - RowPad), Size.Y - top - 3));
-            _list.Show(_all.OrderBy(p => p.Index).ToList(), p => Deck.Words(_s, _data, CrewRules.Lines, p, _byId), _picked, _s, _faces);   // always in the same order: a row stays where it is
-        }
+        _head.Visible = _list.Visible = list;
         if (back && _s != null) _drawers.Show(_s, _all, _faces, _picked, 1);
         if (!list || _s == null) return;
         var shown = Searching ? Found() : _drawers.In(_group!.Value.Drawer, _group.Value.Row);
@@ -203,7 +194,7 @@ public sealed partial class CrewPage : Control
             _title.Say($"{d.Name}{(_group.Value.Row >= 0 ? ", " + d.Rows[_group.Value.Row] : "")}: {many}", d.Ink);
         }
         (_list.Position, _list.Size) = (new Vector2(_inset.X - RowPad, top + HeadH + 3), new Vector2(Size.X - 2 * (_inset.X - RowPad), Size.Y - top - HeadH - 3));
-        _list.Show(shown, p => Deck.Words(_s, _data, CrewRules.Lines, p, _byId), _picked, _s, null);
+        _list.Show(shown, p => Deck.Words(_s, _data, CrewRules.Lines, p, _byId), _picked, _s);
     }
 
     List<Soul> Found()
@@ -279,16 +270,13 @@ public sealed partial class PeopleList : Control
     /// <summary>The key at a row's end: the day off for them, or back to work.</summary>
     public event Action<int>? DayOff;
     ColonySnapshot _s = null!;
-    Portraits? _faces;
     readonly LedBoard _leds = new();
     IReadOnlyList<Soul> _people = Array.Empty<Soul>();
     Func<Soul, SoulWords> _words = null!;
     int _picked, _scroll;
     Vector2 _mouse = new(-1, -1);
     readonly DeckBar _bar = new();
-    /// <summary>With faces the rows are higher: there are only a few.</summary>
-    float RowH => _faces != null ? 23 : 19;
-    const float Gap = 14, KeyW = 66, RestW = 126, LampsW = 50;
+    const float RowH = 19, Gap = 14, KeyW = 66, RestW = 126, LampsW = 50;
 
     public PeopleList()
     {
@@ -300,16 +288,16 @@ public sealed partial class PeopleList : Control
         MouseExited += () => { _mouse = new Vector2(-1, -1); QueueRedraw(); };
     }
 
-    public void Show(IReadOnlyList<Soul> people, Func<Soul, SoulWords> words, int picked, ColonySnapshot s, Portraits? faces)
+    public void Show(IReadOnlyList<Soul> people, Func<Soul, SoulWords> words, int picked, ColonySnapshot s)
     {
-        (_people, _words, _picked, _s, _faces) = (people, words, picked, s, faces);
+        (_people, _words, _picked, _s) = (people, words, picked, s);
         _scroll = Math.Clamp(_scroll, 0, Most);
         QueueRedraw();
     }
 
     public void ToTop() => _scroll = 0;
 
-    int Across => _faces != null && _people.Count <= Down ? 1 : Math.Max(1, (int)((Size.X - DeckBar.Wide) / Math.Max(520, ConsoleLook.RowWide)));
+    int Across => Math.Max(1, (int)((Size.X - DeckBar.Wide) / Math.Max(520, ConsoleLook.RowWide)));
     int Down => Math.Max(1, (int)(Size.Y / RowH));
     int Lines => (_people.Count + Across - 1) / Across;
     int Most => Math.Max(0, Lines - Down);
@@ -367,7 +355,6 @@ public sealed partial class PeopleList : Control
             float y = r.Position.Y + (RowH + 9) / 2, x = r.Position.X;
             var c = _s.Colonists[p.Index];
             DrawCircle(new Vector2(x + 8, r.GetCenter().Y), 3.5f, ink, true, -1, true);
-            if (_faces != null) { DrawTextureRect(_faces.Small(c), new Rect2(x + 18, r.Position.Y + 1, RowH - 3, RowH - 3), false); x += RowH + 2; }
             float text = r.End.X - x - 18 - RestW - KeyW - 10, name = text * 0.26f, doing = text * 0.44f, last = text - name - doing - 8;
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 18, y), MetalPaint.Fit(MetalPaint.Bold, said.Name, 13, name - 6), 13, MetalPaint.Ink);
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(x + 18 + name, y), MetalPaint.Fit(MetalPaint.Face, said.Doing, 13, doing - 6), 13, MetalPaint.InkDim.Lerp(MetalPaint.Ink, 0.4f));

@@ -271,7 +271,7 @@ public sealed partial class CrewDrawers : Control
         // names beside the faces while the crew is small enough: by their number alone, so it does not change through the day
         int alive = _souls.Count, tier = alive * CrewRules.DoingWide <= _wide * CrewRules.Spread / 2 ? 2 : alive * CrewRules.NameWide <= _wide * CrewRules.Spread ? 1 : 0;
         if (tier != _tier) { _tier = tier; _fresh = true; }
-        _tile = tier == 2 ? CrewRules.DoingWide : tier == 1 ? CrewRules.NameWide : _face + 2.5f;
+        _tile = tier == 2 ? Mathf.Clamp(_wide / 4 - 25, CrewRules.DoingLeast, CrewRules.DoingWide) : tier == 1 ? CrewRules.NameWide : _face + 2.5f;
 
         var open = _order.Where(i => _trays[i].Open).Select(i => _trays[i]).ToList();
         for (int i = 0; i < open.Count; i++)
@@ -810,6 +810,9 @@ public sealed partial class CrewDrawers : Control
                 string name = MetalPaint.Fit(MetalPaint.Bold, _s!.Colonists[who].Name, px, room);
                 float end = MetalPaint.Text(on, MetalPaint.Bold, new Vector2(at.X + x, y), name, px, who == _hover ? Colors.White : tint);
                 if (!doing || Words?.Invoke(_soul[who]) is not { } w) continue;
+                // how rested they are, small, beside the name: amber and red where the meter on their card turns
+                float rest = (float)_s.Colonists[who].Rested;
+                end = MetalPaint.Text(on, MetalPaint.Face, new Vector2(end + 7, y), $"rest {Mathf.RoundToInt(rest * 100)}%", px - 2, rest < CrewRules.RestRed ? MetalPaint.Red : rest < CrewRules.RestAmber ? MetalPaint.Amber : MetalPaint.InkDim);
                 string say = w.Ills.Count > 0 ? w.Why : w.Doing;
                 float left = at.X + x + room - end - 8;
                 if (left > 30) MetalPaint.Text(on, MetalPaint.Face, new Vector2(end + 8, y), MetalPaint.Fit(MetalPaint.Face, say, px - 1, left), px - 1, w.Ills.Count > 0 ? t.Rule.Ink : tint with { A = 0.7f });
