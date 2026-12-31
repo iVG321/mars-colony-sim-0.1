@@ -293,7 +293,8 @@ public static partial class Deck
         var body = new List<DeckRow>
         {
             Need("Air", c.O2, T(c.O2)), Need("Water", c.Water, T(c.Water)), Need("Food", c.Food, T(c.Food)),
-            Need("Rest", c.Rested, c.Rested < 0.15 ? Tone.Critical : c.Rested < WarnRested ? Tone.Warning : c.Rested < 0.5 ? Tone.Notice : Tone.Calm, (c.WorkSpeed < 1 - 1e-9 ? string.Format(Inv, "Works at {0:0}% speed until rested. ", c.WorkSpeed * 100) : "Rested: works at full speed. ") + "Work in a suit takes it, any rest gives it back: bed the most. At 5% they stay in"),
+            Need("Rest", c.Rested, c.Rested < 0.15 ? Tone.Critical : c.Rested < WarnRested ? Tone.Warning : c.Rested < 0.5 ? Tone.Notice : Tone.Calm, (c.WorkSpeed < 1 - 1e-9 ? string.Format(Inv, "Works at {0:0}% speed until rested. ", c.WorkSpeed * 100) : "Rested: works at full speed. ") + "Work in a suit takes it, any rest gives it back: bed the most. Near 5% they stay in"),
+            NightRow(s, c),
             Need("Warmth", c.Warm, T(c.Warm), double.IsNaN(c.HomeK) ? "" : $"Their home's air: {Cdeg(c.HomeK)}"),
         };
         var life = new List<DeckRow>

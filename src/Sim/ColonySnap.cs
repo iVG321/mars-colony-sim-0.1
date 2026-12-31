@@ -232,6 +232,7 @@ public sealed partial class Colony
                 OutsideH = i < _outH.Length ? _outH[i] : 0, OutsideCapH = 1, OutsidePushed = i < _outPush.Length && _outPush[i], OutsidePay = i < _outPay.Length ? _outPay[i] : 0, HasShower = HasShower(i), OwnBed = OwnBed(i), Rested = RestedOf(i), OffTillS = DayOff(i) ? _offTill[i] : double.NaN,
                 Load = _cJob[i] == JobCarry && i < _hTo.Length ? new LoadSnap(CD.Word(m.ResId[_hRes[i]]), _hKg[i], _hFrom[i], _hTo[i]) : null,
                 CarryKg = _cCarry[i] > 0 ? _cCarry[i] : CartKg(i) > 0 ? CartKg(i) : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
+                NightGives = CD.Outside.Count > 0 ? RestPerH(i) * CD.Out("sleep_h") : 0,
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
                 HasBed = _bed[i] >= 0, WorkSpeed = _alive[i] ? WorkSpeed(i) : 0, Napping = _cNap[i] && !OwnNight(i, _time), ShiftH = _cNight[i] ? _nightShiftH : 0, DoseMsv = _doseMsv[i],
                 DoseRateMsvYr = _cOut[i] || _cPhase[i] == Riding || _cAt[i] < 0 ? m.OpenDoseMsvYr + FlareMsvYr(_time) * FlareShareOn(i) : m.BDoseMsvYr[_cAt[i]] + FlareMsvYr(_time) * FlareShareOn(i),

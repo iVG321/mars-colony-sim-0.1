@@ -64,6 +64,32 @@ public static partial class Deck
 
     public static string DayOffToast(CrewMemberSnap c) => !double.IsNaN(c.OffTillS) ? $"{FirstName(c.Name)}: back to work" : $"{FirstName(c.Name)} has the day off. No alarms before breakfast";
 
+    /// <summary>What a night gives somebody back, and by what: the small things in the rooms show here.</summary>
+    static DeckRow NightRow(ColonySnapshot s, CrewMemberSnap c)
+    {
+        bool springs = s.Buildings.FirstOrDefault(b => b.Id == c.HomeId)?.Fits.Contains("spring_beds") == true, cold = c.HomeK < 273.15 + 14;
+        var has = new List<string>(); var lacks = new List<string>();
+        (c.OwnBed ? has : lacks).Add("a real bed"); (springs ? has : lacks).Add("spring beds"); (c.HasShower ? has : lacks).Add("a shower");
+        return new DeckRow("A night gives", string.Format(Inv, "+{0:0}%", c.NightGives * 100), cold ? Tone.Warning : Tone.Calm,
+            "How much rest a whole night gives back." + (has.Count > 0 ? $"\nIt counts: {string.Join(", ", has)}" : "") + (lacks.Count > 0 ? $"\nWould help: {string.Join(", ", lacks)}" : "") + (cold ? "\nTheir room is cold: that takes most of it away" : ""));
+    }
+
+    /// <summary>A small thing just finished: for half a sol he says what is different now.</summary>
+    static IEnumerable<Need> NewThings(ColonySnapshot s, GameData data)
+    {
+        foreach (var u in data.Upgrades.Values.Where(u => u.People.Count > 0))
+        {
+            if (!s.Log.Any(x => x.Kind == LogKind.Built && x.What == u.Label && s.Sol - x.Sol < 0.5)) continue;
+            double night = s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.NightGives).DefaultIfEmpty(0).Average() * 100;
+            string now = u.People.ContainsKey("sleep") ? string.Format(Inv, "A night gives back {0:0}% now. Nobody will admit they bounced.", night)
+                : u.People.TryGetValue("tire", out double t) ? string.Format(Inv, "An hour outside tires them {0:0}% less, and the suits drink less.", (1 - t) * 100)
+                : u.People.ContainsKey("meal") ? "They sit down to eat now. Every meal gives back some rest."
+                : u.People.ContainsKey("wash") ? "Every wash gives back some rest. The battery has noticed."
+                : "An evening there gives back some rest. I keep the score.";
+            yield return new Need($"{u.Label}: done", now, Tone.Calm, "crew", s.Buildings.FirstOrDefault(b => b.Fits.Contains(u.Id))?.Id);
+        }
+    }
+
     /// <summary>What makes a home go cold ahead: in or right after a storm it is the storm, and there is something to do about it.</summary>
     static string ColdWhy(ColonySnapshot s, string? what, double inSols)
         => what?.Contains("cold", StringComparison.Ordinal) == true && StormNow(s) is { } st && s.Sol + inSols >= st.StartSol && s.Sol + inSols <= st.EndSol + 1
@@ -87,6 +113,7 @@ public static partial class Deck
         // well before that: who will be worn out soon, and the one thing to do about it. Never all of them in bed on his word: a base where nobody moves is no advice
         else if (able.Count(c => HoursUp(c) || !double.IsNaN(c.OffTillS)) < Math.Max(1, able.Count - 1) && able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
             yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. Much more of this and they stay in till they are rested.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
+        foreach (var thing in NewThings(s, data)) yield return thing;
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (BrushRow(s, data) is { } brush) yield return brush;
         if (StormRow(s) is { } keep) yield return keep;

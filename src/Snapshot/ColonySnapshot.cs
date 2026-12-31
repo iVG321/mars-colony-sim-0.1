@@ -375,6 +375,8 @@ public sealed record CrewMemberSnap(
     public double OffTillS { get; init; } = double.NaN;
     public bool HasShower { get; init; }
     public bool OwnBed { get; init; }
+    /// <summary>How much rest a whole night gives them back as things stand, 0 to 1: the bed, the shower, the small things, and less in a cold room.</summary>
+    public double NightGives { get; init; }
     public string? JobFor { get; init; }
     /// <summary>They are still loading what they are to carry, where it lay: when (sim s) they are done and walk off. NaN: not loading.</summary>
     public double LoadedS { get; init; } = double.NaN;
