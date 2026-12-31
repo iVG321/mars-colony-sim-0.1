@@ -15,7 +15,7 @@
 - **The ice hunt:** the rover finds the ice, people drill 14 holes. Right click a button and it goes on by itself.
 - **Sols 8 to 13:** the storm is known and beams are short. A battery, a panel, spring beds, the ice drill or dirt against the walls: four people can't do it all.
 - **Sols 14 to 18:** the storm. Every few hours: who brushes the reactor, what gets the battery, which room gets dirt, who goes out before they go stir-crazy.
-- **Idle hands (new):** when two or more stand about, HALE-9 says who. "Find them something" shows what they could do, with the gain and the price of each.
+- **Idle hands:** when two or more stand about, HALE-9 says who. "Find them something" shows what they could do, with the gain and the price of each.
 
 - **Your sol 11 save:** see "Your save, played into the storm" below. Press "Place a battery" first, everything else after it.
 
@@ -71,12 +71,16 @@ The bot, four openings to sol 20, nobody dead:
 
 | | Lowest battery, sols 15-19 | Idle hours, sols 15-19 |
 |---|---|---|
-| Industry first | 23% | 38 |
-| People first | 31% (35% before) | 25 (26 before) |
-| Lab first | 36% (37% before) | 25 (24 before) |
-| At your pace | 22% | 1 |
+| Industry first | 10% | 10 (38 before) |
+| People first | 30% | 1 (25 before) |
+| Lab first | 19% (36% before) | 10 (25 before) |
+| At your pace | 3% | 1 |
 
-- **Still weak:** lab first still has the mildest storm, and the idle hours in the storm did not go down. Runs differ by several hours and percent after any small change, so small differences here mean little.
+- **Why people stood about in the storm: a false alarm.** There was real work, the bench and the lab. But HALE-9 warned of "Cold harm" whenever the main hab cooled down at night, when everybody sleeps in the quarters and nobody is in it. "Warm the rooms" then put out bench and lab. Now he warns only of cold that somebody sits in for an hour.
+- **Bench and lab can be lit together** ("Light both"). Before, giving idle people one of them took the other away.
+- **While the storm clears (its last sol) people wipe panels again.** They used to wait for a clear sky.
+- **Lab first is no longer the mild one.** Working through the storm costs battery. At your pace the battery is nearly empty on sol 18; nobody dies, but that is close.
+- Idle hours no longer count a day off you gave. Runs differ by several hours and percent after any small change. These numbers have the ice at its new distance.
 - An earlier try with a hungrier lab (0.9 and 1.6 kW) emptied the battery in the run at your pace, so I went back halfway.
 
 **Your saves:** the three copies I had (sol 11, sol 11, sol 3) open and run on for half a sol in the text version. Suits start full, rover tanks too.

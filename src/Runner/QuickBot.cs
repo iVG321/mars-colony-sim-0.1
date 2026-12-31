@@ -47,7 +47,7 @@ sealed class QuickBot
     void Hands(ColonySnapshot s, double dtH)
     {
         if (s.LocalHour is < 8 or > 20) return;
-        foreach (var c in s.Colonists) if (c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None) _idleH += dtH; else if (c.Doing is not (CrewDoing.Sleeping or CrewDoing.Eating)) _workH += dtH;
+        foreach (var c in s.Colonists) if (c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None) { if (double.IsNaN(c.OffTillS)) _idleH += dtH; else _offH += dtH; } else if (c.Doing is not (CrewDoing.Sleeping or CrewDoing.Eating)) _workH += dtH;
         if (s.StormKeep.Length > 0 && s.Sol >= 14 && s.Sol < 19 && (int)(s.Sol * 12) != _half2)
         {
             _half2 = (int)(s.Sol * 12);
@@ -62,7 +62,7 @@ sealed class QuickBot
         W("ice", s.Scout is { } sc && sc.Found.Any(f => f.Near && f.ByRadar && f.Holes < f.HolesWanted) && s.Colonists.All(c => !c.ToSpot) ? 1 : 0);
         W("dust", s.CleaningsOpen); W("repair", s.RepairsOpen);
         W("tired", s.Colonists.Count(c => c.OutsidePay > 0.5));
-    } public static string Way = "industry", Keep = "works"; int _half = -1, _half2 = -1;
+    } public static string Way = "industry", Keep = "works"; int _half = -1, _half2 = -1; double _offH;
     readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
@@ -135,8 +135,8 @@ sealed class QuickBot
                 double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
                 Console.WriteLine(string.Format(Inv, "  DAY {0}: bat {1:0}-{11:0}% o2 " + Kg("o2_bottled").ToString("0", Inv) + " | steel {2:0} frames {3:0} sand {4:0} dirt {5:0} | tired {6} | trips {7} loads {8} | {9} | mood {10:0.00}", _eDay, _low * 100, Kg("steel"), Kg("beams"), Kg("iron_sand"), Kg("regolith"),
                     string.Join(" ", s.Colonists.Select(c => (c.OutsidePay * 100).ToString("0", Inv) + (c.OutsidePushed ? "!" : ""))), _trips, _loads, string.Join(" ", _still.OrderByDescending(x => x.Value).Where(x => x.Value >= 1).Select(x => x.Key + " " + x.Value.ToString("0", Inv) + "h")), s.Colonists.Average(c => c.Mood), _high * 100));
-                Console.WriteLine(string.Format(Inv, "  HANDS {0}: idle {1:0.0} h, at work {2:0.0} h | jobs waiting, by day {3:0.0}: ", _eDay, _idleH, _workH, _waits.Values.Sum() / 12) + string.Join(" ", _waits.OrderByDescending(x => x.Value).Select(x => x.Key + " " + (x.Value / 12).ToString("0.0", Inv))));
-                _idleH = _workH = 0; _waits.Clear();
+                Console.WriteLine(string.Format(Inv, "  HANDS {0}: idle {1:0.0} h (day off {4:0.0}), at work {2:0.0} h | jobs waiting, by day {3:0.0}: ", _eDay, _idleH, _workH, _waits.Values.Sum() / 12, _offH) + string.Join(" ", _waits.OrderByDescending(x => x.Value).Select(x => x.Key + " " + (x.Value / 12).ToString("0.0", Inv))));
+                _idleH = _offH = _workH = 0; _waits.Clear();
                 _low = 1; _high = 0; _loads = 0; _still.Clear();
                 _kwh.Clear(); _jamH.Clear();
             }
