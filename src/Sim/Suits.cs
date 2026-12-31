@@ -68,6 +68,10 @@ public sealed partial class Colony
         return SU("home_spare_h") + d * SU("home_detour") / _walkSpeed / 3600;
     }
 
+    /// <summary>A loaded cart is slow: is there not the air to take it there and walk home? Then they fill up first.</summary>
+    bool NoAirToCarry(int i, int from, int to) => SuitsOn && _cOut[i] && _suAir[i] < SU("air_h") * SU("out_again")
+        && _suAir[i] < AirHomeH(i) + Math.Sqrt((M.BX[from] - M.BX[to]) * (M.BX[from] - M.BX[to]) + (M.BY[from] - M.BY[to]) * (M.BY[from] - M.BY[to])) * SU("home_detour") * CD.SlowFresh / _walkSpeed / 3600;
+
     /// <summary>What an hour aboard takes out of somebody, next to an hour on foot: little on the seat, more at work beside it, nothing in a cabin.</summary>
     double RideLoad(int i) => _cRide[i] is var v && (v < 0 || v >= VehicleCount) || KindOf(v).HasCabin ? 0 : _vMode[v] == VOut ? SU("ride_work") : SU("ride_tire");
 

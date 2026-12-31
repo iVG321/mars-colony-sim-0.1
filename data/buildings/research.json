@@ -24,8 +24,8 @@
         "radiator_m2": 6, "emissivity": 0.9, "loop_approach_k": 3, "pump_kw": 0.1,
         "note": "67.6 m2 of wall (old) under the 10 cm blanket of the base and the workshop, U 0.15 (the old lab's 5 cm was U 0.3). Heater U x A x 130 K = 1.3 kW. Radiator: the keep-alive and bench put up to 1.5 kW into the room; 6 m2 sheds about 1.7 kW at 24 C (placeholder, as the workshop's)"
       },
-      { "part": "converter", "name": "Keep-alive", "law": "fixed", "in": { "power_kw": 0.5 }, "out": {}, "note": "Old keep-alive: the lab's instruments, always on while it stands. Research band: the solver cuts it before anything else" },
-      { "part": "converter", "name": "Bench", "law": "lab_bench", "in": { "power_kw": 1.0 }, "out": {}, "note": "Old bench_power: asked only while a lab job runs and a colonist works the bench. Its run is the job's lab-hours: one an hour at full run" },
+      { "part": "converter", "name": "Keep-alive", "law": "fixed", "in": { "power_kw": 0.7 }, "out": {}, "note": "Old keep-alive: the lab's instruments, always on while it stands. Research band: the solver cuts it before anything else" },
+      { "part": "converter", "name": "Bench", "law": "lab_bench", "in": { "power_kw": 1.4 }, "out": {}, "note": "Old bench_power: asked only while a lab job runs and a colonist works the bench. Its run is the job's lab-hours: one an hour at full run" },
       { "part": "converter", "name": "Wet bench", "law": "lab_draw", "in": { "water_clean_kg_h": 8.0 }, "out": { "water_dirty_kg_h": 8.0 },
         "note": "The experiment's water that comes back: drawn from the clean tanks and returned to the dirty tank, at the running experiment's own rate (its water less what it loses, over its lab-hours). 8 kg/h covers the old E-3's 7.2 kg a lab-hour" },
       { "part": "converter", "name": "Fume hood", "law": "lab_burn", "in": { "water_clean_kg_h": 6.0 }, "out": { "vent_lab_kg_h": 6.0 },

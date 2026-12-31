@@ -263,6 +263,7 @@ public sealed partial class Colony
         int r = _hRes[i], n = m.SiteNet[_home[i], r];
         if (_hKg[i] <= 0 && _cAt[i] == from && _cOut[i] == StandsOut(i, from))
         {
+            if (NoAirToCarry(i, from, to)) { _suLow[i] = true; Done(); return false; }
             double lies = LiesAt(from, n);
             int tray = -1;
             for (int q = 0; q < _trKey.Length; q++) if (_trIn[q] && _trB[q] == to && _trN[q] == n) tray = q;
