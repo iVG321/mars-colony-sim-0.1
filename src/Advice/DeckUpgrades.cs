@@ -94,6 +94,8 @@ public static partial class Deck
             case FitWhy.Fitted: return "It is on already";
             case FitWhy.NotForThis: return "It does not go on this building";
         }
+        if (u.Id == DirtBank && StormNow(s) is { } st && s.Sol >= st.StartSol - 0.5 && s.Stores.Where(x => x.Resource == "regolith").Sum(x => x.Level) is var dirt && dirt < u.Cost.Local.GetValueOrDefault("regolith"))
+            return string.Format(Inv, "Only {0:0} kg of dirt here, and the digger rests in the storm", dirt);
         if (u.People.ContainsKey("sleep") && s.Colonists.All(c => !c.Alive || c.HomeId != b.Id)) return "Nobody sleeps in here";
         if (u.Global && s.Buildings.Any(o => data.Buildings[o.Kind].Fit == u)) return "The crew are fitting it at another one";
         if (s.Tech is { } t && t.Locks.TryGetValue(u.JobKind(b.Kind), out var lk))
