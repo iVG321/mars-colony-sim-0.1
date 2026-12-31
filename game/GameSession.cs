@@ -1116,7 +1116,8 @@ public partial class GameSession : Node3D
         if (_placeCheck.Ok)
         {
             var spot = (def.Id, x, y, rot, s.LayoutVersion);
-            if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nblocks some of the {0}'s view ({1:0}% to {2:0}%): people like their windows", v.Home, v.Now * 100, v.Then * 100) : ""; }
+            if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nblocks some of the {0}'s view ({1:0}% to {2:0}%): people like their windows", v.Home, v.Now * 100, v.Then * 100) : "";
+                if (room && Why.BoxedIn(ColonyHost.BoxedIn(_data, s, def.Id, x, y, rot), def.Id, _data) is { Length: > 0 } boxes) _viewWords += "\n" + boxes; }
             words += _viewWords;
             var night = (def.Id, s.LayoutVersion, _live.Forecast);
             if (_nightOf != night) { _nightOf = night; _nightWords = Deck.NightWords(s, _live.Forecast, _data, def.Id) is { Length: > 0 } n ? "\n" + n : ""; }
@@ -1184,7 +1185,7 @@ public partial class GameSession : Node3D
     /// <summary>Every free hatch the kind fits on and how it stands there; counted again only when the layout or the kind changes.</summary>
     void FindHatches(ColonySnapshot s, string kind)
     {
-        _hatches.Clear(); _hatchSpots.Clear(); _shutHatches.Clear(); _shutSpots.Clear();
+        _hatches.Clear(); _hatchSpots.Clear(); _shutHatches.Clear(); _shutSpots.Clear(); _boxes.Clear();
         var seen = new HashSet<(double, double)>();
         Find(kind);
         if (_data.Buildings[kind].Bend is { } bent) Find(bent);
@@ -1239,8 +1240,16 @@ public partial class GameSession : Node3D
         }
         if (best is not { } hit) return null;
         // that hatch, bent and turned as asked where it fits so
-        return _hatches.Where(h => h.PortX == hit.PortX && h.PortY == hit.PortY).OrderBy(h => h.Bend == _bend ? 0 : h.Bend == 0 ? 1 : 2).ThenBy(h => (h.Rot - rot + 360) % 360).ThenBy(h => Dist(x - h.X, y - h.Y)).First();
+        return _hatches.Where(h => h.PortX == hit.PortX && h.PortY == hit.PortY).OrderBy(h => h.Bend == _bend ? 0 : h.Bend == 0 ? 1 : 2).ThenBy(h => _turnedByHand ? 0 : Boxes(h)).ThenBy(h => (h.Rot - rot + 360) % 360).ThenBy(Boxes).ThenBy(h => Dist(x - h.X, y - h.Y)).First();
     }
+
+    /// <summary>How many rooms it would leave without a wall to the outside that way; asked only for the hatch in hand, and kept till the layout changes.</summary>
+    int Boxes(Fitting h)
+    {
+        if (!_boxes.TryGetValue(h, out int n)) _boxes[h] = n = ColonyHost.BoxedIn(_data, _live.Latest, h.Kind, h.X, h.Y, h.Rot).Count;
+        return n;
+    }
+    readonly Dictionary<Fitting, int> _boxes = new();
 
     /// <summary>The grey hatch right under the pointer, nearer to it than any green one. Null: none.</summary>
     (double X, double Y, PlaceCheck Why)? NearestShut(Vector2? mouse, double x, double y)

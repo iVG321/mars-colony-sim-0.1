@@ -348,9 +348,10 @@ public sealed class Door
         else return $"{d.Name}: no spot takes it";
         var c = _host.CheckPlace(d.Id, at.X, at.Y, at.Rot);
         if (!c.Ok) return $"{d.Name}: red, {Why.Placement(c, _data, Deck.HolesNow(s))}";
+        string boxes = Why.BoxedIn(ColonyHost.BoxedIn(_data, s, d.Id, at.X, at.Y, at.Rot), d.Id, _data);
         Give(new PlaceOrder(d.Id, at.X, at.Y, at.Rot));
         var now = _host.Snapshot().Buildings.Where(b => s.Buildings.All(x => x.Id != b.Id)).Select(b => b.Id);
-        return string.Format(Inv, "{0} laid out at {1:0.#},{2:0.#}: {3}. Its id: {4}", d.Name, at.X, at.Y, Why.Placement(c, _data), string.Join(",", now));
+        return string.Format(Inv, "{0} laid out at {1:0.#},{2:0.#}: {3}. Its id: {4}", d.Name, at.X, at.Y, Why.Placement(c, _data) + (boxes.Length > 0 ? ". It " + boxes : ""), string.Join(",", now));
     }
 
     static string StaffAt(BuildingSnap b) => b.Work != null ? ColonyPlan.SiteMark + b.Id : b.Id;

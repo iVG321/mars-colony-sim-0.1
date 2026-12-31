@@ -134,6 +134,55 @@ public static class Placement
         return gap > 0.05 || !(Math.Abs(gx) < 0.05 && Math.Abs(gy) < 0.05);
     }
 
+    /// <summary>How far out from a wall it has to be free of other rooms to count as open to the outside (m): somebody with a load turns there.</summary>
+    const double OpenM = 1.5;
+
+    /// <summary>Has this room a piece of wall to the outside, a door spot long, with no other room before it?</summary>
+    static bool OpenSide(GameData data, BuildingDef d, in Footprint at, List<(string Id, TurnedBox Box)> rooms)
+    {
+        var box = TurnedBox.Of(d, at.X, at.Y, at.Rot);
+        for (int side = 0; side < 4; side++)
+        {
+            double along = side % 2 == 0 ? box.Hx : box.Hy, off = (side % 2 == 0 ? box.Hy : box.Hx) + OpenM;
+            int steps = Math.Max(1, (int)Math.Round(2 * along / 3));
+            for (int k = 0; k < steps; k++)
+            {
+                double t = -along + (k + 0.5) * 2 * along / steps, o = side < 2 ? off : -off;
+                var (x, y) = side % 2 == 0 ? box.World(t, o) : box.World(o, t);
+                bool free = true;
+                foreach (var r in rooms) if (r.Id != at.Id && r.Box.Holds(x, y, 0.1)) { free = false; break; }
+                if (free) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>The rooms that would have no wall left to the outside with a room standing here: neighbours that have one now, and the new one itself (Id "").
+    /// It may be built all the same; a passage is meant to lie between others and is left out.</summary>
+    public static List<Footprint> BoxedIn(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others)
+    {
+        var shut = new List<Footprint>();
+        if (data.OldRooms || !data.Buildings.TryGetValue(kind, out var d) || !d.Pressurised || d.Docks.Count == 0 || d.Upgrades != null) return shut;
+        var rooms = new List<(string Id, TurnedBox Box)>();
+        var beside = new List<Footprint>();
+        var me = TurnedBox.Of(d, x, y, rot);
+        foreach (var o in others)
+        {
+            if (Math.Abs(o.X - x) + Math.Abs(o.Y - y) > 120 || !data.Buildings.TryGetValue(o.Kind, out var od) || !od.Pressurised || od.Fit != null) continue;
+            var it = TurnedBox.Of(od, o.X, o.Y, o.Rot);
+            rooms.Add((o.Id, it));
+            if (Encloses(od) && me.GapTo(it).Gap < 2 * OpenM) beside.Add(o);
+        }
+        var before = beside.Where(o => OpenSide(data, data.Buildings[o.Kind], o, rooms)).ToList();
+        rooms.Add(("", me));
+        foreach (var o in before) if (!OpenSide(data, data.Buildings[o.Kind], o, rooms)) shut.Add(o);
+        var own = new Footprint("", kind, x, y, rot);
+        if (Encloses(d) && !OpenSide(data, d, own, rooms)) shut.Add(own);
+        return shut;
+
+        static bool Encloses(BuildingDef r) => r.Docks.Count > 0 && r.Bend == null && r.BendOf == null;
+    }
+
     /// <summary>The buildings a kind standing at (x, y, rot) docks to: their hatches meet, so their floors must be on one level.</summary>
     public static IEnumerable<Footprint> DockedTo(GameData data, string kind, double x, double y, double rot, IEnumerable<Footprint> others)
     {

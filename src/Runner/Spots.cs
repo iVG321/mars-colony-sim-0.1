@@ -26,10 +26,18 @@ public static class Spots
                     if (ColonyHost.CheckPlace(data, s, kind, x, y, 0, world).Ok) return (x, y, 0);
             return null;
         }
+        (double X, double Y, double Rot)? tight = null; int fewest = int.MaxValue;
         if (def.Docks.Count > 0)
             foreach (double rot in ColonyHost.HatchTurns(data, s, kind))
                 foreach (var (x, y, _, _) in ColonyHost.FreeDocks(data, s, kind, rot))
-                    if (ColonyHost.CheckPlace(data, s, kind, x, y, rot, world).Ok) return (x, y, rot);
+                    if (ColonyHost.CheckPlace(data, s, kind, x, y, rot, world).Ok)
+                    {
+                        // every room keeps a wall to the outside, if there is a hatch that leaves it so
+                        int shut = ColonyHost.BoxedIn(data, s, kind, x, y, rot).Count;
+                        if (shut == 0) return (x, y, rot);
+                        if (shut < fewest) (fewest, tight) = (shut, (x, y, rot));
+                    }
+        if (tight != null) return tight;
         // a panel carries on the rows that stand: the free spot nearest the first of them, so a field grows as a block, and away from the rooms,
         // which need the ground between
         var home = s.Buildings.FirstOrDefault(b => b.Indoor);

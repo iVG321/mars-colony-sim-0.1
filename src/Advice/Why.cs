@@ -473,6 +473,18 @@ public static partial class Why
     }
 
     /// <summary>Why a hatch cannot take the room in the player's hand.</summary>
+    public static string BoxedIn(IReadOnlyList<Footprint> shut, string kind, GameData data)
+    {
+        if (shut.Count == 0) return "";
+        // the one that needs its wall comes first: goods are handed into a machine room from outside
+        var worst = shut.FirstOrDefault(f => data.Buildings[f.Kind].Family == "industry") is { Kind: not null } shop ? shop : shut[0];
+        string who = worst.Id.Length == 0 ? "this room" : "the " + Deck.Low(data.Buildings[worst.Kind].Name);
+        string more = shut.Count > 1 ? $" (and {shut.Count - 1} more)" : "";
+        return data.Buildings[worst.Kind].Family == "industry" ? $"boxes in {who}{more}: no wall left to the outside, so its goods come in through the airlock"
+            : $"boxes in {who}{more}: no wall left to the outside";
+    }
+
+    /// <summary>Why a hatch cannot take the room in hand.</summary>
     public static string ShutHatch(PlaceCheck c, GameData data)
     {
         string name = c.BlockerKind != null && data.Buildings.TryGetValue(c.BlockerKind, out var d) ? d.Name : "something";
