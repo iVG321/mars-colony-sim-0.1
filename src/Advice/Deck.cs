@@ -759,6 +759,7 @@ public static partial class Deck
     /// <summary>A colonist's state in two words, for the card's pill and the crew lists.</summary>
     /// <summary>A colonist's state in two words. With the snapshot's time, a hauler standing still says which step it is at.</summary>
     public static string Status(CrewMemberSnap c, double nowS = double.NaN) => !c.Alive ? "dead"
+        : !double.IsNaN(c.OffTillS) && (c.Doing is CrewDoing.Indoors or CrewDoing.Chore) ? "day off"
         : Idle(c) && c.Doing is CrewDoing.Indoors or CrewDoing.Chore ? "nothing to do"
         : c.Doing == CrewDoing.Hauling && nowS >= c.T1 ? (c.CarryKg <= 0 ? "waiting for a load" : c.AtId == c.JobFor ? "unloading kit" : "loading the cart")
         : c.Doing switch

@@ -37,6 +37,8 @@ public sealed class CarryDef
     public double HolesFromM { get; init; } public double HolesStandOffM { get; init; } = 8; public int HolesEach { get; init; } = 2; public double HolesSpareH { get; init; } = 0.75; public double HolesTankM { get; init; } = 40; public double HolesWaitH { get; init; } = 12;
     public double ShopFromSol { get; init; } public int IceHoles { get; init; } public double HoleApartM { get; init; } = 5;
     public (string Kind, string Good, string Maker, int Count)? Goal { get; init; }
+    /// <summary>The good of the goal (beams): this much over its usual level is made while the storm's battery pays for the workshop (kg).</summary>
+    public double StormMoreKg { get; init; }
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Storm { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
     public bool KeptIn(string pick, string kind) => Storm.TryGetValue(pick, out var l) && l.Contains(kind);
     public double Out(string k) => Outside.TryGetValue(k, out var v) ? v : 0;
@@ -64,6 +66,7 @@ public sealed class CarryDef
             TrayFromM = r.TryGetProperty("rover", out var rt) ? N(rt, "tray_from_m", 0) : 0, TrayLeastKg = r.TryGetProperty("rover", out var ru) ? N(ru, "tray_least_kg", 200) : 200,
             Studies = r.TryGetProperty("studies", out var st) ? st.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(), ShopFromSol = N(r, "shop_from_sol", 0),
             Goal = r.TryGetProperty("goal", out var g) ? (g.GetProperty("kind").GetString()!, g.GetProperty("good").GetString()!, g.GetProperty("maker").GetString()!, g.GetProperty("count").GetInt32()) : null,
+            StormMoreKg = r.TryGetProperty("storm", out var sk) ? N(sk, "more_kg", 0) : 0,
             Storm = r.TryGetProperty("storm", out var sm) ? sm.EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.Array).ToDictionary(x => x.Name, x => (IReadOnlyList<string>)x.Value.EnumerateArray().Select(y => y.GetString()!).ToList(), StringComparer.Ordinal) : new Dictionary<string, IReadOnlyList<string>>(),
             Suits = r.TryGetProperty("suits", out var su) ? su.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal) : new Dictionary<string, double>(),
             Outside = r.GetProperty("outside").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble(), StringComparer.Ordinal),

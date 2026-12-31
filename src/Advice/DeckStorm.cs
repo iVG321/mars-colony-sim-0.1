@@ -33,7 +33,7 @@ public static partial class Deck
         if (StormNow(s) is not { } st) yield break;
         string title = st.Phase switch
         {
-            StormPhase.Warned => string.Format(Inv, "{0} in {1:0.0} sols", st.Label, st.StartSol - s.Sol),
+            StormPhase.Warned => $"{st.Label} in {Lead(s, st.StartSol)}",
             StormPhase.Rising => $"{st.Label} rising",
             StormPhase.Peak => string.Format(Inv, "{0}: sunlight {1:0}%", st.Label, st.Insolation * 100),
             _ => $"{st.Label} clearing, clear {SolClock(s, st.EndSol)}",

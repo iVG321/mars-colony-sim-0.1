@@ -57,6 +57,7 @@
   "goal": { "kind": "regolith_panel", "good": "beams", "maker": "workshop", "count": 16 },
   "storm": {
     "note": "What the battery pays for in a storm: these kinds draw it down to the food band's floor (spine.json reserve_floor), everything else that is not life support waits at its own floor",
+    "more_kg": 100, "more_note": "While the battery pays for the workshop its bench goes on this far past the usual level of beams, so the hands indoors have work",
     "works": ["smelter", "regolith_digger", "workshop"],
     "homes": ["crew_quarters", "wash_station"],
     "bench": ["workshop"],
