@@ -73,7 +73,7 @@ public static partial class Deck
         var now = open.FirstOrDefault(g => g.Due && (g.Step == GoalStep.Do || g.Late != null && g.Step == GoalStep.Going))
             ?? open.FirstOrDefault(g => g.Step == GoalStep.Do && g.Row?.Press?.StartsWith("lab:node:", StringComparison.Ordinal) == true)   // skeleton: a free bench takes one press and no site waits for it
             ?? (busy ? First(GoalStep.Going) : null) ?? First(GoalStep.Do) ?? First(GoalStep.Going) ?? First(GoalStep.Wait) ?? open.FirstOrDefault(g => !g.Far);
-        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step != GoalStep.Later && !(g.BuildingId != null && g.BuildingId == now?.BuildingId)) ?? open.FirstOrDefault(g => g != now && !g.Far);
+        var then = open.FirstOrDefault(g => g != now && g.Step == GoalStep.Do) ?? open.FirstOrDefault(g => g != now && g.Step is not (GoalStep.Later or GoalStep.Going) && !(g.BuildingId != null && g.BuildingId == now?.BuildingId)) ?? open.FirstOrDefault(g => g != now && !g.Far && g.Step != GoalStep.Going);   // "after that" is what is still to come, not what stands half built
         return new GoalBoard(open, now, then, busy);
     }
 

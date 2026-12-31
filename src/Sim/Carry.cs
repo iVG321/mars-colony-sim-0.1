@@ -319,6 +319,9 @@ public sealed partial class Colony
     /// <summary>They are worn out, and this work is out there.</summary>
     bool SpentFor(int i, byte job, int b) => Spent(i) && (job is JobBuild or JobHaul || b < 0 || !M.BIndoor[b]);
 
+    /// <summary>How tired somebody has to be to stay in: a limit of their own each, so one lies down while the others go on, not all four on sol 3 (SKELETON 18f).</summary>
+    double WornAt(int i) => CD.Out("worn_out") - CD.Out("worn_out_spread") * (i * 0.618034 % 1);
+
     void OutsideTick(double dtAll)
     {
         SuitsSize(); RoverTanks(dtAll);
@@ -348,12 +351,12 @@ public sealed partial class Colony
                 double boil = CD.Out("suit_water_kg_h") * SiteFactor(siteOf, "suit_water") * dt / 3600; int tank = M.SiteNet[siteOf, M.ResWaterClean];
                 if (boil > 0 && tank >= 0 && NetLevelNow(tank) > boil * 2 + CD.Out("suit_keep_kg")) { TakeFromNet(tank, boil); _vented[Array.IndexOf(M.VentLabels, "airlock")] += boil; }
                 else if (boil > 0) { _nWater[i] = Math.Max(0, _nWater[i] - CD.Out("dry_sweat_per_h") * dt / 3600); _outPay[i] = Math.Min(1, _outPay[i] + tire * dt); }   // a dry suit is a hot one: they sweat, and tire twice as fast   // a suit cools by boiling water off
-                if (_outPay[i] >= CD.Out("worn_out") - CD.Out("worn_out_spread") * (i * 0.618034 % 1)) _outPush[i] = true;   // everybody has a limit of their own, so four who landed together do not all drop on the same day
+                if (_outPay[i] >= WornAt(i)) _outPush[i] = true;   // everybody has a limit of their own, so four who landed together do not all drop on the same day
             }
             else if (_alive[i] && RestShare(i) is > 0 and var share)
             {
                 _outPay[i] = Math.Max(0, _outPay[i] - share * RestPerH(i) * dtAll / 3600);
-                if (_outPay[i] < CD.Out("back_out")) _outPush[i] = false;
+                if (_outPay[i] < Math.Min(CD.Out("back_out"), WornAt(i) - CD.Out("back_gap"))) _outPush[i] = false;
             }
         for (int i = 0; i < _offTill.Length; i++) if (_offTill[i] > 0 && _time >= _offTill[i]) _offTill[i] = 0;
     }
