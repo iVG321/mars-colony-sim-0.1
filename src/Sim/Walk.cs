@@ -532,7 +532,17 @@ public sealed partial class Colony
     internal const int ViaMax = 32;
 
     /// <summary>Bedtime for colonist i at t: at night (or tired out, Rest.cs), with nothing in their hands, unless a one-off order of the player's keeps them up.</summary>
-    bool NightFor(int i, double t) => (_cNap[i] || OwnNight(i, t) || Sick(i)) && !Laden(i) && _cJob[i] is not (JobShelter or JobPatch) && !SitsTight(i) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0 || AtOwnSeat(i));
+    bool NightFor(int i, double t) => !UpToBrush(i) && (_cNap[i] || OwnNight(i, t) || Sick(i)) && !Laden(i) && _cJob[i] is not (JobShelter or JobPatch) && !SitsTight(i) && (_cByYou[i] < 0 || _cJob[i] == JobRest || _cOrderFor[i] >= 0 || AtOwnSeat(i));
+
+    /// <summary>Sent to brush the reactor: that can't wait for the morning, so the player's word gets them out of bed.</summary>
+    bool UpToBrush(int i)
+    {
+        int f = _cOrderFor[i];
+        if (f < 0 || Sick(i)) return false;
+        var m = M;
+        for (int g = 0; g < _dust.Length; g++) if (m.GBuilding[g] == f && m.GLaw[g] == 1 && _dust[g] < m.Spine.Wear.CleanBelow) return true;
+        return false;
+    }
 
     /// <summary>Sent to the plant whose seat is theirs to keep: a day's work with its meals and its night, no one-off turn.</summary>
     bool AtOwnSeat(int i) => _cJob[i] == JobOperate && _cFor[i] >= 0 && SeatOf(i) == _cFor[i];

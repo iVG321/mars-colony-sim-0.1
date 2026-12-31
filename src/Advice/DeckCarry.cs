@@ -92,8 +92,15 @@ public static partial class Deck
 
     /// <summary>What makes a home go cold ahead: in or right after a storm it is the storm, and there is something to do about it.</summary>
     static string ColdWhy(ColonySnapshot s, string? what, double inSols)
-        => what?.Contains("cold", StringComparison.Ordinal) == true && StormNow(s) is { } st && s.Sol + inSols >= st.StartSol && s.Sol + inSols <= st.EndSol + 1
-            ? "In the storm there is no power left to heat every room. One battery more, or one room less to keep warm." : what ?? "";
+        => !StormCold(s, what, inSols) ? what ?? ""
+            : "In the storm there is no power left to heat every room. " + (s.Buildings.Any(b => b.Kind == "battery_bank" && b.Work != null) ? "The next battery is laid out. Get it done first, or keep one room less warm." : "One battery more, or one room less to keep warm.");
+
+    static bool StormCold(ColonySnapshot s, string? what, double inSols)
+        => what?.Contains("cold", StringComparison.Ordinal) == true && StormNow(s) is { } st && s.Sol + inSols >= st.StartSol && s.Sol + inSols <= st.EndSol + 1;
+
+    /// <summary>The storm will freeze a room and a battery kit lies on the pad with nobody told: that is the button.</summary>
+    static bool BatteryHelps(ColonySnapshot s, GameData data, string? what, double inSols)
+        => StormCold(s, what, inSols) && s.Buildings.All(b => b.Kind != "battery_bank" || b.Work == null) && KitsWaiting(s, data, Stores(s), "battery_bank") > 0;
 
     /// <summary>One plain line for whatever waits for a load or a pair of hands.</summary>
     static IEnumerable<Need> CarryNeeds(ColonySnapshot s, GameData data)
@@ -178,12 +185,12 @@ public static partial class Deck
         if (s.Buildings.Where(b => b.Work == null && b.Cleaning != null && b.Dust < 0.85 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "fission")).MinBy(b => b.Dust) is not { } pile) return null;
         string at = string.Format(Inv, "{0:0}%", pile.Dust * 100);
         if (s.Colonists.FirstOrDefault(c => c.Alive && (c.JobFor == pile.Id || c.OrderAt is { } o && Math.Abs(o.X - pile.X) + Math.Abs(o.Y - pile.Y) < 0.5)) is { } on)
-            return new Need($"{FirstName(on.Name)} brushes off the reactor: {at}", "Half a day out there. They will come back tired.", Tone.Calm, "power", pile.Id);
+            return new Need($"{FirstName(on.Name)} brushes off the reactor: {at}", "About three hours out there. They will come back tired.", Tone.Calm, "power", pile.Id);
         var who = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder).MaxBy(c => c.Rested);
         if (who == null) return null;
         bool spent = who.Rested < WarnRested;
         return new Need($"Dust chokes the reactor: {at}", spent ? string.Format(Inv, "Nobody is rested. {0} is the best we have, at {1:0}%. A storm tires them twice as fast.", FirstName(who.Name), who.Rested * 100)
-            : "Somebody has to brush it off. Half a day in the storm, and it tires twice as fast.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
+            : "Somebody has to brush it off. About three hours in the storm, and it tires twice as fast.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
             { Verb = spent ? $"Send {FirstName(who.Name)} all the same" : $"Send {FirstName(who.Name)}", Press = $"brush:{who.Index.ToString(Inv)}:{pile.Id}" };
     }
 
@@ -196,6 +203,7 @@ public static partial class Deck
         var now = StormNow(s)!;
         bool again = s.Sol >= now.StartSol && Math.Floor(s.Sol) > Math.Floor(s.StormKeptSol);
         double left = Math.Max(0, Math.Ceiling(now.EndSol - s.Sol));
+        if (again && s.StormKeep.Length > 0 && s.BatteryFrac < 0.02) return new Need("The battery is empty", string.Format(Inv, "{0:0} {1} of storm to go. What the reactor and the wind make goes to the air first. A clean reactor is all that helps now.", left, left == 1 ? "sol" : "sols"), Tone.Warning, "power", null);
         if (again && s.StormKeep.Length > 0) return new Need("What gets the battery tonight?", string.Format(Inv, "{0:0}% left, {1:0} {2} of storm to go. Last night it was {3}.", s.BatteryFrac * 100, left, left == 1 ? "sol" : "sols", KeepWord(s.StormKeep)), Tone.Warning, "power", null) { Verb = "Choose", Press = "storm:" };
         return s.StormKeep.Length == 0
             ? new Need("What does the battery pay for in the storm?", string.Format(Inv, "{0:0} kWh and hardly any sun. Not enough for everything. You choose.", kwh), Tone.Warning, "power", null) { Verb = "Choose", Press = "storm:" }
