@@ -18,7 +18,15 @@ public static partial class Deck
     public static double PowerLackW(ColonySnapshot s) => s.PowerDraws.Sum(d => Math.Max(0, d.WantW - d.GotW));
 
     /// <summary>Is this moment the story (somebody goes without), or the night ahead?</summary>
-    static bool ShortNow(ColonySnapshot s, GameData data) => PowerLackW(s) > data.Hints.PowerCardLeastW;
+    static bool ShortNow(ColonySnapshot s, GameData data) => PowerLackW(s) > data.Hints.PowerCardLeastW && (s.Cuts.Any(c => RealCut(s, c)) || !s.Cuts.Any(OfPower));
+
+    /// <summary>Somebody really goes without: not a machine that is only starting up, or waits for its steel, while the battery is well over what is kept back from it.</summary>
+    static bool RealCut(ColonySnapshot s, CutSnap c)
+    {
+        if (!OfPower(c)) return false;
+        int band = Array.IndexOf(s.Bands, c.Band);
+        return c.Band == "life_support" || c.Reason == CutWhy.StoreRate || c.Cause == CutWhy.StoreRate || band < 0 || band >= s.BandFloors.Length || s.BatteryFrac <= s.BandFloors[band] + 0.1;
+    }
 
     public static PowerCard PowerNow(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
@@ -46,13 +54,15 @@ public static partial class Deck
         if (now && ShortNow(s, data))
         {
             string head = Said(w["now_short"], W, M) + " ";
-            var dark = s.Cuts.Where(OfPower).Select(c => c.Band).Distinct(StringComparer.Ordinal).ToList();
+            var dark = s.Cuts.Where(c => RealCut(s, c)).Select(c => c.Band).Distinct(StringComparer.Ordinal).ToList();
             if (dark.Contains("life_support")) return (head + w["now_dry"], Tone.Critical);
             // the band that matters most tells the time: the plants may have waited since noon
             string? top = dark.OrderBy(b => Array.IndexOf(s.Bands, b)).FirstOrDefault();
             var tone = top != null ? BandTone(top) : Tone.Notice;
             return top != null && s.PowerCutSince.TryGetValue(top, out double since) && !double.IsInfinity(since)
                 ? (head + Said(w["now_until"], ("until", SolClock(s, since)), ("pct", Pct(s.BatteryFrac)), ("bands", OfPriority(s, dark))), tone)
+                : s.Cuts.Any(c => OfPower(c) && c.Band == top && (c.Reason == CutWhy.StoreRate || c.Cause == CutWhy.StoreRate))
+                ? (head + $"The battery has more, but can't give it any faster, so {OfPriority(s, dark)} waits.", tone)
                 : (head + Said(w["now_floor"], ("pct", Pct(s.BatteryFrac)), ("bands", OfPriority(s, dark))), tone);
         }
         if (now) return (Said(w["now"], W, M), Tone.Calm);

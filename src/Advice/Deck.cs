@@ -879,8 +879,8 @@ public static partial class Deck
         CutWhy.BatteryFloor => BandTone(band) >= Tone.Warning || res != "power" ? $"{(res == "power" ? "the battery is low, what is" : "the " + Why.Res(L, res))} left is kept for life support" : "the battery is low, what is left is for what matters more",
         CutWhy.Short => $"not enough {Why.Res(L, res)}",
         CutWhy.StoreRate => "the battery can't discharge any faster",
-        CutWhy.MinLoad => "their share fell under their minimum load",
-        CutWhy.InputShort => $"short of an input",
+        CutWhy.MinLoad => "what is left is too little for them to run at all",
+        CutWhy.InputShort => "something it works with has run out",
         _ => "cut",
     };
 

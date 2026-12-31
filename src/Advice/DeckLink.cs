@@ -105,7 +105,7 @@ public static partial class Deck
                 ahead <= l.SunLoudSols ? Tone.Warning : Tone.Notice, "link", null) { Verb = "See the depot", Press = "tab:earth" };
         // the big dish out while a small one still hears Earth: slower, not cut off (off and broken have rows of their own)
         if (l.Dishes.OrderByDescending(d => d.GbSol).FirstOrDefault() is { Why: DishWhy.NoPower or DishWhy.Dust or DishWhy.Quiet } big)
-            yield return new Need($"{big.Name}: {DishWords(big.Why)}", string.Format(Inv, "{0} of {1} GB a sol left. Orders still get out", Gb(l.GbSol), Gb(l.Dishes.Sum(d => d.GbSol))), Tone.Notice, "link", big.Id);
+            yield return new Need($"The dish on the {Low(big.Name)}: {DishWords(big.Why)}", (l.GbSol < 0.05 ? "Lab results and calls home wait for it" : string.Format(Inv, "{0} of {1} GB a sol still gets through", Gb(l.GbSol), Gb(l.Dishes.Sum(d => d.GbSol)))) + ". Orders still get out", Tone.Notice, "link", big.Id);
     }
 
     /// <summary>The line too thin for what waits to go home (hints.json link_*): the words, or null when it does.</summary>

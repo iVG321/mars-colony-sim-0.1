@@ -157,7 +157,7 @@ public static partial class Deck
             {
                 var on = s.Buildings.FirstOrDefault(b => b.Kind == d.Node && b.Work == null);
                 var fit = on == null ? null : UpgradeRows(s, data, on).FirstOrDefault(r => r.Def.Id == d.Exp);
-                yield return fit == null ? Is(GoalStep.Later) : fit.Job ? Is(GoalStep.Going, on!.Id) : fit is { No: null, Press: { } fp } ? Do(d.Verb ?? d.Label, fp, d.Why) : Is(GoalStep.Later);
+                yield return fit == null ? Is(GoalStep.Later) : fit.Job ? Is(GoalStep.Going, on!.Id, FitJob(s, data, on) is { } job && Why.Site(job, s) is { } w && w.StartsWith("waiting", StringComparison.Ordinal) ? Sentence(w) : data.Hale.Card["crew_on_it"]) : fit is { No: null, Press: { } fp } ? Do(d.Verb ?? d.Label, fp, d.Why) : Is(GoalStep.Later);
             }
             else if (d.Do == "make")
             {
@@ -271,7 +271,7 @@ public static partial class Deck
         string missed = left == 0 || left == s.Scout!.NearHints ? "" : left == 1 ? w["missed_last"] : Said(w["missed"], ("n", left.ToString(Inv)));
         return SurveyVehicle(s, data) is { } v ? (GoalStep.Do, missed, Said(w["send_rover"], ("rover", Low(v.Name))), "survey:" + v.Id)
             : s.Vehicles.Any(v => v.Radar > 0 && v.KeepSurvey) ? (GoalStep.Going, "The rover goes by itself, by daylight.", null, null)
-            : s.Vehicles.FirstOrDefault(v => v.Radar > 0 && !v.KeepsToTracks && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.OpenHintM <= Math.Min(v.DawnBatteryM, v.DawnDarkM) * data.Hints.SurveyReachShare) is { } dawn && s.LocalHour > 12 ? (GoalStep.Do, "Too late today: it leaves at first light.", Said(w["send_rover"], ("rover", Low(dawn.Name))), "survey:" + dawn.Id)
+            : s.Vehicles.FirstOrDefault(v => v.Radar > 0 && !v.KeepsToTracks && v.Docked && !v.Moving && v.Trip == VehicleTrip.None && v.OpenHintM <= Math.Min(v.DawnBatteryM, v.DawnDarkM) * data.Hints.SurveyReachShare) is { } dawn && s.LocalHour > 12 ? (GoalStep.Do, (missed.Length > 0 ? missed + " " : "") + "Too late today: it leaves at first light.", Said(w["send_rover"], ("rover", Low(dawn.Name))), "survey:" + dawn.Id)
             : (GoalStep.Wait, missed.Length > 0 ? missed : w["rover_wait"], null, null);
     }
 

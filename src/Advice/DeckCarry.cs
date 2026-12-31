@@ -174,7 +174,7 @@ public static partial class Deck
         {
             Pick("way:industry", "Industry", "Smelter, then the workshop. Then beams for the solar cells on the pad.", "Steel first", ("You get", "power, early", "Each framed panel is half a kilowatt in the sun"), ("It costs", "tired people", "Two weeks in one suit and a landing bunk. By sol 7 they are slow")),
             Pick("way:people", "People", "A shower and real beds. A night gives back twice as much.", "Beds first", ("You get", "rested crew", "Tired people work up to 40% slower and then stay in"), ("It costs", "2 kW, all day", "Warm rooms want heat. The smelter gets less")),
-            Pick("way:lab", "The lab", "Clean cells, a hood for the smelter, lighter suits.", "Lab first", ("You get", "more from the rest", "A fifth more sun power, a third less smelter power, people who tire a third less"), ("It costs", "one pair of hands", "Somebody has to be at the bench. Three studies, 14 hours each")),
+            Pick("way:lab", "The lab", "Clean cells, lighter suits, then Martian steel.", "Lab first", ("You get", "more from the rest", "A fifth more sun power, and people who tire a third less"), ("It costs", "one pair of hands", "Somebody has to be at the bench. Three studies, 14 hours each")),
         }, "You can change your mind. Everything can be placed whatever you pick here.", Tone.Calm);
     }
 
