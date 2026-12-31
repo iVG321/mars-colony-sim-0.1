@@ -38,6 +38,13 @@ static class RestRun
             }
             return;
         }
+        if (args[0] == "souls")   // SCENARIO: what the crew tab's list and the one face cost, in ms
+        {
+            var h = ColonyHost.Load(data, args[1]); h.Step(60); var s = h.Snapshot(); var at = new MarsColony.Advice.TroubleLines(0.9, 0.5, 0.5, 0.25, 0.4); int hit = 0; var gd = MarsColony.Data.Loader.Load(data);
+            for (int k = 0; k < 200; k++) hit += MarsColony.Advice.Deck.WorstOff(MarsColony.Advice.Deck.Souls(s, gd, at)) is null ? 0 : 1;
+            var w = System.Diagnostics.Stopwatch.StartNew(); for (int k = 0; k < 500; k++) hit += MarsColony.Advice.Deck.WorstOff(MarsColony.Advice.Deck.Souls(s, gd, at)) is null ? 0 : 1;
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0} people: {1:0.000} ms a look ({2})", s.Colonists.Count, w.Elapsed.TotalMilliseconds / 500, hit)); return;
+        }
         if (args[0] == "ice")   // FILE SOLS: who brings the ice, and what is left of the water
         {
             var h = ColonyHost.LoadSave(data, args[1]); double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS; var was = new Dictionary<string, string>(); int day = -1;

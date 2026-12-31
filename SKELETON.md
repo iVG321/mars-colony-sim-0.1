@@ -10,7 +10,15 @@
 - **More than that runs people down day by day.** At 10 hours on bunks the first one collapses on day 7. At 12 hours by your order somebody is at 73% on the second morning, 51% on the third, and collapses that day. If you keep sending them out they die on the sixth day, three days after the collapse. HALE-9 warns three times on the way: getting tired, collapsed, being worked to death. Nobody dies of tiredness unless you order them out.
 - **Tired and free means they lie down by themselves,** by day too, in their bunk or on a bench. Your "rest meter doesn't move" was people sitting at the table, which gave nothing.
 - **Suits are serviced at the bench in the hab's corner,** with the suit lying on it. Seals are mended there too. The workshop's bench is faster once it stands.
-- **The crew tab** is one list while you have up to 12 people: face, what they do, how rested, and a DAY OFF key on every row. Above 12 the drawers come back, and the rows in them have the key too.
+- **The crew tab keeps its trays.** Where there is room for words, "rest 30%" stands small beside the name: amber under 50%, red under 20%. The day off is on the card of whoever you pick, and at the end of every row in an opened tray or a search.
+- **KEEP AN EYE ON shows tired people from under 40% rest.** It used to be about 25%, so Chen at 30% never showed. After a normal day of eight or nine hours outside people stand at 60 to 80%, so an ordinary evening shows nobody.
+- **One small face in the CREW display up top.** It goes by whoever is worst off, never by an average: calm, amber (keep an eye on them) or red (help now). Beside it a sign for the trouble and how many have it. It reads the same list as the trays, so the two always agree. A click opens the crew tab, hovering says who it is. With 1,000 people it costs a tenth of a millisecond a look.
+
+*Loads*
+
+- **Picking up and putting down take time,** at both ends, for carts and for crates: 4 minutes for the lightest, 5 for 100 kg or more, about 3 real seconds at 1x. They kneel at it, and the load changes place at the end. I tried up to 10 minutes: the workshop then came half a sol later or more. At 5 the openings stay as they were. Four people spend about 1 to 3 hours a sol on it, all together.
+- **Far loads go by rover,** urgent ones too. When the machine at the other end is about to run dry the rover leaves with 100 kg instead of 200. A rover that is busy or charging is waited for.
+- **On foot only when no rover can go** (storm, flare, dark, flat with nothing charging it, no rover, no way there) and there is clean water for less than 5 sols. Their line then says why: "Bringing 100 kg of ice to the ice melter, on foot: too dark for the rover". Goods other than ice are walked far only while you have no rover at all. All numbers: `data/carry.json`.
 
 *Buttons*
 
@@ -29,7 +37,9 @@
 
 **Checked:** four bots to sol 20 (three openings and your pace), two ways to sol 300, the tight start to sol 100: nobody dead. Copies of both your saves open and play on: in your sol 3 save Chen goes from 30% to 73% the next morning, and 100% the one after. By hand from sol 0 to 5: people wake up with 81-100, 87-100, 83-98, 78-100 and 100% rest. Frame time in your sol 3 save, with your own game open beside it: 10.7 to 11.2 ms, before 10.3 to 11.1. One of three passes ran at 17 to 23 ms while something else used the graphics card.
 
-**Weak:** on sol 5 of the hand game the battery was down to its last third, which is kept for life support, so the shower and the new quarters stood without power that morning. I had built six things and no panel. HALE-9 had said on sol 2 that it would come. Not seen on screen: the round arrow on HALE-9's own key, and the green lamp by an open door.
+**Checked again after the loads, the face and the tired line:** the same bots, sol 300 twice and the tight start to sol 100, nobody dead, and not one far load walked in the four 20-sol games. Water never got under about 235 kg and then climbed. Your sol 8 save plays on: Chen finishes the walk they had begun, after that the rover brings the ice (sols 10 and 13), water 259 to 514 kg by sol 15. The words for a walked load were seen only by raising the water line on purpose.
+
+**Weak:** on sol 5 of the hand game the battery was down to its last third, which is kept for life support, so the shower and the new quarters stood without power that morning. I had built six things and no panel. HALE-9 had said on sol 2 that it would come. Not seen on screen: the round arrow on HALE-9's own key, and the green lamp by an open door. The red face was not seen either, only calm and amber. In a small window (1280 wide) two people in one tray leave little room for what they do.
 
 **Rooms that fit together (31 Dec, evening). Start a new game to get them.**
 
