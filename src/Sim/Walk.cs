@@ -666,6 +666,7 @@ public sealed partial class Colony
             double across = ((slot / 4) % 2 - 0.5) * Math.Min(1.0, (alongX ? hy : hx) * 0.4);
             return alongX ? box.World(along, across) : box.World(across, along);
         }
+        if (m.BIndoor[b] && m.Hatch(b) is { } nook && !double.IsNaN(nook.X)) return nook;
         // outdoor: the footprint's edge nearest the lock's outer door, a step out, spread by slot
         double ox = bx, oy = by - hy - 10;
         for (int k = m.SiteLockStart[site], near = int.MaxValue; k < m.SiteLockStart[site + 1]; k++) // the nearest lock's side

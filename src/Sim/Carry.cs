@@ -281,12 +281,12 @@ public sealed partial class Colony
     }
 
     /// <summary>Does colonist i do what they came for at building b from outside? Everything in the open, a hull patch, and goods: a machine room has an outside hatch
-    /// by its trays, so nobody wheels steel through the airlock and the living rooms. From one room to another they stay indoors.</summary>
+    /// by its trays (Model.cs Hatch), so nobody wheels steel through the airlock and the living rooms. From one room to another they stay indoors.</summary>
     bool StandsOut(int i, int b)
     {
         var m = M;
         if (!m.BIndoor[b] || _cJob[i] == JobPatch) return true;
-        if (!CD.On || Array.IndexOf(_trB, b) < 0) return false;
+        if (!CD.On || Array.IndexOf(_trB, b) < 0 || m.Hatch(b) == null) return false;
         if (_cJob[i] == JobCarry) return B(_hFrom[i]) is var f && B(_hTo[i]) is var g && (f < 0 || g < 0 || !m.BIndoor[f] || !m.BIndoor[g]);
         return _cJob[i] == JobHaul && _cMat[i] is var k and >= 0 && b == Src(k) && b != m.WBuilding[m.MWork[k]] && !m.BIndoor[m.WBuilding[m.MWork[k]]];
     }

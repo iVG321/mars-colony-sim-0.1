@@ -1316,6 +1316,35 @@ internal sealed class Model
     /// <summary>Where people stand round building b to work on it (Data/StandRing.cs): made the first time somebody goes there. A pure function of the
     /// layout, so it does not matter which thread makes it.</summary>
     public StandRing Ring(int b) => _rings[b] ??= new StandRing(BBox[b], BBox, Data.Crew.Need("stand_out_m"), Data.Crew.Need("stand_clear_m"), Land.WalkBlocked);
+    const double HatchReachM = 3;
+    /// <summary>Where goods are handed into room b from outside: NaN X for its own open wall (Ring says where), else the open ground nearest to it, for a room with others
+    /// docked on every side: the nook at its corner. Null: nothing open within reach, they go in through the airlock. A pure function of the layout, as Ring is.</summary>
+    public (double X, double Y)? Hatch(int b)
+    {
+        var all = LazyInitializer.EnsureInitialized(ref _hatches, () => new HatchAt?[BBox.Length]);
+        return (all[b] ??= new HatchAt(FindHatch(b))).At;
+    }
+    sealed record HatchAt((double X, double Y)? At);   // one reference: the forecast's thread may ask at the same time
+    HatchAt?[]? _hatches;
+
+    (double X, double Y)? FindHatch(int b)
+    {
+        if (!double.IsNaN(Ring(b).OpenNear(0))) return (double.NaN, 0);
+        double clear = Data.Crew.Need("stand_clear_m"); var box = BBox[b];
+        for (double off = clear; off <= HatchReachM; off += 0.2)
+        {
+            double hx = box.Hx + off, hy = box.Hy + off; int nx = (int)Math.Ceiling(2 * hx / 0.25), ny = (int)Math.Ceiling(2 * hy / 0.25);
+            for (int k = 0; k < 2 * (nx + ny); k++)
+            {
+                var (lx, ly) = k < nx ? (-hx + 2 * hx * k / nx, -hy) : k < nx + ny ? (hx, -hy + 2 * hy * (k - nx) / ny) : k < 2 * nx + ny ? (hx - 2 * hx * (k - nx - ny) / nx, hy) : (-hx, hy - 2 * hy * (k - 2 * nx - ny) / ny);
+                var (x, y) = box.World(lx, ly);
+                bool open = !Land.WalkBlocked(x, y);
+                for (int o = 0; open && o < BBox.Length; o++) open = !BBox[o].Holds(x, y, clear);
+                if (open) return (x, y);
+            }
+        }
+        return null;
+    }
     StandRing?[] _rings => LazyInitializer.EnsureInitialized(ref _ringsMade, () => new StandRing?[BBox.Length]);
     StandRing?[]? _ringsMade;
 
