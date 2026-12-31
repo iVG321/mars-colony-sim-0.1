@@ -33,8 +33,10 @@ public static partial class Models
         UpCopper = new(0.80f, 0.40f, 0.18f), UpBrickA = new(0.55f, 0.24f, 0.14f, HullLook.Matte), UpBrickB = new(0.43f, 0.18f, 0.11f, HullLook.Matte), UpSalt = new(0.93f, 0.92f, 0.90f, HullLook.Matte);
 
     /// <summary>What a look is built with: its parts, what moves, and the numbers its place in the data has.</summary>
-    private sealed class FitBuild(IReadOnlyDictionary<string, double> at, BuildingDef on, float h, Func<Model> host)
+    private sealed class FitBuild(IReadOnlyDictionary<string, double> at, BuildingDef on, float h, Func<Model> host, int beside)
     {
+        /// <summary>The long sides a room stands at (1 north, 2 south), for an airlock.</summary>
+        public readonly int Beside = beside;
         public readonly KitParts P = new(UpRed);
         public readonly List<(KitParts Parts, int On, Vector3 Pivot, Vector3 Axis, Func<float, float> Angle)> Moves = new();
         /// <summary>Lamps that go with the roof, on a look whose other lamps stay.</summary>
@@ -80,12 +82,12 @@ public static partial class Models
     };
 
     /// <summary>An upgrade's model on this kind of building.</summary>
-    public static UpgradeModel Upgrade(UpgradeDef u, BuildingDef on, float h, Func<Model> host)
+    public static UpgradeModel Upgrade(UpgradeDef u, BuildingDef on, float h, Func<Model> host, int beside = 0)
     {
         var look = u.Look;
         if (look.Model == "banks") return new UpgradeModel();   // dirt only: View/Banks.cs draws it
         if (look.Model == "bags") return BagsOn(u, on, h, host);
-        var f = new FitBuild(look.On[on.Id], on, h, host);
+        var f = new FitBuild(look.On[on.Id], on, h, host, beside);
         Builder(u)(f);
         var m = new UpgradeModel();
         bool roof = f.N("roof") > 0;   // it stands on the roof, and goes with it
@@ -564,6 +566,7 @@ public static partial class Models
             p.Box(0.46f, 0.12f, 0.26f, LockJointX - 0.02f, LockAxisY + Mathf.Sin(a) * r, Mathf.Cos(a) * r, UpSeal, new Vector3(90 - Mathf.RadToDeg(a), 0, 0));
             p.Box(0.12f, 0.16f, 0.12f, LockJointX - 0.02f, LockAxisY + Mathf.Sin(a) * (r + 0.04f), Mathf.Cos(a) * (r + 0.04f), k.Dark, new Vector3(90 - Mathf.RadToDeg(a), 0, 0));
         }
+        if ((f.Beside & 2) != 0) return;   // a room stands where the outer hatch was
         // the seal round the outer hatch
         float hx = HatchX, hz = f.N("hatch_z"), hw = 0.98f, hh = 1.80f, hy = f.N("hatch_y");
         foreach (float s in Sides) { p.Box(0.09f, hh, 0.10f, hx + s * hw / 2, hy, hz, UpSeal); p.Box(hw + 0.09f, 0.09f, 0.10f, hx, hy + s * hh / 2, hz, UpSeal); }

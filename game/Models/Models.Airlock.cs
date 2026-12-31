@@ -46,7 +46,7 @@ public static partial class Models
         foreach (int side in new[] { 1, 2 }) if ((beside & side) != 0) p.LockSleeve(side == 1 ? -1 : 1);
         // the suitports, their hanging suits and the pad are the view's (LockLayer): on the outer end, a suit on each free port
         p.Layer = KitParts.Layers.Roof;
-        p.LockVessel(p.Tier);
+        p.LockVessel(p.Tier, beside);
         LockOpen(p, ports, beside);
         p.Layer = KitParts.Layers.Body;
         p.Turn = Basis.Identity;
@@ -56,7 +56,7 @@ public static partial class Models
     {
         public float FloorY = KitFloorM;   // the crew's floor (the airlock's sits up in its vessel)
 
-        public void LockVessel(int tier)
+        public void LockVessel(int tier, int beside = 0)
         {
             var k = ViewStyle.Kit;
             var hull = ViewStyle.HullWhite;
@@ -99,6 +99,7 @@ public static partial class Models
             // flasks of breathing gas strapped to its flanks (docs/art-target/airlock.png), the line from each into the hull
             foreach (var (x, side) in new[] { (0.12f, 1f), (0.12f, -1f), (-0.42f, -1f) })
             {
+                if ((beside & (side < 0 ? 1 : 2)) != 0) continue;   // a room stands there: they would hang in it
                 float z = side * (LockR + 0.15f);
                 Cyl(0.17f, 1.05f, x, LockAxisY + 0.02f, z, hull, seg: 16);
                 foreach (float e in Sides) Mesh(new SphereMesh { Radius = 0.17f, Height = 0.12f, IsHemisphere = true, RadialSegments = 16, Rings = 4 }, new Transform3D(Basis.FromEuler(new Vector3(e > 0 ? 0 : Mathf.Pi, 0, 0)), new Vector3(x, LockAxisY + 0.02f + e * 0.525f, z)), hull);

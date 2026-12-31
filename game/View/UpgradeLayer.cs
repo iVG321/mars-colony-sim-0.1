@@ -27,8 +27,8 @@ public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
         public Transform3D[] Pose = Array.Empty<Transform3D>();
     }
 
-    static readonly Dictionary<(string Upgrade, string Kind, bool Old), UpgradeModel> Looks = new();
-    readonly Dictionary<(string Upgrade, string Kind, bool Site), Fitted> _sets = new();
+    static readonly Dictionary<(string Upgrade, string Kind, bool Old, int Beside), UpgradeModel> Looks = new();
+    readonly Dictionary<(string Upgrade, string Kind, bool Site, int Beside), Fitted> _sets = new();
     readonly Dictionary<(string Building, string Upgrade), (float Speed, float Turned)> _kept = new();
     float[] _state = Array.Empty<float>();
     /// <summary>The buildings with bags of regolith on them (snapshot indices), and the job that lays them (-1: they are laid). Another list when it changed: Version.</summary>
@@ -40,11 +40,11 @@ public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
     /// <summary>Names in the data the view does not know stop the game at its start, not when the first is fitted.</summary>
     public static void Check(GameData data) { foreach (var u in data.Upgrades.Values) Models.Models.CheckLook(u); }
 
-    static UpgradeModel LookOf(UpgradeDef u, string kind, GameData data)
+    static UpgradeModel LookOf(UpgradeDef u, string kind, GameData data, int beside = 0)
     {
-        if (Looks.TryGetValue((u.Id, kind, data.OldRooms), out var look)) return look;
+        if (Looks.TryGetValue((u.Id, kind, data.OldRooms, beside), out var look)) return look;
         var def = data.Buildings[kind];
-        return Looks[(u.Id, kind, data.OldRooms)] = Models.Models.Upgrade(u, def, BuildingLayer.HeightOf(def.Model), () => BuildingLayer.ModelOf(def, data));
+        return Looks[(u.Id, kind, data.OldRooms, beside)] = Models.Models.Upgrade(u, def, BuildingLayer.HeightOf(def.Model), () => BuildingLayer.ModelOf(def, data), beside);
     }
 
     /// <summary>What is fitted where, as one number: another one means the sets are written again.</summary>
@@ -107,6 +107,7 @@ public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
                 for (int k = 0; k < s.Buildings.Count; k++)
                     if (s.Buildings[k] is { Work: null } o && Math.Abs(o.X - j.X) < 0.01 && Math.Abs(o.Y - j.Y) < 0.01) { jobs.Add((i, k, fit, w.Down)); break; }
         Covered.Clear();
+        var beside = BuildingLayer.RoomsAtLocks(s, data);
         foreach (var (job, host, fit, _) in jobs) Put(fit, host, job);
         for (int i = 0; i < s.Buildings.Count; i++)
         {
@@ -120,13 +121,14 @@ public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
         void Put(UpgradeDef u, int host, int job)
         {
             string kind = s.Buildings[host].Kind;
-            var key = (u.Id, kind, job >= 0);
+            int at = u.Look.Model == "seals" ? beside.GetValueOrDefault(host) : 0;   // the hatch's seal goes with the hatch
+            var key = (u.Id, kind, job >= 0, at);
             if (!_sets.TryGetValue(key, out var set))
-                _sets[key] = set = new Fitted { Look = LookOf(u, kind, data), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = LockLayer.Sealed(data.Buildings[kind], BuildingLayer.ModelOf(data.Buildings[kind], data)) };
+                _sets[key] = set = new Fitted { Look = LookOf(u, kind, data, at), PerS = (float)u.Look.PerMin / 60, Site = job >= 0, Sealed = LockLayer.Sealed(data.Buildings[kind], BuildingLayer.ModelOf(data.Buildings[kind], data)) };
             set.At.Add((host, job));
             if (u.Covers != null || u.Look.Model == "banks") Covered.Add((host, job, u));
         }
-        foreach (var ((upgrade, kind, site), set) in _sets)
+        foreach (var ((upgrade, kind, site, _), set) in _sets)
         {
             int n = set.At.Count;
             bool litRoom = BuildingLayer.ModelOf(data.Buildings[kind], data).Parts.Any(p => p.Room != null);

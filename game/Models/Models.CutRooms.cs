@@ -515,13 +515,24 @@ public static partial class Models
         Shelf(on.N, -a + 0.1f, 1.50f, 0.90f, 4); Window(on.S, a - 0.2f, 1.66f); Extinguisher(on.S, 0.95f, 1.45f);
         on.W.Box(1.10f, 0.72f, 0.03f, b, 1.62f, 0.016f, FitDark); on.W.Box(1.02f, 0.64f, 0.01f, b, 1.62f, 0.036f, FitScreen); Picture(on.W, -b, 1.66f, 0.52f, 0.38f, new Color(0.66f, 0.30f, 0.16f, HullLook.Matte), new Color(0.86f, 0.56f, 0.34f, HullLook.Matte));
         Picture(on.E, -b, 1.70f, 0.40f, 0.52f, new Color(0.10f, 0.13f, 0.22f, HullLook.Matte), new Color(0.24f, 0.44f, 0.66f, HullLook.Matte)); Picture(on.E, b, 1.70f, 0.46f, 0.36f, FitPaper, RoomTeal);
-        foreach (var (f, to) in new[] { (on.N, 1f), (on.S, -1f) })
+        bool steps = Whole(w) && Whole(d);
+        if (steps)
+        {
+            foreach (var (f, x) in new[] { (on.N, HubBedX - HubBedApart), (on.N, HubBedX + HubBedApart), (on.S, -HubBedX) })
+                foreach (float y in new[] { BunkLowM, BunkHighM })
+                {
+                    f.Box(0.60f, 0.02f, 0.10f, x, y + 0.55f, 0.06f, FitTop); f.Box(0.14f, 0.035f, 0.035f, x, y + 0.50f, 0.05f, RoomGlow);
+                    f.Cyl(0.03f, 0.08f, x + 0.18f, y + 0.60f, 0.06f, y > 1 ? FitOrange : RoomTeal, seg: 8); f.Box(0.12f, 0.15f, 0.006f, x - 0.24f, y + 0.40f, 0.012f, y > 1 ? RoomBlue : FitPaper);
+                }
+        }
+        else foreach (var (f, to) in new[] { (on.N, 1f), (on.S, -1f) })
             foreach (float y in new[] { BunkLowM, BunkHighM })
             {
                 f.Box(0.40f, 0.02f, 0.12f, to * (bed + 0.2f), y + 0.55f, 0.07f, FitTop); f.Box(0.15f, 0.035f, 0.04f, to * (bed + 0.6f), y + 0.55f, 0.05f, RoomGlow);
                 f.Cyl(0.03f, 0.08f, to * (bed + 0.3f), y + 0.60f, 0.07f, y > 1 ? FitOrange : RoomTeal, seg: 8); f.Box(0.16f, 0.12f, 0.006f, to * (bed - 0.4f), y + 0.46f, 0.012f, y > 1 ? RoomBlue : RoomRed); f.Box(0.12f, 0.15f, 0.006f, to * (bed - 0.16f), y + 0.48f, 0.012f, FitPaper);
             }
         float z = d / 2 - 0.65f;
+        if (steps) bed = HubBedX - 0.5f;
         return [(new(-1.7f, 1.75f, -z), 1.2f, Warm * 0.7f), (new(1.7f, 1.2f, -z + 0.2f), 1.1f, Cool * 0.9f), (new(bed + 0.5f, 1.0f, -z), 0.9f, Warm * 0.9f), (new(bed + 0.5f, 2.0f, -z), 0.9f, Warm * 0.8f), (new(bed + 0.5f, 1.0f, z), 0.9f, Warm * 0.9f), (new(bed + 0.5f, 2.0f, z), 0.9f, Warm * 0.8f)];
     }
 

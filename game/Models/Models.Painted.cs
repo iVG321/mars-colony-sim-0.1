@@ -855,8 +855,9 @@ public static partial class Models
     {
         bool deep = cover >= 4, alongX = w >= d;
         float section = SectionM(cover), edge = deep ? section + 0.35f : 2.0f, cap = deep ? edge + 1.3f : 3.0f + Mathf.Min(0.6f, Mathf.Min(w, d) * 0.03f), toe = deep ? 2.0f : 1.3f;
-        p.Roof.Add((SoilHeap(w, d, cap, edge, toe), Transform3D.Identity, HullLook.Earthy(SoilCap)));
-        float On(float x, float z) => SoilHigh(w, d, cap, edge, toe, x, z);
+        var flush = FlushOf(p.Variant);
+        p.Roof.Add((SoilHeap(w, d, cap, edge, toe, flush), Transform3D.Identity, HullLook.Earthy(SoilCap)));
+        float On(float x, float z) => SoilHigh(w, d, cap, edge, toe, x, z, flush);
         // clods and stones that rolled to the foot of the bank
         int stones = (int)(1.1f * (w + d));
         for (int i = 0; i < stones; i++)

@@ -166,14 +166,15 @@ public static partial class Models
             var keep = p.Layer; p.Layer = KitParts.Layers.Inside;
             int first = p.Inside.Count;
             draw();
-            var move = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(yaw)), to) * new Transform3D(Basis.Identity, -from);
+            // between two door spots there is 1.8 m of wall for the two of them: a little slimmer, or they went whenever a room docked beside them
+            var move = new Transform3D(Basis.FromScale(new Vector3(steps ? 0.86f : 1, 1, 1)) * new Basis(Vector3.Up, Mathf.DegToRad(yaw)), to) * new Transform3D(Basis.Identity, -from);
             for (int i = first; i < p.Inside.Count; i++) things.Add((p.Inside[i].Item1, move * p.Inside[i].Item2, p.Inside[i].Item3 == p.Accent ? p.Accent with { A = HullLook.Matte } : p.Inside[i].Item3));
             p.Inside.RemoveRange(first, p.Inside.Count - first);
             p.Layer = keep;
         }
         var (first1, _) = RecyclerRacks(w, d);
-        Rack(() => RecyclerRackLook(p, first1, true), first1, -90, new Vector3(-1.98f + rackX, y, back + 0.32f));
-        Rack(() => CdraRackLook(p, w, d), CdraRack(w, d), 180, new Vector3(-1.13f + rackX, y, back + 0.33f));
+        Rack(() => RecyclerRackLook(p, first1, true), first1, -90, new Vector3(steps ? -0.44f : -1.98f, y, back + 0.32f));
+        Rack(() => CdraRackLook(p, w, d), CdraRack(w, d), 180, new Vector3(steps ? 0.44f : -1.13f, y, back + 0.33f));
         BrineStill(steps ? new Fit(things, new Vector3(0, y, id - 0.02f), 180) : new Fit(things, new Vector3(-iw + 0.02f, y, 1.26f), 90));   // the second recycler is a low one, so it hides nobody
         for (int i = 0; i < 4; i++) hn.Cyl(0.026f + i % 2 * 0.012f, 0.62f, -2.28f + rackX + i * 0.17f, 2.20f, 0.09f, i == 1 ? FitOrange : i == 2 ? new Color(0.32f, 0.50f, 0.66f, HullLook.Matte) : FitSteel, seg: 8);
         hn.Cyl(0.075f, 0.62f, -1.35f + rackX, 2.20f, 0.13f, FitSteel, seg: 12);
@@ -242,18 +243,27 @@ public static partial class Models
         var fs = new Fit(things, new Vector3(0, y, id - 0.03f), 180);
         float benchX = steps ? 3.0f : -1.32f;   // along the south wall x runs west
         if (!steps) { Crates(fs.On(4.45f, 0, 0)); Planter(fs.On(0.98f, 0, 0.30f), 0.55f, 0.75f); Planter(fs.On(-4.18f, 0, 0.26f), 0.42f, 0.55f); }
-        else Planter(fs.On(-0.68f, 0, 0.26f), 0.34f, 0.55f);
+        else
+        {
+            // at the door spots stands what makes way for a room: crates and plants in the corners, a bench with boots by the way in; in the middle a green divider
+            Crates(fs.On(-4.75f, 0, 0)); Planter(new Fit(things, new Vector3(iw - 0.36f, y, back + 0.36f), 0), 0.55f, 0.75f); Planter(fs.On(5.45f, 0, 0.32f), 0.42f, 0.55f);
+            foreach (float px in new[] { -0.36f, 0.16f }) Planter(new Fit(things, new Vector3(px, y, 1.15f), 0), 0.46f, 0.55f);
+            var boots = new Fit(things, new Vector3(-iw + 0.03f, y, -1.62f), 90);
+            Bench(boots.On(0, 0, 0.17f), 1.05f);
+            for (int i = 0; i < 3; i++) Boots(boots.On(-0.34f + i * 0.33f, 0, 0.15f + i % 2 * 0.05f, i * 9 - 8));
+        }
         Workbench(fs.On(benchX, 0, 0), 1.20f);
         var hs = new Fit(r.Of(RoleHung, new Vector3(0, 0, 1)), new Vector3(0, y, id - 0.01f), 180);
         ToolBoard(hs, benchX, 1.62f, 1.10f);
-        if (!steps) {
+        {
         hs.Box(1.30f, 0.026f, 0.24f, -2.95f, 1.55f, 0.13f, FitTop);                            // the bookshelf over the couch
         for (int i = 0; i < 11; i++) hs.Box(0.045f, 0.17f + i * 7 % 4 * 0.015f, 0.15f, -3.42f + i * 0.062f, 1.655f + i * 7 % 4 * 0.007f, 0.13f, i % 4 == 0 ? RoomRed : i % 4 == 1 ? FitPaper : i % 4 == 2 ? RoomBlue : RoomTeal);
         hs.Cyl(0.07f, 0.02f, -2.48f, 1.58f, 0.13f, FitGrey, seg: 12); hs.Cyl(0.05f, 0.10f, -2.48f, 1.64f, 0.13f, RoomCloth, 0.065f, 12);
-        hs.Box(0.62f, 0.44f, 0.014f, 2.75f, 1.62f, 0.012f, new Color(0.10f, 0.13f, 0.22f, HullLook.Matte));   // a poster of the way here
-        hs.Cyl(0.075f, 0.012f, 2.92f, 1.66f, 0.022f, new Color(0.24f, 0.44f, 0.66f, HullLook.Matte), seg: 18, pitch: 90);
-        hs.Cyl(0.05f, 0.012f, 2.55f, 1.56f, 0.022f, new Color(0.74f, 0.34f, 0.18f, HullLook.Matte), seg: 18, pitch: 90);
-        WallRun(hs.On(2.75f, 0, 0), 3.6f, kit: false); WallRun(hs.On(-2.75f, 0, 0), 3.6f, kit: false); }
+        float posterX = steps ? 1.5f : 2.75f;
+        hs.Box(0.62f, 0.44f, 0.014f, posterX, 1.62f, 0.012f, new Color(0.10f, 0.13f, 0.22f, HullLook.Matte));   // a poster of the way here
+        hs.Cyl(0.075f, 0.012f, posterX + 0.17f, 1.66f, 0.022f, new Color(0.24f, 0.44f, 0.66f, HullLook.Matte), seg: 18, pitch: 90);
+        hs.Cyl(0.05f, 0.012f, posterX - 0.20f, 1.56f, 0.022f, new Color(0.74f, 0.34f, 0.18f, HullLook.Matte), seg: 18, pitch: 90);
+        if (!steps) WallRun(hs.On(2.75f, 0, 0), 3.6f, kit: false); if (!steps) WallRun(hs.On(-2.75f, 0, 0), 3.6f, kit: false); }
         // ---- the west end: boots and a bench north of the airlock's door, the second recycler south of it
         if (!steps) {
         var fw1 = new Fit(things, new Vector3(-iw + 0.03f, y, -1.22f), 90);

@@ -21,6 +21,15 @@ public static partial class Models
         return bend is { } b ? v + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|{b.X:0.###}|{Math.Atan2(b.Ny, b.Nx) * 180 / Math.PI:0.###}") : v;
     }
 
+    /// <summary>Where a room stands flush against a buried home, from the end of its look option "side,from,to;…": the side (0 north, 1 east, 2 south, 3 west) and from where
+    /// to where along it (x or z, m). No soil slides out there: it would lie in that room.</summary>
+    static (int Side, float From, float To)[] FlushOf(string? variant)
+    {
+        var parts = (variant ?? "").Split('|');
+        if (parts.Length != 3 || !parts[2].Contains(',')) return [];
+        return parts[2].Split(';').Select(x => x.Split(',')).Select(x => (int.Parse(x[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(x[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(x[2], System.Globalization.CultureInfo.InvariantCulture))).ToArray();
+    }
+
     static (float HalfM, float TurnRad) BendOf(string? variant)
     {
         var parts = (variant ?? "").Split('|');
@@ -202,23 +211,35 @@ public static partial class Models
         p.Layer = KitParts.Layers.Body;
         // under the soil a vault: its walls straight to over head height, a lining well below the crown
         bool deep = cover >= 4; float edge = deep ? SectionM(cover) + 0.35f : 2.0f, cap = deep ? edge + 1.3f : 3.0f + Mathf.Min(0.6f, Mathf.Min(w, d) * 0.03f);
-        CutOpen(p, new CutSpec(w / 2, d / 2, 0.66f, deep ? 1.9f : 1.7f, cap, Mathf.Min(2.4f, Mathf.Min(w, d) / 2), CutShape.Barrel) { AlongZ = d > w, Into = 0.62f, IntoTop = 0.5f, Soil = true, Bank = (x, z) => SoilHigh(w, d, cap, edge, deep ? 2.0f : 1.3f, x, z), Deck = new Color(0.50f, 0.48f, 0.46f) },
+        var flush = FlushOf(p.Variant);
+        CutOpen(p, new CutSpec(w / 2, d / 2, 0.66f, deep ? 1.9f : 1.7f, cap, Mathf.Min(2.4f, Mathf.Min(w, d) / 2), CutShape.Barrel) { AlongZ = d > w, Into = 0.62f, IntoTop = 0.5f, Soil = true, Bank = (x, z) => SoilHigh(w, d, cap, edge, deep ? 2.0f : 1.3f, x, z, flush), Deck = new Color(0.50f, 0.48f, 0.46f) },
             (on, _) => BuriedDress(on, w - 1.24f, d - 1.24f, seats));
     }
 
     /// <summary>Soil heaped over a room: steep banks sliding out past its walls to a ragged toe, over a colonist's head everywhere inside, a rounded,
     /// lumpy crown. One sheet from toe to toe, so there is no edge or step in it anywhere.</summary>
-    static ArrayMesh SoilHeap(float w, float d, float h, float edge, float toe)
+    static ArrayMesh SoilHeap(float w, float d, float h, float edge, float toe, (int Side, float From, float To)[]? flush = null)
     {
         float step = w * d < 200 ? 0.32f : 0.45f;
-        float High(float x, float z) => SoilHigh(w, d, h, edge, toe, x, z);
-        int nx = (int)Mathf.Ceil((w + 2 * toe) / step), nz = (int)Mathf.Ceil((d + 2 * toe) / step);
-        float sx = (w + 2 * toe) / nx, sz = (d + 2 * toe) / nz;
+        float High(float x, float z) => SoilHigh(w, d, h, edge, toe, x, z, flush);
+        // evenly, and where a room stands against it a line on the wall and one just outside, so it ends there in an upright face
+        float[] Lines(float half, bool alongX)
+        {
+            int n = (int)Mathf.Ceil((2 * half + 2 * toe) / step);
+            var at = Enumerable.Range(0, n + 1).Select(i => -half - toe + i * (2 * half + 2 * toe) / n).ToList();
+            foreach (var (side, from, to) in flush ?? [])
+                foreach (float x in side % 2 == 1 == alongX ? new[] { (side is 1 or 2 ? 1 : -1) * half, (side is 1 or 2 ? 1 : -1) * (half + 0.02f) } : new[] { from - 0.02f, from, to, to + 0.02f })
+                    if (Mathf.Abs(x) < half + toe && !at.Any(o => Mathf.Abs(o - x) < 0.001f)) at.Add(x);
+            at.Sort();
+            return at.ToArray();
+        }
+        var xs = Lines(w / 2, true); var zs = Lines(d / 2, false);
+        int nx = xs.Length - 1, nz = zs.Length - 1;
         var verts = new Vector3[(nx + 1) * (nz + 1)]; var norms = new Vector3[verts.Length]; var index = new List<int>(nx * nz * 6);
         for (int j = 0; j <= nz; j++)
             for (int i = 0; i <= nx; i++)
             {
-                float x = -w / 2 - toe + i * sx, z = -d / 2 - toe + j * sz;
+                float x = xs[i], z = zs[j];
                 int at = j * (nx + 1) + i;
                 verts[at] = new Vector3(x, High(x, z), z);
                 norms[at] = new Vector3(High(x - 0.2f, z) - High(x + 0.2f, z), 0.4f, High(x, z - 0.2f) - High(x, z + 0.2f)).Normalized();
@@ -235,8 +256,14 @@ public static partial class Models
     }
 
     /// <summary>How high that soil lies at a spot, for what stands on it.</summary>
-    static float SoilHigh(float w, float d, float h, float edge, float toe, float x, float z)
+    static float SoilHigh(float w, float d, float h, float edge, float toe, float x, float z, (int Side, float From, float To)[]? flush = null)
     {
+        if (flush != null)
+            foreach (var (side, from, to) in flush)
+            {
+                float outM = side switch { 0 => -z - d / 2, 1 => x - w / 2, 2 => z - d / 2, _ => -x - w / 2 }, along = side % 2 == 0 ? x : z;
+                if (outM > 0.01f && along > from - 0.01f && along < to + 0.01f) return -0.12f;
+            }
         float round = toe + 0.1f;   // rounder, and the deck's corners would show
         float half = Mathf.Min(w, d) / 2;
         static float Lump(float x, float z) => 0.5f * Mathf.Sin(x * 1.31f + 1.7f * Mathf.Sin(z * 0.83f)) + 0.3f * Mathf.Sin(z * 2.17f + 1.3f * Mathf.Sin(x * 1.49f)) + 0.2f * Mathf.Sin(x * 3.7f + z * 2.9f);

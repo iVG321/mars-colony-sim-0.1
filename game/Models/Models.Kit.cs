@@ -570,6 +570,7 @@ public static partial class Models
         p.ModuleHull(w, d, h);
     }
 
+    private const float HubBedX = 3f, HubBedApart = 0.49f;   // the decks' beds on the 3 m steps
     private static void HubInterior(KitParts p, float w, float d, bool decks = false)
     {
         const float t = KitWallT;
@@ -585,18 +586,34 @@ public static partial class Models
             float a = Mathf.DegToRad(deg);
             p.Seat(table + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * (tableR + 0.42f), deg + 180f);
         }
-        p.Bunks(new Vector3(bedX, y, north + 0.52f), 90f);
-        p.Bunks(new Vector3(bedX, y, south - 0.52f), 90f);
-        if (decks) p.Bunks(new Vector3(bedX - 2.2f, y, south - 0.52f), 90f);
-        float len = Mathf.Min(2.0f, w / 2 - KitDoorM / 2 - 0.4f), gx = -(KitDoorM / 2 + 0.15f + len / 2);
+        bool steps = decks && p.Steps;
+        if (steps)   // heads to the wall between two door spots, as in the first base: a bed never stands across a door
+        {
+            foreach (float s in Sides) p.Bunks(new Vector3(HubBedX + s * HubBedApart, y, north + 1.04f), 180f);
+            p.Bunks(new Vector3(HubBedX, y, south - 1.04f), 0f);
+        }
+        else
+        {
+            p.Bunks(new Vector3(bedX, y, north + 0.52f), 90f);
+            p.Bunks(new Vector3(bedX, y, south - 0.52f), 90f);
+            if (decks) p.Bunks(new Vector3(bedX - 2.2f, y, south - 0.52f), 90f);
+        }
+        float len = steps ? 1.6f : Mathf.Min(2.0f, w / 2 - KitDoorM / 2 - 0.4f), gx = steps ? -3f : -(KitDoorM / 2 + 0.15f + len / 2);
+        float deskX = steps ? 0 : -gx;
         GalleyRun(new Fit(p.Inside, new Vector3(gx, y, north + 0.02f), 0), len);
-        CommandDesk(new Fit(p.Inside, new Vector3(-gx, y, north + 0.02f), 0), len);
-        Chair(p.Inside, new Vector3(-gx, y, north + 1.0f), 180f);
-        p.Places.Add((IndoorSpot.Desk, new Vector3(-gx, y, north + 1.0f), 180f));
+        CommandDesk(new Fit(p.Inside, new Vector3(deskX, y, north + 0.02f), 0), len);
+        Chair(p.Inside, new Vector3(deskX, y, north + 1.0f), 180f);
+        p.Places.Add((IndoorSpot.Desk, new Vector3(deskX, y, north + 1.0f), 180f));
         Lockers(new Fit(p.Inside, new Vector3(-w / 2 + t + 0.36f, y, south - 0.02f), 180), 0.64f, 1.75f, p.Accent);
         if (!decks) Lockers(new Fit(p.Inside, new Vector3(bedX - 1.55f, y, south - 0.02f), 180), 0.96f, 1.45f, p.Accent);
         if (p.Look == null) WallRun(new Fit(p.Inside, new Vector3(-(KitDoorM / 2 + 1.2f), y, south), 180), 1.9f, kit: true);   // on a wall that is cut away it would hang in the air
-        Planter(new Fit(p.Inside, new Vector3(bedX - 1.35f, y, north + 0.34f), 0), 0.5f, 0.7f);
+        if (steps)
+        {
+            Planter(new Fit(p.Inside, new Vector3(w / 2 - t - 0.34f, y, 0), 0), 0.5f, 0.7f);
+            Couch(new Fit(p.Inside, new Vector3(0, y, south - 0.02f), 180), 1.75f);
+            Planter(new Fit(p.Inside, new Vector3(4.6f, y, south - 0.34f), 0), 0.42f, 0.55f); Crates(new Fit(p.Inside, new Vector3(5.2f, y, north + 0.04f), 0));
+        }
+        else Planter(new Fit(p.Inside, new Vector3(bedX - 1.35f, y, north + 0.34f), 0), 0.5f, 0.7f);
         p.Floor = (new Vector3(0, 0, south - 0.75f), 0.5f);   // the free floor: the south aisle by the door
     }
 

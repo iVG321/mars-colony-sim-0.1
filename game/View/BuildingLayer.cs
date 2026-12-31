@@ -73,7 +73,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
     public float IndoorFloorY { get; private set; } = 0.42f;
 
     /// <summary>The model a kind draws with: its header's model at its footprint, accent by family (a turbine's rotor from its generator part).</summary>
-    public static Model ModelOf(BuildingDef def, GameData data, int open = 0)
+    public static Model ModelOf(BuildingDef def, GameData data, int open = 0, string? flush = null)
     {
         string? variant = null;
         if (def.Model is "wind_turbine" or "wind_spiral" && def.Parts.FirstOrDefault(p => p.Type == PartType.Generator) is { } g)
@@ -81,7 +81,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         if (def.Model is "suit_hall" or "airlock" or "airlock_mars") variant = ((int)def.Special!.Need("suitports")).ToString(System.Globalization.CultureInfo.InvariantCulture) + (open != 0 && def.Model != "suit_hall" ? "/" + open : "");
         if (def.Model is "habitat_inflatable" or "habitat_vault" or "habitat_gallery" or "habitat_complex" or "passage" or "passage_buried")
             variant = Models.Models.HomeVariant(def.Parts.FirstOrDefault(p => p.Type == PartType.Place)?.Get("seats", 0) ?? 0,
-                def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null, open);   // the habitats: the bunk grid and the section band from data
+                def.Parts.FirstOrDefault(p => p.Type == PartType.Shield)?.Get("cover_m", 0) ?? 0, def.BendOf != null ? def.Docks[1] : null, open) + (flush != null ? "|" + flush : "");   // the habitats: the bunk grid and the section band from data
         return Models.Models.For(def.Model, (float)def.FootprintW, (float)def.FootprintD, HeightOf(def.Model), def.Family == "water" ? ViewStyle.Kit.Water : AccentOf(data.Spine.FamilyBand[def.Family]), variant);
     }
 
@@ -105,11 +105,12 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
             if (data.Buildings[b.Kind].Fit != null) continue;   // an upgrade being fitted: the building itself stands there already (UpgradeLayer marks it)
             int sides = open.GetValueOrDefault(i);
             bool gone = site && b.Work!.Down && data.Buildings[b.Kind].Upgrades != null;   // a bigger one coming down: nothing smaller stands in it any more
-            string key = gone ? b.Kind + "-" : site ? b.Kind + "*" : sides != 0 ? b.Kind + "+" + sides : b.Kind;
+            string? flush = site ? null : FlushRooms(s, data, i);
+            string key = gone ? b.Kind + "-" : site ? b.Kind + "*" : sides != 0 ? b.Kind + "+" + sides : flush != null ? b.Kind + "+" + flush : b.Kind;
             if (!_kinds.TryGetValue(key, out var set))
             {
                 var def = data.Buildings[b.Kind];
-                var model = ModelOf(def, data, sides);
+                var model = ModelOf(def, data, sides, flush);
                 float wall = HeightOf(def.Model);
                 // a pressurised hull carries its number: 1 is the first of its kind that was built
                 var stencil = def.Pressurised && def.Special == null ? new Vector4((float)def.FootprintW / 2, (float)def.FootprintD / 2, Mathf.Min(wall * 0.45f, 1.5f), Mathf.Min(0.8f, wall * 0.26f)) : Vector4.Zero;
@@ -198,6 +199,36 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         }
         return Mathf.RoundToInt(rules.FrostOn(b) * ColdSteps);
     }
+
+    /// <summary>The rooms that stand flush against a buried home, as its look option says them (Models.FlushOf); null for any other building, or if there is none.</summary>
+    static string? FlushRooms(ColonySnapshot s, GameData data, int at)
+    {
+        var b = s.Buildings[at]; var def = data.Buildings[b.Kind];
+        if (def.Model is not ("habitat_vault" or "habitat_gallery" or "habitat_complex")) return null;
+        var sides = new List<string>();
+        double hw = def.FootprintW / 2, hd = def.FootprintD / 2;
+        foreach (var o in s.Buildings)
+        {
+            var on = data.Buildings[o.Kind];
+            if (o.Id == b.Id || o.Work != null || !on.Pressurised || on.Model.StartsWith("passage", StringComparison.Ordinal) || LockLayer.Shut(on)) continue;
+            var (x, y) = Placement.Turn(o.X - b.X, o.Y - b.Y, -b.RotDeg);
+            double turned = ((o.RotDeg - b.RotDeg) % 180 + 180) % 180;
+            bool across = Math.Abs(turned - 90) < 1;
+            if (!across && turned > 1 && turned < 179) continue;   // askew: only a bent tube brings those
+            double ow = (across ? on.FootprintD : on.FootprintW) / 2, od = (across ? on.FootprintW : on.FootprintD) / 2, z = -y;
+            void Side(int side, double gap, double along, double reach, double half)
+            {
+                if (Math.Abs(gap) < 0.3 && Math.Abs(along) < reach + half - 0.1) sides.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{side},{along - reach:0.#},{along + reach:0.#}"));
+            }
+            Side(0, -z - od - hd, x, ow, hw); Side(1, x - ow - hw, z, od, hd); Side(2, z - od - hd, x, ow, hw); Side(3, -x - ow - hw, z, od, hd);
+        }
+        if (sides.Count == 0) return null;
+        sides.Sort(StringComparer.Ordinal);
+        return string.Join(';', sides);
+    }
+
+    /// <summary>The long sides of each airlock a room stands at (1 north, 2 south), by snapshot index.</summary>
+    internal static Dictionary<int, int> RoomsAtLocks(ColonySnapshot s, GameData data) => OpenSides(s, data, (_, def) => def.Model is "airlock" or "airlock_mars", endsToo: false);
 
     /// <summary>Of the buildings asked for, those with a room or tube on a hatch, by snapshot index, and which sides: a straight passage's long sides
     /// (1 its north, 2 its south), where its model has a way through the wall, or with endsToo all four of a room (1 north, 2 east, 4 south, 8 west).
