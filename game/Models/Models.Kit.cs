@@ -1,7 +1,7 @@
 namespace MarsColony.View.Models;
 
 /// A place for somebody in a room: a bed, a seat, a seat at a desk, a machine they stand at.
-public enum IndoorSpot { Bunk, Chair, Desk, Station, Saddle }   // Saddle: an exercise bike
+public enum IndoorSpot { Bunk, Chair, Desk, Station, Saddle, Bench }   // Saddle: an exercise bike; Bench: on their feet before a workbench
 
 /// The kit models (placeholder-models brief, 2026-11-16): simple primitive shapes for the kinds that drew as grey boxes.
 public static partial class Models
@@ -22,6 +22,7 @@ public static partial class Models
         public ArrayMesh? Accent, Inside, Roof, RoofAccent, Windows, Lamps;
         public List<(Hinge Hinge, ArrayMesh Mesh, PartLayer Layer)> Loose = new();
         public required List<(IndoorSpot Spot, Vector3 At, float YawDeg)> Places;
+        public List<(int Bit, Vector3 At, float YawDeg)> Doors = new();
         public (Vector3 Centre, float RingM)? Floor;
         public (ArrayMesh Mesh, CutRoom Room)? Cut;
         public float FloorY = KitFloorM;   // the crew's floor height (the airlock's is up in its vessel)
@@ -91,7 +92,7 @@ public static partial class Models
                 Windows = p.Windows.Count > 0 ? MeshMerge.Build(p.Windows) : null,
                 Lamps = p.Lamps.Count > 0 ? MeshMerge.Build(p.Lamps) : null,
                 Loose = p.Loose.Select(l => (l.Hinge, MeshMerge.Build(l.Parts), l.Layer)).ToList(),
-                Places = p.Places, Floor = p.Floor, FloorY = p.FloorY, Cut = p.Cut,
+                Places = p.Places, Doors = p.Doors, Floor = p.Floor, FloorY = p.FloorY, Cut = p.Cut,
             };
             if (p.Vents.Count > 0) VentsOf[baked.Body] = p.Vents;
             KitMeshes[key] = baked;
@@ -107,7 +108,7 @@ public static partial class Models
         if (baked.Lamps is { } lamps) m.AddKitMesh(lamps, accent, body: false, roof: baked.Roof != null, lamp: true);   // beacons and floodlights: one shared unshaded material, always lit; hidden with the roof where there is one
         foreach (var (hinge, mesh, layer) in baked.Loose) m.AddLoose(mesh, hinge, layer);   // what moves while the machine runs (View/Machines.cs)
         // the rooms: the crew's bunks, chairs and stations, and the free floor they stand on (no cabin light: a light per room is too dear at scale)
-        m.Places.AddRange(baked.Places);
+        m.Places.AddRange(baked.Places); m.Doors.AddRange(baked.Doors);
         if (baked.Floor is var (centre, ring)) m.Interior(baked.FloorY, centre, ring, cabinLight: false);
         return m;
     }
@@ -165,6 +166,7 @@ public static partial class Models
         public readonly List<(Mesh, Transform3D, Color)> Roof = new();    // the roof: shown with the roof on
         public readonly List<(Mesh, Transform3D, Color)> RoofLit = new(); // the roof's parts in the exact accent colour: they keep it, and go with the roof
         public readonly List<(Mesh, Transform3D, Color)> Windows = new(); // the hull's windows (world graphics 2): the shared glass that glows at night, with the roof
+        public readonly List<(int Bit, Vector3 At, float YawDeg)> Doors = new();
         public readonly List<(IndoorSpot Spot, Vector3 At, float YawDeg)> Places = new();   // the crew's places, in the order the sim numbers them
         public (Vector3 Centre, float RingM)? Floor;                      // the free floor's middle and its ring, for a room the crew stand in
         public readonly Color Accent = accent;

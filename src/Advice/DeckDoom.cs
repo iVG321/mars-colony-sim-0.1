@@ -397,7 +397,7 @@ public static partial class Deck
         string end = f.DeathCause switch
         {
             DeathCause.Hypoxia => "the O₂ runs out", DeathCause.Co2 => "CO₂ builds up", DeathCause.Thirst => "the water runs out",
-            DeathCause.Hunger => "the food runs out", DeathCause.Cold => "the homes freeze", DeathCause.Heat => "the homes overheat", _ => "",
+            DeathCause.Hunger => "the food runs out", DeathCause.Cold => "the homes freeze", DeathCause.Heat => "the homes overheat", DeathCause.Exhaustion => "somebody is worked to death", _ => "",
         };
         // the machines cannot make the air these people breathe even flat out: no power source answers that
         string? gas = f.DeathCause == DeathCause.Hypoxia ? "o2" : f.DeathCause == DeathCause.Co2 ? "co2" : null;

@@ -68,6 +68,7 @@ public static class Program
                     Console.WriteLine($"{Path.GetFileName(args[i])}: opens at sol {from / h.SolS:0.00}, {(h.Data.OldRooms ? "its old rooms" : "rooms on the 3 m steps")}, plays on; saved and loaded again {(h.StateBytes().AsSpan().SequenceEqual(again.StateBytes()) ? "the same" : "DIFFERENT")}");
                     return 0;
                 }
+                case "--rest-run": CultureInfo.CurrentCulture = Inv; RestRun.Run(dataDir, args[(i + 1)..]); return 0;
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--door": doorPort = int.Parse(args[++i], Inv); break; // PORT: the text door, a player who reads and types (Door.cs); --door-load SAVE starts from a save, --door-dir DIR takes its notes
                 case "--door-load": doorLoad = args[++i]; break;

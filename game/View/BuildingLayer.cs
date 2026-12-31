@@ -96,6 +96,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         _layout = s.LayoutVersion;
         var open = OpenSides(s, data, (b, def) => def.BendOf == null && def.Model is "passage" or "passage_buried" or "airlock" or "airlock_mars", endsToo: false);
         Dictionary<int, int>? docked = null;
+        var ways = new List<(int, int, int)>();
         var cutKinds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < s.Buildings.Count; i++)
         {
@@ -131,7 +132,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
             for (int k = 0; k < n; k++) { set.State[k * 4 + 1] = 1; set.State[k * 4 + 3] = Rise(s.Buildings[set.Buildings[k]]); }
             if (set.Model.Parts.Any(p => p.Room != null))
             {
-                docked ??= OpenSides(s, data, (b, def) => cutKinds.Contains(b.Kind), endsToo: true);
+                docked ??= OpenSides(s, data, (b, def) => cutKinds.Contains(b.Kind), endsToo: true, ways);
                 set.Docked = set.Buildings.Select(i => docked.GetValueOrDefault(i)).ToArray();
             }
             var old = set.Alone ? Vector3.Zero : OldOf(data.Buildings[set.Kind], data);
@@ -156,6 +157,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         }
         foreach (var gone in _running.Keys.Where(id => !_moving.Contains(id)).ToList()) _running.Remove(gone);
         BuildSeams(s, data);
+        BuildDoors(s, data, ways);
         Vents.Clear();
         foreach (var set in _kinds.Values)
             foreach (int i in set.Buildings)
@@ -233,11 +235,12 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
     /// <summary>Of the buildings asked for, those with a room or tube on a hatch, by snapshot index, and which sides: a straight passage's long sides
     /// (1 its north, 2 its south), where its model has a way through the wall, or with endsToo all four of a room (1 north, 2 east, 4 south, 8 west).
     /// Hatches are looked up by the metre, so it stays cheap for a big base.</summary>
-    static Dictionary<int, int> OpenSides(ColonySnapshot s, GameData data, Func<BuildingSnap, BuildingDef, bool> asked, bool endsToo)
+    static Dictionary<int, int> OpenSides(ColonySnapshot s, GameData data, Func<BuildingSnap, BuildingDef, bool> asked, bool endsToo, List<(int, int, int)>? ways = null)
     {
-        var hatches = new Dictionary<(int, int), List<(double X, double Y, double Nx, double Ny, int Room)>>();
-        foreach (var b in s.Buildings)
+        var hatches = new Dictionary<(int, int), List<(double X, double Y, double Nx, double Ny, int Room, int Of)>>();
+        for (int of = 0; of < s.Buildings.Count; of++)
         {
+            var b = s.Buildings[of];
             var def = data.Buildings[b.Kind];
             if (b.Work != null || !def.Pressurised) continue;
             foreach (var h in Placement.Docks(def, b.X, b.Y, b.RotDeg))
@@ -247,7 +250,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
                 int room = def.Model.StartsWith("passage", StringComparison.Ordinal) || LockLayer.Shut(def) ? 0 : Math.Clamp((int)Math.Floor((half - 1.5) * 2 + 0.01), 1, 7);
                 var cell = ((int)Math.Floor(h.X), (int)Math.Floor(h.Y));
                 if (!hatches.TryGetValue(cell, out var there)) hatches[cell] = there = new();
-                there.Add((h.X, h.Y, h.Nx, h.Ny, room));
+                there.Add((h.X, h.Y, h.Nx, h.Ny, room, of));
             }
         }
         var open = new Dictionary<int, int>();
@@ -274,11 +277,14 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
                         {
                             // four bits a side, one a door spot, from the west or the north (Models.DoorSpots)
                             int spot = side.Ny != 0 ? (int)((side.X + def.FootprintW / 2) / Models.Models.StepM) : (int)((def.FootprintD / 2 - side.Y) / Models.Models.StepM);
-                            open[i] = open.GetValueOrDefault(i) | 1 << ((side.Ny > 0 ? 0 : side.Ny < 0 ? 8 : side.Nx > 0 ? 4 : 12) + spot);
+                            spot += side.Ny > 0 ? 0 : side.Ny < 0 ? 8 : side.Nx > 0 ? 4 : 12;
+                            open[i] = open.GetValueOrDefault(i) | 1 << spot;
+                            ways?.Add((i, spot, there[k].Of));
                             continue;
                         }
                         int at = side.Ny > 0 ? 0 : side.Ny < 0 ? 2 : side.Nx > 0 ? 1 : 3;
                         open[i] = open.GetValueOrDefault(i) | 1 << at | there[k].Room << (4 + 3 * at);
+                        ways?.Add((i, at, there[k].Of));
                     }
             }
         }
@@ -379,6 +385,17 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         return Mathf.Clamp(w.Down ? 1 - done : done, 0.001f, 1);
     }
 
+    public BuildingLayer() => AddChild(_doors);
+
+    /// <summary>The doors of the rooms cut open: where each stands, and which room is behind it. An airlock has a door of its own.</summary>
+    void BuildDoors(ColonySnapshot s, GameData data, List<(int, int, int)> ways)
+    {
+        var at = new Dictionary<int, (Model Model, Transform3D World)>();
+        foreach (var set in _kinds.Values) if (!set.Site && set.Model.Doors.Count > 0) for (int k = 0; k < set.Buildings.Count; k++) at[set.Buildings[k]] = (set.Model, set.Worlds[k]);
+        _doors.Build(s, ways.Where(w => at.ContainsKey(w.Item1)).SelectMany(w => at[w.Item1].Model.Doors.Where(d => d.Bit == w.Item2)
+            .Select(d => (w.Item1, w.Item3, at[w.Item1].World * new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(d.YawDeg)), d.At), !LockLayer.Shut(data.Buildings[s.Buildings[w.Item3].Kind])))));
+    }
+
     public bool NeedsBuild(ColonySnapshot s)
     {
         if (s.LayoutVersion != _layout || s.Buildings.Count != _site.Count) return true;
@@ -386,9 +403,15 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         return false;
     }
 
+    /// <summary>No air one can count on in there: filling, holed, or closed up. Nobody goes in, its lights are out and the doors to it are shut.</summary>
+    internal static bool ShutIn(BuildingSnap b) => b.Room is { Stage: RoomStage.Pumping or RoomStage.Closed or RoomStage.Opening } || b.Hole is HolePhase.Shut or HolePhase.Curing or HolePhase.Filling;
+
+    readonly DoorLayer _doors = new();
+
     /// <summary>Per snapshot: the state of each building, written only where it changed.</summary>
     public void Apply(ColonySnapshot s)
     {
+        _doors.Apply(s);
         // who is awake in which building: a room with people in it is lit, one where everybody sleeps burns a night light
         _awake.Clear();
         foreach (var c in s.Colonists)
@@ -418,7 +441,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
                     cut = Mathf.Round(cut * 20) / 20; // quantised, so small swings do not rewrite the buffers
                 }
                 bool powered = !stopped && b.PowerW > 1;
-                bool shutIn = b.Room is { Stage: RoomStage.Pumping or RoomStage.Closed or RoomStage.Opening } || b.Hole is HolePhase.Shut or HolePhase.Curing or HolePhase.Filling;   // nobody in there: it lights up when it opens
+                bool shutIn = ShutIn(b);   // nobody in there: it lights up when it opens
                 // its lights: none without power, a third while nobody is up inside, all of them with people about (the shader dims them by day)
                 float r = stopped || shutIn ? 0f : !powered ? 0.12f : _awake.Contains(b.Id) ? 1f : GrowLight(b) is { } grow ? 0.12f + 0.88f * grow : !b.Indoor ? 1f : 0.32f;
                 if (set.Docked.Length > 0) s_roomLight[b.Id] = 1 + Mathf.RoundToInt(r * 15);

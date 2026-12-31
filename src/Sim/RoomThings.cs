@@ -68,7 +68,7 @@ public sealed partial class Colony
     {
         if (by <= 0 || i >= _outPay.Length) return;
         _outPay[i] = Math.Max(0, _outPay[i] - by);
-        if (_outPay[i] < CD.Out("back_out")) _outPush[i] = false;
+        if (_outPay[i] < CD.Out("back_out") && !(i < _fell.Length && _fell[i])) _outPush[i] = false;
     }
 
     /// <summary>A save from before MoodTerm.Nice holds fewer pulls a head: spread them out again.</summary>

@@ -27,6 +27,18 @@ public sealed partial class CrewLayer : Node3D
 
     /// <summary>The blanket over whoever sleeps and the curtain before whoever washes.</summary>
     readonly CoverLayer _covers = new();
+    // the suit somebody is working on, on its back on the bench before them: the figure that hangs on the suitports
+    readonly MultiMesh _bench = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = Models.Models.CrewFigure(suit: true, detail: true) };
+    int _benchN;
+    void OnBench(Transform3D stand, int who)
+    {
+        if (_bench.InstanceCount == 0) { _bench.InstanceCount = 8; AddChild(new MultiMeshInstance3D { Multimesh = _bench, MaterialOverride = Figure(suit: true, detail: true), CustomAabb = new Aabb(Vector3.One * -5000, Vector3.One * 10000) }); }
+        if (_benchN >= 8) return;
+        // its length runs along the bench: up is the bench's x, its face the ceiling
+        var lie = new Basis(new Vector3(0, 0, 1), new Vector3(1, 0, 0), Vector3.Up).Scaled(Vector3.One * 0.86f);
+        _bench.SetInstanceTransform(_benchN, new Transform3D(stand.Basis * lie, stand * new Vector3(-0.78f, 1.06f, 0.66f)));
+        _bench.SetInstanceCustomData(_benchN++, HangsEmpty(who * 0.618f % 1));
+    }
     /// <summary>Where the hot water runs this frame (over their heads): FxLayer lets steam rise there.</summary>
     public readonly List<Vector3> Steam = new();
 
@@ -480,7 +492,8 @@ public sealed partial class CrewLayer : Node3D
                 int room = BuildingLayer.RoomLight(c.AtId);
                 if (!outside && c.Alive && !walking && Rooms.Of(c.Index) is { } mine)
                 {
-                    if (mine.Spot == IndoorSpot.Bunk && c.Doing == CrewDoing.Sleeping)
+                    if (mine.Spot == IndoorSpot.Bench) { if (c.AtBench == 1) OnBench(mine.At, c.Index); }
+                    else if (mine.Spot == IndoorSpot.Bunk && c.Doing is CrewDoing.Sleeping or CrewDoing.Resting)
                     {
                         light = lies;
                         // pulled up as they settle; the blanket starts at their feet and is as long as they are
@@ -517,6 +530,7 @@ public sealed partial class CrewLayer : Node3D
         }
         for (int p = 0; p < _parts.Count; p++) { _parts[p].Mesh.Buffer = _bufs[p]; _parts[p].Mesh.VisibleInstanceCount = _used[p]; }
         _pools.VisibleInstanceCount = pools;
+        _bench.VisibleInstanceCount = _benchN; _benchN = 0;
         _poolNode.Visible = pools > 0;
         Prints.EndFrame();
         _covers.EndFrame();

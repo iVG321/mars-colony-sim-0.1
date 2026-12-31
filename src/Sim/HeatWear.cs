@@ -283,7 +283,8 @@ public sealed partial class Colony
     {
         var m = M;
         DeathCause why; double val = 0, line = 0;
-        if (_nO2[i] <= 0)
+        if (i < _ruin.Length && _ruin[i] >= 1) why = DeathCause.Exhaustion;
+        else if (_nO2[i] <= 0)
         {
             double o2 = _siteO2Pa.Length > s ? _siteO2Pa[s] : 0, co2 = _siteCo2Pa.Length > s ? _siteCo2Pa[s] : 0;
             bool hyp = (_hypoxiaPa - o2) / _hypoxiaBandPa >= (co2 - _co2DangerPa) / _co2BandPa;

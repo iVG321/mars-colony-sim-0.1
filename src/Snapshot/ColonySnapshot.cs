@@ -334,7 +334,7 @@ public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double S
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a line of the colony's log is about (the words are Advice/DeckLog.cs).</summary>
-public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent, RoomOpen, Repaired, Patched, SiteHome, Found, Tended, Cleaned, Drove }
+public enum LogKind : byte { Founded, Landed, Cargo, Death, Birth, Built, Goal, Researched, Experiment, Hole, Mended, StormOn, StormOver, FlareWarned, FlareOver, Broke, ResultSent, RoomOpen, Repaired, Patched, SiteHome, Found, Tended, Cleaned, Drove, Collapsed }
 
 /// <summary>One line of the colony's log: when (sols), what, whose or which (a name; empty if none), and its number (crew landed, a DeathCause, what a goal paid;
 /// for what somebody did, who: their index + 1, 0 if nobody knows).</summary>
@@ -344,7 +344,7 @@ public sealed record LogSnap(double Sol, LogKind Kind, string What, int N);
 public sealed record StormReportSnap(double FromSol, double ToSol, double BatteryBefore, double BatteryLowest, double BatteryAfter, IReadOnlyList<StormStoreSnap> Stores, int Deaths);
 public sealed record StormStoreSnap(string Resource, double Before, double After);
 
-public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat }
+public enum DeathCause : byte { None, Hypoxia, Co2, Thirst, Hunger, Cold, Heat, Exhaustion }
 
 /// <summary>A colonist's death: what of, when (sol), where (the building's name), the reading at the time and the harm line it crossed
 /// (Pa for air, K for warmth; 0 for thirst and hunger).</summary>
@@ -369,6 +369,9 @@ public sealed record CrewMemberSnap(
     public double OutsideCapH { get; init; }
     public bool OutsidePushed { get; init; }
     public double OutsidePay { get; init; }
+    /// <summary>They have collapsed and not slept it off; and how near death their orders outside have brought them since (1).</summary>
+    public bool Collapsed { get; init; }
+    public double Ruin { get; init; }
     /// <summary>The one number for it: 1 fresh, 0 worn out.</summary>
     public double Rested { get; init; } = 1;
     /// <summary>Till when the player gave them off, NaN: not off.</summary>

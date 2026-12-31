@@ -49,19 +49,20 @@ public static partial class Deck
         if (!c.Alive || c.Child) yield break;
         string has = (c.HasShower, c.OwnBed) switch
         {
-            (true, true) => "A shower and a bed of their own: a night takes off more than a day outside puts on", (true, false) => "A shower but only a landing bunk. A bed in the crew quarters gives more rest",
-            (false, true) => "A bed of their own but no shower. A wash station gives more rest", _ => "No shower, only a landing bunk: a night does not make up for a full day outside",
+            (true, true) => "A shower and a bed of their own: a night makes up for about ten hours outside", (true, false) => "A shower but only a landing bunk: a night makes up for about nine hours outside. A bed in the crew quarters gives more rest",
+            (false, true) => "A bed of their own but no shower: a night makes up for about nine hours outside. A wash station gives more rest", _ => "No shower, only a landing bunk: a night makes up for about eight hours outside, not more",
         };
         if (!double.IsNaN(c.OffTillS)) yield return new DeckRow("Day off", c.OffTillS - s.TimeS > 0.45 * s.SolS ? "till tomorrow morning" : "till the morning", Tone.Good, "They rest, eat and wash. Only a broken life support machine calls them. Any order of yours ends it");
+        else if (c.Collapsed) yield return new DeckRow("Collapsed", "in bed", Tone.Critical, "They stay in bed till they are rested. If you send them out in this state often enough, they die");
         else if (HoursUp(c)) yield return new DeckRow("Worn out", "stays in", Tone.Warning, "Nobody that tired goes out by themselves. If you send them they go, and pay for it. " + has);
         if (c.SuitFullH > 0)
         {
             double due = c.SuitDueH;
             yield return new DeckRow("Suit", c.AtBench == 1 ? "on the bench" : c.SuitLow ? c.Outside ? "coming in for air" : "filling up" : string.Format(Inv, "{0:0.0} h of air", c.SuitH), c.SuitLow && c.Outside ? Tone.Notice : Tone.Calm,
                 string.Format(Inv, "A full suit lasts {0:0} hours. They turn round in time to walk home, and it fills up indoors from the base's oxygen. Riding a rover hardly uses it", c.SuitFullH)) { Bar = Math.Clamp(c.SuitH / c.SuitFullH, 0, 1), Meter = Meter.Level };
-            yield return new DeckRow("Suit service", due > 0 ? string.Format(Inv, "in {0:0} h outside", due) : "due", due > 0 ? Tone.Calm : Tone.Notice, "An hour at the workshop's bench, longer at the table at home. They go by themselves once nothing else is in their hands. Put off, the suit uses more air and tires them more");
+            yield return new DeckRow("Suit service", due > 0 ? string.Format(Inv, "in {0:0} h outside", due) : "due", due > 0 ? Tone.Calm : Tone.Notice, "An hour at the workshop's bench, longer at the bench in the main hab. They go by themselves once nothing else is in their hands. Put off, the suit uses more air and tires them more");
         }
-        yield return new DeckRow("Outside today", string.Format(Inv, "{0:0.0} h", c.OutsideH), Tone.Calm, "Every hour in a suit takes about 4% off their rest. " + has);
+        yield return new DeckRow("Outside today", string.Format(Inv, "{0:0.0} h", c.OutsideH), Tone.Calm, "Every hour in a suit takes about 4% off their rest, and what is past eight hours a day costs double. " + has);
     }
 
     internal static bool HoursUp(CrewMemberSnap c) => c.OutsidePushed;   // worn out (Sim/Carry.cs Spent)
@@ -129,7 +130,12 @@ public static partial class Deck
     static IEnumerable<Need> CarryNeeds(ColonySnapshot s, GameData data)
     {
         var able = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick).ToList();
-        var worn = able.Where(HoursUp).ToList();
+        // collapsed: loud, with who and how much more they can take. It says so for sols before anybody dies of it
+        foreach (var c in able.Where(c => c.Collapsed).OrderByDescending(c => c.Ruin).Take(1))
+            yield return c.Ruin <= 0
+                ? new Need($"{FirstName(c.Name)} collapsed", "Too many long days outside. They are in bed till they are rested. Leave them there.", Tone.Warning, "crew", null)
+                : new Need($"{FirstName(c.Name)} is being worked to death", string.Format(Inv, "Collapsed, and sent out again. About {0:0} more hours outside kill them. Let them sleep.", Math.Max(1, (1 - c.Ruin) * data.Carry.Out("ruin_h"))), Tone.Critical, "crew", null) { Verb = double.IsNaN(c.OffTillS) ? "Day off" : null, Press = double.IsNaN(c.OffTillS) ? "dayoff:" + c.Index.ToString(Inv) : null };
+        var worn = able.Where(c => HoursUp(c) && !c.Collapsed).ToList();
         if (worn.Count > 0)
 {
             // what would help and lies on the pad: one press from here. A day off is no help, they rest already
@@ -137,12 +143,12 @@ public static partial class Deck
             string? kind = new[] { (bed, "crew_quarters"), (shower, "wash_station") }.Where(x => !x.Item1 && s.Buildings.All(b => b.Kind != x.Item2) && data.Buildings.TryGetValue(x.Item2, out var d) && KitsLeft(s, d) is { Left: > 0 }).Select(x => x.Item2).FirstOrDefault();
             string? going = new[] { (bed, "crew_quarters"), (shower, "wash_station") }.Where(x => !x.Item1 && s.Buildings.Any(b => b.Kind == x.Item2 && b.Work != null)).Select(x => data.Buildings[x.Item2].Name).FirstOrDefault();
             yield return new Need(worn.Count == able.Count ? "Everybody is worn out" : And(worn.Select(c => FirstName(c.Name)).ToList()) + (worn.Count == 1 ? " is" : " are") + " worn out",
-                "They lie down till they can go out again, a sol or so. " + (shower && bed ? "Your word still sends them out, slowly." : going != null ? $"The {Low1(going)} will help. It is not finished." : !bed && s.Buildings.Any(b => b.Kind == "crew_quarters" && b.Work == null) ? "Real beds stand ready. They move in when they get up, once the room is warm." : !bed ? "Real beds would halve that." : "A shower would help."),
+                "They lie down till they can go out again, a sol or so. " + (shower && bed ? "Your word still sends them out, slowly." : going != null ? $"The {Low1(going)} will help. It is not finished." : !bed && s.Buildings.Any(b => b.Kind == "crew_quarters" && b.Work == null) ? "Real beds stand ready. They move in when they get up, once the room is warm." : !bed ? "Real beds would help." : "A shower would help."),
                 Tone.Notice, "crew", null) { Verb = kind == null ? null : "Place " + Low1(data.Buildings[kind].Name), Press = kind == null ? null : "place:" + kind };
         }
         // well before that: who will be worn out soon, and the one thing to do about it. Never all of them in bed on his word: a base where nobody moves is no advice
         else if (able.Count(c => HoursUp(c) || !double.IsNaN(c.OffTillS)) < Math.Max(1, able.Count - 1) && able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
-            yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. Much more of this and they stay in till they are rested.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
+            yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. If they go on like this they collapse.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         foreach (var thing in NewThings(s, data)) yield return thing;
         if (IceRow(s, data) is { } ice) yield return ice;
         if (DirtRow(s, data) is { } dirt) yield return dirt;

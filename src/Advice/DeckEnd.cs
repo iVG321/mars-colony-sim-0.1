@@ -42,7 +42,7 @@ public static partial class Deck
     static string CauseShort(DeathCause c) => c switch
     {
         DeathCause.Hypoxia => "no oxygen", DeathCause.Co2 => "CO₂ poisoning", DeathCause.Thirst => "thirst", DeathCause.Hunger => "starvation",
-        DeathCause.Cold => "cold", DeathCause.Heat => "heat", _ => "unknown",
+        DeathCause.Cold => "cold", DeathCause.Heat => "heat", DeathCause.Exhaustion => "exhaustion", _ => "unknown",
     };
 
     /// <summary>What killed them in a line, with the reading against its line.</summary>
@@ -54,6 +54,7 @@ public static partial class Deck
         DeathCause.Hunger => "Starvation: no food reached them for days",
         DeathCause.Cold => $"Cold: their home's air at {Why.C(d.Value)}, under the {Why.C(d.Line)} line",
         DeathCause.Heat => $"Heat: their home's air at {Why.C(d.Value)}, over the {Why.C(d.Line)} line",
+        DeathCause.Exhaustion => "Exhaustion: sent outside again and again after they collapsed",
         _ => "Died",
     };
 }

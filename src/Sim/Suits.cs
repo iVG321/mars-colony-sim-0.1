@@ -168,7 +168,7 @@ public sealed partial class Colony
         else if (a >= 0 && a < _seDust.Length && _seDust[a] >= 1)
         {
             for (int j = 0; j < _suAt.Length; j++) if (j != i && _suAt[j] == 2 && _home[j] == _home[i]) return false;
-            what = 2; at = HomeOf(i);   // the seal rings come off and are cleaned at the table
+            what = 2; at = HabBench(i);   // the seal rings come off and are cleaned at the bench
         }
         if (what == 0) return false;
         if (what != _suAt[i]) _suDone[i] = 0;
@@ -176,12 +176,20 @@ public sealed partial class Colony
         return true;
     }
 
-    /// <summary>The workshop's bench if there is one with air in it, else the table at home.</summary>
+    /// <summary>The workshop's bench if there is one with air in it, else the one in the main hab's corner.</summary>
     int Bench(int i)
     {
         for (int b = 0; b < M.BuildingCount; b++)
             if (M.BKind[b] == "workshop" && M.BSite[b] == _home[i] && M.BState[b] == LayoutEntry.Standing && M.BIndoor[b] && !Holed(b) && !_bOff[b]) return b;
-        return HomeOf(i);
+        return HabBench(i);
+    }
+    int HabBench(int i)
+    {
+        int home = HomeOf(i);
+        if (M.BKind[home].StartsWith("base_", StringComparison.Ordinal)) return home;
+        for (int b = 0; b < M.BuildingCount; b++)
+            if (M.BSite[b] == _home[i] && M.BKind[b].StartsWith("base_", StringComparison.Ordinal) && M.BState[b] == LayoutEntry.Standing && M.BIndoor[b] && !Holed(b) && !_bOff[b]) return b;
+        return home;
     }
 
     bool AtBench(int i) => i < _suAt.Length && _suAt[i] != 0 && _cJob[i] == JobRest;

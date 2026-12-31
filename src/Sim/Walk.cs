@@ -255,7 +255,7 @@ public sealed partial class Colony
                     }
                     else if (ownO >= 0) { _oCrew[ownO]--; _cJob[i] = JobNone; _cFor[i] = -1; _cGoal[i] = home; _cStay[i] = t; }
                     // worn out, and nothing indoors wants them: they lie down, an hour at a time, instead of standing about till the evening
-                    if (_cJob[i] == JobNone && Spent(i) && !OffWork(i) && _cAt[i] == home && !_cOut[i]) { _cJob[i] = JobRest; _cFor[i] = home; _cStay[i] = t + 3600; }
+                    if (_cJob[i] == JobNone && (Spent(i) || Weary(i)) && !OffWork(i) && _cAt[i] == home && !_cOut[i]) LieDown(i, home, t);
                     // out there still: in at once, not an hour beside the site in a suit first (SKELETON 18e)
                     else if (_cJob[i] == JobNone && Spent(i) && _cOut[i] && !Laden(i) && _cTask[i] < 0 && _cGoal[i] != home && _cPhase[i] == AtPlace) { _cGoal[i] = home; _cStay[i] = t; }
                 }
@@ -286,6 +286,7 @@ public sealed partial class Colony
                 int n0 = m.SiteOutStart[site], nOut = m.SiteOutStart[site + 1] - n0;
                 int t0 = m.SiteTendStart[site], nTend = m.SiteTendStart[site + 1] - t0;
                 if (_cOrderFor[i] < 0 && GoUse(i, t)) { } // a wash or a workout, in their own time
+                else if (_cOrderFor[i] < 0 && _cGoal[i] == home && _cAt[i] == home && !_cOut[i] && Weary(i)) { LieDown(i, home, t); Leg(i, home, t); return; }   // tired, and nobody wants them: to their bunk, a day off too
                 else if (_cGoal[i] == home && nOut > 0 && !_outsideHold && !Spent(i) && !OffWork(i) && LooksRound(i) && Next01() < _choreShare)
                 {
                     if (nTend > 0 && Next01() < _tendShare && Does(i, WorkKind.Operate)
@@ -363,6 +364,9 @@ public sealed partial class Colony
         }
         Leg(i, goal, t);
     }
+
+    /// <summary>On their bunk by day, an hour at a time; work that turns up meanwhile waits that long at most.</summary>
+    void LieDown(int i, int home, double t) { _cJob[i] = JobRest; _cFor[i] = home; _cPick[i] = -1; _cStay[i] = t + CD.Out("lie_h") * 3600; }
 
     /// <summary>Which of their site's airlocks colonist i takes to reach goal: the least time all told, the walk to the lock, the wait for a
     /// free suitport (the cycles ahead of them over its ports) and the walk on from it. A switched-off lock only if every one is off.</summary>

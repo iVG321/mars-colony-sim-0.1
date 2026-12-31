@@ -87,6 +87,8 @@
   "acts": [
     { "doing": ["Dead"], "do": [ { "clip": "dead" } ] },
     { "doing": ["Sleeping"], "do": [ { "clip": "sleep_back", "s": [40, 160], "weight": 2, "fade_s": 1.4 }, { "clip": "sleep_left", "s": [40, 160], "fade_s": 1.4 }, { "clip": "sleep_right", "s": [40, 160], "fade_s": 1.4 } ] },
+    { "doing": ["Resting"], "spot": "bunk", "do": [ { "clip": "sleep_back", "s": [40, 160], "weight": 2, "fade_s": 1.4 }, { "clip": "sleep_left", "s": [40, 160], "fade_s": 1.4 }, { "clip": "sleep_right", "s": [40, 160], "fade_s": 1.4 } ] },
+    { "doing": ["Resting"], "spot": "bench", "do": [ { "clip": "spanner", "weight": 2 }, { "clip": "wipe", "weight": 2 }, { "clip": "tablet", "s": [3, 5], "weight": 0.6 } ] },
     { "loading": true, "do": [ { "clip": "straps", "s": [20, 40] } ] },
     { "carrying": true, "do": [ { "clip": "hold", "s": [9, 9] } ] },
 

@@ -103,6 +103,8 @@ public sealed class Model
 
     /// <summary>Where people sit, lie and work in it (model frame): View/Rooms.cs hands them out. A bunk's head is at its own +z, everything else looks along it.</summary>
     public readonly List<(IndoorSpot Spot, Vector3 At, float YawDeg)> Places = new();
+    /// <summary>The doors in its walls: the bit of the docked mask, the middle of the doorstep on the inner face, and which way that faces (View/DoorLayer.cs).</summary>
+    public readonly List<(int Bit, Vector3 At, float YawDeg)> Doors = new();
     internal void AddBunk(Vector3 mattress, float yawDeg) => Places.Add((IndoorSpot.Bunk, mattress, yawDeg));
     internal void AddChair(Vector3 seat, float yawDeg) => Places.Add((IndoorSpot.Chair, seat, yawDeg));
 }

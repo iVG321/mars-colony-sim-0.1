@@ -92,7 +92,7 @@ public static class Cards
             CrewDoing.Eating => $"Eating at the table in {Name(c.AtId)}",
             CrewDoing.Resting when c.AtBench == 1 => $"Servicing their suit in {Name(c.AtId)}",
             CrewDoing.Resting when c.AtBench == 2 => $"Cleaning the airlock's seals in {Name(c.AtId)}",
-            CrewDoing.Resting => $"Resting in {Name(c.AtId)}",
+            CrewDoing.Resting => $"Lying down in {Name(c.AtId)}, tired",
             CrewDoing.Sheltering => $"Sheltering from the solar flare in {Name(c.AtId)}",
             CrewDoing.Washing => $"Having a wash in {Name(c.AtId)}",
             CrewDoing.Exercising => $"Working out in {Name(c.AtId)}",

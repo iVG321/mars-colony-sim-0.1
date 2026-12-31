@@ -346,9 +346,9 @@
       "fits": ["crew_quarters", "base_t1"],
       "blurb": "Steel springs from the workshop under every mattress in this room, and a quilt over it. A night in one is worth more.",
       "build_cost": { "beams_kg": 10, "crew_hours": 6, "crew": 2, "power_kw": 0.3 },
-      "people": { "sleep": 0.05, "mood": 0.02 },
+      "people": { "sleep": 0.08, "mood": 0.02 },
       "gives": [ { "says": "A night in here takes off a fifth more tiredness" }, { "says": "Everybody who sleeps here is a little happier" } ], "costs": [],
-      "status": "lever", "note": "Suggestion: sleep is 0.05 on top of the 0.25 a night in a real bed with a shower takes off (carry.json outside)",
+      "status": "lever", "note": "Suggestion: sleep is 0.08 on top of the 0.41 a night in a real bed with a shower takes off (carry.json outside)",
       "look": { "model": "spring_beds", "on": { "crew_quarters": {}, "base_t1": {} } }
     },
     "long_table": {

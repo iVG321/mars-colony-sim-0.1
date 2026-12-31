@@ -229,7 +229,7 @@ public sealed partial class Colony
             {
                 Via = _cViaN[i] > 0 && _cPhase[i] == OnLeg ? _cVia.AsSpan(i * ViaMax * 2, 2 * _cViaN[i]).ToArray() : null,
                 LoadedS = Laden(i) && _cPhase[i] == AtPlace && _cFor[i] >= 0 && _cAt[i] != _cFor[i] ? _cNext[i] : double.NaN,
-                OutsideH = i < _outH.Length ? _outH[i] : 0, OutsideCapH = 1, OutsidePushed = i < _outPush.Length && _outPush[i], OutsidePay = i < _outPay.Length ? _outPay[i] : 0, HasShower = HasShower(i), OwnBed = OwnBed(i), Rested = RestedOf(i), OffTillS = DayOff(i) ? _offTill[i] : double.NaN,
+                OutsideH = i < _outH.Length ? _outH[i] : 0, OutsideCapH = 1, OutsidePushed = i < _outPush.Length && _outPush[i], OutsidePay = i < _outPay.Length ? _outPay[i] : 0, Collapsed = i < _fell.Length && _fell[i], Ruin = i < _ruin.Length ? _ruin[i] : 0, HasShower = HasShower(i), OwnBed = OwnBed(i), Rested = RestedOf(i), OffTillS = DayOff(i) ? _offTill[i] : double.NaN,
                 Load = _cJob[i] == JobCarry && i < _hTo.Length ? new LoadSnap(CD.Word(m.ResId[_hRes[i]]), _hKg[i], _hFrom[i], _hTo[i]) : null,
                 CarryKg = _cCarry[i] > 0 ? _cCarry[i] : CartKg(i) > 0 ? CartKg(i) : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
                 SuitH = i < _suAir.Length ? _suAir[i] : SU("air_h"), SuitFullH = SU("air_h"), SuitDueH = SU("service_h") - (i < _suWorn.Length ? _suWorn[i] : 0), SuitLow = AirLow(i), AtBench = AtBench(i) ? _suAt[i] : (byte)0,

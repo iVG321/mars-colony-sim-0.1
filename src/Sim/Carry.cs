@@ -37,7 +37,7 @@ public sealed partial class Colony
     {
         _trKey = (string[])o._trKey.Clone(); _trKg = (double[])o._trKg.Clone(); _hKg = (double[])o._hKg.Clone(); _hRes = (int[])o._hRes.Clone();
         _hFrom = (string[])o._hFrom.Clone(); _hTo = (string[])o._hTo.Clone();
-        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); CopySuits(o); CopyTrayHaul(o); CopyHoleRide(o);
+        _outH = (double[])o._outH.Clone(); _outPay = (double[])o._outPay.Clone(); _outPush = (bool[])o._outPush.Clone(); _outDay = o._outDay; _offTill = (double[])o._offTill.Clone(); _fell = (bool[])o._fell.Clone(); _ruin = (double[])o._ruin.Clone(); _fellAt = (bool[])o._fellAt.Clone(); CopySuits(o); CopyTrayHaul(o); CopyHoleRide(o);
     }
 
     void CarrySize()
@@ -50,6 +50,7 @@ public sealed partial class Colony
             for (int i = had; i < n; i++) _hFrom[i] = _hTo[i] = "";
         }
         if (_offTill.Length < n) Array.Resize(ref _offTill, n);
+        if (_fell.Length < n) { Array.Resize(ref _fell, n); Array.Resize(ref _ruin, n); Array.Resize(ref _fellAt, n); }
         if (ReferenceEquals(_trModel, M)) return;
         var m = M; _trModel = m;
         var was = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -348,17 +349,20 @@ public sealed partial class Colony
             {
                 double ride = _cPhase[i] == Riding ? RideLoad(i) : 1, dt = dtAll * ride;   // aboard a rover it is a fraction of it
                 int siteOf = _home[i];
-                tire = tire0 * SiteFactor(siteOf, "tire") * (1 + CD.Out("storm_tire_more") * StormDeep) * (1 + SU("worn_tire_more") * SuitWorse(i));
+                tire = tire0 * SiteFactor(siteOf, "tire") * (1 + CD.Out("storm_tire_more") * StormDeep) * (1 + SU("worn_tire_more") * SuitWorse(i)) * (_outH[i] > CD.Out("long_day_h") ? CD.Out("long_day_tire") : 1);   // what is past a normal day costs double, and shows the next morning
                 _outH[i] += dt / 3600;
                 _outPay[i] = Math.Min(1, _outPay[i] + tire * dt);
                 double boil = CD.Out("suit_water_kg_h") * SiteFactor(siteOf, "suit_water") * dt / 3600; int tank = M.SiteNet[siteOf, M.ResWaterClean];
                 if (boil > 0 && tank >= 0 && NetLevelNow(tank) > boil * 2 + CD.Out("suit_keep_kg")) { TakeFromNet(tank, boil); _vented[Array.IndexOf(M.VentLabels, "airlock")] += boil; }
                 else if (boil > 0) { _nWater[i] = Math.Max(0, _nWater[i] - CD.Out("dry_sweat_per_h") * dt / 3600); _outPay[i] = Math.Min(1, _outPay[i] + tire * dt); }   // a dry suit is a hot one: they sweat, and tire twice as fast   // a suit cools by boiling water off
+                Collapse(i, dt);
                 if (_outPay[i] >= WornAt(i)) _outPush[i] = true;   // everybody has a limit of their own, so four who landed together do not all drop on the same day
             }
             else if (_alive[i] && RestShare(i) is > 0 and var share)
             {
                 _outPay[i] = Math.Max(0, _outPay[i] - share * RestPerH(i) * dtAll / 3600);
+                if (_fell[i]) { if (_outPay[i] < CD.Out("fell_up_at")) _fell[i] = _outPush[i] = false; continue; }   // they stay down till they are properly rested; one night is not enough
+                _ruin[i] = Math.Max(0, _ruin[i] - share * CD.Out("ruin_heal_night") / CD.Out("sleep_h") * dtAll / 3600);
                 if (_outPay[i] < Math.Min(CD.Out("back_out"), WornAt(i) - CD.Out("back_gap"))) _outPush[i] = false;
             }
         for (int i = 0; i < _offTill.Length; i++) if (_offTill[i] > 0 && _time >= _offTill[i]) _offTill[i] = 0;
@@ -370,8 +374,35 @@ public sealed partial class Colony
     /// <summary>Not at work today: a bad day, or a day off the player gave them.</summary>
     bool OffWork(int i) => BadDay(i) || DayOff(i);
 
-    /// <summary>What an hour in bed takes off, by what bed and shower they have: a whole night (sleep_h) is sleep_base, sleep_bed and sleep_wash.</summary>
-    double RestPerH(int i) => (CD.Out("sleep_base") + (OwnBed(i) ? CD.Out("sleep_bed") : 0) + (HasShower(i) ? CD.Out("sleep_wash") : 0) + RoomThing(_bed[i], "sleep")) / CD.Out("sleep_h") * (ColdBed(i) ? CD.Out("cold_bed_share") : 1);
+    // Rest (Ivo, 31 Dec 2026: "a bunk bed and tight quarters should give back enough to work 8 hours or so. It should still be deadly"). A night on a bunk undoes
+    // eight hours outside, for as long as you like; their own bed and a shower about ten. More than that and they go down day by day: slow, grumpy, and at 1 they
+    // collapse: whatever they were at is dropped and they are off to bed. Only the player's own word sends somebody in that state out again; ruin_h of such hours kill.
+    /// <summary>They have collapsed, and have not slept it off yet.</summary>
+    [SaveMayLack] bool[] _fell = Array.Empty<bool>();
+    /// <summary>How far such hours have brought them, 1 is death.</summary>
+    [SaveMayLack] double[] _ruin = Array.Empty<double>();
+    /// <summary>It has happened already and they are at 1 still: sent out again they go, and it takes them down only once.</summary>
+    [SaveMayLack] bool[] _fellAt = Array.Empty<bool>();
+
+    void Collapse(int i, double dt)
+    {
+        if (_fell[i] && Ordered(i))
+        {
+            _ruin[i] += dt / 3600 / CD.Out("ruin_h");
+            if (_ruin[i] >= 1) { int s = _home[i]; _alive[i] = false; _dead++; _siteAlive[s]--; Fall(i, _time); RecordDeath(i, s, _time); return; }
+        }
+        if (_outPay[i] < 1) { _fellAt[i] = false; return; }
+        if (_fellAt[i] || _cPhase[i] == Riding) return;
+        _fellAt[i] = _fell[i] = _outPush[i] = true;
+        Note(LogKind.Collapsed, _name[i], i + 1);
+        CrewOrderTaken(new StopOrder(i));
+    }
+
+    /// <summary>Tired enough that they lie down when nobody wants them, by day too.</summary>
+    bool Weary(int i) => i < _outPay.Length && CD.Outside.Count > 0 && !Child(i) && _outPay[i] > CD.Out("lie_down_at");
+
+    /// <summary>What an hour in bed takes off: a whole night (sleep_h) is sleep_gives, sleep_bed more in a bed of their own, sleep_wash more with a shower, and what the small things in the room add.</summary>
+    double RestPerH(int i) => (CD.Out("sleep_gives") + (OwnBed(i) ? CD.Out("sleep_bed") : 0) + (HasShower(i) ? CD.Out("sleep_wash") : 0) + RoomThing(_bed[i], "sleep")) / CD.Out("sleep_h") * (ColdBed(i) ? CD.Out("cold_bed_share") : 1);
     /// <summary>Their room is too cold to sleep well in.</summary>
     bool ColdBed(int i) => HomeOf(i) is var h && h >= 0 && M.BVolume[h] is var v && v >= 0 && _volT[v] < 273.15 + CD.Out("cold_bed_c");
 
@@ -380,6 +411,7 @@ public sealed partial class Colony
     {
         if (_cOut[i] || _cPhase[i] is Riding or InLock || AtBench(i)) return 0;
         if (_cPhase[i] == AtPlace && _cAt[i] == HomeOf(i) && (NightFor(i, _time) || _cNap[i])) return 1;
+        if (_cJob[i] == JobRest && _cPhase[i] == AtPlace && _cAt[i] == HomeOf(i)) return 1;   // on their bunk by day
         if (OffWork(i) || _cJob[i] == JobRest) return CD.Out("rest_off");
         return _cJob[i] is JobNone or JobEat or JobUse ? CD.Out("rest_idle") : 0;
     }

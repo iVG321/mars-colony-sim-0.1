@@ -19,13 +19,13 @@ public static class Rooms
     }
 
     static readonly Dictionary<string, Room> s_rooms = new(StringComparer.Ordinal);
-    static (Room? In, int Place, string At, CrewDoing Doing)[] s_who = Array.Empty<(Room?, int, string, CrewDoing)>();
+    static (Room? In, int Place, string At, CrewDoing Doing, byte Bench)[] s_who = Array.Empty<(Room?, int, string, CrewDoing, byte)>();
 
     /// <summary>Another colony: its rooms and sites may have the last one's names, and its people the last one's numbers.</summary>
     public static void Clear()
     {
         s_rooms.Clear();
-        s_who = Array.Empty<(Room?, int, string, CrewDoing)>();
+        s_who = Array.Empty<(Room?, int, string, CrewDoing, byte)>();
     }
 
     /// <summary>On a layout change: every room's places in the world. Who holds one keeps it if it is still there.</summary>
@@ -43,7 +43,7 @@ public static class Rooms
         }
         var there = new HashSet<Room>(s_rooms.Values);
         for (int i = 0; i < s_who.Length; i++)
-            if (s_who[i].In is { } r && !there.Contains(r)) s_who[i] = (null, -1, "", CrewDoing.Dead);
+            if (s_who[i].In is { } r && !there.Contains(r)) s_who[i] = (null, -1, "", CrewDoing.Dead, 0);
     }
 
     /// <summary>Once a frame for colonist c: true when their place has changed (or they have just got or lost one).</summary>
@@ -53,17 +53,19 @@ public static class Rooms
         {
             int before = s_who.Length;
             Array.Resize(ref s_who, crew);
-            for (int k = before; k < crew; k++) s_who[k] = (null, -1, "", CrewDoing.Dead);
+            for (int k = before; k < crew; k++) s_who[k] = (null, -1, "", CrewDoing.Dead, 0);
         }
         int i = c.Index;
         if ((uint)i >= (uint)crew) return false;
         ref var who = ref s_who[i];
         string at = walking || c.Outside || !c.Alive ? "" : c.AtId ?? "";
-        if (who.At == at && who.Doing == c.Doing) return false;
+        if (who.At == at && who.Doing == c.Doing && who.Bench == c.AtBench) return false;
         var had = (who.In, who.Place);
         var want = at.Length == 0 ? null : Want(c);
         var room = want != null && s_rooms.TryGetValue(at, out var there) ? there : null;
         if (who.Place >= 0 && who.In is { } old && !(old == room && Fits(old.Places[who.Place].Spot, want))) { old.Holder[who.Place] = -1; who.Place = -1; who.In = null; }
+        // lying down by day with every bed taken, or a room without a workbench: a seat will do
+        if (room != null && who.Place < 0 && c.Doing == CrewDoing.Resting && want is { } w0 && !Free(room, w0)) want = c.AtBench != 0 && Free(room, IndoorSpot.Desk) ? IndoorSpot.Desk : IndoorSpot.Chair;
         if (room != null && who.Place < 0)
             for (int k = 0, n = room.Places.Length; k < n; k++)
             {
@@ -72,17 +74,24 @@ public static class Rooms
                 room.Holder[p] = i; who.In = room; who.Place = p;
                 break;
             }
-        who.At = at; who.Doing = c.Doing;
+        who.At = at; who.Doing = c.Doing; who.Bench = c.AtBench;
         return had != (who.In, who.Place);
+    }
+
+    static bool Free(Room room, IndoorSpot want)
+    {
+        for (int p = 0; p < room.Places.Length; p++) if (room.Holder[p] < 0 && Fits(room.Places[p].Spot, want)) return true;
+        return false;
     }
 
     static bool Fits(IndoorSpot spot, IndoorSpot? want) => spot == want || spot == IndoorSpot.Saddle && want == IndoorSpot.Station;
     static IndoorSpot? Want(CrewMemberSnap c) => c.Doing switch
     {
         CrewDoing.Sleeping => IndoorSpot.Bunk,
+        CrewDoing.Resting => c.AtBench != 0 ? IndoorSpot.Bench : IndoorSpot.Bunk,
         CrewDoing.Operating => IndoorSpot.Desk,
         CrewDoing.Exercising or CrewDoing.Washing => IndoorSpot.Station,
-        CrewDoing.Eating or CrewDoing.Resting or CrewDoing.Indoors or CrewDoing.Meeting or CrewDoing.Sheltering => c.Child || c.Job == CrewJob.Go ? null : IndoorSpot.Chair,
+        CrewDoing.Eating or CrewDoing.Indoors or CrewDoing.Meeting or CrewDoing.Sheltering => c.Child || c.Job == CrewJob.Go ? null : IndoorSpot.Chair,
         _ => null,
     };
 

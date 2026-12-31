@@ -1,0 +1,58 @@
+using MarsColony.Host;
+using MarsColony.Plan;
+using MarsColony.Snapshot;
+
+namespace MarsColony.Runner;
+
+/// <summary>SKELETON: what days outside do to people, measured. "--rest-run save FILE..." six mornings of a save; "--rest-run hold HOURS PEOPLE SOLS": that many are sent out till they
+/// have had their hours, every day.</summary>
+static class RestRun
+{
+    public static void Run(string data, string[] args)
+    {
+        if (args[0] == "moments")   // FILE DIR: plays on from a save, or a new game, and saves the first time somebody lies down by day, and the first time a suit is on a bench
+        {
+            var h = args[1] == "new" ? ColonyHost.Load(data, Path.Combine(data, "scenarios", "start_4crew.json")) : ColonyHost.LoadSave(data, args[1]);
+            bool lay = false, bench = false, fill = false; double till = h.TimeS + 8 * h.SolS;
+            if (args[1] == "new") { }
+            while (h.TimeS < till && !(lay && bench && fill))
+            {
+                h.Step(1); var s = h.Snapshot();
+                void Keep(ref bool had, string name, bool now) { if (had || !now) return; had = true; h.Step(3); h.Save(Path.Combine(args[2], name + ".mcsave")); Console.WriteLine($"{name}: sol {s.Sol:0.00} {s.LocalHour:0.0}h " + string.Join(" ", s.Colonists.Select(c => $"{c.Name[..4]} {c.Rested * 100:0}% {c.Doing}/{c.AtBench}"))); }
+                Keep(ref lay, "lies", s.LocalHour is > 8 and < 20 && s.Colonists.Any(c => c.Doing == CrewDoing.Resting && c.AtBench == 0));
+                Keep(ref bench, "bench", s.LocalHour is > 7 and < 21 && s.Colonists.Any(c => c.Doing == CrewDoing.Resting && c.AtBench == 1));
+                Keep(ref fill, "fill", s.Buildings.Any(b => b.Kind == "crew_quarters" && b.Work == null && b.ShutDown));
+            }
+            return;
+        }
+        if (args[0] == "save")
+        {
+            foreach (var f in args[1..])
+            {
+                var h = ColonyHost.LoadSave(data, f); var s = h.Snapshot();
+                Console.WriteLine($"{Path.GetFileName(f)}: sol {s.Sol:0.00} {s.LocalHour:0.0}h " + string.Join(" ", s.Colonists.Select(c => $"{c.Name[..4]} {c.Rested * 100:0}%")));
+                for (int d = 0; d < 6; d++) { do { h.Step(10); s = h.Snapshot(); } while (!(s.LocalHour >= 6.5 && s.LocalHour < 6.9)); Console.WriteLine($"  sol {s.Sol:0.0}: " + string.Join(" ", s.Colonists.Select(c => $"{c.Rested * 100:0}% (out {c.OutsideH:0.0})")) + $" alive {s.Crew.Alive}"); h.Step((int)(3600 / h.TickS)); }
+            }
+            return;
+        }
+        // hold H [n]: n people are sent out till they have had H hours of it, each day; the rest live as they like
+        double H = double.Parse(args[1]); int n = int.Parse(args[2]);
+        var host = ColonyHost.Load(data, Path.Combine(data, "scenarios", "start_4crew.json")); string said = "";
+        double[] last = new double[4]; double pm = -1; var top = new double[4];
+        while (host.TimeS / host.SolS < double.Parse(args[3]))
+        {
+            var s = host.Snapshot(); double hr = s.LocalHour;
+            for (int i = 0; i < 4; i++) top[i] = Math.Max(top[i], s.Colonists[i].OutsideH);
+            if (hr >= 6.5 && pm < 6.5) { Console.WriteLine($"sol {s.Sol:0.0} 06:30 rest " + string.Join(" ", s.Colonists.Select(c => c.Alive ? $"{c.Rested * 100:0}%" : "dead")) + "  yesterday out " + string.Join(" ", top.Select(x => $"{x:0.0}")) + $" mood {s.Colonists[0].Mood:0.00}, works at {s.Colonists[0].WorkSpeed * 100:0}%"); Array.Clear(top); }
+            pm = hr;
+            for (int i = 0; i < n; i++)
+            {
+                var c = s.Colonists[i]; if (!c.Alive) continue;
+                if (hr is > 6.4 and < 21.5) { if (c.OutsideH < H && !c.HasOrder && !c.ByYou && !c.Outside && !c.SuitLow) host.Order(new GoOrder(i, -30 - 3 * i, -20)); else if (c.OutsideH >= H && c.Outside && !(c.ByYou && c.Job == CrewJob.Rest)) host.Order(new RestOrder(i)); else if (c.OutsideH < H && c.Outside && !c.ByYou && !c.HasOrder && !c.SuitLow) host.Order(new GoOrder(i, -30 - 3 * i, -20)); }
+                else if (hr >= 21.5 && c.Outside && !(c.ByYou && c.Job == CrewJob.Rest)) host.Order(new RestOrder(i));
+            }
+            foreach (var l in s.Log.Where(l => l.Kind is LogKind.Collapsed or LogKind.Death)) { string k = $"sol {l.Sol:0.00} {l.Kind} {l.What} {l.N}"; if (!said.Contains(k)) { said += k; Console.WriteLine("   " + k); } }
+            host.ApplyOrders(); host.Step((int)Math.Max(1, 600 / host.TickS));
+        }
+    }
+}

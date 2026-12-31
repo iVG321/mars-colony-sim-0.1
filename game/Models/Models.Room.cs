@@ -106,7 +106,7 @@ public static partial class Models
         foreach (var (x, z) in new[] { (tableX, tableLamp), (loungeX, loungeLamp) }) Bar(r.Of(RoleFrame, new Vector3(0, z, 0)), 0.05f, 0.08f, 2 * fd, x, fy, 0, RoomFrame);   // the arms the lamps hang on
 
         // ---- the four hatches: a frame in the wall, and a shut leaf where nothing is docked (north, east, south, west)
-        Hatches(r, iw, id, into, steps: steps);
+        Hatches(p, r, iw, id, into, steps: steps);
         LowWall(r, hw, hd, cut, into, steps: steps);
         WallFoot(r, hw, hd, cut);
 
@@ -253,6 +253,7 @@ public static partial class Models
             for (int i = 0; i < 3; i++) Boots(boots.On(-0.34f + i * 0.33f, 0, 0.15f + i % 2 * 0.05f, i * 9 - 8));
         }
         Workbench(fs.On(benchX, 0, 0), 1.20f);
+        p.Places.Add((IndoorSpot.Bench, new Vector3(-benchX, y, id - 0.03f - 0.95f), 0f));
         var hs = new Fit(r.Of(RoleHung, new Vector3(0, 0, 1)), new Vector3(0, y, id - 0.01f), 180);
         ToolBoard(hs, benchX, 1.62f, 1.10f);
         {
@@ -369,7 +370,7 @@ public static partial class Models
     }
 
     /// <summary>The hatches: a frame in the wall, and a shut leaf where nothing is docked (sides: 1 north, 2 east, 4 south, 8 west).</summary>
-    private static void Hatches(RoomParts r, float iw, float id, float into, int sides = 15, float midX = 0, float up = 0, Vector2 curve = default, bool steps = false)
+    private static void Hatches(KitParts p, RoomParts r, float iw, float id, float into, int sides = 15, float midX = 0, float up = 0, Vector2 curve = default, bool steps = false)
     {
         for (int side = 0; side < 4; side++)
             foreach (var (off, bit) in DoorSpots(side, iw + into, id + into, steps))
@@ -379,6 +380,7 @@ public static partial class Models
             float yaw = side switch { 0 => 0, 1 => -90, 2 => 180, _ => 90 }, proud = side % 2 == 0 ? curve.Y : curve.X, deep = into + proud;   // a wall that curves in: the frame reaches as far
             var foot = -Radial(yaw) * ((side % 2 == 0 ? id : iw) - proud) + new Vector3(side % 2 == 0 ? off : midX, up, side % 2 == 0 ? 0 : off);
             var jamb = new Fit(liner, foot, yaw);
+            p.Doors.Add((bit, foot, yaw));
             foreach (float s in Sides) { jamb.Box(0.10f, 2.10f, deep + 0.05f, s * 0.56f, 1.05f, -deep / 2 + 0.03f, RoomFrame); jamb.Box(0.05f, 0.24f, 0.012f, s * 0.56f, 1.15f, 0.062f, FitOrange); }
             jamb.Box(1.22f, 0.12f, deep + 0.05f, 0, 2.12f, -deep / 2 + 0.03f, RoomFrame);
             jamb.Box(1.02f, 0.03f, deep + 0.04f, 0, 0.055f, -deep / 2 + 0.02f, RoomSteel);

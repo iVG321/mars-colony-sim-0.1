@@ -285,7 +285,7 @@ public static partial class Models
         }
         if (s.Bank is { } bank) r.Of(RoleHull).Add((SoilCut(s, bank), Transform3D.Identity, HullLook.Earthy(SoilCap)));
         float leans = s.Curve(y - KitFloorM + 2.18f);
-        Hatches(r, ix, iz, s.Into, s.Hatches, s.MidX, y - KitFloorM, s.AlongZ ? new Vector2(leans, 0) : new Vector2(0, leans), p.Steps);
+        Hatches(p, r, ix, iz, s.Into, s.Hatches, s.MidX, y - KitFloorM, s.AlongZ ? new Vector2(leans, 0) : new Vector2(0, leans), p.Steps);
         var things = r.Of(RoleThings);
         things.Add((s.Shape == CutShape.Drum ? new CylinderMesh { TopRadius = ix - 0.01f, BottomRadius = ix - 0.01f, Height = 0.03f, RadialSegments = 40, Rings = 1 } : new BoxMesh { Size = new Vector3(2 * ix - 0.02f, 0.03f, 2 * iz - 0.02f) }, new Transform3D(Basis.Identity, new Vector3(s.MidX, y - 0.015f, 0)), s.Deck with { A = SurfDeck }));
         for (int i = p.Decks; i < p.Inside.Count; i++)
@@ -344,6 +344,7 @@ public static partial class Models
             }
             return QuartersDress(on, midX, halfX, r);
         });
+        kit.Doors.Clear(); kit.Doors.AddRange(p.Doors);
         return p.Cut!.Value;
     }
 

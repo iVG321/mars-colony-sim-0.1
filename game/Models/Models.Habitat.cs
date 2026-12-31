@@ -89,7 +89,7 @@ public static partial class Models
                 Shell(whole, half);
                 H1Cut[key] = cut = CutQuarters(look, accent, whole.Parts, made.Parts, furniture, beds, floorY + 0.005f, (shellStart + half) / 2, shell / 2, r, y);
             }
-            m.Parts.Add(new ModelPart(cut.Mesh, Transform3D.Identity, null, PartLayer.Floor, 0f) { Room = cut.Room });
+            m.Parts.Add(new ModelPart(cut.Mesh, Transform3D.Identity, null, PartLayer.Floor, 0f) { Room = cut.Room }); m.Doors.AddRange(made.Parts.Doors);
             m.AddKitMesh(MeshMerge.Build([.. furniture, (new BoxMesh { Size = new Vector3(shell - 0.02f, 0.12f, 2 * r - 0.3f) }, new Transform3D(Basis.Identity, new Vector3(shellStart + shell / 2, floorY - 0.06f, 0)), ViewStyle.CutDeck)]), accent, body: true, floor: true, openSite: true);
             return m;
         }

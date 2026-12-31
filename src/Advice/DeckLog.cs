@@ -46,6 +46,7 @@ public static partial class Deck
         LogKind.Cargo => ("A cargo ship landed", Tone.Calm),
         LogKind.Birth => ($"{e.What} was born", Tone.Good),
         LogKind.Death => ($"{e.What} died: {CauseShort((DeathCause)e.N)}", Tone.Critical),
+        LogKind.Collapsed => ($"{e.What} collapsed, worn out", Tone.Critical),
         LogKind.Built => ($"{e.What} built", Tone.Calm),
         LogKind.Goal => ($"Goal met: {e.What}", Tone.Good),
         LogKind.Researched => ($"Researched: {e.What}", Tone.Notice),
