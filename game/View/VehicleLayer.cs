@@ -87,7 +87,7 @@ public sealed partial class VehicleLayer : Node3D
             {
                 // the load heaped in the trailer: grows with what it carries
                 float f = v.CargoCapKg > 0 ? (float)Math.Clamp(v.CargoKg / v.CargoCapKg, 0, 1) : 0;
-                bool water = v.CargoRes is "water_clean" or "water_dirty", crates = v.CargoRes != null && (v.CargoRes.StartsWith("kit:", StringComparison.Ordinal) || v.CargoRes == "spares");
+                bool water = v.CargoRes is "water_clean" or "water_dirty", crates = v.CargoRes != null && (v.CargoRes.StartsWith("kit_", StringComparison.Ordinal) || v.CargoRes == "spares");
                 b.Load.Visible = f > 0.01f && !water && !crates;
                 if (b.Tank != null)
                 {

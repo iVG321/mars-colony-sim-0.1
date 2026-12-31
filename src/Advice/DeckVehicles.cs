@@ -28,7 +28,7 @@ public static partial class Deck
         {
             string to = v.HaulTo != null ? s.Buildings.FirstOrDefault(b => b.Id == v.HaulTo)?.Name ?? v.HaulTo : null!;
             state.Add(new DeckRow("Trailer", string.Format(Inv, "{0:0} of {1:0} kg", v.CargoKg, v.CargoCapKg) + (v.CargoName != null ? " · " + v.CargoName.ToLowerInvariant() : ""), Tone.Calm,
-                v.HasSeat ? "Fetches water from an ice well and spoil from a dig site when half a load waits there and the base has room, and takes kits and spares out to sites too far to walk. Each trip takes a driver's day time"
+                v.HasSeat ? "Takes heavy kits and spares out to sites too far to walk with a cart. Once there is an ice well or a dig site it fetches from there too. Each trip takes a driver's day time"
                     : "Fetches water from an ice well and spoil from a dig site by itself, when half a load waits there and the base has room"));
             if (v.HaulFrom != null || v.HaulTo != null)
                 state.Add(new DeckRow("Haul", (v.HaulFrom != null ? (s.Buildings.FirstOrDefault(b => b.Id == v.HaulFrom)?.Name ?? v.HaulFrom) + " → " : "→ ") + (to ?? "base")));
@@ -79,7 +79,7 @@ public static partial class Deck
             else rows.Add(new DeckRow("Working it out", "…"));
             cols.Add(new DeckColumn("ROUTE", rows));
         }
-        return new DeckCard(v.Name, v.Radar > 0 ? "Looks for ice as it drives" : v.CargoCapKg > 0 ? "Carries loads to the base" : "Vehicle", Sentence(status), tone, why, "Vehicle", cols);
+        return new DeckCard(v.Name, v.Radar > 0 ? "Looks for ice as it drives" : v.CargoCapKg > 0 ? "Carries heavy loads" : "Vehicle", Sentence(status), tone, why, "Vehicle", cols);
     }
 
     /// <summary>What goes by the pointer while a route is drawn: what the line so far costs, and what a click there does.</summary>
