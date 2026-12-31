@@ -335,6 +335,10 @@ public static partial class Deck
                 break;
             }
         if (DirtRow(s, data) is { Press: { } dirt } wall) Add(dirt, "Pile up dirt", wall.Title + ".", "Pile it up", "a fifth less heat lost", "In that room, for good", string.Format(Inv, "{0:0}% of the rest of two people", tire * 3), "Three hours each in a suit, and the dirt is gone for another room");
+        // panels: the beams that no site has a claim on, and the cells that lie on the pad
+        double owed = s.Buildings.Where(b => b.Work is { Down: false }).SelectMany(b => b.Work!.Materials).Where(m => m.Resource == "beams").Sum(m => Math.Max(0, m.NeedKg - m.HaveKg - m.CarriedKg));
+        if (Math.Min(KitsWaiting(s, data, Stores(s), "regolith_panel"), (int)((Kg("beams") - owed) / 4 + 1e-6)) is > 0 and var panels)
+            Add("place:regolith_panel", "Put up panels", panels == 1 ? "There are beams for one." : $"There are beams for {panels}.", "Place a panel", panels == 1 ? "a panel" : $"up to {panels} panels", storm ? "Power once the sky clears" : "Power from the day it stands", "4 kg of beams each", string.Format(Inv, "And {0:0}% of somebody's rest an hour outside", tire));
         double rest = IdleHands(s) is { Count: > 0 } free ? free.Average(c => c.Rested) : 1;
         if (rest < 0.85) Add("off", "Lie down", string.Format(Inv, "They are at {0:0}% rest.", rest * 100), "Day off for them", "rest, twice as fast", "Till tomorrow morning", "nobody for the brush", "Only broken life support gets them up");
         return new DismantleOffer("Idle hands", "Nobody has to do any of this." + (storm ? " Sitting inside costs mood while the storm lasts." : ""), picks, "You can come back for another one.", Tone.Calm);

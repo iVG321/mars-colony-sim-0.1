@@ -488,6 +488,8 @@ public static partial class Deck
         LiftRow(sorted, data.Hints);
         var board = Board(at, purse, sorted, everyGoal);
         PutGoal(sorted, board, data);
+        // SKELETON 18d: what is left to build before the storm goes over the next nice thing to have
+        if (StormNow(s) is { Phase: StormPhase.Warned } && sorted.FindIndex(n => n.Of == "power" && n.Press == "place:battery_bank") is > 0 and var up && sorted[up] is var urgent && sorted[0].Tone <= urgent.Tone) { sorted.RemoveAt(up); sorted.Insert(0, urgent); }
         var rows = sorted.Take(MaxNeeds).Select(Said).ToList();
         var left = heard?.Left(rows, s, data) ?? rows;
         return new Voice(left, CardOf(s, f, data, left, board), board.Open.Where(g => !IsStep(g.Goal)).ToList()) { All = rows, Bought = JustBought(s, data).ToList() };

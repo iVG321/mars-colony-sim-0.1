@@ -35,7 +35,7 @@
       "off": "{building} is switched off, and the base is short of power", "off_do": "One switch brings the rest back",
       "broken": "{building} is broken, and the base is short of power", "broken_do": "Mend it, and the rest comes back by itself",
       "storm": "{storm}: hardly any sun till {clear}", "storm_do": "Life support has what is left in the battery. The rest waits in the dark, which it does well",
-      "ahead": "{storm} {when}: battery down to {pct}%", "ahead_do": "While it lasts, {bands} must wait. Life support does not",
+      "ahead": "{storm} {when}: battery down to {pct}%", "ahead_do": "While it lasts only air, water and heat are sure. The rest waits.",
       "short": "The base is short of power", "short_do": "The battery keeps its last for life support, so {bands} must do without for now",
       "empty": "The base is out of power", "empty_do": "The battery is flat, and life support runs on whatever comes in",
       "quiet": "Some machines rest at night", "quiet_do": "{bands} leaves the battery to what matters more, and goes on with the sun", "all": "everything else",

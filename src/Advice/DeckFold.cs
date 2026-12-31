@@ -143,8 +143,13 @@ public static partial class Deck
         else if (stormOn) head = Head("storm", ("storm", storm!.Label), ("clear", SolClock(s, storm.EndSol)));
         else if (empty) head = Head("empty");
         else if (!loud && storm != null && f != null && StormBites(f, data))
-            head = Head("ahead", ("storm", storm.Label), ("when", when), ("pct", (f.StormMinBatteryFrac * 100).ToString("0", Inv)), ("bands", who));
+            head = f.StormMinBatteryFrac < 0.005 && f.BatteryEmptySols is { } be   // SKELETON 18d: the hour moves with every battery, panel and wall of dirt: that is what building before the storm is for
+                ? new Need($"The {storm.Label.ToLowerInvariant()} empties the battery {ClockAt(s, f, be)}", $"The sky clears {SolClock(s, storm.EndSol)}. Every battery, panel and dirt wall moves that hour later. " + Said(w["ahead_do"]), Tone.Notice, "power", null)
+                : Head("ahead", ("storm", storm.Label), ("when", when), ("pct", (f.StormMinBatteryFrac * 100).ToString("0", Inv)), ("bands", who));
         else { quiet = !loud; head = Head(loud ? "short" : "quiet", ("bands", who)); }
+        // SKELETON 18d: the storm comes, the battery will not carry it, and another one lies on the pad: that is the button
+        if (storm is { Phase: StormPhase.Warned } && doom == null && head.Press == null && f != null && StormBites(f, data) && s.Buildings.All(b => b.Kind != "battery_bank" || b.Work == null) && KitsWaiting(s, data, Stores(s), "battery_bank") > 0)
+            head = head with { Detail = "Another battery lies on the pad. It wants 10 kg of beams. " + Cap(head.Detail), Press = "place:battery_bank", Verb = "Place a battery" };
         if (doom != null && doom.Tone >= Tone.Warning) head = head with { Doom = true };
 
         // what to do: the first row with a button; with none and trouble now, whatever more power there is to be had
