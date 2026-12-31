@@ -1117,7 +1117,7 @@ public partial class GameSession : Node3D
         {
             var spot = (def.Id, x, y, rot, s.LayoutVersion);
             if (_viewSpot != spot) { _viewSpot = spot; _viewWords = ColonyHost.ViewTaken(_data, s, def.Id, x, y, rot) is { } v ? string.Format(Inv, "\nblocks some of the {0}'s view ({1:0}% to {2:0}%): people like their windows", v.Home, v.Now * 100, v.Then * 100) : "";
-                if (room && Why.BoxedIn(ColonyHost.BoxedIn(_data, s, def.Id, x, y, rot), def.Id, _data) is { Length: > 0 } boxes) _viewWords += "\n" + boxes; }
+                if (room && Why.BoxedIn(ColonyHost.BoxedIn(_data, s, def.Id, x, y, rot), def.Id, _data) is { Length: > 0 } boxes) _viewWords += "\nCareful: it " + boxes; }
             words += _viewWords;
             var night = (def.Id, s.LayoutVersion, _live.Forecast);
             if (_nightOf != night) { _nightOf = night; _nightWords = Deck.NightWords(s, _live.Forecast, _data, def.Id) is { Length: > 0 } n ? "\n" + n : ""; }

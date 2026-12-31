@@ -27,7 +27,7 @@ public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
         public Transform3D[] Pose = Array.Empty<Transform3D>();
     }
 
-    static readonly Dictionary<(string Upgrade, string Kind), UpgradeModel> Looks = new();
+    static readonly Dictionary<(string Upgrade, string Kind, bool Old), UpgradeModel> Looks = new();
     readonly Dictionary<(string Upgrade, string Kind, bool Site), Fitted> _sets = new();
     readonly Dictionary<(string Building, string Upgrade), (float Speed, float Turned)> _kept = new();
     float[] _state = Array.Empty<float>();
@@ -42,9 +42,9 @@ public sealed partial class UpgradeLayer : Node3D, Roofs.ILayer
 
     static UpgradeModel LookOf(UpgradeDef u, string kind, GameData data)
     {
-        if (Looks.TryGetValue((u.Id, kind), out var look)) return look;
+        if (Looks.TryGetValue((u.Id, kind, data.OldRooms), out var look)) return look;
         var def = data.Buildings[kind];
-        return Looks[(u.Id, kind)] = Models.Models.Upgrade(u, def, BuildingLayer.HeightOf(def.Model), () => BuildingLayer.ModelOf(def, data));
+        return Looks[(u.Id, kind, data.OldRooms)] = Models.Models.Upgrade(u, def, BuildingLayer.HeightOf(def.Model), () => BuildingLayer.ModelOf(def, data));
     }
 
     /// <summary>What is fitted where, as one number: another one means the sets are written again.</summary>

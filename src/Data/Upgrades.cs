@@ -209,10 +209,14 @@ public static partial class Loader
 {
     /// <summary>data/upgrades.json, checked: each names kinds that are there, a building's own has a give and a cost, a kind's has no cost, none touches air or the order of the
     /// stores, and every kind it fits can be worked out with it on.</summary>
-    static Dictionary<string, UpgradeDef> LoadUpgrades(string path, Dictionary<string, BuildingDef> buildings, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol, double soilKgM3)
+    static Dictionary<string, UpgradeDef> LoadUpgrades(string path, Dictionary<string, BuildingDef> buildings, IReadOnlyDictionary<string, ResourceDef> res, double day, double sol, double soilKgM3, string? asBefore = null)
     {
         var ups = new Dictionary<string, UpgradeDef>(StringComparer.Ordinal);
         using var doc = JsonDocument.Parse(File.ReadAllText(path), Opts);
+        // on the rooms of an older colony they stand where they always did (old_rooms.json)
+        using var was = asBefore != null ? JsonDocument.Parse(File.ReadAllText(asBefore), Opts) : null;
+        Dictionary<string, double> PlaceOn(string upgrade, JsonProperty kind) =>
+            was != null && was.RootElement.GetProperty("_upgrade_looks").TryGetProperty(upgrade, out var ks) && ks.TryGetProperty(kind.Name, out var there) ? Numbers(there) : Numbers(kind.Value);
         foreach (var x in doc.RootElement.GetProperty("upgrades").EnumerateObject())
         {
             if (x.Name.StartsWith('_')) continue;
@@ -252,7 +256,7 @@ public static partial class Loader
                 Cost = ParseCost("upgrade " + id, e), Gives = Changes("gives"), Costs = Changes("costs"), With = Changes("with"),
                 WorkAs = e.TryGetProperty("work_as", out var wa) ? wa.GetString() : null, Helps = Names(e, "helps"), NotIn = Names(e, "not_in"), Hale = Text("hale"), HaleHome = Text("hale_home"), Order = ups.Count,
                 Look = !e.TryGetProperty("look", out var lo) ? throw new DataException($"{path}: {id} has no look")
-                    : new UpgradeLook(Str(lo, "model"), Num(lo, "per_min", 0), lo.GetProperty("on").EnumerateObject().ToDictionary(o => o.Name, o => (IReadOnlyDictionary<string, double>)Numbers(o.Value))),
+                    : new UpgradeLook(Str(lo, "model"), Num(lo, "per_min", 0), lo.GetProperty("on").EnumerateObject().ToDictionary(o => o.Name, o => (IReadOnlyDictionary<string, double>)PlaceOn(id, o))),
             };
             if (u.Fits.FirstOrDefault(k => !u.Look.On.ContainsKey(k)) is { } bare) throw new DataException($"{path}: {id}: its look does not say where it goes on '{bare}'");
             if (u.Fits.Count == 0 || u.Gives.Count == 0) throw new DataException($"{path}: {id}: needs fits and gives");

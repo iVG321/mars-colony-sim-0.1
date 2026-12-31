@@ -157,6 +157,16 @@ public static class Placement
         return false;
     }
 
+    /// <summary>Has the room with this id no wall left to the outside?</summary>
+    public static bool Enclosed(GameData data, string id, IReadOnlyList<Footprint> all)
+    {
+        if (all.FirstOrDefault(o => o.Id == id) is not { Kind: not null } me || !data.Buildings.TryGetValue(me.Kind, out var d)) return false;
+        var rooms = new List<(string Id, TurnedBox Box)>();
+        foreach (var o in all)
+            if (Math.Abs(o.X - me.X) + Math.Abs(o.Y - me.Y) <= 120 && data.Buildings.TryGetValue(o.Kind, out var od) && od.Pressurised && od.Fit == null) rooms.Add((o.Id, TurnedBox.Of(od, o.X, o.Y, o.Rot)));
+        return !OpenSide(data, d, me, rooms);
+    }
+
     /// <summary>The rooms that would have no wall left to the outside with a room standing here: neighbours that have one now, and the new one itself (Id "").
     /// It may be built all the same; a passage is meant to lie between others and is left out.</summary>
     public static List<Footprint> BoxedIn(GameData data, string kind, double x, double y, double rot, IReadOnlyList<Footprint> others)

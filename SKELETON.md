@@ -2,6 +2,28 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Rooms that fit together (31 Dec, evening). Start a new game to get them.**
+
+- **Rooms stand side by side.** Every room is built on steps of 3 m with a door spot in the middle of each step. Where two spots meet there is a door by itself: three neighbours, three doors, and people walk straight through.
+- **Same step, not same size.** Main Hab, command decks and crew quarters 12 x 6, lab, workshop and gym 6 x 3, wash station 3 x 3, common room 6 x 6, passage 6 x 3. Each keeps its own shell, height and colour, with a dark collar on the seam.
+- **No room flat against another without a door,** and no crack nobody fits through (1.2 m at least). Such a spot is refused, and the ghost says why. Corner to corner is fine.
+- **A room can still go.** Its neighbours' doors close to plain wall.
+- **One wall to the outside.** A room that would leave itself or a neighbour without one says so while you place it ("Careful: it boxes in the workshop ... its goods come in through the airlock"). You may build it all the same. The ghost, where one door spot gives a choice, and the bot take the way that keeps a wall open. This is a proposal: two pictures to compare, tight and middle.
+- **Older saves open with their old rooms,** also for what is built in them later. Checked with three.
+
+**What I chose, and why**
+
+- The airlock stays 4 x 3: only its inner end and its two long sides join rooms. Its outer end must stay free, as before.
+- No 3 m passage: a 6 x 3 one laid sideways bridges 3 m.
+- Inflatable, bunker, vault, gallery, complex and suit hall keep one door in the middle of a side; bunker, vault, gallery and complex went onto the 3 m steps in size.
+- The rooms hold more air but are better insulated, so a room costs the heat it did before. With the old walls the bigger rooms emptied the storm battery.
+- Furniture stands between the door spots; what would stand in a door goes when that door opens.
+- The big test bases (200 people and more) keep the old rooms.
+
+**Weak or not checked:** the big homes have no dark collar. The airlock's two later upgrades (a porch on its south side) reach into a room standing there. Upgrades inside the second and third deck were moved by numbers, not looked at. Frame times were taken while another game ran (about 8 ms), so they say little. The full gate to sol 300 was not run; the build check still fails its one old line.
+
+**Checked:** four bots to sol 20, normal start to sol 100, tight start to sol 100 and again to sol 50 on the last version, nobody dead; a new game played by hand to sol 21 with five rooms side by side, one taken away again; a leak shut at the doors in 2 minutes; saves; the solver; 1,000 people as fast as before (2.3 ms a tick). Wild bots lose their crew about as often as before (10 of 21 maps, 9 before).
+
 **Last round (31 Dec, a third new game on a new map, industry first, pressing only what HALE-9 offers, sol 0 to 20: nobody hurt, no button refused)**
 
 - **HALE-9 no longer goes quiet after the storm.** It said "Nothing is wrong" while a room stood half built. Now it says what is going on.

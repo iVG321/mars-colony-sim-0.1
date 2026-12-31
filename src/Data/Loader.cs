@@ -76,7 +76,7 @@ public static partial class Loader
                     throw new DataException($"{b.Id}: an upgrade of {from.Id} keeps its footprint, its docks and its stores in their order");
             }
             string upgradesPath = Path.Combine(dataDir, "upgrades.json");
-            var upgrades = File.Exists(upgradesPath) ? LoadUpgrades(upgradesPath, buildings, resources, day, sol, laws["regolith_bulk_density"]) : new Dictionary<string, UpgradeDef>();
+            var upgrades = File.Exists(upgradesPath) ? LoadUpgrades(upgradesPath, buildings, resources, day, sol, laws["regolith_bulk_density"], oldRooms ? Path.Combine(dataDir, "old_rooms.json") : null) : new Dictionary<string, UpgradeDef>();
             foreach (var b in buildings.Values)
                 foreach (var r in b.Cost.Local.Keys)
                     if (!resources.TryGetValue(r, out var rd) || rd.Kind != ResourceKind.Mass || rd.IsKit)

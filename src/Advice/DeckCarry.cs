@@ -209,7 +209,8 @@ public static partial class Deck
         double kg = s.Stores.Where(x => x.Resource == "regolith").Sum(x => x.Level), need = u.Cost.Local.GetValueOrDefault("regolith");
         if (kg < need) return null;
         double Heat(BuildingSnap b) => s.Volumes.Where(v => v.BuildingId == b.Id).Sum(v => v.WallsW);
-        if (s.Buildings.Where(b => b.Work == null && !b.Fits.Contains(DirtBank) && u.Fits.Contains(b.Kind) && UpgradeRows(s, data, b).Any(r => r.Def.Id == DirtBank && r is { No: null, Job: false, Press: not null })).MaxBy(Heat) is not { } bare) return null;
+        if (s.Buildings.Where(b => b.Work == null && !b.Fits.Contains(DirtBank) && u.Fits.Contains(b.Kind) && UpgradeRows(s, data, b).Any(r => r.Def.Id == DirtBank && r is { No: null, Job: false, Press: not null })
+            && !Placement.Enclosed(data, b.Id, s.Buildings.Select(o => new Footprint(o.Id, o.Kind, o.X, o.Y, o.RotDeg)).ToList())).MaxBy(Heat) is not { } bare) return null;
         double w = Heat(bare);
         if (w < 200) return null;
         return new Need($"{bare.Name}: bare walls", string.Format(Inv, "It loses {0:0.0} kW through its walls. Dirt against them saves a fifth. {1:0} kg a room, and we have {2:0}. Two people, half a day in suits.", w / 1000, need, kg), Tone.Notice, "power", bare.Id)

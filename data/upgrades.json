@@ -150,9 +150,9 @@
         "model": "still",
         "on": {
           "water_recycler": { "x": 1.75, "z": 0.1, "turn": 90 },
-          "base_t1": { "x": 0.95, "y": 3.4, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -1.98, "in_y": 1.96, "in_z": -2.0, "in_size": 0.6 },
-          "base_t2": { "x": 0.95, "y": 6.7, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 },
-          "base_t3": { "x": 1.9, "y": 9.8, "z": 1.2, "size": 0.9, "roof": 1, "in_x": -5.06, "in_y": 1.96, "in_z": -1.18, "in_turn": 90, "in_size": 0.6 }
+          "base_t1": { "x": 0.95, "y": 3.4, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -3.42, "in_y": 1.96, "in_z": -2.5, "in_size": 0.6 },
+          "base_t2": { "x": 0.95, "y": 6.7, "z": 0.6, "size": 0.9, "roof": 1, "in_x": -5.56, "in_y": 1.96, "in_z": 0, "in_turn": 90, "in_size": 0.6 },
+          "base_t3": { "x": 1.9, "y": 9.8, "z": 1.2, "size": 0.9, "roof": 1, "in_x": -5.56, "in_y": 1.96, "in_z": 0, "in_turn": 90, "in_size": 0.6 }
         }
       }
     },
@@ -169,7 +169,7 @@
       "look": {
         "model": "bunks",
         "on": {
-          "crew_quarters": { "x": -1.5, "y": 4.75, "len": 3.4 },
+          "crew_quarters": { "x": -1.0, "y": 4.05, "len": 3.4 },
           "habitat_inflatable": { "y": 6.2, "len": 2.8 },
           "habitat_vault": { "x": 2, "y": 2.9, "len": 7 },
           "base_t1": { "x": -1.0, "y": 3.36, "len": 2.8, "wide": 1.2 },
@@ -191,7 +191,7 @@
       "look": {
         "model": "liner",
         "on": {
-          "crew_quarters": { "round": 2.36, "axis": 2.6, "from": -3.3, "to": 5.3, "open": 38, "in_w": 8.9, "in_d": 4.1, "in_mid": 0.95, "in_y": 0.42 },
+          "crew_quarters": { "round": 3.42, "axis": 0.72, "from": -5.3, "to": 5.3, "open": 38, "in_w": 10.9, "in_d": 5.1, "in_mid": 0, "in_y": 0.06 },
           "habitat_inflatable": { "round": 3.9, "drum": 1, "rows": 3 },
           "habitat_vault": { "crest": 24, "low": 3.08, "in_w": 27.7, "in_d": 10.7 },
           "base_t1": { "rows": 1 },
@@ -267,10 +267,10 @@
       "look": {
         "model": "beds",
         "on": {
-          "base_t1": { "x": 2.1, "z": -0.4, "y": 3.4, "size": 0.8, "roof": 1, "in_x": -1.13, "in_y": 1.96, "in_z": -1.98, "in_size": 0.6 },
-          "base_t2": { "x": 2.1, "z": -0.4, "y": 6.7, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
-          "base_t3": { "x": 1.9, "z": -0.3, "y": 9.8, "size": 0.8, "roof": 1, "in_x": -4.23, "in_y": 1.96, "in_z": 2.05, "in_size": 0.6 },
-          "crew_quarters": { "x": -4.45, "y": 3.85, "size": 0.8, "roof": 1, "in_x": 1.6, "in_y": 0.42, "in_z": -1.8, "in_size": 0.7 },
+          "base_t1": { "x": 2.1, "z": -0.4, "y": 3.4, "size": 0.8, "roof": 1, "in_x": -2.58, "in_y": 1.96, "in_z": -2.48, "in_size": 0.6 },
+          "base_t2": { "x": 2.1, "z": -0.4, "y": 6.7, "size": 0.8, "roof": 1, "in_x": -3, "in_y": 1.96, "in_z": 2.55, "in_size": 0.6 },
+          "base_t3": { "x": 1.9, "z": -0.3, "y": 9.8, "size": 0.8, "roof": 1, "in_x": -3, "in_y": 1.96, "in_z": 2.55, "in_size": 0.6 },
+          "crew_quarters": { "x": -4.45, "y": 3.95, "size": 0.8, "roof": 1, "in_x": 0, "in_y": 0.06, "in_z": 2.4, "in_size": 0.7 },
           "habitat_inflatable": { "x": 3.35, "z": 3.35, "turn": 45, "size": 0.9 },
           "habitat_vault": { "x": -11, "y": 2.75, "z": 2.2, "size": 1.1, "roof": 1, "in_x": -12.6, "in_z": 4.6, "in_size": 0.9 },
           "habitat_gallery": { "x": 4, "y": 2.3, "z": 4, "size": 1.4, "roof": 1, "in_x": 10.6, "in_z": 12.6, "in_size": 1 },
@@ -316,13 +316,13 @@
       "look": {
         "model": "bags",
         "on": {
-          "workshop": { "half_x": 2.02, "half_z": 1.52, "lie": 0.285, "top": 2.6, "bank": 0.95, "clear_x": 0.2, "clear_z": 1.9, "clear_r": 1.35 },
-          "science_lab": { "half_x": 2.52, "half_z": 1.52, "lie": 0.323, "bank": 0.95 },
-          "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.45, "sacks_from": 3.66, "bank": 1.75, "bank_z": 1.95 },
+          "workshop": { "half_x": 3.02, "half_z": 1.52, "lie": 0.285, "top": 2.6, "bank": 0.95, "clear_x": 0.2, "clear_z": 1.9, "clear_r": 1.35 },
+          "science_lab": { "half_x": 3.02, "half_z": 1.52, "lie": 0.323, "bank": 0.95 },
+          "crew_quarters": { "barrel_r": 3.4, "axis_y": 0.72, "from_x": -6.06, "to_x": 6.06, "sacks_from": 2.5, "bank": 1.75, "bank_z": 2.98 },
           "habitat_inflatable": { "drum_r": 3.98, "top": 4.6, "cap": 0.52, "bank": 1.05, "clear_x": 0.0, "clear_z": 4.6, "clear_r": 0.9 },
-          "base_t1": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "bank": 0.95 },
-          "base_t2": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "decks": 2, "step": 0.46, "bank": 0.95 },
-          "base_t3": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "decks": 3, "step": 0.46, "bank": 0.95 }
+          "base_t1": { "half_x": 6.02, "half_z": 3.02, "lie": 0.5, "bank": 0.95 },
+          "base_t2": { "half_x": 6.02, "half_z": 3.02, "lie": 0.5, "decks": 2, "step": 0.46, "bank": 0.95 },
+          "base_t3": { "half_x": 6.02, "half_z": 3.02, "lie": 0.5, "decks": 3, "step": 0.46, "bank": 0.95 }
         }
       }
     },
@@ -336,10 +336,10 @@
       "gives": [ { "part": "heat", "times": { "wall_u": 0.8 }, "says": "heat lost through the walls" } ], "costs": [],
       "status": "lever", "note": "Suggestion (skeleton 18b): the small sister of regolith_bags, which takes 11 to 18 t here. Work outside, by hand, from dirt nobody needs; there is enough for about two of the four rooms before a storm",
       "look": { "model": "banks", "on": {
-        "workshop": { "half_x": 2.02, "half_z": 1.52, "lie": 0.285, "top": 2.6, "bank": 0.7, "clear_x": 0.2, "clear_z": 1.9, "clear_r": 1.35 },
-        "science_lab": { "half_x": 2.52, "half_z": 1.52, "lie": 0.323, "bank": 0.7 },
-        "crew_quarters": { "barrel_r": 2.33, "axis_y": 2.6, "from_x": -3.6, "to_x": 5.45, "sacks_from": 3.66, "bank": 1.1, "bank_z": 1.95 },
-        "base_t1": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "bank": 0.7 } } }
+        "workshop": { "half_x": 3.02, "half_z": 1.52, "lie": 0.285, "top": 2.6, "bank": 0.7, "clear_x": 0.2, "clear_z": 1.9, "clear_r": 1.35 },
+        "science_lab": { "half_x": 3.02, "half_z": 1.52, "lie": 0.323, "bank": 0.7 },
+        "crew_quarters": { "barrel_r": 3.4, "axis_y": 0.72, "from_x": -6.06, "to_x": 6.06, "sacks_from": 2.5, "bank": 1.1, "bank_z": 2.98 },
+        "base_t1": { "half_x": 6.02, "half_z": 3.02, "lie": 0.5, "bank": 0.7 } } }
     },
     "spring_beds": {
       "label": "Spring beds", "scope": "building", "slot": 0, "unlock": "land",

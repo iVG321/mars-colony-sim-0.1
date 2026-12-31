@@ -16,6 +16,7 @@ public sealed partial class Banks : Node3D
 {
     sealed class Bank
     {
+        public required float UnderM;   // how far its back runs in under the hull
         public required string Host;
         public int Key, Step = -1;
         public Transform3D World, Back;
@@ -323,6 +324,7 @@ public sealed partial class Banks : Node3D
         return new Bank
         {
             Host = b.Id, World = world, Back = world.AffineInverse(), P = p.ToArray(), N = n.ToArray(), Out = out_, Top = top, Box = b.Box,
+            UnderM = Models.Models.Stepped(def.Model, def.FootprintW, def.FootprintD) ? 0.03f : InsideM,   // a room on the 3 m steps has straight walls: its floor begins right behind them
             ReachM = Enumerable.Range(0, count).Max(i => (p[i] + n[i] * (out_[i] + _q.BootsM)).Length()) + 0.1f,
         };
     }
@@ -407,7 +409,7 @@ public sealed partial class Banks : Node3D
             {
                 // the first row is its back, down in under the hull; the last lies a little under the ground, so no edge of it shows
                 var (at, high) = On(b, i, r == 0 ? 0 : (r - 1) / (float)rows, grown);
-                if (r == 0) { at -= new Vector3(side.X, 0, side.Y) * InsideM; at.Y -= high + 0.05f; high = 0; }
+                if (r == 0) { at -= new Vector3(side.X, 0, side.Y) * b.UnderM; at.Y -= high + 0.05f; high = 0; }
                 else if (r == wide - 1) { at.Y -= high + 0.05f; high = 0; }
                 int q = k * wide + r;
                 v[q] = at - origin; c[q] = ground; uv[q] = new Vector2(high, 0); uv2[q] = side;
