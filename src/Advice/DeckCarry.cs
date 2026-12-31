@@ -296,7 +296,7 @@ public static partial class Deck
     {
         if (StormNow(s) is not { } st || s.Sol > st.EndSol + 0.2 || IdleHands(s) is not { Count: >= 2 } free) return null;
         var picks = HandsOffer(s, data).Choices;
-        if (picks.All(x => x.Press.StartsWith("hands:brush", StringComparison.Ordinal))) return null;   // the brush has a row of its own
+        if (picks.All(x => x.Press == "hands:off" || x.Press.StartsWith("hands:brush", StringComparison.Ordinal))) return null;   // the brush has a row of its own, and "lie down" alone is no idea
         string who = free.Count == s.Colonists.Count(c => c.Alive && !c.Child) ? "Nobody has anything to do" : And(free.Select(c => FirstName(c.Name)).ToList()) + " have nothing to do";
         var heads = picks.Select(x => Low1(x.Head)).ToList();
         return new Need(who, "They could " + (heads.Count > 1 ? string.Join(", ", heads.Take(heads.Count - 1)) + " or " : "") + heads[^1] + ".", Tone.Notice, "crew", null) { Verb = "Find them something", Press = "hands:" };
@@ -330,7 +330,7 @@ public static partial class Deck
         if (DirtRow(s, data) is { Press: { } dirt } wall) Add(dirt, "Pile up dirt", wall.Title + ".", "Pile it up", "a fifth less heat lost", "In that room, for good", string.Format(Inv, "{0:0}% of the rest of two people", tire * 3), "Three hours each in a suit, and the dirt is gone for another room");
         double rest = IdleHands(s) is { Count: > 0 } free ? free.Average(c => c.Rested) : 1;
         if (rest < 0.85) Add("off", "Lie down", string.Format(Inv, "They are at {0:0}% rest.", rest * 100), "Day off for them", "rest, twice as fast", "Till tomorrow morning", "nobody for the brush", "Only broken life support gets them up");
-        return new DismantleOffer("Idle hands", "Nobody has to do any of this. Sitting inside costs mood while the storm lasts.", picks, "You can come back for another one.", Tone.Calm);
+        return new DismantleOffer("Idle hands", "Nobody has to do any of this." + (storm ? " Sitting inside costs mood while the storm lasts." : ""), picks, "You can come back for another one.", Tone.Calm);
     }
 
     static string KeepWord(string keep) => keep switch { "works" => "the smelters", "bench" => "the workshop", "homes" => "warm rooms", "lab" => "the lab", "water" => "the ice drill", _ => "saving the battery" };
@@ -348,7 +348,7 @@ public static partial class Deck
             picks.Add(Pick("storm:works", "The smelters", string.Format(Inv, "Digger and smelter go on. What is in the battery lasts {0:0.0} hours.", wh / eats), "Keep them running", ("It makes", string.Format(Inv, "about {0:0} kg of steel", wh / eats * 1.5 * Math.Max(1, eats / 6800)), "Then the battery stands at 10%, and stays there"), ("It takes", string.Format(Inv, "{0:0} kW", eats / 1000), "More than anything else we have. They don't wait for the morning either")));
         if (Has("workshop"))
             picks.Add(Pick("storm:bench", "The workshop", string.Format(Inv, "One bench and the {0:0} kg of steel that lie here. Hands that can't go far have work.", Kg("steel")), "Light the bench", ("It makes", "2 kg of beams an hour", "By day, with somebody at it. A battery wants 10 kg, a panel 4"), ("It takes", "about 2.5 kW by day", "Bench and heat. At night it rests")));
-        if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds and a shower. Everybody comes out rested.", "Keep them warm", ("Rest now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.Rested).DefaultIfEmpty(1).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
+        if (Has("crew_quarters") || Has("wash_station") || Has("common_room")) picks.Add(Pick("storm:homes", "Warm rooms", "Beds and a shower. Everybody comes out rested, and by day they have little to do.", "Keep them warm", ("Rest now", string.Format(Inv, "{0:0}%", s.Colonists.Where(c => c.Alive && !c.Child).Select(c => c.Rested).DefaultIfEmpty(1).Average() * 100), "On average. A night in a real, warm bed takes off the most"), ("It takes", "about 3 kW", "Heat, day and night")));
         if (Has("science_lab")) picks.Add(Pick("storm:lab", "The lab", "A study or two while nobody can go far.", "Run the lab", ("Studies done", (s.Tech?.Nodes.Count(n => n.Known && n.Id is "steel" or "cells" or "suits" or "safe") ?? 0).ToString(Inv), "After the first three: safe water, so the ice drill can go up when the sky clears"), ("It takes", "about 2.5 kW", "Bench, air and heat")));
         if (Has("ice_drill")) picks.Add(Pick("storm:water", "The ice drill", "Drill and melter go on. The tanks fill while it is dark.", "Keep it drilling", ("Clean water", string.Format(Inv, "{0:0} kg", s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level)), "Nobody works outside for long in a storm, so the suits use little"), ("It takes", "about 3 kW", "All day and all night")));
         picks.Add(Pick("storm:nothing", "Nothing extra", "Everything waits at its own mark. The battery stays the fullest.", "Save the battery", ("It takes", "nothing", "Life support runs whatever you pick")));
