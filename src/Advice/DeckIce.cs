@@ -125,6 +125,9 @@ public static partial class Deck
     /// <summary>"4 of 14 holes": how far the ice is proved.</summary>
     public static string HolesSo(FoundDepositSnap f) => string.Format(Inv, "{0} of {1} holes", Math.Min(f.Holes, f.HolesWanted), f.HolesWanted);
 
+    /// <summary>On the map, on ice that is still being proved: how far along, how far away, and whether people ride there.</summary>
+    public static string IceWay(FoundDepositSnap f, double m) => string.Format(Inv, " · {0} · {1:0} m, {2}", HolesSo(f), m, f.FarIce ? "by rover" : "on foot");
+
     /// <summary>What a hole said, in a few words, and what it counts.</summary>
     public static string BoreWord(int worth) => worth switch { 3 => "Clean ice, thick as a wall", 2 => "Frost all through it", 1 => "A little frost", _ => "Dry dust" };
 

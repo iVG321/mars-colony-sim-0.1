@@ -62,12 +62,15 @@ public static partial class Deck
 
     public static Tone MarkTone(CrewMark m) => m switch { CrewMark.Danger => Tone.Critical, CrewMark.Unhappy => Tone.Notice, CrewMark.GettingBy => Tone.Calm, _ => Tone.Good };
 
+    /// <summary>Out in a suit: the air they have left, said in the crew list so nobody has to open a card for it.</summary>
+    static string AirWords(CrewMemberSnap c) => c.Outside && c.SuitFullH > 0 ? string.Format(Inv, "{0:0} h air · ", Math.Floor(c.SuitH)) : "";
+
     /// <summary>One of them in words.</summary>
     public static SoulWords Words(ColonySnapshot s, GameData data, TroubleLines at, Soul p, IReadOnlyDictionary<string, BuildingSnap> byId)
     {
         var c = s.Colonists[p.Index];
         var ills = Ills(data, c, at).OrderByDescending(x => x.Red).Select(x => (Said(s, c, x), x.Red)).ToList();
-        return new SoulWords(c.Name, DoingWords(s, c, byId), WhereWords(s, c, byId), MoodName(c.Feeling), ills.Count > 0 ? ills[0].Item1 : "", MarkTone(p.Mark), ills);
+        return new SoulWords(c.Name, AirWords(c) + DoingWords(s, c, byId), WhereWords(s, c, byId), MoodName(c.Feeling), ills.Count > 0 ? ills[0].Item1 : "", MarkTone(p.Mark), ills);
     }
 
     static string Said(ColonySnapshot s, CrewMemberSnap c, Ill x)

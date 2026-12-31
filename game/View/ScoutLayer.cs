@@ -216,6 +216,8 @@ public sealed partial class ScoutLayer : Node3D
     public string? RichName(int deposit) => _sc.Deposits[deposit].Type == DepositMap.IceSheet ? ConsoleLook.IceRichName : null;
 
     /// <summary>The tags anew: the finds, the great one first, then every hint nobody has settled yet. A dry one and one scanned with nothing found have none.</summary>
+    double FromHub(double x, double y) => System.Math.Round(System.Math.Sqrt((x - _sc.HubX) * (x - _sc.HubX) + (y - _sc.HubY) * (y - _sc.HubY)) / 5) * 5;
+
     void UpdateMarks(ScoutSnap fog)
     {
         var found = fog.Found.Select(f => f.Index).ToHashSet();
@@ -228,7 +230,7 @@ public sealed partial class ScoutLayer : Node3D
         {
             string? rich = RichName(f.Index);
             if (!had.TryGetValue(f.Index, out var m)) _finds[m = new IceTags.Mark { At = Local(f.X, f.Y, 0.3f) + Position, Rich = rich != null }] = f.Index;
-            (m.Sure, m.Words) = (!f.ByRadar, Deck.IceFound(f, rich, Data));
+            (m.Sure, m.Words) = (!f.ByRadar, Deck.IceFound(f, rich, Data) is var w && f.Near && f.ByRadar ? w with { Tag = w.Tag + Deck.IceWay(f, FromHub(f.X, f.Y)) } : w);
             Tags.Marks.Add(m);
         }
         foreach (var h in _sc.Hints)
@@ -242,7 +244,7 @@ public sealed partial class ScoutLayer : Node3D
                 continue;
             }
             if (m == null) _hints[m = new IceTags.Mark { At = Local(h.X, h.Y, 0.3f) + Position, Maybe = true }] = h;
-            m.Words = Deck.IceMaybe(h.Odds, mapped);
+            m.Words = Deck.IceMaybe(h.Odds, mapped) is var maybeSo && h.Near ? maybeSo with { Tag = $"{maybeSo.Tag} · {FromHub(h.X, h.Y):0} m" } : maybeSo;
             Tags.Marks.Add(m);
         }
         ShowGround();
