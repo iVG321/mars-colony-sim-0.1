@@ -96,7 +96,7 @@ public static partial class Models
 
     /// <summary>The section band round a buried deck (the body: shown with the roofs off too): soil strata with the liner on the inside
     /// face and the category's colour on the cut top.</summary>
-    static void SectionBand(KitParts p, float w, float d, float coverM, bool sidesOnly = false, int open = 0)
+    static void SectionBand(KitParts p, float w, float d, float coverM, bool sidesOnly = false, Func<float, float[]>? waysOf = null)
     {
         float hgt = SectionM(coverM), t = 0.55f, liner = 0.06f;
         var keep = p.Layer;
@@ -110,12 +110,20 @@ public static partial class Models
             if (p.Look == null) p.Box(alongX ? sx : sz, 0.06f, alongX ? sz : sx, x, hgt + 0.03f, z, p.Accent, alongX ? default : new Vector3(0, 90, 0));
         }
         foreach (float s in Sides)
-            if ((open & (s < 0 ? 1 : 2)) != 0)   // a way through to what is docked at this side
-                foreach (float end in Sides)
+            if (waysOf?.Invoke(s) is { Length: > 0 } ways)   // ways through to what is docked at this side
+            {
+                float from = -w / 2;
+                foreach (float way in ways.Append(w / 2 + SideWayM / 2))
                 {
-                    Slab((w - SideWayM) / 2, t, end * (w + SideWayM) / 4, s * (d / 2 - t / 2), true);
-                    p.Box((w - SideWayM) / 2 - t, hgt - 0.1f, liner, end * (w - 2 * t + SideWayM) / 4, hgt / 2, s * (d / 2 - t - liner / 2), ViewStyle.HullWhite);
+                    float to = way - SideWayM / 2, mid = (from + to) / 2;
+                    if (to - from > 0.02f)
+                    {
+                        Slab(to - from, t, mid, s * (d / 2 - t / 2), true);
+                        p.Box(to - from - 0.02f, hgt - 0.1f, liner, mid, hgt / 2, s * (d / 2 - t - liner / 2), ViewStyle.HullWhite);
+                    }
+                    from = way + SideWayM / 2;
                 }
+            }
             else
             {
                 Slab(w, t, 0, s * (d / 2 - t / 2), true);
@@ -304,12 +312,15 @@ public static partial class Models
         var (half, turn) = BendOf(p.Variant);
         if (turn != 0) (w, length) = (2 * half * turn / Mathf.Sin(turn), 2 * half * turn / Mathf.Sin(turn));   // built straight, as long as the curve is, and bent at the end
         int open = alongX ? OpenOf(p.Variant) : 0;
-        bool Open(float side) => (open & (side < 0 ? 1 : 2)) != 0;   // north is -z
+        // its ways through: one in the middle, or on the 3 m steps two a side (bits 1 and 4 north, 2 and 8 south, west one first)
+        bool steps = turn == 0 && Whole(length) && Whole(span);
+        float[] Ways(float side) => !steps ? (open & (side < 0 ? 1 : 2)) != 0 ? [0f] : [] : new[] { 0, 1 }.Where(n => (open & (side < 0 ? 1 : 2) << 2 * n) != 0).Select(n => (n - 0.5f) * StepM).ToArray();
+        bool Open(float side) => Ways(side).Length > 0;   // north is -z
         p.Layer = KitParts.Layers.Inside;
         p.Box(alongX ? length - 0.1f : span - 0.6f, 0.2f, alongX ? span - 0.6f : length - 0.1f, 0, 0.1f, 0, cover > 0 ? k.Brick : FloorOf(p.Accent));   // proud of the terrain's bumps
         if (cover > 0)
         {
-            SectionBand(p, alongX ? length : span, alongX ? span : length, cover, sidesOnly: true, open: open);
+            SectionBand(p, alongX ? length : span, alongX ? span : length, cover, sidesOnly: true, waysOf: Ways);
             p.Layer = KitParts.Layers.Roof;
             PassageBerm(p, w, d);
         }
@@ -322,7 +333,15 @@ public static partial class Models
                 void Rail(float tall, float thick, float y, Color c, float shy = 0)   // shy: so much short of the tube's ends
                 {
                     if (Open(s))
-                        foreach (float end in Sides) p.Box((length - SideWayM) / 2 - shy, tall, thick, end * (length + SideWayM) / 4, y, s * (span / 2 - 0.20f), c);
+                    {
+                        float from = -length / 2 + shy;
+                        foreach (float way in Ways(s).Append(length / 2 + SideWayM / 2 - shy))
+                        {
+                            float to = way - SideWayM / 2;
+                            if (to - from > 0.02f) p.Box(to - from, tall, thick, (from + to) / 2, y, s * (span / 2 - 0.20f), c);
+                            from = way + SideWayM / 2;
+                        }
+                    }
                     else if (alongX) p.Box(length - shy, tall, thick, 0, y, s * (span / 2 - 0.20f), c);
                     else p.Box(thick, tall, length - shy, s * (span / 2 - 0.20f), y, 0, c);
                 }
@@ -347,7 +366,7 @@ public static partial class Models
         // the floor runs on to what is docked there
         p.Layer = KitParts.Layers.Inside;
         foreach (float s in Sides)
-            if (Open(s)) p.Box(SideWayM, 0.2f, 0.4f, 0, 0.1f, s * (span / 2 - 0.2f), cover > 0 ? k.Brick : FloorOf(p.Accent));
+            foreach (float way in Ways(s)) p.Box(SideWayM, 0.2f, 0.4f, way, 0.1f, s * (span / 2 - 0.2f), cover > 0 ? k.Brick : FloorOf(p.Accent));
         p.Layer = KitParts.Layers.Body;
         if (turn != 0) p.BendAll(half / Mathf.Sin(turn));
     }

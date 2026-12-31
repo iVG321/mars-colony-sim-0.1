@@ -55,6 +55,7 @@ uniform vec3 room_half;              // half its length and depth, and how much 
 uniform vec2 room_up;                // where its walls end, where its roof is
 uniform float room_west;              // the same for its west wall: the one with a lock's suitports stays as high as a suit
 uniform float room_ways = 15.0;      // the sides whose hatch is a hole in the inner skin: 1 north, 2 east, 4 south, 8 west
+uniform float room_step = 0.0;       // its door spots lie on steps this long (m), four bits of docked a side; 0: one in the middle of each side
 uniform vec4 room_neck = vec4(1000.0, 1.0, 0.0, 0.0);   // w 1: a round vessel on its side; from x on it is y times narrower, its axis at z
 uniform float room_floor = 0.0;      // how much higher than the first base's its deck lies (the sill's heights have it in them)
 uniform float room_hides;
@@ -200,8 +201,21 @@ float roof_left(vec2 p, float y) {
     // a round roof comes down to its walls by itself: what counts is how far it reaches into the room
     return room_hides * (1.0 - smoothstep(room_opens.x, room_opens.y, look.y)) - run * look.y / flat_ + (room_shape.x > 0.5 ? 0.0 : y - room_up.y);
 }
+// on steps: which door spot of a side is a place along it nearest to (from its west or north end), and how far off that one's middle
+float spot_at_wall(float along, float half_, out float off) {
+    float n = max(1.0, floor(2.0 * half_ / room_step + 0.5)), at_ = clamp(floor(along / room_step + n * 0.5), 0.0, n - 1.0);
+    off = along - (at_ + 0.5 - n * 0.5) * room_step;
+    return at_;
+}
 bool in_hatch(vec2 p, float y, bool shut_counts, float wide) {
     if (y - room_floor > 2.06) return false;
+    if (room_step > 0.5) {
+        vec2 q = from_mid(p), out_ = abs(q) - room_half.xy;
+        bool along_x = out_.x < out_.y;
+        float off, at_ = spot_at_wall(along_x ? q.x : q.y, along_x ? room_half.x : room_half.y, off);
+        float bit = (along_x ? (q.y < 0.0 ? 0.0 : 8.0) : (q.x > 0.0 ? 4.0 : 12.0)) + at_;
+        return max(out_.x, out_.y) > -0.8 && abs(off) < wide && (!shut_counts || mod(floor(docked / exp2(bit)), 2.0) > 0.5);
+    }
     float side = abs(p.x) < wide && abs(p.y) > 1.0 ? (p.y < 0.0 ? 1.0 : 4.0) : abs(p.y) < wide && abs(p.x - room_shape.w) > room_half.x - 1.0 ? (p.x > 0.0 ? 2.0 : 8.0) : 0.0;
     return side > 0.0 && (!shut_counts || mod(floor(docked / side), 2.0) > 0.5);
 }
@@ -346,7 +360,8 @@ void vertex() {
     if (tag.w == GEAR) {               // a piece on the roof shrinks onto its foot as the roof under it goes
         VERTEX = mix(vec3(tag.x, room_up.y - 0.02, tag.z), VERTEX, smoothstep(-0.25, 0.05, roof_left(tag.xz, room_up.y) - tag.y * 0.35));
     }
-    if (tag.w == LEAF && mod(floor(docked / exp2(tag.x)), 2.0) > 0.5) VERTEX = vec3(0.0, 0.01, 0.0);   // something is docked there: no leaf
+    if (tag.w == LEAF && (mod(floor(docked / exp2(tag.x)), 2.0) > 0.5) == (tag.y < 0.5)) VERTEX = vec3(0.0, 0.01, 0.0);   // something is docked there: no leaf
+    if (room_step > 0.5 && tag.y > 0.5 && (tag.w == HUNG || tag.w == THINGS || tag.w == YARD) && mod(floor(docked / exp2(tag.y - 1.0)), 2.0) > 0.5) VERTEX = vec3(0.0, 0.01, 0.0);   // it makes way for the door
 #endif
 #ifdef FADE
     if (gone.x >= 0.0) VERTEX += NORMAL * 0.01;           // the room under it has the same walls
@@ -443,7 +458,8 @@ void fragment() {
             }
         }
         if (wall ? at.y > top : roof_left(at.xz, at.y) < 0.0) discard;
-        if (tag.w == LINER && abs(vsurface - 0.40) < 0.015 && room_ways > 0.5 && in_hatch(at.xz, at.y, false, 0.51)) discard;
+        if (tag.w == LINER && room_step > 0.5 && abs(vsurface - 0.40) < 0.015 && in_hatch(at.xz, at.y, true, 0.51)) discard;
+        if (tag.w == LINER && room_step < 0.5 && abs(vsurface - 0.40) < 0.015 && room_ways > 0.5 && in_hatch(at.xz, at.y, false, 0.51)) discard;
         if (tag.w == HULL && in_hatch(at.xz, at.y, true, under_soil() && min(deep_.x, deep_.y) < 0.0 ? 1.06 : 0.51)) discard;   // a passage lies in its own way through the bank
         if (tag.w == HULL && under_soil() && next_door(at.xz)) discard;
         // the way in through a bank of soil goes with the bank, down to its foot

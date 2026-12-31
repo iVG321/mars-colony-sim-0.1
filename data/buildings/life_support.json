@@ -534,7 +534,7 @@
       "name": "Suit hall",
       "footprint": [6, 9],
       "clearance": { "all": 3 },
-      "docks": { "every_m": 3, "sides": ["e"] },
+      "docks": ["e"],
       "ports": ["power", "air"],
       "build_cost": { "beams_kg": 600, "panels_kg": 400, "glass_kg": 80, "polymer_kg": 40, "bricks_kg": 2000, "crew_hours": 50, "crew": 4, "power_kw": 2.0 },
       "build_note": "Mars-made, no Earth kit: 600 kg of beams, 400 kg of panels and 80 kg of glass for the shell and the twelve suitport rings (Mars steel), 40 kg of polymer for the seals, 2,000 kg of bricks for the plinth. Per suitport a little less of everything than the Mars-built airlock (83 kg of parts against 100, 4.2 crew-hours against 5): the next tier pays, but only if all twelve ports are needed. Placeholders. Beams and panels stand in for building parts, and the panels hold most of the polymer it used to take loose (12-27, docs/journal/glass-and-beams.md)",

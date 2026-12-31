@@ -9,7 +9,7 @@ namespace MarsColony.View.Models;
 /// </summary>
 public static partial class Models
 {
-    private static int BaseTier(float w, float d) => w * d >= 120f ? 3 : w * d >= 70f ? 2 : 1;
+    private static int BaseTier(float w, float d) => w * d >= 120f ? 3 : w * d >= 75f ? 2 : 1;
 
     /// <summary>The base with a second and a third deck on the same ground (12-22): the tier comes with the look, not from the footprint.</summary>
     private static void CommandHub2(KitParts p, float w, float d, float h) => CommandHub(p, w, d, h, 2);
@@ -77,7 +77,7 @@ public static partial class Models
                     for (int n = 0; n <= bays; n++)
                     {
                         float x = -half + n * bay;
-                        if (Mathf.Abs(x) < 0.8f && first) continue;   // the hatch has the middle
+                        if (Mathf.Abs(x) < 0.8f && first && !Steps) continue;   // the hatch has the middle
                         wall.Box(0.13f, knee - low - 0.06f, 0.10f, x, (knee + low) / 2 - 0.05f, 0.03f, white.Darkened(0.10f));
                         wall.Box(0.15f, 0.20f, 0.05f, x, knee - 0.28f, 0.08f, n % 2 == 0 ? clip : f);
                         wall.Box(0.17f, 0.12f, 0.07f, x, low + 0.05f, 0.07f, f);
@@ -85,7 +85,7 @@ public static partial class Models
                     for (int n = 0; n < bays; n++)
                     {
                         float x = -half + (n + 0.5f) * bay, wide = Mathf.Min(0.92f, bay - 0.5f);
-                        if (Mathf.Abs(x) < 0.95f && first) continue;
+                        if (Mathf.Abs(x) < 0.95f && first && !Steps) continue;
                         int what = (n * 2 + i * 3 + deck) % 4;
                         if (!last && what < 3 || what == 1) wall.Glass(wide, 0.50f, x, mid + 0.10f);
                         else if (what == 0) { wall.Grille(wide, 0.66f, x, mid); }

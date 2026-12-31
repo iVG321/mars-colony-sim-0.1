@@ -1,0 +1,298 @@
+{
+ "_about": "A base of rooms side by side, for looking at how they fit (31 Dec 2026): every kind on the 3 m steps, a passage and an inflatable beyond it.",
+ "name": "Rooms side by side",
+ "panel_dust": 0.65,
+ "crew_per_site": 4,
+ "sites": [
+  {
+   "id": "base",
+   "x": 0,
+   "y": 0,
+   "ground": [
+    {
+     "id": "ice-near",
+     "kind": "icy_soil",
+     "x": 34,
+     "y": 30,
+     "w": 24,
+     "d": 20,
+     "note": "Shallow icy ground north-east of the base (data/ground.json icy_soil): where an ice drill may stand. North of the homes' east line (a drill keeps 15 m off homes: a bermed vault docked east runs to y 6), clear of the industry plots README places (digger 30,-25) and the scale copies' extras at x 17"
+    }
+   ],
+   "buildings": [
+    {
+     "kind": "base_t1",
+     "id": "base",
+     "x": 0,
+     "y": 0,
+     "start": {
+      "power_frac": 1.0,
+      "water_clean_kg": 330,
+      "water_dirty_kg": 65,
+      "food_kg": 330,
+      "n2_bottled_kg": 115,
+      "o2_bottled_kg": 80
+     }
+    },
+    {
+     "kind": "airlock",
+     "id": "airlock",
+     "x": -8,
+     "y": -1.5
+    },
+    {
+     "kind": "cargo_pad",
+     "id": "pad",
+     "x": -20,
+     "y": -8,
+     "start": {
+      "food_kg": 580,
+      "spares_kg": 100,
+      "n2_bottled_kg": 60,
+      "patch_kit_kg": 2,
+      "glass_kg": 50
+     },
+     "kits": {
+      "science_lab": 1,
+      "crew_quarters": 1,
+      "wash_station": 1,
+      "battery_bank": 3,
+      "grow_module": 1,
+      "wind_turbine": 1,
+      "regolith_digger": 2,
+      "smelter": 2,
+      "workshop": 1,
+      "metal_shop": 1,
+      "polymer_plant": 1,
+      "brick_press": 1,
+      "ice_drill": 1,
+      "ice_melter": 1,
+      "water_recycler": 1,
+      "oxygen_unit": 1,
+      "atmosphere_processor": 1,
+      "regolith_panel": 16,
+      "common_room": 1
+     }
+    },
+    {
+     "kind": "charging_pad",
+     "id": "rover-pad",
+     "x": -20,
+     "y": 26,
+     "rot": 180
+    },
+    {
+     "kind": "charging_pad",
+     "id": "hauler-pad",
+     "x": -30,
+     "y": 26,
+     "rot": 180
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-1",
+     "x": -5,
+     "y": -46
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-2",
+     "x": -2.5,
+     "y": -46
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-3",
+     "x": 0,
+     "y": -46
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-4",
+     "x": 2.5,
+     "y": -46
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-5",
+     "x": 5,
+     "y": -46
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-6",
+     "x": 7.5,
+     "y": -46
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-7",
+     "x": -5,
+     "y": -54
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-8",
+     "x": -2.5,
+     "y": -54
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-9",
+     "x": 0,
+     "y": -54
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-10",
+     "x": 2.5,
+     "y": -54
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-11",
+     "x": 5,
+     "y": -54
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-12",
+     "x": 7.5,
+     "y": -54
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-13",
+     "x": -7.5,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-14",
+     "x": -5,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-15",
+     "x": -2.5,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-16",
+     "x": 0,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-17",
+     "x": 2.5,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-18",
+     "x": 5,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-19",
+     "x": 7.5,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "solar_tile",
+     "id": "solar-20",
+     "x": 10,
+     "y": -62,
+     "joined": 3
+    },
+    {
+     "kind": "battery_bank",
+     "id": "battery",
+     "x": 14,
+     "y": -46,
+     "start": {
+      "power_frac": 1.0
+     }
+    },
+    {
+     "kind": "kilopower",
+     "id": "kilopower",
+     "x": -72,
+     "y": -72
+    },
+    {
+     "kind": "workshop",
+     "id": "shop",
+     "x": 0,
+     "y": -4.5
+    },
+    {
+     "kind": "science_lab",
+     "id": "lab",
+     "x": 6,
+     "y": -4.5
+    },
+    {
+     "kind": "wash_station",
+     "id": "wash",
+     "x": -4.5,
+     "y": -4.5
+    },
+    {
+     "kind": "gym",
+     "id": "gym",
+     "x": -3,
+     "y": 4.5
+    },
+    {
+     "kind": "common_room",
+     "id": "common",
+     "x": 3,
+     "y": 6
+    },
+    {
+     "kind": "crew_quarters",
+     "id": "quarters",
+     "x": 12,
+     "y": 0
+    },
+    {
+     "kind": "passage",
+     "id": "tube",
+     "x": 4.5,
+     "y": 12,
+     "rot": 90
+    },
+    {
+     "kind": "habitat_inflatable",
+     "id": "dome",
+     "x": 4.5,
+     "y": 19.5
+    },
+    {
+     "kind": "kilopower",
+     "id": "kp2",
+     "x": -72,
+     "y": -110
+    },
+    {
+     "kind": "kilopower",
+     "id": "kp3",
+     "x": -110,
+     "y": -72
+    }
+   ]
+  }
+ ]
+}

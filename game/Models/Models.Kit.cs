@@ -38,7 +38,7 @@ public static partial class Models
         {
             // the baked meshes: the body (walls, always shown), its accent, the interior (floor and furniture, shown with the roof off) and the roof
             // (shown with the roof on).
-            var p = new KitParts(accent, variant) { Tier = tier, Look = View.Inside.Book.Rooms.GetValueOrDefault(look == "grow_room" ? variant ?? look : look == "buried_home" ? BuriedKind(variant) : look) };
+            var p = new KitParts(accent, variant) { Tier = tier, Steps = Stepped(look == "quarters_room" ? "habitat_h1" : look, w, d), Look = View.Inside.Book.Rooms.GetValueOrDefault(look == "grow_room" ? variant ?? look : look == "buried_home" ? BuriedKind(variant) : look == "quarters_room" ? "habitat_h1" : look) };
             Action<KitParts, float, float, float> build = look switch
             {
                 "suitport_shell" => AirlockLock,   // the airlock (Models.Airlock.cs)
@@ -55,6 +55,7 @@ public static partial class Models
                 "glass_furnace" => GlassFurnace,   // Models.Works.cs
                 "workshop" => WorkshopRoom,
                 "science_lab" => LabRoom,
+                "quarters_room" => QuartersRoom,
                 "metal_shop" => MetalShop,
                 "supply_works" => SupplyWorks,
                 "steelworks" => SteelworksLook,    // the big plants (Models.Heavy.cs)
@@ -168,6 +169,8 @@ public static partial class Models
         public (Vector3 Centre, float RingM)? Floor;                      // the free floor's middle and its ring, for a room the crew stand in
         public readonly Color Accent = accent;
         public readonly string? Variant = variant;   // the look's option from data (a greenhouse's view.roof)
+        /// <summary>Its door spots lie on steps of 3 m (Models.Stepped): from outside they show only where a room or a tube stands against one.</summary>
+        public bool Steps;
         public int Tier = 1;   // the habitats' tier (asset pass 2): the base level, 1 to 3; the other looks are baked at 1
         /// <summary>Its entry in data/inside.json, for a room that is cut open where the camera looks in.</summary>
         public View.Inside.RoomLook? Look;
@@ -289,7 +292,7 @@ public static partial class Models
         {
             var k = ViewStyle.Kit;
             const float t = KitWallT, post = 0.12f;
-            bool door = doorAllowed && len > KitDoorM + 0.6f;
+            bool door = doorAllowed && !Steps && len > KitDoorM + 0.6f;
             float piece = door ? (len - KitDoorM) / 2 : len, side = Mathf.Sign(across), line = Mathf.Abs(across) + t / 2;
             int low0 = Roof.Count, low1 = RoofLit.Count;
             if (door) piece -= corner;   // under a hull whose corners are cut, the two ends stop short of them, or they stick out of it
@@ -605,14 +608,14 @@ public static partial class Models
         p.PortRoom(w, d, ViewStyle.KitGymMat);
         p.Layer = KitParts.Layers.Inside;
         // the treadmill along x, its console at the west end; the runner faces west
-        float tx = -qx, tz = -qz;
+        float tx = p.Steps ? 0 : -qx, tz = p.Steps ? -d / 2 + 0.60f : -qz;
         p.Box(1.5f, 0.18f, 0.7f, tx, y + 0.09f, tz, k.Dark);
         p.Box(1.3f, 0.03f, 0.5f, tx, y + 0.195f, tz, k.Dark.Lightened(0.25f));
         foreach (float z in new[] { -0.3f, 0.3f }) p.Box(0.05f, 1.0f, 0.05f, tx - 0.7f, y + 0.6f, tz + z, k.Steel);
         p.Box(0.12f, 0.3f, 0.65f, tx - 0.7f, y + 1.15f, tz, c.Screen.Darkened(0.2f));
         p.Station(new Vector3(tx + 0.3f, y + 0.21f, tz), -90f);
         // the bike, the rider facing north
-        float bx = qx, bz = -qz;
+        float bx = p.Steps ? w / 2 - 0.52f : qx, bz = p.Steps ? -d / 2 + 0.80f : -qz;
         p.Box(0.3f, 0.1f, 1.1f, bx, y + 0.05f, bz, k.Dark);
         p.Cyl(0.25f, 0.08f, bx, y + 0.4f, bz - 0.35f, k.Steel, new Vector3(0, 0, 90), seg: 16);   // the flywheel
         p.Box(0.08f, 0.7f, 0.08f, bx, y + 0.4f, bz + 0.2f, k.Steel);
@@ -621,17 +624,25 @@ public static partial class Models
         p.Box(0.5f, 0.05f, 0.05f, bx, y + 0.92f, bz - 0.45f, k.Steel);   // the bars
         p.Places.Add((IndoorSpot.Saddle, new Vector3(bx, y, bz + 0.2f), 180f));
         // the weight bench along x with its barbell on two uprights
-        float wx = -qx, wz = qz;
+        float wx = p.Steps ? 0 : -qx, wz = p.Steps ? d / 2 - 0.80f : qz;
         p.Box(1.2f, 0.1f, 0.35f, wx, y + 0.45f, wz, c.Chair);
         foreach (float x in new[] { -0.5f, 0.5f }) p.Box(0.06f, 0.42f, 0.3f, wx + x, y + 0.21f, wz, k.Dark);
         foreach (float z in new[] { -0.4f, 0.4f }) p.Box(0.05f, 1.0f, 0.05f, wx - 0.45f, y + 0.5f, wz + z, k.Steel);
         p.Cyl(0.025f, 1.3f, wx - 0.45f, y + 0.95f, wz, k.Steel, new Vector3(90, 0, 0), seg: 6);
         foreach (float z in new[] { -0.6f, 0.6f }) p.Cyl(0.18f, 0.06f, wx - 0.45f, y + 0.95f, wz + z, k.Dark, new Vector3(90, 0, 0), seg: 12);
         // the dumbbell rack
-        float rx = qx, rz = qz + 0.2f;
-        p.Box(0.9f, 0.5f, 0.4f, rx, y + 0.25f, rz, k.Dark.Lightened(0.1f));
-        for (int i = 0; i < 3; i++) p.Cyl(0.07f, 0.3f, rx - 0.3f + i * 0.3f, y + 0.56f, rz, k.Steel, new Vector3(0, 0, 90), seg: 8);
-        p.Floor = (Vector3.Zero, 0.5f);
+        float rx = p.Steps ? -w / 2 + 0.36f : qx, rz = p.Steps ? d / 2 - 0.86f : qz + 0.2f;
+        if (p.Steps)
+        {
+            p.Box(0.4f, 0.5f, 0.66f, rx, y + 0.25f, rz, k.Dark.Lightened(0.1f));
+            for (int i = 0; i < 3; i++) p.Cyl(0.07f, 0.3f, rx, y + 0.56f, rz - 0.22f + i * 0.22f, k.Steel, new Vector3(0, 0, 90), seg: 8);
+        }
+        else
+        {
+            p.Box(0.9f, 0.5f, 0.4f, rx, y + 0.25f, rz, k.Dark.Lightened(0.1f));
+            for (int i = 0; i < 3; i++) p.Cyl(0.07f, 0.3f, rx - 0.3f + i * 0.3f, y + 0.56f, rz, k.Steel, new Vector3(0, 0, 90), seg: 8);
+        }
+        p.Floor = (p.Steps ? new Vector3(1.4f, 0, 0) : Vector3.Zero, 0.5f);
         p.Layer = KitParts.Layers.Body;
         GymHull(p, w, d, h);
         CutOpen(p, CutSpec.Strapped(w, d, h) with { Deck = ViewStyle.KitGymMat.Lightened(0.10f) }, (on, _) => GymDress(on, w, d));

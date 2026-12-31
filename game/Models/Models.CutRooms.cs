@@ -146,7 +146,7 @@ public static partial class Models
 
     /// <summary>What lies between the two skins of a room's walls, up to where they are cut when they sink: so one looks at a wall cut through and not
     /// into a trough. A gap at each hatch, with a doorstep; it is shut while nothing is docked there.</summary>
-    private static void LowWall(RoomParts r, float hw, float hd, float cut, float into, int hatches = 15, float midX = 0, float up = 0, bool diagonal = true)
+    private static void LowWall(RoomParts r, float hw, float hd, float cut, float into, int hatches = 15, float midX = 0, float up = 0, bool diagonal = true, bool steps = false)
     {
         var liner = r.Of(RoleLiner);
         float top = FillTop, thick = into - (diagonal ? 0.02f : 0.05f), shy = diagonal ? 0 : 0.021f;   // a barrel's wall plates lie a little inside its line
@@ -161,9 +161,14 @@ public static partial class Models
                 Bar(to, alongX ? upTo - from : thick - slim, high, alongX ? thick - slim : upTo - from, midX + at.X, up + high / 2, at.Z, c);
             }
             if ((hatches >> side & 1) == 0) { Fill(liner, -half, half, top, RoomFrame); continue; }
-            Fill(liner, -half, -WayHalfM, top, RoomFrame); Fill(liner, WayHalfM, half, top, RoomFrame);
-            Fill(liner, -WayHalfM, WayHalfM, DoorstepM, RoomSteel);
-            Fill(r.Of(RoleLeaf, new Vector3(side, 0, 0)), -WayHalfM, WayHalfM, top, RoomFrame, 0.004f);
+            float from = -half;
+            foreach (var (off, bit) in DoorSpots(side, hw, hd, steps))
+            {
+                Fill(liner, from, off - WayHalfM, top, RoomFrame); from = off + WayHalfM;
+                Fill(liner, off - WayHalfM, off + WayHalfM, DoorstepM, RoomSteel);
+                Fill(r.Of(RoleLeaf, new Vector3(bit, 0, 0)), off - WayHalfM, off + WayHalfM, top, RoomFrame, 0.004f);
+            }
+            Fill(liner, from, half, top, RoomFrame);
         }
         if (!diagonal) return;
         foreach (float a in Sides) foreach (float b in Sides)
@@ -275,12 +280,12 @@ public static partial class Models
         else DrumLining(r, s);
         if (s.Shape != CutShape.Drum)
         {
-            LowWall(r, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Hatches, s.MidX, y - KitFloorM, diagonal: s.Shape == CutShape.Box);
+            LowWall(r, s.HalfX, s.HalfZ, s.Chamfer, s.Into, s.Hatches, s.MidX, y - KitFloorM, diagonal: s.Shape == CutShape.Box, steps: p.Steps);
             if (s.Bank == null) WallFoot(r, s.HalfX, s.HalfZ, s.Shape == CutShape.Box ? s.Chamfer : 0, s.MidX, s.FootY);
         }
         if (s.Bank is { } bank) r.Of(RoleHull).Add((SoilCut(s, bank), Transform3D.Identity, HullLook.Earthy(SoilCap)));
         float leans = s.Curve(y - KitFloorM + 2.18f);
-        Hatches(r, ix, iz, s.Into, s.Hatches, s.MidX, y - KitFloorM, s.AlongZ ? new Vector2(leans, 0) : new Vector2(0, leans));
+        Hatches(r, ix, iz, s.Into, s.Hatches, s.MidX, y - KitFloorM, s.AlongZ ? new Vector2(leans, 0) : new Vector2(0, leans), p.Steps);
         var things = r.Of(RoleThings);
         things.Add((s.Shape == CutShape.Drum ? new CylinderMesh { TopRadius = ix - 0.01f, BottomRadius = ix - 0.01f, Height = 0.03f, RadialSegments = 40, Rings = 1 } : new BoxMesh { Size = new Vector3(2 * ix - 0.02f, 0.03f, 2 * iz - 0.02f) }, new Transform3D(Basis.Identity, new Vector3(s.MidX, y - 0.015f, 0)), s.Deck with { A = SurfDeck }));
         for (int i = p.Decks; i < p.Inside.Count; i++)
@@ -301,6 +306,7 @@ public static partial class Models
         }
         var spots = dress?.Invoke(walls, r) ?? [];
 
+        if (p.Steps) GiveWay(r, s.HalfX, s.HalfZ, y);
         float ceiling = s.Top - s.IntoTop, lampY = Mathf.Min(ceiling - 0.25f, y + 2.36f);
         (Vector3, Vector3) Hung(Vector3 at) => (new(at.X - at.Z / 2, lampY, at.Y), new(at.X + at.Z / 2, lampY, at.Y));
         (Vector3, Vector3)[] lamps = [Hung(look.At[0]), Hung(look.At[1]), (new(s.MidX - run / 2, stripY - 0.05f, back + 0.28f), new(s.MidX + run / 2, stripY - 0.05f, back + 0.28f))];
@@ -310,7 +316,7 @@ public static partial class Models
         {
             Half = new Vector2(s.HalfX, s.HalfZ), Chamfer = s.Chamfer, KneeY = s.Knee, TopY = s.Top, Shape = s.Shape, LieM = s.LieM, MidX = s.MidX, AlongZ = s.AlongZ,
             Section = s.Soil ? new Vector3(0.085f, 0.040f, 0.022f) : new Vector3(0.034f, 0.031f, 0.029f), Stripe = new Vector3(stripe.R, stripe.G, stripe.B),
-            Lane = new Vector4(0, ix, iz, 0), Dusty = look.Dusty, FloorUp = y - KitFloorM, Look = look, RoofShare = s.Shape == CutShape.Box ? Mathf.Min(1, (s.Top - s.FloorY) / 3.34f) : 1,
+            Step = p.Steps ? StepM : 0, Lane = new Vector4(0, ix, iz, 0), Dusty = look.Dusty, FloorUp = y - KitFloorM, Look = look, RoofShare = s.Shape == CutShape.Box ? Mathf.Min(1, (s.Top - s.FloorY) / 3.34f) : 1,
             Light = BakeLight(r.Solid(), from, size, lamps, cells: 50_000), LightFrom = from, LightSize = size, Lamps = lamps, Spots = spots,
         });
     }

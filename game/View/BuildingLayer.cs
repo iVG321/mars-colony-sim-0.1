@@ -224,6 +224,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
             var b = s.Buildings[i];
             var def = data.Buildings[b.Kind];
             if (b.Work != null || !asked(b, def)) continue;
+            bool steps = Models.Models.Stepped(def.Model, def.FootprintW, def.FootprintD);
             foreach (var side in def.Docks)
             {
                 if (side.Ny == 0 && !endsToo) continue;   // an end
@@ -236,7 +237,14 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
                         if (!hatches.TryGetValue((cx, cy), out var there)) continue;
                         int k = there.FindIndex(h => Math.Abs(h.X - x) < 0.3 && Math.Abs(h.Y - y) < 0.3 && h.Nx * nx + h.Ny * ny < -0.99);
                         if (k < 0) continue;
-                        if (!endsToo) { open[i] = open.GetValueOrDefault(i) | (side.Ny > 0 ? 1 : 2); continue; }
+                        if (!endsToo) { open[i] = open.GetValueOrDefault(i) | (side.Ny > 0 ? 1 : 2) << (side.X > 0.5 ? 2 : 0); continue; }
+                        if (steps)
+                        {
+                            // four bits a side, one a door spot, from the west or the north (Models.DoorSpots)
+                            int spot = side.Ny != 0 ? (int)((side.X + def.FootprintW / 2) / Models.Models.StepM) : (int)((def.FootprintD / 2 - side.Y) / Models.Models.StepM);
+                            open[i] = open.GetValueOrDefault(i) | 1 << ((side.Ny > 0 ? 0 : side.Ny < 0 ? 8 : side.Nx > 0 ? 4 : 12) + spot);
+                            continue;
+                        }
                         int at = side.Ny > 0 ? 0 : side.Ny < 0 ? 2 : side.Nx > 0 ? 1 : 3;
                         open[i] = open.GetValueOrDefault(i) | 1 << at | there[k].Room << (4 + 3 * at);
                     }
@@ -691,7 +699,7 @@ public sealed partial class BuildingLayer : Node3D, Roofs.ILayer
         m.SetShaderParameter("room_opens", new Vector2(look.OpenFrom, look.OpenAt));
         m.SetShaderParameter("room_turns", new Vector2(look.TurnsFrom, look.TurnsTo));
         m.SetShaderParameter("room_sill", new Vector3(look.SillM + room.FloorUp, look.FrameM, look.TallM + room.FloorUp)); m.SetShaderParameter("room_floor", room.FloorUp); m.SetShaderParameter("room_line", look.SillLineM);
-        m.SetShaderParameter("room_west", room.WestTop > 0 ? room.WestTop : look.SillM + room.FloorUp); m.SetShaderParameter("room_ways", (float)room.Ways); m.SetShaderParameter("room_neck", room.Neck);
+        m.SetShaderParameter("room_west", room.WestTop > 0 ? room.WestTop : look.SillM + room.FloorUp); m.SetShaderParameter("room_ways", (float)room.Ways); m.SetShaderParameter("room_neck", room.Neck); m.SetShaderParameter("room_step", room.Step);
         m.SetShaderParameter("room_dark", new Vector2(look.Daylight, look.Nightlight));
         m.SetShaderParameter("room_light", room.Light);
         m.SetShaderParameter("room_from", room.LightFrom);

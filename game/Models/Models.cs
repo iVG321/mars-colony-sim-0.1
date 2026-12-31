@@ -116,7 +116,7 @@ public static partial class Models
     /// <summary>The model for a building header's model name and footprint (metres), or a plain box for one with no art yet.</summary>
     public static Model For(string model, float w, float d, float h, Color accent, string? variant = null) => model switch
     {
-        "habitat_h1" => Habitat(accent, 1),
+        "habitat_h1" => Stepped(model, w, d) ? KitModel("quarters_room", w, d, 4.0f, accent) : Habitat(accent, 1),
         "habitat_inflatable" => KitModel("inflatable", w, d, h, accent, variant),   // the habitat ladder (Models.Homes.cs)
         "habitat_vault" or "habitat_gallery" or "habitat_complex" => KitModel("buried_home", w, d, h, accent, variant),
         "passage" or "passage_buried" => KitModel("tube", w, d, h, accent, variant),

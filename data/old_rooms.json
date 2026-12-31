@@ -5,7 +5,6 @@
   "base_t3": {"header": {"footprint": [11, 5], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 540}, "heat": {"wall_m2": 426, "heat_capacity_mj_k": 4.4, "wall_u": 0.15}}},
   "airlock": {"header": {"footprint": [4, 3], "docks": ["e"]}},
   "airlock_mars": {"header": {"footprint": [4, 3], "docks": ["e"]}},
-  "suit_hall": {"header": {"footprint": [6, 9], "docks": ["e"]}},
   "crew_quarters": {"header": {"footprint": [11, 5], "docks": ["w", "e", "n", "s"]}, "parts": {"air_volume": {"volume_m3": 120}, "heat": {"wall_m2": 150, "heat_capacity_mj_k": 1.5, "wall_u": 0.15}}},
   "storm_bunker": {"header": {"footprint": [8, 8], "docks": ["w", "e", "n", "s"]}},
   "habitat_vault": {"header": {"footprint": [29, 12], "docks": ["w", "e"]}},
