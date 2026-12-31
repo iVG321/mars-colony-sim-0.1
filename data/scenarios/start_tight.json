@@ -2,7 +2,7 @@
   "_about": "Tight-power start: the 4-crew start on a small reactor (3 kW Kilopower against 8), half the solar tiles and fewer spares, so the solver has to cut and every kilowatt is a choice. Hard, but it can be won: since 12-21 it lands with the chain that keeps people alive (crew quarters, workshop, digger, smelter, press) in place of the three stand-in loads (dummy_grow, dummy_workshop, dummy_lab), which ate power and gave nothing, and with three wind turbines (lever: the old scenario's start had two). The base's east hatch and the row beside it are left free for homes, a bermed vault too (the battery stood a metre too close).",
 
   "ice_hunt": true,
-  "ice_hunt_note": "Ivo, 2026-12-26: the ice patch right by the base felt \"almost too convenient\". A new colony has no patch: its first ice lies hidden 100 to 250 m out (data/world.json deposits.near_*), marked from orbit by circles of which only some are real. A colony saved before that keeps ice-near below. The patch stays in the list for them, and because the land is drawn round it: do not move or delete it",
+  "ice_hunt_note": "Ivo, 2026-12-26: the ice patch right by the base felt \"almost too convenient\". A new colony has no patch: its first ice lies hidden 150 to 250 m out (data/world.json deposits.near_*), marked from orbit by circles of which only some are real. A colony saved before that keeps ice-near below. The patch stays in the list for them, and because the land is drawn round it: do not move or delete it",
   "panel_dust": 0.65,
   "panel_dust_note": "The panels stood here for months before the crew came (Ivo, 2026-12-26), so they give about two thirds of what they could until somebody wipes them. Claude's number",
 

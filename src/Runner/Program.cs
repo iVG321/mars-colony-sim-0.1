@@ -28,6 +28,7 @@ public static class Program
         var (boulders, craters, blocked) = w.Stats();
         Console.WriteLine(string.Format(Inv, "map seed {0}: {1} x {2} cells of {3} m baked in {4:0} ms, {5:0.0} MB; {6} boulders, {7} craters, {8:0.0}% of cells blocked for walking",
             host.WorldSeed, w.W, w.D, w.CellM, w.BakeMs, w.Bytes / 1048576.0, boulders, craters, blocked * 100));
+        if (w.Scout is { } sc) Console.WriteLine("  first ice, m from the middle of the base: " + string.Join(", ", sc.Hints.Where(h => h.Near).Select(h => h.DepositIndex >= 0 && sc.Deposits[h.DepositIndex] is var d ? string.Format(Inv, "ICE {0:0.0} at {1:0.0},{2:0.0}", Math.Sqrt((d.X - sc.HubX) * (d.X - sc.HubX) + (d.Y - sc.HubY) * (d.Y - sc.HubY)), d.X, d.Y) : string.Format(Inv, "nothing {0:0}", Math.Sqrt((h.X - sc.HubX) * (h.X - sc.HubX) + (h.Y - sc.HubY) * (h.Y - sc.HubY))))));
     }
 
     public static int Main(string[] args)
@@ -175,7 +176,7 @@ public static class Program
                 default: Console.Error.WriteLine($"unknown argument {args[i]}"); return 2;
             }
         }
-        if (doorPort > 0) return Door.Run(doorLoad != null ? ColonyHost.LoadSave(dataDir, doorLoad) : ColonyHost.Load(dataDir, scenario, crew, MapSeed), doorPort, doorDir);
+        if (doorPort > 0) { var game = doorLoad != null ? ColonyHost.LoadSave(dataDir, doorLoad) : ColonyHost.Load(dataDir, scenario, crew, MapSeed); PrintMap(game); return Door.Run(game, doorPort, doorDir); }
         if (solverCases > 0) return ColonyHost.CheckSolver(MapSeed ?? 1, solverCases, Console.WriteLine) ? 0 : 1;
         if (buildRun) return BuildRun.Run(dataDir, scenario, sols, places);
         if (checkSavesAt is { } at) return SaveChecks.Run(dataDir, scenario, crew, at, sols, places, manifest.Where(x => x.Order is TroubleOrder or FitOrder or DismantleOrder && x.Sol < at).OrderBy(x => x.Sol).ToList());

@@ -13,7 +13,8 @@ public sealed record HintSpot(int Id, double X, double Y, double RadiusM, double
 
 /// <summary>What the first ice of a colony that has to look for it (scenario ice_hunt) is made of: the starting buildings it has to lie in reach of (sim metres), and what a
 /// square metre of a drill's patch holds (data/ground.json).</summary>
-public sealed record NearIce(IReadOnlyList<SiteBox> Builds, double WaterKgPerM2, double WaterFraction);
+/// FromM: none of it nearer to the middle of the base than this, 0: deposits.near_distance_min.
+public sealed record NearIce(IReadOnlyList<SiteBox> Builds, double WaterKgPerM2, double WaterFraction, double FromM);
 
 /// <summary>One hidden water deposit in sim metres: its family as the design names it ("icy regolith" near, dug and hauled; "buried
 /// glacier" far, a drill outpost later), the old generator's type, and the old record (map frame) for its shape.</summary>
@@ -118,7 +119,7 @@ public sealed class Scouting
         var rng = new SplitMix64(seed + d.Get("rng_offsets.near_ice").UInt64());
         int count = d.Get("deposits.near_count").Int32(), min = d.Get("deposits.near_real_min").Int32(), max = d.Get("deposits.near_real_max").Int32();
         int real = min + (int)Math.Min(max - min, Math.Floor(rng.Uniform(0, max - min + 1)));
-        double from = N("distance_min", "m"), to = N("distance_max", "m"), reach = N("reach", "m"), clear = N("clear", "m"), apart = N("apart", "deg") * Math.PI / 180;
+        double from = near.FromM > 0 ? near.FromM : N("distance_min", "m"), to = N("distance_max", "m"), reach = N("reach", "m"), clear = N("clear", "m"), apart = N("apart", "deg") * Math.PI / 180;
         double core = N("radius", "m"), radius = N("hint_radius", "m"), error = N("hint_error", "m");
         (NearPatchW, NearPatchD) = (N("patch_w", "m"), N("patch_d", "m"));
         var weightsReal = Norm(d.Get("deposits.hint_signal_real").Numbers("1")); var weightsFalse = Norm(d.Get("deposits.hint_signal_false").Numbers("1"));

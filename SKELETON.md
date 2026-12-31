@@ -8,6 +8,7 @@
 - **After 40 hours outside a suit wants an hour at the workshop's bench.** Dust from outside also wears the airlock's seals. People do both by themselves; a storm makes both come sooner.
 - **Far loads go by rover.** What lies over 70 m from the machine that wants it (the ice) goes on the haul rover with a driver, up to 600 kg at once. Near things are still carried.
 - **To the ice holes by rover.** When the ice is over 100 m out, two people drive there together in the scout, drill beside it and come home. That is up to two holes each a trip; on foot it is one. Meanwhile the scout can't survey. The ice's card says whether they ride or walk.
+- **In a new game the first ice is at least 150 m out** (Ivo, 31 Dec), so people always ride. Most of it lies 155 to 210 m away. On foot one hole a trip still works when no rover is free. The number is `near_ride_min` in data/world.json; your saves keep their ice where it was.
 - **Every rover has a small oxygen tank.** Riders' suits fill up from it, and an hour on the seat tires a quarter as much as an hour on foot. It fills again on the pad.
 
 - **Sols 0 to 7:** you choose what comes first: industry, people or the lab. Machines run by themselves, people carry and build. Suits tire them.

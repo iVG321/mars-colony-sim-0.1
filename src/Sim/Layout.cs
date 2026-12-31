@@ -31,7 +31,7 @@ internal sealed class SitePlan
     /// <summary>Draws the map for a seed round the sites as the scenario lays them out (not what the player builds later, so the map never
     /// moves under a colony): per site, the box round its origin, its starting buildings and its ground patches.
     /// hunt: the colony has to find its first ice (scenario ice_hunt): the land is the same, the scenario's patch is not there.</summary>
-    public void Bake(GameData data, ulong seed, IReadOnlyList<LayoutEntry> entries, bool hunt)
+    public void Bake(GameData data, ulong seed, IReadOnlyList<LayoutEntry> entries, bool hunt, double iceFromM)
     {
         var boxes = new SiteBox[Id.Length];
         for (int s = 0; s < Id.Length; s++) boxes[s] = new SiteBox(X[s], Y[s], X[s], Y[s]);
@@ -52,7 +52,7 @@ internal sealed class SitePlan
         }
         NearIce? near = null;
         if (hunt && data.Ground.TryGetValue(IcySoil, out var icy))
-            near = new NearIce(things.Take(things.Count - Ground.Length).ToList(), icy.Num["depth_m"] * icy.Num["soil_density_kg_m3"] * icy.Num["ice_share"], icy.Num["ice_share"]);
+            near = new NearIce(things.Take(things.Count - Ground.Length).ToList(), icy.Num["depth_m"] * icy.Num["soil_density_kg_m3"] * icy.Num["ice_share"], icy.Num["ice_share"], iceFromM);
         World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things, data.StonesJson, near);
         if (near != null)
         {

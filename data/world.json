@@ -1294,13 +1294,20 @@
       "value": 110,
       "unit": "m",
       "status": "lever",
-      "note": "Nearest, from the middle of the base"
+      "note": "Nearest, from the middle of the base, in colonies started before 2026-12-31. New ones: near_ride_min"
     },
     "near_distance_max": {
       "value": 240,
       "unit": "m",
       "status": "lever",
       "note": "Farthest"
+    },
+    "near_ride_min": {
+      "value": 155,
+      "unit": "m",
+      "status": "lever",
+      "source": "Ivo, 2026-12-31: ice at least 150 m out, so they always take the rover",
+      "note": "In a colony started since then nothing of near_* lies nearer to the middle of the base than this; one from before keeps near_distance_min, so its ice stays where it was. 5 m over his 150, for a main hab that is not quite in the middle"
     },
     "near_reach": {
       "value": 140,
