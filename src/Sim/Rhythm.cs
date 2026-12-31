@@ -118,7 +118,7 @@ public sealed partial class Colony
     /// <summary>Off to eat: whatever they were on is put down (nothing in hand: a load is delivered first), the table is the goal.</summary>
     void GoEat(int i, int key)
     {
-        int home = HomeOf(i);
+        int home = TableOf(i);
         if (_cTask[i] >= 0) DropTask(i);
         else
         {

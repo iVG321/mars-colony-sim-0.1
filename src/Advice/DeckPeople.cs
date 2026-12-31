@@ -32,7 +32,7 @@ public static partial class Deck
     {
         MoodTerm.Home => "a call home every sol",
         MoodTerm.Food => "well fed", MoodTerm.Water => "water to spare", MoodTerm.Rest => "well rested", MoodTerm.Comfort => "a comfortable home", MoodTerm.Company => "good company", MoodTerm.Clean => "clean",
-        MoodTerm.FreshFood => "fresh food", MoodTerm.Goal => "a goal met", MoodTerm.Exercise => "a good workout", MoodTerm.Nature => "a sunny nature", MoodTerm.Birth => "a baby born", MoodTerm.Ration => "big meals", _ => "",
+        MoodTerm.FreshFood => "fresh food", MoodTerm.Goal => "a goal met", MoodTerm.Exercise => "a good workout", MoodTerm.Nature => "a sunny nature", MoodTerm.Birth => "a baby born", MoodTerm.Ration => "big meals", MoodTerm.Nice => "nice things in the rooms", _ => "",
     };
 
     /// <summary>The top reasons for a mood, the way it leans first: a low one names what is wrong, a good one what is right.</summary>

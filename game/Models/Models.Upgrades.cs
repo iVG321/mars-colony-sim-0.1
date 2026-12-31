@@ -71,6 +71,11 @@ public static partial class Models
         "film" => FitFilm,
         "beds" => FitBeds,
         "seals" => FitSeals,
+        "spring_beds" => FitSpringBeds,
+        "long_table" => FitLongTable,
+        "suit_rack" => FitSuitRack,
+        "sauna" => FitSauna,
+        "table_football" => FitTableFootball,
         _ => throw new DataException($"upgrades.json: {u.Id}: no look is called '{u.Look.Model}'"),
     };
 

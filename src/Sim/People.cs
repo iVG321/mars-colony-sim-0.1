@@ -209,6 +209,7 @@ public sealed partial class Colony
             Set(MoodTerm.Grief, grief);
             Set(MoodTerm.Exercise, fitPull * _nFit[i]);
             Set(MoodTerm.Goal, joy);
+            Set(MoodTerm.Nice, NiceThings(i));
             Set(MoodTerm.Birth, birth);
             if (_nO2[i] < dangerAt || _nWarm[i] < dangerAt) Set(MoodTerm.Danger, danger);
             double nature = 0;

@@ -307,7 +307,7 @@ public sealed record RefillSnap(double RoomKpa, double SiteKpa, double O2Kg, dou
 public sealed record FlowSnap(string Part, string Resource, double PerS, bool Vent);
 
 /// <summary>What pulls a colonist's mood up or down. Comfort only lifts; what lacks of it is told apart: no bunk, a crowded home, a cold one.</summary>
-public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, ShutIn, Ration, Home, Count }
+public enum MoodTerm : byte { Food, Water, Rest, Comfort, NoBunk, Crowded, ColdHome, Company, Clean, FreshFood, Storm, Grief, Danger, Goal, Nature, Exercise, Birth, ShutIn, Ration, Home, Nice, Count }
 
 /// <summary>What a room people use in their own time is for.</summary>
 public enum PlaceUse : byte { None, Wash, Exercise, Meet }

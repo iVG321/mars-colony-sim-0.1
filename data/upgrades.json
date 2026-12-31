@@ -325,6 +325,59 @@
           "base_t3": { "half_x": 5.52, "half_z": 2.52, "lie": 0.5, "decks": 3, "step": 0.46, "bank": 0.95 }
         }
       }
+    },
+    "_people": "SKELETON 18b (31 Dec 2026): small things for the people, made here and fitted into a room that stands already, once per room. people: what each does, by name (src/Sim/RoomThings.cs): sleep: more tiredness slept off in a night by whoever sleeps in this room; meal: tiredness a meal here takes off; tire / suit_water: factors on what an hour outside costs (any airlock of the site); wash / play: tiredness one wash or one evening here takes off; mood: what it adds to where a mood is heading. ALL NUMBERS ARE CLAUDE'S SUGGESTION.",
+    "spring_beds": {
+      "label": "Spring beds", "scope": "building", "slot": 0, "unlock": "land",
+      "fits": ["crew_quarters", "base_t1"],
+      "blurb": "Steel springs from the workshop under every mattress in this room, and a quilt over it. A night in one is worth more.",
+      "build_cost": { "beams_kg": 10, "crew_hours": 6, "crew": 2, "power_kw": 0.3 },
+      "people": { "sleep": 0.05, "mood": 0.02 },
+      "gives": [ { "says": "A night in here takes off a fifth more tiredness" }, { "says": "Everybody who sleeps here is a little happier" } ], "costs": [],
+      "status": "lever", "note": "Suggestion: sleep is 0.05 on top of the 0.25 a night in a real bed with a shower takes off (carry.json outside)",
+      "look": { "model": "spring_beds", "on": { "crew_quarters": {}, "base_t1": {} } }
+    },
+    "long_table": {
+      "label": "Long table", "scope": "building", "slot": 0, "unlock": "land",
+      "fits": ["base_t1"],
+      "blurb": "One steel table where everybody fits, with a pot in the middle. Dinner stops being something you do standing up.",
+      "build_cost": { "beams_kg": 8, "crew_hours": 4, "crew": 1, "power_kw": 0.3 },
+      "people": { "meal": 0.025, "mood": 0.02 },
+      "gives": [ { "says": "Every meal at it takes off some tiredness" }, { "says": "Everybody is a little happier" } ], "costs": [],
+      "status": "lever", "note": "Suggestion: three meals a day",
+      "look": { "model": "long_table", "on": { "base_t1": { "x": -2.75, "z": 0.72, "y": 0.12 } } }
+    },
+    "suit_rack": {
+      "label": "Suit drying rack", "scope": "building", "slot": 0, "unlock": "land",
+      "fits": ["airlock", "airlock_mars", "suit_hall"],
+      "blurb": "A warm rail in the airlock for what is worn under a suit. Nobody climbs into yesterday's wet things any more, and the water in them goes back into the tank.",
+      "build_cost": { "beams_kg": 6, "crew_hours": 4, "crew": 1, "power_kw": 0.3 },
+      "people": { "tire": 0.82, "suit_water": 0.7, "mood": 0.02 },
+      "gives": [ { "says": "An hour outside tires 18% less" }, { "says": "Suits use 30% less water" } ], "costs": [],
+      "status": "lever", "note": "Suggestion",
+      "look": { "model": "suit_rack", "on": { "airlock": { "x": -0.42, "y": 0, "z": -0.70 }, "airlock_mars": { "x": -0.42, "y": 0, "z": -0.70 }, "suit_hall": { "x": 0, "y": 0, "z": 0 } } }
+    },
+    "sauna": {
+      "label": "Hot stones", "scope": "building", "slot": 0, "unlock": "land",
+      "fits": ["wash_station"],
+      "blurb": "A steel stove with Martian stones on it, next to the showers. It eats power, and nobody will ever agree to take it out again.",
+      "build_cost": { "beams_kg": 8, "crew_hours": 5, "crew": 1, "power_kw": 0.3 },
+      "people": { "wash": 0.06, "mood": 0.02 },
+      "gives": [ { "says": "Every wash takes off a good part of a day outside" }, { "says": "Everybody is a little happier" } ],
+      "costs": [ { "part": "converter", "of": "Showers", "times": { "power": 3 }, "says": "power while somebody is in there" } ],
+      "with": [ { "part": "heat", "times": { "radiator_m2": 2.2 } } ],
+      "status": "lever", "note": "Suggestion: a stove of 1.2 kW",
+      "look": { "model": "sauna", "on": { "wash_station": { "x": 0.12, "z": 1.02, "y": 0.12 } } }
+    },
+    "table_football": {
+      "label": "Table football", "scope": "building", "slot": 0, "unlock": "land",
+      "fits": ["common_room"],
+      "blurb": "Two teams of small steel people on rods. The rules are in dispute since the first evening.",
+      "build_cost": { "beams_kg": 6, "crew_hours": 5, "crew": 1, "power_kw": 0.3 },
+      "people": { "play": 0.06, "mood": 0.02 },
+      "gives": [ { "says": "An evening in here takes off some tiredness" }, { "says": "Everybody is a little happier" } ], "costs": [],
+      "status": "lever", "note": "Suggestion",
+      "look": { "model": "table_football", "on": { "common_room": { "x": 0, "z": 0, "y": 0.12 } } }
     }
   }
 }

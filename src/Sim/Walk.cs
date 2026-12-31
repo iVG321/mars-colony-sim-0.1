@@ -202,7 +202,7 @@ public sealed partial class Colony
             {
                 _cByYou[i] = -1;
                 GoEat(i, meal);
-                if (_cAt[i] == home && !_cOut[i] && !cut) { Leg(i, home, t); return; } // in the room already: across to the table
+                if (_cAt[i] == _cFor[i] && !_cOut[i] && !cut) { Leg(i, _cFor[i], t); return; } // in the room already: across to the table
             }
             // an ordered stint at a plant ends after its stay; then they pick again like anyone
             if (_cByYou[i] >= 0 && _cJob[i] == JobOperate && _cAt[i] == _cFor[i] && t >= _cStay[i]) _cByYou[i] = -1;
@@ -258,7 +258,8 @@ public sealed partial class Colony
             else if (_cJob[i] is JobDrive or JobShelter) _cGoal[i] = _cFor[i];
             else if (_cJob[i] == JobPatch) _cGoal[i] = _cCarry[i] > 0 ? _cFor[i] : m.SiteKitPad[_home[i]];
             else if (_cJob[i] == JobOperate || _cJob[i] == JobGo && !(t >= _cStay[i] && _cAt[i] == _cFor[i])) _cGoal[i] = _cFor[i]; // a "go here" ends once its stay is up, at a spot or at a building
-            else if (_cJob[i] is JobEat or JobRest && t < _cStay[i]) _cGoal[i] = home;
+            else if (_cJob[i] == JobEat && t < _cStay[i]) _cGoal[i] = _cFor[i] >= 0 && RoomThing(_cFor[i], "meal") > 0 ? _cFor[i] : home;
+            else if (_cJob[i] == JobRest && t < _cStay[i]) _cGoal[i] = home;
             else if (_cJob[i] == JobUse && t < _cStay[i]) _cGoal[i] = _cFor[i];
             else if (_cJob[i] is JobHaul or JobBuild)
             {
@@ -271,6 +272,7 @@ public sealed partial class Colony
             {
                 if (_cByYou[i] >= 0 && _cJob[i] is JobGo or JobRest or JobTend && _cOrderFor[i] < 0) EndOrder(i, _cJob[i] == JobGo && _cSpot[i] ? -1 : _cFor[i], OrderEndWhy.Done, _cJob[i]);
                 if (_cJob[i] == JobUse) EndUse(i);
+                if (_cJob[i] == JobEat) Eased(i, RoomThing(_cFor[i], "meal"));
                 if (_cJob[i] is JobTend or JobEat or JobGo or JobRest or JobUse) { _cJob[i] = JobNone; _cFor[i] = -1; _cByYou[i] = -1; }
                 if (_cOrderFor[i] >= 0) _cStay[i] = t; // after a meal with an order standing: back to it at the next look, not after a stay
                 int site = _home[i];
@@ -636,7 +638,7 @@ public sealed partial class Colony
                 // a big home (habitats, 12-21): bunks in a grid, each colonist their own; by day a picked spot is another bunk's place
                 int seats = (int)Math.Round(m.PSeats[place]);
                 int k = _bed[i] == b ? _bedSlot[i] : slot;
-                bool meal = _cPick[i] == MealPick && b == HomeOf(i);
+                bool meal = _cPick[i] == MealPick && (b == HomeOf(i) || _cJob[i] == JobEat && b == _cFor[i]);
                 if (!meal && _cPick[i] >= 0) k += (_cPick[i] + 1) * 7;
                 k = ((k % seats) + seats) % seats;
                 double len = (alongX ? hx : hy) * 2 * 0.85, wid = (alongX ? hy : hx) * 2 * 0.85;
@@ -649,7 +651,7 @@ public sealed partial class Colony
                 return alongX ? box.World(ga, gc) : box.World(gc, ga);
             }
             if (_cPick[i] < 0 && _bed[i] == b) slot = _bedSlot[i]; // their own bunk in a small home
-            if (_cPick[i] == MealPick && b == HomeOf(i))
+            if (_cPick[i] == MealPick && (b == HomeOf(i) || _cJob[i] == JobEat && b == _cFor[i]))
             {
                 // the table: a ring of seats a third of the way along the room, one seat each by their slot
                 double ang = slot * 2.39996, r = Math.Min(1.1, Math.Min(hx, hy) * 0.45);

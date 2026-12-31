@@ -96,9 +96,9 @@ public sealed partial class Colony
         double got = _p.ConvWant[c] > 0 ? Math.Clamp(_r.ConvRun[c] / _p.ConvWant[c], 0, 1) : 0;
         switch (M.UServes[u])
         {
-            case Model.UseWash: _nClean[i] += (1 - _nClean[i]) * got; break;
+            case Model.UseWash: _nClean[i] += (1 - _nClean[i]) * got; Eased(i, got * RoomThing(_cFor[i], "wash")); break;
             case Model.UseExercise: _nFit[i] += (1 - _nFit[i]) * got; break;
-            default: if (_uAt[u] > 1) _nCompany[i] += (1 - _nCompany[i]) * got; break;   // an evening alone in there is no company
+            default: if (_uAt[u] > 1) _nCompany[i] += (1 - _nCompany[i]) * got; Eased(i, got * RoomThing(_cFor[i], "play")); break;   // an evening alone in there is no company
         }
     }
 }

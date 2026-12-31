@@ -75,6 +75,8 @@ public sealed class UpgradeDef
     public required UpgradeLook Look { get; init; }
     /// <summary>The family whose band the work on it asks in (data "work_as"); null: its building's own. A long job at a home must not stand before the colony's daily work.</summary>
     public string? WorkAs { get; init; }
+    /// <summary>SKELETON 18b: a small thing for the people in a room (data "people"): what it does to those who use the room, by name (Sim/RoomThings.cs). It takes no slot and costs nothing but its parts.</summary>
+    public IReadOnlyDictionary<string, double> People { get; init; } = new Dictionary<string, double>();
     /// <summary>Its place in the file: what fits are kept in order by.</summary>
     public int Order { get; init; }
 
@@ -233,7 +235,7 @@ public static partial class Loader
                         if (ch.Part is "air_volume" or "drive" or "sensor") throw new DataException($"{path}: {id}: an upgrade leaves the {ch.Part} alone");
                         if (put?.Type is PartType.Store or PartType.AirVolume) throw new DataException($"{path}: {id}: an upgrade puts in no store (what it held would have nowhere to go when it comes out)");
                         if (ch.Times.Values.Any(f => f <= 0)) throw new DataException($"{path}: {id}: times is a factor over 0");
-                        if (ch.Part.Length == 0 && put == null && ch.Shows == null && !ch.Says.Contains('{') && !e.TryGetProperty("rounds", out _)) throw new DataException($"{path}: {id}: '{ch.Says}' changes nothing: a part, a put or a shows");
+                        if (ch.Part.Length == 0 && put == null && ch.Shows == null && !ch.Says.Contains('{') && !e.TryGetProperty("rounds", out _) && !e.TryGetProperty("people", out _)) throw new DataException($"{path}: {id}: '{ch.Says}' changes nothing: a part, a put or a shows");
                         list.Add(ch);
                     }
                 return list;
@@ -243,6 +245,7 @@ public static partial class Loader
                 Id = id, Label = Str(e, "label"), Global = Str(e, "scope") switch { "building" => false, "kind" => true, var o => throw new DataException($"{path}: {id}: scope '{o}': building or kind") },
                 Fits = Names(e, "fits"), Blurb = Text("blurb"), Group = e.TryGetProperty("group", out var gr) ? gr.GetString() : null, Unlock = Str(e, "unlock"),
                 TakesSlot = Num(e, "slot", 1) > 0,
+                People = e.TryGetProperty("people", out var pp) ? Numbers(pp) : new Dictionary<string, double>(),
                 Covers = e.TryGetProperty("covers", out var cv) ? new UpgradeCover(Str(cv, "with"), Num(cv, "thick_m", 0), Num(cv, "heap_share", 1), Num(cv, "crew_hours_t", 0)) : null,
                 Rounds = e.TryGetProperty("rounds", out var rv) ? new UpgradeRounds(Num(rv, "speed", 0), Num(rv, "every_h", 0), Num(rv, "slow_h", 0), Num(rv, "stop_h", 0), Num(rv, "visit_min", 0)) : null,
                 FromEarth = e.TryGetProperty("from_earth", out var fe) && fe.ValueKind == JsonValueKind.True,
@@ -253,7 +256,7 @@ public static partial class Loader
             };
             if (u.Fits.FirstOrDefault(k => !u.Look.On.ContainsKey(k)) is { } bare) throw new DataException($"{path}: {id}: its look does not say where it goes on '{bare}'");
             if (u.Fits.Count == 0 || u.Gives.Count == 0) throw new DataException($"{path}: {id}: needs fits and gives");
-            if (u.Global == u.Costs.Count > 0) throw new DataException($"{path}: {id}: " + (u.Global ? "one for a kind is only better: no costs" : "one for a building is a trade: it needs costs"));
+            if (u.People.Count == 0 && u.Global == u.Costs.Count > 0) throw new DataException($"{path}: {id}: " + (u.Global ? "one for a kind is only better: no costs" : "one for a building is a trade: it needs costs"));
             if (u.Helps.Concat(u.NotIn).FirstOrDefault(h => !HintsDef.Troubles.Contains(h)) is { } odd) throw new DataException($"{path}: {id}: '{odd}' is no trouble HALE-9 knows ({string.Join(", ", HintsDef.Troubles)})");
             if (u.Covers is { } lay && (lay.ThickM <= 0 || lay.HeapShare is <= 0 or > 1 || lay.CrewHoursPerT <= 0)) throw new DataException($"{path}: {id}: covers needs thick_m, crew_hours_t and heap_share (over 0, up to 1)");
             if (u.Rounds is { } ro && (ro.Speed is <= 0 or > 1 || ro.VisitMin <= 0 || !(0 < ro.EveryH && ro.EveryH < ro.SlowH && ro.SlowH < ro.StopH))) throw new DataException($"{path}: {id}: rounds needs speed (over 0, up to 1), visit_min, and every_h < slow_h < stop_h");

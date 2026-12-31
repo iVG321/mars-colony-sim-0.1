@@ -21,6 +21,24 @@ You played to sol 11 and said the pressure fizzled out once everything was built
 - **Every hole tells you something.** The ice is thickest at one hidden place in the circle, another place in every game. A hole in clean ice counts for three, frost for two, a little frost for one, dust for nothing. A dot on the ground marks every hole, brighter with more ice. With the ice's card open, right click the ground in the circle and the next holes go there. Someone who reads the dots needs about half the holes. Left alone, people work outwards from the middle and need about as many as before. That keeps the luck, and gives the clicks you still make a reason.
 - Worn-out people are never sent, and going on by itself needs 35% rest. If you send somebody yourself they go.
 
+## 3. Small things for the people
+
+Made of the workshop's own beams, one per room, no slot, one job for one or two people. Through the upgrade system, so they show on the room's card, go up like a small site, and can come out again.
+
+| Thing | Room | What it does | Beams |
+|---|---|---|---|
+| Spring beds | crew quarters, base | a night takes off a fifth more tiredness | 10 kg |
+| Suit drying rack | airlock | an hour outside tires 18% less, suits use 30% less water | 6 kg |
+| Long table | base | every meal takes off some tiredness; they all go and eat there | 8 kg |
+| Hot stones | wash station | every wash takes off tiredness; the showers draw three times the power | 8 kg |
+| Table football | common room | an evening there takes off tiredness | 6 kg |
+
+- **Each also lifts everybody's mood** a little ("nice things in the rooms" on their card). In the run at your pace tiredness fell from 60-80% to under 30% within three sols of the first ones, and mood rose from 0.5 to 0.7.
+- **Beams, not steel.** I had two of them cost plain steel first. The workshop ate the steel before the site got any and the beds stood at 0% for 12 sols. Beams also make it a real choice: 38 kg for all five is most of ten solar panels on frames, just before the storm.
+- **HALE-9 offers them from sol 6 to 8,** and the common room from sol 10 (was 18). The people's way brings them forward.
+- They are left out of Earth's "upgrades fitted" goal: nobody on Earth pays for a table.
+- All five are seen with the roof open.
+
 ---
 
 # Before that: the first 18 sols (30 December, branch task/skeleton-18-chain)

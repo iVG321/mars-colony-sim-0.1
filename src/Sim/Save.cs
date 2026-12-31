@@ -258,6 +258,7 @@ public sealed partial class Colony
             var extra = saved.Keys.Where(k => !used.Contains(k)).ToList();
             if (extra.Count > 0)
                 throw new SaveException($"Made by a different build of the game: it holds {string.Join(", ", extra.Take(4))} that this game does not have (same save format {SaveFormat}).");
+            c.MoodTermsJoined();
             c.FreeGoneJob();
             if (!saved.ContainsKey(nameof(_cutSince))) c.PowerPictureUnknown();
             // the packs come charged as the site's battery is now, so nothing jumps under or over its floor

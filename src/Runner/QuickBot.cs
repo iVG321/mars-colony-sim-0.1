@@ -85,6 +85,7 @@ sealed class QuickBot
     /// <summary>Every few ticks.</summary>
     public void Tick(ColonySnapshot s)
     {
+        foreach (var b in s.Buildings) foreach (string f in b.Fits) if (_stood.Add(b.Id + "+" + f)) Console.WriteLine(string.Format(Inv, "  STANDS sol {0:0.0}: +{1}", s.Sol, f));
         foreach (var b in s.Buildings) if (b.Work == null && _stood.Add(b.Id) && s.Sol > 0.05) Console.WriteLine(string.Format(Inv, "  STANDS sol {0:0.0}: {1}", s.Sol, b.Kind));
         double hours = s.Sol * 24, was = double.IsNaN(_lastHour) ? s.LocalHour - 1e-9 : _lastHour;
         _lastHour = s.LocalHour;

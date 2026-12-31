@@ -302,7 +302,7 @@ public sealed partial class Colony
     bool OwnBed(int i) => _bed[i] >= 0 && !M.BKind[_bed[i]].StartsWith("base_", StringComparison.Ordinal);
 
     /// <summary>Worn out: they stay in until they have slept it off (data/carry.json outside worn_out, back_out).</summary>
-    bool Spent(int i) => i < _outPush.Length && (_outPush[i] || CD.Out("dry_in_at") > 0 && _nWater[i] < CD.Out("dry_in_at") && NetLevelNow(M.SiteNet[M.BSite[_home[i]], M.ResWaterClean]) < 2 * CD.Out("suit_keep_kg"));
+    bool Spent(int i) => i < _outPush.Length && (_outPush[i] || CD.Out("dry_in_at") > 0 && _nWater[i] < CD.Out("dry_in_at") && NetLevelNow(M.SiteNet[_home[i], M.ResWaterClean]) < 2 * CD.Out("suit_keep_kg"));
 
     /// <summary>They are worn out, and this work is out there.</summary>
     bool SpentFor(int i, byte job, int b) => Spent(i) && (job is JobBuild or JobHaul || b < 0 || !M.BIndoor[b]);
@@ -322,12 +322,15 @@ public sealed partial class Colony
             MoveToRealBeds();
         }
         double tire = CD.Out("tire_per_h") * (Known("node:suits") ? CD.Study("suits_tire") : 1) / 3600;
+        double tire0 = tire;
         for (int i = 0; i < _alive.Length; i++)
             if (_alive[i] && _cOut[i] && _cPhase[i] != Riding)
             {
+                int siteOf = _home[i];
+                tire = tire0 * SiteFactor(siteOf, "tire");
                 _outH[i] += dt / 3600;
                 _outPay[i] = Math.Min(1, _outPay[i] + tire * dt);
-                double boil = CD.Out("suit_water_kg_h") * dt / 3600; int tank = M.SiteNet[_home[i] is var hb && hb >= 0 ? M.BSite[hb] : 0, M.ResWaterClean];
+                double boil = CD.Out("suit_water_kg_h") * SiteFactor(siteOf, "suit_water") * dt / 3600; int tank = M.SiteNet[siteOf, M.ResWaterClean];
                 if (boil > 0 && tank >= 0 && NetLevelNow(tank) > boil * 2 + CD.Out("suit_keep_kg")) { TakeFromNet(tank, boil); _vented[Array.IndexOf(M.VentLabels, "airlock")] += boil; }
                 else if (boil > 0) { _nWater[i] = Math.Max(0, _nWater[i] - CD.Out("dry_sweat_per_h") * dt / 3600); _outPay[i] = Math.Min(1, _outPay[i] + tire * dt); }   // a dry suit is a hot one: they sweat, and tire twice as fast   // a suit cools by boiling water off
                 if (_outPay[i] >= CD.Out("worn_out")) _outPush[i] = true;
@@ -347,7 +350,7 @@ public sealed partial class Colony
     bool OffWork(int i) => BadDay(i) || DayOff(i);
 
     /// <summary>What an hour in bed takes off, by what bed and shower they have: a whole night (sleep_h) is sleep_base, sleep_bed and sleep_wash.</summary>
-    double RestPerH(int i) => (CD.Out("sleep_base") + (OwnBed(i) ? CD.Out("sleep_bed") : 0) + (HasShower(i) ? CD.Out("sleep_wash") : 0)) / CD.Out("sleep_h");
+    double RestPerH(int i) => (CD.Out("sleep_base") + (OwnBed(i) ? CD.Out("sleep_bed") : 0) + (HasShower(i) ? CD.Out("sleep_wash") : 0) + RoomThing(_bed[i], "sleep")) / CD.Out("sleep_h");
 
     /// <summary>Any rest counts, hour by hour: in bed all of it, on a day off or sent inside to rest most, an idle hour or a meal some. A bench indoors neither tires nor rests.</summary>
     double RestShare(int i)
