@@ -48,7 +48,7 @@ public static partial class Deck
             if (done[i]) continue;
             int later = 0;
             for (int k = i + 1; k < all.Count; k++) if (done[k]) later++;
-            if (later < at.Data.Steps.PassedAfter) left.Add(all[i]);
+            if (later < at.Data.Steps.PassedAfter || all[i].Id is "holes" or "drill" or "melter") left.Add(all[i]);   // the water line is never "passed over": one hole short of the drill it would be forgotten
             else if (all[i].Do is not ("check" or "clean")) passed.Add(all[i]);
         }
         left.AddRange(passed);

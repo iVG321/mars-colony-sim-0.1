@@ -95,6 +95,10 @@ public static partial class Deck
         => !StormCold(s, what, inSols) ? what ?? ""
             : "In the storm there is no power left to heat every room. " + (s.Buildings.Any(b => b.Kind == "battery_bank" && b.Work != null) ? "The next battery is laid out. Get it done first, or keep one room less warm." : "One battery more, or one room less to keep warm.");
 
+    /// <summary>Cold that far off comes from a storm nobody has told them about yet. HALE-9 says it when he has announced the storm, with the reason.</summary>
+    static bool ColdUnsaid(ColonySnapshot s, string? what, double inSols)
+        => inSols > 5 && what?.Contains("cold", StringComparison.Ordinal) == true && StormNow(s) == null;
+
     static bool StormCold(ColonySnapshot s, string? what, double inSols)
         => what?.Contains("cold", StringComparison.Ordinal) == true && StormNow(s) is { } st && s.Sol + inSols >= st.StartSol && s.Sol + inSols <= st.EndSol + 1;
 
@@ -121,6 +125,7 @@ public static partial class Deck
         else if (able.Count(c => HoursUp(c) || !double.IsNaN(c.OffTillS)) < Math.Max(1, able.Count - 1) && able.Where(c => c.Rested < WarnRested && double.IsNaN(c.OffTillS)).MinBy(c => c.Rested) is { } soon)
             yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. Much more of this and they stay in till they are rested.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         foreach (var thing in NewThings(s, data)) yield return thing;
+        if (IceRow(s, data) is { } ice) yield return ice;
         if (GoalRow(s, data) is { } goal) yield return goal;
         if (BrushRow(s, data) is { } brush) yield return brush;
         if (StormRow(s) is { } keep) yield return keep;
@@ -154,6 +159,19 @@ public static partial class Deck
     static DismantleChoice Pick(string press, string head, string blurb, string verb, params (string L, string R, string Tip)[] rows) => new(head, blurb, rows.Select(r => new DeckRow(r.L, r.R, Tone.Calm, r.Tip)).ToList(), verb, press);
 
     public static string WayToast(string way) => way switch { "industry" => "Industry first. Bring gloves.", "people" => "People first. They will like that.", _ => "The lab first. Quiet work." };
+
+    /// <summary>The way to water, while a free bench holds the one place HALE-9 has for a next step (DeckGoals.cs): it asked for a study, and the last hole or the drill was never spoken of again.</summary>
+    static Need? IceRow(ColonySnapshot s, GameData data)
+    {
+        if (!StepsOn(s, data) || !data.Steps.Steps.Any(d => d.Do == "research" && s.Sol >= d.FromSol && s.Tech!.Nodes.FirstOrDefault(n => n.Id == d.Node) is { Known: false, Research: LabWhy.Ok })) return null;
+        StepDef Of(string id) => data.Steps.Steps.First(d => d.Id == id);
+        if (IceToProve(s) != null)
+            return IceWay(s, data) is { Step: GoalStep.Do, Press: { } go } way ? new Need(Of("holes").Label, way.Why, Tone.Notice, "water", null) { Verb = way.Verb, Press = go } : null;
+        if (!IceKnown(s, data)) return null;
+        foreach (string id in new[] { "drill", "melter" })
+            if (Of(id) is { Place: { } kind } d && s.Buildings.All(b => b.Kind != kind) && KitsWaiting(s, data, Stores(s), kind) > 0) return new Need(d.Label, d.Why, Tone.Notice, "water", null) { Verb = d.Verb, Press = "place:" + kind };
+        return null;
+    }
 
     // ---- the goal of the first sols, and what it still waits for, worked backwards
 
