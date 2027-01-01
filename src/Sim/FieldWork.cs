@@ -96,7 +96,7 @@ public sealed partial class Colony
             for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
             {
                 int j = m.SiteJobList[k], b = m.JBuilding[j];
-                if (b < 0 || !m.BRide[b] || !SameStop(b, at >= 0 ? at : to)) continue;
+                if (b < 0 || !ByRover(b) || !SameStop(b, at >= 0 ? at : to)) continue;
                 if (to >= 0 && spares > 0) { double x = Math.Min(spares, SparesShort(j)); _jInflight[j] += x; spares -= x; }
                 if (at < 0 || busy || !JobOpen(j) || !SparesIn(j)) continue;
                 _jCrew[j]++; _jWorkers[j]++; _jSpeed[j] += WorkSpeed(_hands[--hands]);
@@ -107,6 +107,8 @@ public sealed partial class Colony
 
     /// <summary>Nobody walks there now: too far, a heavy kit still has to come on the haul rover, or a rover can take people there, now or once it is back (Rides.cs).</summary>
     bool RideNow(int b) => M.BRide[b] && (M.BField[b] || WalksFar(b) == 0);
+    /// <summary>People come to it by rover: a site or an outpost too far to walk to, or a machine that stands far out (its repairs).</summary>
+    bool ByRover(int b) => M.BRide[b] || M.BFar[b];
     bool KitThere(int b)
     {
         int w = M.BWork[b];
@@ -168,7 +170,7 @@ public sealed partial class Colony
     {
         var m = M; double s = 0; int site = m.BSite[b];
         for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
-        { int j = m.SiteJobList[k]; if (m.JBuilding[j] is var jb and >= 0 && m.BRide[jb] && SameStop(jb, b) && JobOpen(j)) s += SparesShort(j); }
+        { int j = m.SiteJobList[k]; if (m.JBuilding[j] is var jb and >= 0 && ByRover(jb) && SameStop(jb, b) && JobOpen(j)) s += SparesShort(j); }
         return s;
     }
 
@@ -186,7 +188,7 @@ public sealed partial class Colony
         if (!m.BRide[b]) { int w = m.BWork[b]; if (w >= 0) return CanProgress(w); }
         else if (SiteWaits(b)) return true;
         for (int k = m.SiteJobStart[site]; k < m.SiteJobStart[site + 1]; k++)
-        { int j = m.SiteJobList[k]; if (m.JBuilding[j] is var jb and >= 0 && (jb == b || m.BRide[jb] && SameStop(jb, b)) && JobOpen(j) && SparesIn(j)) return true; }
+        { int j = m.SiteJobList[k]; if (m.JBuilding[j] is var jb and >= 0 && (jb == b || ByRover(jb) && SameStop(jb, b)) && JobOpen(j) && SparesIn(j)) return true; }
         return false;
     }
 
@@ -316,7 +318,7 @@ public sealed partial class Colony
                 for (int k = m.SiteJobStart[m.BSite[b]]; k < m.SiteJobStart[m.BSite[b] + 1] && left > 0; k++)
                 {
                     int j = m.SiteJobList[k], r = v * nr + m.ResSpares;
-                    if (m.JBuilding[j] is not (var jb and >= 0) || !m.BRide[jb] || !SameStop(jb, b) || !JobOpen(j)) continue;
+                    if (m.JBuilding[j] is not (var jb and >= 0) || !ByRover(jb) || !SameStop(jb, b) || !JobOpen(j)) continue;
                     double put = Math.Min(Math.Min(_vCargo[r], left), Math.Max(0, m.JSparesKg[j] - _jSpares[j]));
                     if (put <= 0) continue;
                     _vCargo[r] -= put; _jSpares[j] += put; moved += put; left -= put;

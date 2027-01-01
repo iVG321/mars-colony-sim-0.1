@@ -162,6 +162,8 @@ public sealed record WearSnap(string Part, double Condition, double Output, bool
 public sealed record JobSnap(double SparesHereKg, double SparesNeedKg, double PadSparesKg, double DoneS, double NeedS, int Crew, int Working, int Fetching)
 {
     public double Done => NeedS > 0 ? Math.Clamp(DoneS / NeedS, 0, 1) : 1;
+    /// <summary>At a machine far out, which a rover takes people to, and why none does now (LoadSnap.OnFoot); 0: it is near, or a ride.</summary>
+    public byte OnFoot { get; init; }
     /// <summary>A dust storm or a flare holds this job outdoors: nobody goes out to it until it is over.</summary>
     public bool StormHeld { get; init; }
 }

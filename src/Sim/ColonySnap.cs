@@ -361,7 +361,7 @@ public sealed partial class Colony
         int fetching = 0;
         for (int i = 0; i < _alive.Length; i++) if (_alive[i] && _cTask[i] == j && _cJob[i] == JobSpares) fetching++;
         double pad = m.SiteSparesPad[m.JSite[j]] >= 0 ? NetLevelNow(m.SiteNet[m.JSite[j], m.ResSpares]) : 0;
-        return new JobSnap(_jSpares[j], m.JSparesKg[j], pad, _jDone[j], m.JWorkS[j], _jCrew[j], _jWorkers[j], fetching) { StormHeld = JobHeldOutside(j) };
+        return new JobSnap(_jSpares[j], m.JSparesKg[j], pad, _jDone[j], m.JWorkS[j], _jCrew[j], _jWorkers[j], fetching) { StormHeld = JobHeldOutside(j), OnFoot = m.BFar[m.JBuilding[j]] && NoRover(m.JSite[j], SparesShort(j) > KitEps) is var why and not 2 ? why : (byte)0 };
     }
 
     WorkSnap WorkOf(int w)

@@ -83,6 +83,7 @@ internal sealed class Model
     public readonly bool[] BSwitchable; // has something a switch turns off (a converter, a generator, a place or a special)
     /// <summary>A field building past rules.ride_beyond_m from its site's home: nobody walks there, a driver takes a vehicle with a trailer (Sim/FieldWork.cs).</summary>
     public readonly bool[] BRide;
+    public readonly bool[] BFar;     // stands more than carry ride_from_m from the nearest room, where vehicles are: its repairs go by rover (FieldWork.cs), and nobody strolls out to it
     public readonly int[] RideList;
     // ice wells (Pool.cs): per pool its building, heat it holds liquid (J), loss (W), water per metre it sinks (kg), the depth that halves its yield;
     // the pool a converter works on (-1), whether it is the one that keeps it warm, and the converters that have one
@@ -1262,8 +1263,13 @@ internal sealed class Model
         for (int b = 0; b < BId.Length; b++) if (BField[b]) at[BId[b]] = b;
         for (int b = 0; b < BId.Length; b++) BLead[b] = BFieldOf[b].Length > 0 && at.TryGetValue(BFieldOf[b], out int lead) ? lead : b;
         for (int b = 0; b < BId.Length; b++) if (BLead[b] != b) BRide[b] = BRide[BLead[b]];   // one outpost, one way to get there
-        RideList = Enumerable.Range(0, BId.Length).Where(b => BRide[b]).ToArray();
-        bool Chore(int b) => !BRide[b] && !BIndoor[b] && BAirlock[b] < 0 && BState[b] == LayoutEntry.Standing;
+        BFar = new bool[BId.Length];
+        if (data.Carry.On && data.Carry.RideFromM is > 0 and var far)
+            for (int b = 0; b < BId.Length; b++)
+                BFar[b] = !BRide[b] && !BField[b] && !BIndoor[b] && BState[b] == LayoutEntry.Standing && BAirlock[b] < 0 && Enumerable.Range(0, BId.Length).Any(p => BSite[p] == BSite[b] && BState[p] == LayoutEntry.Standing && BDef[p].Special?.Kind == "vehicle_dock")
+                    && !Enumerable.Range(0, BId.Length).Any(r => BIndoor[r] && BState[r] == LayoutEntry.Standing && BSite[r] == BSite[b] && (BX[r] - BX[b]) * (BX[r] - BX[b]) + (BY[r] - BY[b]) * (BY[r] - BY[b]) <= far * far);
+        RideList = Enumerable.Range(0, BId.Length).Where(b => BRide[b] || BFar[b]).ToArray();
+        bool Chore(int b) => !BRide[b] && !BFar[b] && !BIndoor[b] && BAirlock[b] < 0 && BState[b] == LayoutEntry.Standing;
         for (int b = 0; b < BId.Length; b++) if (Chore(b)) outCount[BSite[b] + 1]++;
         for (int s = 0; s < S; s++) outCount[s + 1] += outCount[s];
         SiteOutStart = (int[])outCount.Clone();
