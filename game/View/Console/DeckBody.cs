@@ -402,6 +402,8 @@ public sealed partial class DeckColumns : Control
     public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; AddChild(_leds); AddChild(_board); _board.Pressed += id => KeyPressed?.Invoke(id); AddChild(_items); _items.Pressed += id => KeyPressed?.Invoke(id); }
 
     readonly SeatBoard _board = new();     // a column of places (DeckColumn.Seats) is keys, not rows
+    /// <summary>How worn the small metal of its keys is (PickCard.cs).</summary>
+    public float Worn { set => _board.Worn = _items.Worn = value; }
     readonly ItemBoard _items = new();     // a column of tiles (DeckColumn.Tiles) stands alone in its panel
     /// <summary>Somebody's picture, for the places they have.</summary>
     public Func<int, Texture2D?>? FaceOf { set => _board.FaceOf = value; }
@@ -490,7 +492,7 @@ public sealed partial class DeckColumns : Control
     int LinesOf(DeckRow row, float w) => w < 40 || row.Mid.Length > 0 ? 1 : row.Keys != null ? NamedAbove(row, w) ? 2 : 1 : Lay(row, w).Count;
 
     /// <summary>A keyed row with a name and no room for it beside its keys: the name takes the line above them.</summary>
-    bool NamedAbove(DeckRow row, float w) => row.Keys != null && row.Left.Length > 0 && w - RowKeys.WidthOf(row.Keys) - 6 < Mathf.Max(40, MetalPaint.Width(MetalPaint.Face, row.Left, FontSize));
+    bool NamedAbove(DeckRow row, float w) => row.Keys != null && row.Left.Length > 0 && w - RowKeys.WidthOf(row.Keys) - (row.Keys.Any(k => k.Stops != null) ? 3 : 6) < Mathf.Max(row.Keys.Any(k => k.Stops != null) ? 0 : 40, MetalPaint.Width(MetalPaint.Face, row.Left, FontSize));
 
     int LinesOf(Strip st, float w)
     {

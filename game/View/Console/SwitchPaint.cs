@@ -1,0 +1,73 @@
+namespace MarsColony.View;
+
+/// <summary>Switches, sliders and lamps of the console (after Ivo's pictures, 2027-01-01): a two-way switch with its lamp, a slider that stops at each choice, a round lamp in a metal ring.
+/// Each shows how something is now; what a press does is in its hover. Drawn in code, in whole pixels.</summary>
+public static class SwitchPaint
+{
+    static readonly Color Dark = new(0.02f, 0.02f, 0.022f), Plate = new(0.60f, 0.595f, 0.585f), Cap = new(0.80f, 0.79f, 0.775f);
+
+    /// <summary>A round lamp behind glass, in its ring.</summary>
+    public static void Jewel(CanvasItem ci, Vector2 c, float r, Color ink)
+    {
+        ci.DrawCircle(c, r + 3.5f, ink with { A = 0.16f }, true, -1, true);
+        ci.DrawCircle(c, r + 1.2f, new Color(0.42f, 0.41f, 0.40f), true, -1, true);
+        ci.DrawCircle(c, r + 0.2f, Dark, true, -1, true);
+        ci.DrawCircle(c, r - 0.6f, ink.Darkened(0.28f), true, -1, true);
+        ci.DrawCircle(c + new Vector2(0, 0.4f), r * 0.62f, ink, true, -1, true);
+        ci.DrawCircle(c - new Vector2(r * 0.28f, r * 0.34f), r * 0.24f, Colors.White with { A = 0.75f }, true, -1, true);
+    }
+
+    /// <summary>A switch with two ends: a lamp window that burns while it is on, and the rocker over the other end. Lying, on is at the left; standing, on is up.</summary>
+    public static void Toggle(CanvasItem ci, Rect2 r, bool on, float hover, bool lies, bool dead = false)
+    {
+        r = new Rect2(r.Position.Round(), r.Size.Round());
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(r.Grow(1), 4), Dark);
+        WornMetal.Fill(ci, MetalPaint.Chamfer(r, 3), Plate, new Vector2(500, 10), clean: true);
+        ci.DrawLine(r.Position + new Vector2(3, 0.5f), new Vector2(r.End.X - 3, r.Position.Y + 0.5f), new Color(1, 1, 1, 0.3f), 1);
+        var slot = r.Grow(-3);
+        ci.DrawRect(slot, Dark);
+        Vector2 half = lies ? new(Mathf.Floor(slot.Size.X / 2), slot.Size.Y) : new(slot.Size.X, Mathf.Floor(slot.Size.Y / 2)), step = lies ? new(slot.Size.X - half.X, 0) : new(0, slot.Size.Y - half.Y);
+        var lamp = new Rect2(on ? slot.Position : slot.Position + step, half).Grow(-1.5f);
+        var cap = new Rect2(on ? slot.Position + step : slot.Position, half).Grow(-0.5f);
+        if (on)
+        {
+            ci.DrawRect(lamp.Grow(3), MetalPaint.Amber with { A = 0.20f });
+            ci.DrawRect(lamp, new Color(1, 0.60f, 0.12f));
+            ci.DrawRect(lamp.Grow(-2), new Color(1, 0.82f, 0.42f));
+        }
+        else ci.DrawRect(lamp, new Color(0.13f, 0.10f, 0.07f));
+        Knob(ci, cap, hover, lies, dead);
+    }
+
+    /// <summary>A metal cap with two grooves for the finger.</summary>
+    static void Knob(CanvasItem ci, Rect2 r, float hover, bool lies, bool dead = false)
+    {
+        r = new Rect2(r.Position.Round(), r.Size.Round());
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(r.Grow(1), 2), new Color(0, 0, 0, 0.8f));
+        WornMetal.Fill(ci, MetalPaint.Chamfer(r, 2), (dead ? Cap.Darkened(0.45f) : Cap).Lerp(Colors.White, 0.3f * hover), new Vector2(820, 40), clean: true);
+        ci.DrawLine(r.Position + new Vector2(2, 0.5f), new Vector2(r.End.X - 2, r.Position.Y + 0.5f), new Color(1, 1, 1, 0.5f), 1);
+        ci.DrawRect(new Rect2(r.Position.X + 1, r.End.Y - 1, r.Size.X - 2, 1), new Color(0, 0, 0, 0.4f));
+        var c = r.GetCenter().Round();
+        for (int i = -1; i <= 1; i += 2)
+        {
+            var g = lies ? new Rect2(c.X + i * 2 - 0.5f, r.Position.Y + 3, 1, r.Size.Y - 6) : new Rect2(r.Position.X + 3, c.Y + i * 2 - 0.5f, r.Size.X - 6, 1);
+            ci.DrawRect(g, new Color(0, 0, 0, 0.55f));
+        }
+    }
+
+    /// <summary>A slider with a stop for each choice: the slot lit up to the knob.</summary>
+    public static void Slider(CanvasItem ci, Rect2 r, int at, int of, float hover)
+    {
+        r = new Rect2(r.Position.Round(), r.Size.Round());
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(r.Grow(1), 4), Dark);
+        WornMetal.Fill(ci, MetalPaint.Chamfer(r, 3), Plate.Darkened(0.25f), new Vector2(640, 20), clean: true);
+        ci.DrawLine(r.Position + new Vector2(3, 0.5f), new Vector2(r.End.X - 3, r.Position.Y + 0.5f), new Color(1, 1, 1, 0.22f), 1);
+        const float knob = 12;
+        float from = r.Position.X + 4 + knob / 2, to = r.End.X - 4 - knob / 2, mid = Mathf.Floor(r.GetCenter().Y), x = Mathf.Round(Mathf.Lerp(from, to, of < 2 ? 0 : at / (of - 1f)));
+        var slot = new Rect2(r.Position.X + 4, mid - 3, r.Size.X - 8, 6);
+        ci.DrawRect(slot, Dark);
+        if (x - slot.Position.X > 3) ci.DrawRect(new Rect2(slot.Position + new Vector2(1, 1), new Vector2(x - slot.Position.X - 1, 4)), new Color(1, 0.62f, 0.16f));
+        for (int i = 0; i < of; i++) ci.DrawRect(new Rect2(Mathf.Round(Mathf.Lerp(from, to, i / (of - 1f))) - 0.5f, mid - 1, 1, 2), new Color(1, 1, 1, 0.35f));
+        Knob(ci, new Rect2(x - knob / 2, r.Position.Y + 1, knob, r.Size.Y - 2), hover, true);
+    }
+}

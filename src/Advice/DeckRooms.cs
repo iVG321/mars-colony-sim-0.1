@@ -46,7 +46,7 @@ public static partial class Deck
     {
         DeckRow Row(string name, string what, int level, string[] words, string tip) => new(name, "", Tone.Calm, tip) { Keys = new[]
         {
-            new RowKey($"std:{what}:-1", "−", "Live leaner", level > 0), new RowKey("", words[level], "", true, level != 1), new RowKey($"std:{what}:+1", "+", "Live better", level < 2),
+            new RowKey($"std:{what}:-1", "−", "Live leaner", level > 0), new RowKey("", words[level], "", true, level != 1) { At = level, Stops = words.Select((w, i) => new RowKey($"std:{what}:{i - level}", w, $"{name}: {w}", i != level)).ToArray() }, new RowKey($"std:{what}:+1", "+", "Live better", level < 2),
         } };
         bool wash = s.Buildings.Any(b => b.UseKind == PlaceUse.Wash && b.Work == null);
         return new DeckColumn("HOW THEY LIVE", new[]

@@ -102,22 +102,40 @@ public sealed partial class StaffList : Control
 /// <summary>The worker number's keys, the same on the card and in the list: − , the number, + , Auto.</summary>
 static class RowKeys
 {
+    const float SliderW = 50;
     const float KeyW = 24, NumW = 58, AutoW = 44, Space = 3;
     public const float Width = KeyW * 2 + NumW + AutoW + Space * 3;
 
-    static float WideOf(RowKey k) => k.Id.Length == 0 ? NumW : k.Label.Length > 4 ? Mathf.Ceil(MetalPaint.Width(MetalPaint.Bold, k.Label, 13)) + 16 : k.Label.Length > 1 ? AutoW : KeyW;
+    static float WideOf(RowKey k) => k.Switch ? 40 : k.Id.Length == 0 ? NumW : k.Label.Length > 4 ? Mathf.Ceil(MetalPaint.Width(MetalPaint.Bold, k.Label, 13)) + 16 : k.Label.Length > 1 ? AutoW : KeyW;
     /// <summary>What these keys take: not every row has an Auto.</summary>
-    public static float WidthOf(IReadOnlyList<RowKey> keys) => keys.Sum(WideOf) + Space * Math.Max(0, keys.Count - 1);
+    public static float WidthOf(IReadOnlyList<RowKey> keys) => keys.FirstOrDefault(k => k.Stops != null)?.Stops is { } stops ? SliderW + 6 + Mathf.Ceil(stops.Max(k => MetalPaint.Width(MetalPaint.Bold, k.Label, 13))) : keys.Sum(WideOf) + Space * Math.Max(0, keys.Count - 1);
 
     /// <summary>Draws them with their right end at x; the rects to click go into hits.</summary>
     public static void Draw(CanvasItem ci, IReadOnlyList<RowKey> keys, float right, float y, float h, Vector2 mouse, List<(Rect2, RowKey)> hits)
     {
         float x = right - WidthOf(keys);
+        if (keys.FirstOrDefault(k => k.Stops != null) is { Stops: { } stops } now)
+        {
+            // one slider for the three: the word it is at, and a stop for each choice
+            const float wide = SliderW;
+            var bar = new Rect2(right - wide, y, wide, h);
+            MetalPaint.Text(ci, MetalPaint.Bold, new Vector2(bar.Position.X - 6 - MetalPaint.Width(MetalPaint.Bold, now.Label, 13), y + h / 2 + 4.7f), now.Label, 13, now.Lit ? MetalPaint.Ink : MetalPaint.InkDim);
+            SwitchPaint.Slider(ci, bar, now.At, stops.Count, bar.HasPoint(mouse) ? 1 : 0);
+            for (int i = 0; i < stops.Count; i++) hits.Add((new Rect2(bar.Position.X + i * wide / stops.Count, y, wide / stops.Count, h), stops[i]));
+            return;
+        }
         foreach (var k in keys)
         {
             float w = WideOf(k);
             var r = new Rect2(x, y, w, h);
             int size = k.Label.Length == 1 ? 16 : 13;
+            if (k.Switch)
+            {
+                SwitchPaint.Toggle(ci, r, k.Lit, r.HasPoint(mouse) ? 1 : 0, true, !k.Enabled);
+                hits.Add((r, k));
+                x += w + Space;
+                continue;
+            }
             if (k.Id.Length > 0) { MetalPaint.Key(ci, r, k.Lit, k.Enabled && r.HasPoint(mouse), !k.Enabled); hits.Add((r, k)); }
             var ink = k.Id.Length == 0 ? (k.Lit ? MetalPaint.Ink : MetalPaint.InkDim) : k.Lit ? MetalPaint.Teal : k.Enabled ? MetalPaint.Ink : MetalPaint.InkFaint;
             MetalPaint.Text(ci, MetalPaint.Bold, new Vector2(x + (w - MetalPaint.Width(MetalPaint.Bold, k.Label, size)) / 2, y + h / 2 + size * 0.36f), k.Label, size, ink);

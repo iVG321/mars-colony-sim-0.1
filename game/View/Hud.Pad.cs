@@ -31,7 +31,7 @@ public sealed partial class Hud
             var card = look.Tip == null ? new DeckKey?[] { details } : new DeckKey?[] { details, new("check:@" + b.Id, "Check", "", look.Tip, look.Can, look.Due) };
             string many = all ? $"All {sel.Alike}: " : "";
             DeckKey off = Deck.RoomLever(b) is { } room && picked.All(x => Deck.RoomLever(x) != null) ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
-                : sel.SwitchedOn is { } on ? new("switch", on ? "Switch off" : "Switch on", "X", many + (on ? "Switch off: the parts stop asking for anything" : "Switch back on"))
+                : sel.SwitchedOn is { } on ? new("switch", on ? "Power on" : "Power off", "X", many + (on ? "It is on. Press to switch it off: the parts stop asking for anything" : "It is off. Press to switch it back on")) { On = on }
                 : new("switch", "Switch off", "X", "This one has no switch", false);
             if (b.Work != null)
             {

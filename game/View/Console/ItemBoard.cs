@@ -137,10 +137,13 @@ public sealed partial class ItemBoard : Control
         QueueRedraw();
     }
 
-    static void Metal(CanvasItem on, Rect2 r, float seed)
+    public float Worn { get => _worn; set { if (_worn == value) return; _worn = value; QueueRedraw(); } }
+    float _worn = 1;
+
+    void Metal(CanvasItem on, Rect2 r, float seed)
     {
         on.DrawRect(r.Grow(0.5f), new Color(0.02f, 0.02f, 0.02f, 0.85f));
-        WornMetal.Plate(on, MetalPaint.Chamfer(r, 3), new Color(0.62f, 0.605f, 0.585f), new Vector2(900 + seed, 40), 0.8f);
+        WornMetal.Plate(on, MetalPaint.Chamfer(r, 3), new Color(0.62f, 0.605f, 0.585f), new Vector2(900 + seed, 40), 0.8f, _worn);
     }
 
     public override void _Draw()

@@ -84,7 +84,7 @@ public static class ConsoleLook
     static readonly JsonElement CardData = Root.GetProperty("card");
     static float CardF(string key) => CardData.GetProperty(key).GetSingle();
     /// <summary>The grid of the card: every panel keeps to it, so their edges line up.</summary>
-    public static readonly CardLook Card = new(CardF("side"), CardF("top"), CardF("foot"), CardF("title"), CardF("first"), CardF("head"), CardF("last_wide"), CardF("last_wide_small"), CardF("last_most"), CardF("lone_most"));
+    public static readonly CardLook Card = new(CardF("side"), CardF("top"), CardF("foot"), CardF("title"), CardF("first"), CardF("head"), CardF("last_wide"), CardF("last_wide_small"), CardF("last_most"), CardF("lone_most"), CardF("frame"), CardF("out"), CardF("cut"), CardF("inset"), CardF("arm"), CardF("notch"), CardF("hazard"));
     static readonly JsonElement SeatData = Root.GetProperty("seats");
     static float SeatF(string key) => SeatData.GetProperty(key).GetSingle();
     static Color SeatInk(string key) => new(SeatData.GetProperty("inks").GetProperty(key).GetString()!);
@@ -124,7 +124,8 @@ public static class ConsoleLook
 }
 
 /// <summary>The grid of the card (data/console.json "card").</summary>
-public sealed record CardLook(float Side, float Top, float Foot, float Title, float First, float Head, float LastWide, float LastWideSmall, float LastMost, float LoneMost)
+public sealed record CardLook(float Side, float Top, float Foot, float Title, float First, float Head, float LastWide, float LastWideSmall, float LastMost, float LoneMost,
+    float Frame, float Out, float Cut, float Inset, float Arm, float Notch, float Hazard)
 {
     /// <summary>What a sunk panel this high has room for between its margins.</summary>
     public float Inner(float glass) => Mathf.Max(0, glass - Top - Foot);

@@ -4,7 +4,14 @@ using MarsColony.Snapshot;
 namespace MarsColony.Advice;
 
 /// <summary>A small key on a row of the card. Id "" is a number between two keys, not a key.</summary>
-public sealed record RowKey(string Id, string Label, string Tip, bool Enabled = true, bool Lit = false);
+public sealed record RowKey(string Id, string Label, string Tip, bool Enabled = true, bool Lit = false)
+{
+    /// <summary>It is drawn as a switch: Lit says it is on.</summary>
+    public bool Switch { get; init; }
+    /// <summary>The number between two keys is one of these, At the one it is at: drawn as a slider in place of all three. Each says what a click on it sends.</summary>
+    public IReadOnlyList<RowKey>? Stops { get; init; }
+    public int At { get; init; }
+}
 
 /// <summary>One workplace on the Workers list.</summary>
 public sealed record WorkRow(string Id, string Name, IReadOnlyList<RowKey> Keys, string Here, string State, Tone Tone, double? Bar, string Tip);

@@ -133,6 +133,9 @@ public sealed partial class SeatBoard : Control
         QueueRedraw();
     }
 
+    public float Worn { get => _worn; set { if (_worn == value) return; _worn = value; QueueRedraw(); } }
+    float _worn = 1;
+
     bool _titled;
     static bool NightTitled(SeatPlan p, float dayEnd) => p.Small && p.Night.Count > 0 && dayEnd >= L.HeadWide;
 
@@ -161,7 +164,7 @@ public sealed partial class SeatBoard : Control
             var well = new Rect2(c.Key.Position, c.Key.Size);
             var cell = well.Grow(L.Frame);
             DrawRect(cell.Grow(0.5f), new Color(0.02f, 0.02f, 0.02f, 0.85f));
-            WornMetal.Plate(this, MetalPaint.Chamfer(cell, 3), new Color(0.62f, 0.605f, 0.585f), new Vector2(700, 12), 0.8f);
+            WornMetal.Plate(this, MetalPaint.Chamfer(cell, 3), new Color(0.62f, 0.605f, 0.585f), new Vector2(700, 12), 0.8f, _worn);
             DrawRect(well.Grow(1), new Color(0.03f, 0.03f, 0.03f));
             if (p.Small) continue;
             float wide = cell.Size.X, mid = cell.GetCenter().X, y = cell.End.Y + 13;
@@ -238,6 +241,14 @@ public sealed partial class SeatBoard : Control
     {
         var r = new Rect2(pad.Position + new Vector2(0, Mathf.Max(0, down) * 0.5f), pad.Size);
         bool closed = seat.State == SeatIs.Closed;
+        if (seat.Moon && !closed && r.Size.Y >= 56)
+        {
+            // the night shift is a switch: the moon over it, its lamp burns while one is on
+            float high = Mathf.Round(r.Size.Y * 0.52f), wide = Mathf.Round(Mathf.Min(r.Size.X * 0.5f, high * 0.62f)), top = Mathf.Round(r.Position.Y + r.Size.Y * 0.37f);
+            Moon(on, new Vector2(Mathf.Round(r.GetCenter().X), Mathf.Round(r.Position.Y + r.Size.Y * 0.20f)), r.Size.Y * 0.115f);
+            SwitchPaint.Toggle(on, new Rect2(Mathf.Round(r.GetCenter().X - wide / 2), top, wide, high), seat.Word != "off", 0, false);
+            return;
+        }
         Somebody(on, new Rect2(r.Position + new Vector2(0, 0.8f), r.Size), new Color(1, 1, 1, closed ? 0.05f : 0.10f));     // the light on the lower edge of the hollow
         Somebody(on, r, new Color(0.045f, 0.045f, 0.045f, closed ? 0.7f : 0.95f));
         var mid = r.GetCenter() + new Vector2(0, r.Size.Y * 0.05f);

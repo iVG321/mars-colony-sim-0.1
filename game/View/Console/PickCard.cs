@@ -14,7 +14,10 @@ public sealed partial class PickCard : Control
     static readonly CardLook G = ConsoleLook.Card;
     const int Most = 3;
     const float TableWide = 186;
-    readonly MetalStrip _keyStrip = new() { Frame = 3 }, _panelStrip = new() { Frame = 3 };
+    readonly MetalStrip _keyStrip = new() { Frame = 3 };
+    readonly CardMetal _metal = new() { ShowBehindParent = true };
+    /// <summary>From one glass to the next: the frame of each and a line between them.</summary>
+    static readonly float Gap = 2 * G.Frame + 1;
     readonly RubberKey[] _keys = { new() { Latches = false, Even = true, LetterBeside = true }, new() { Latches = false, Even = true, LetterBeside = true } };
     readonly DeckKey?[] _now = new DeckKey?[2];
     readonly Panel[] _panels = new Panel[Most];
@@ -38,8 +41,8 @@ public sealed partial class PickCard : Control
     public PickCard()
     {
         MouseFilter = MouseFilterEnum.Pass;
+        AddChild(_metal);
         AddChild(_keyStrip);
-        AddChild(_panelStrip);
         for (int i = 0; i < _keys.Length; i++)
         {
             int at = i;
@@ -57,6 +60,7 @@ public sealed partial class PickCard : Control
         _fitGlass.Draw += () => SunkDisplay.Glass(_fitGlass, new Rect2(Vector2.Zero, _fitGlass.Size));
         AddChild(_fitGlass);
         AddChild(_fits);
+        AddChild(_metal.Over);
         _fits.Pressed += id => KeyPressed?.Invoke(id);
         Resized += () => { _laid = ""; Lay(); };
     }
@@ -95,6 +99,9 @@ public sealed partial class PickCard : Control
         for (int i = 0; i < Most; i++) if (i < _shown.Count) _panels[i].Show(_shown[i].Columns, Small, of != _of);
         _of = of;
         if (card.Upgrades is { } ups) _fits.Show(ups, tile);
+        _metal.Wear(card.Scratched, card.Dusty);
+        _keyStrip.Worn = _metal.Scratch;
+        foreach (var p in _panels) p.Columns.Worn = _metal.Scratch;
         TooltipText = MetalPaint.Tip(string.Join("\n", new[] { card.Title + ": " + card.Status, card.Why, card.Sub }.Where(t => t.Length > 0)));
         QueueRedraw();
     }
@@ -117,7 +124,7 @@ public sealed partial class PickCard : Control
         _laid = key;
         float ups = card.Upgrades is { } fits ? UpgradeBoard.Want(fits, Panel.Inner(Size.Y - 6)) + 2 * G.Side : 0;
         _tight = false;
-        if (ups > 0 && _shown.Count > 0 && _shown[0].Columns[0].Tiles is { } much) _tight = Size.X - HeadW - 2 * _panelStrip.Cap - ups - 21 < ItemBoard.Least(much.Count) + 2 * G.Side + (_shown.Any(p => Seated(p) > 0) ? 90 : 0);
+        if (ups > 0 && _shown.Count > 0 && _shown[0].Columns[0].Tiles is { } much) _tight = Size.X - HeadW - 2 * G.Frame - ups - 2 * Gap < ItemBoard.Least(much.Count) + 2 * G.Side + (_shown.Any(p => Seated(p) > 0) ? 90 : 0);
         if (_tight) ups = UpgradeBoard.Want(card.Upgrades!, Panel.Inner(Size.Y - 6), true) + 2 * G.Side;
         _fits.Tight = _tight;
         var row = KeyRow;
@@ -135,15 +142,16 @@ public sealed partial class PickCard : Control
         }
         _keyStrip.Wells(wells);
         _keyStrip.QueueRedraw();
-        float px = HeadW, pw = Size.X - px, all = _shown.Take(Most).Sum(p => (float)p.Wide), cap2 = _panelStrip.Cap;
-        (_panelStrip.Position, _panelStrip.Size) = (new Vector2(px, 0), new Vector2(pw, Size.Y));
-        _panelStrip.Visible = _shown.Count > 0;
+        float px = HeadW, pw = Size.X - px, all = _shown.Take(Most).Sum(p => (float)p.Wide);
+        _metal.Size = Size;
         int count = Math.Min(Most, _shown.Count);
         // the upgrades' tiles stand at the right end, as wide as they are; the panels share what is left
         _fits.Visible = _fitGlass.Visible = card.Upgrades != null;
         float whole = pw;
-        if (ups > 0) pw -= ups + 7;
-        float room = pw - 2 * cap2 - count * 7 + 1, at = cap2 + 3;
+        if (ups > 0) pw -= ups + Gap;
+        float room = pw - 2 * G.Frame - (count - 1) * Gap, at = G.Frame;
+        // a small window has no room for a table, people and a third list beside the upgrades: that one is on the full card (M) too
+        if (Small && ups > 0 && count == 3 && _shown[0].Columns[0].Tiles == null && _shown.Any(p => Seated(p) > 0)) (count, room) = (2, room + Gap);
         // a table with three columns keeps the width it can be read at; the others share what is left as they ask
         bool Table(int i) => _shown[i].Columns.Any(c => c.Mid.Length > 0);
         // and places for people take what their keys need
@@ -154,7 +162,7 @@ public sealed partial class PickCard : Control
         {
             // no room for all three: the last one, how the building is, is on the full card (M) too, and a sliver of it says nothing
             float must = ItemBoard.Least(tiles.Count) + 2 * G.Side + own.Skip(1).Sum();
-            if (count == 3 && own[1] > 0 && room - must < 104) (count, room) = (2, room + 7);
+            if (count == 3 && own[1] > 0 && room - must < 104) (count, room) = (2, room + Gap);
             float rest = 0, seats = count > 1 ? own[1] > 0 ? Mathf.Min(own[1], room * (count > 2 ? 0.36f : 0.45f)) : Small ? G.LastWideSmall + 2 * G.Side : 170 : 0;
             // what the places leave is shared evenly: the last panel as wide as a tile, or what its columns are read at
             float glass = 2 * G.Side, left = room - seats;
@@ -171,7 +179,7 @@ public sealed partial class PickCard : Control
         {
             _panels[i].Visible = i < count;
             if (i >= count) continue;
-            float wide = i == count - 1 ? pw - cap2 - 3 - at : Share(i);
+            float wide = i == count - 1 ? pw - G.Frame - at : Share(i);
             // a plant with little to say does not stretch over the whole console: the rest is a blank plate
             if (i == count - 1 && _shown[0].Columns[0].Tiles != null && i > 0 && own[i] == 0 && G.LastMost * _shown[i].Columns.Count + 2 * G.Side is var most && wide > most + 60) wide = most;
             // nor does a card's only panel: what its places, its tiles or its columns can use
@@ -179,17 +187,17 @@ public sealed partial class PickCard : Control
             var well = new Rect2(at, 3, wide, Size.Y - 6);
             wells.Add(well);
             (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);
-            at += wide + 7;
+            at += wide + Gap;
         }
         if (ups > 0)
         {
-            var well = new Rect2(whole - cap2 - 3 - ups, 3, ups, Size.Y - 6);
+            var well = new Rect2(whole - G.Frame - ups, 3, ups, Size.Y - 6);
             wells.Add(well);
             (_fitGlass.Position, _fitGlass.Size) = (new Vector2(px, 0) + well.Position, well.Size);
             (_fits.Position, _fits.Size) = (_fitGlass.Position + new Vector2(G.Side, G.Top), new Vector2(ups - 2 * G.Side, Panel.Inner(well.Size.Y)));
         }
-        _panelStrip.Wells(wells);
-        _panelStrip.QueueRedraw();
+        float side = G.Frame - G.Out;     // the picture's glass begins and ends where the panels' does
+        _metal.Holes(Pic > 0 ? new Rect2(side, side, Pic - 2 * side, Pic - 2 * side) : default, wells.Select(w => new Rect2(w.Position + new Vector2(px, 0), w.Size)).ToList());
     }
 
     /// <summary>What a panel with places in it needs: their keys, and a readable width for whatever stands beside them. 0: it has none.</summary>
@@ -225,8 +233,8 @@ public sealed partial class PickCard : Control
         Note(end, y);
         y += fs + (Small ? 4 : 6);
         var ink = MetalPaint.ToneInk(card.StatusTone, MetalPaint.InkDim);
-        DrawCircle(new Vector2(x + 4, y - fs * 0.36f), 4, ink, true, -1, true);
-        end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 14, y), MetalPaint.Fit(MetalPaint.Bold, Cap(card.Status), fs, room - 14), fs, card.StatusTone == Tone.Calm ? MetalPaint.Ink : ink.Lightened(0.15f));
+        SwitchPaint.Jewel(this, new Vector2(x + 5, Mathf.Round(y - fs * 0.36f)), 4.6f, ink);
+        end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 15, y), MetalPaint.Fit(MetalPaint.Bold, Cap(card.Status), fs, room - 15), fs, card.StatusTone == Tone.Calm ? MetalPaint.Ink : ink.Lightened(0.15f));
         Note(end, y);
         // why, as many lines as stand over the keys
         string why = card.Why.StartsWith(card.Status, StringComparison.OrdinalIgnoreCase) ? Cap(card.Why[card.Status.Length..].TrimStart(' ', '.', ':', ',')) : card.Why;
@@ -246,8 +254,7 @@ public sealed partial class PickCard : Control
     {
         var well = new Rect2(0, 0, pic, pic);
         DrawRect(well, new Color(0.02f, 0.02f, 0.02f));
-        WornMetal.Plate(this, MetalPaint.Chamfer(well, 2), new Color(0.62f, 0.605f, 0.585f), new Vector2(420, 60), 0.8f);
-        var inner = well.Grow(-4);
+        var inner = well.Grow(G.Out - G.Frame);
         DrawRect(inner, new Color(0.04f, 0.05f, 0.06f));
         if (_face != null) DrawTextureRect(_face, inner, false);
         else if (_thumb != null)

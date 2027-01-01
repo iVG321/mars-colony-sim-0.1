@@ -59,6 +59,9 @@ public sealed record DeckCard(string Title, string Sub, string Status, Tone Stat
     public UpgradeTiles? Upgrades { get; init; }
     /// <summary>Small words at the right of its name and of its state (its place in the queue).</summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+    /// <summary>How scratched and how dusty its frame looks, 0 to 1: a building that wants its parts or a wipe. 0: it is fine.</summary>
+    public double Scratched { get; init; }
+    public double Dusty { get; init; }
 }
 
 /// <summary>

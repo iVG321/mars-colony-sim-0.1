@@ -135,8 +135,19 @@ public static partial class Deck
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
         if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));
         var notes = new List<string> { marked ? "A spot on the ground" : PriorityWords(s, b) };
-        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(s, b), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes, Upgrades = data == null ? null : Tiles(s, f, data, b) };
+        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(s, b), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes, Scratched = ScratchOf(b), Dusty = DustOn(b), Upgrades = data == null ? null : Tiles(s, f, data, b) };
     }
+
+    /// <summary>The card's frame by what the game knows of its worst part: clean down to 85%, well scratched once the crew want to mend it, all of it when it is broken.</summary>
+    static double ScratchOf(BuildingSnap b)
+    {
+        if (b.Work != null || b.Wear.Count == 0) return 0;
+        double s = Math.Clamp((0.85 - b.Wear.Min(w => w.Condition)) / 0.5, 0, 1);
+        return b.WornOut || b.Wear.Any(w => w.Broken) ? 1 : b.Wear.Any(w => w.Worn) ? Math.Max(0.75, s) : s;
+    }
+
+    /// <summary>And by its dust: none down to 95%, well covered once the crew want to wipe it.</summary>
+    static double DustOn(BuildingSnap b) => b.Work != null ? 0 : Math.Max(b.Cleaning != null ? 0.6 : 0, Math.Clamp((0.95 - b.Dust) / 0.45, 0, 1));
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
         => b.Hole is { } hole ? (hole switch { HolePhase.Open => "Hull holed", HolePhase.Shut => "Holed, shut", HolePhase.Curing => "Patch curing", _ => "Filling with air" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)
