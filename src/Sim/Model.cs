@@ -211,6 +211,10 @@ internal sealed class Model
     // generators
     public readonly int[] GBuilding, GNet, GLaw; // 0 solar, 1 fission, 2 wind
     public readonly double[] GThermalRatio, GRadiatorW, GCleanS; // waste heat per W out (0: none to shed), what its radiator sheds (W), crew-seconds to clean it (0: none)
+    /// <summary>Per generator: the run of its heat pipe to the main hab (m; 0: none) and what that loses on the way (W).</summary>
+    public readonly double[] GPipeM, GPipeLossW;
+    public readonly int ResHeat;   // -1 in a colony as it was before the pipe
+    public readonly int[] VDemandPipe;   // per volume: its first ask for reactor heat (life support; comfort comes right after it), -1 on a site without a pipe
     public readonly int[] GWear, CWear;                          // the wear part a generator or converter wears with, -1 if none
     /// <summary>What a place of use is for (UServes).</summary>
     internal const byte UseWash = 0, UseExercise = 1, UseMeet = 2;
@@ -365,6 +369,7 @@ internal sealed class Model
         int R(string id) { int i = Array.IndexOf(ResId, id); return i >= 0 ? i : throw new DataException($"resource '{id}' missing from resources.json"); }
         ResO2Tank = R("o2_bottled"); O2Spare = data.Spine.StoreTargets.TryGetValue("o2_bottled", out var o2t) && o2t.SpareBand >= 0 ? o2t : null;
         ResPower = R("power"); ResO2 = R("o2"); ResCo2 = R("co2"); ResN2 = R("n2");
+        ResHeat = Array.IndexOf(ResId, "heat");
         ResWaterClean = R("water_clean"); ResWaterDirty = R("water_dirty"); ResFood = R("food"); ResWaste = R("waste"); ResCompost = R("compost"); ResSpares = R("spares"); ResScrap = R("scrap"); ResMs = R(data.Earth.MsResource);
         var labels = new Dictionary<string, ResourceLabel>(StringComparer.Ordinal);
         int order = 0;
@@ -440,7 +445,7 @@ internal sealed class Model
         var bId = new List<string>(); var bKind = new List<string>(); var bName = new List<string>();
         var bSite = new List<int>(); var bBand = new List<int>(); var bVol = new List<int>();
         var cLink = new List<byte>(); var lkB = new List<int>(); var lkC = new List<int>(); var lkRate = new List<double>(); var lkWarn = new List<double>(); var lkBlind = new List<double>();
-        var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>(); var cLight = new List<byte>(); var cLightK = new List<double>(); var cLab = new List<byte>();
+        var gTr = new List<double>(); var gRadW = new List<double>(); var gClean = new List<double>(); var gPipe = new List<double>(); var gWear = new List<int>(); var cWear = new List<int>(); var cHeat = new List<double>(); var cLight = new List<byte>(); var cLightK = new List<double>(); var cLab = new List<byte>();
         var vB = new List<int>(); var vS = new List<int>(); var vUA = new List<double>(); var vCap = new List<double>(); var vHeat = new List<double>();
         var vDamp = new List<double>();
         var vRad = new List<double>(); var vEps = new List<double>(); var vApp = new List<double>(); var vPump = new List<double>();
@@ -564,7 +569,7 @@ internal sealed class Model
                 {
                     gB.Add(b); gN.Add(NetOf(ResPower)); gKey.Add($"{pb.Id}#{genOrdinal++}");
                     gRad.Add(0); gHub.Add(0); gCp.Add(0); gCi.Add(0); gRt.Add(0); gCo.Add(0);
-                    gTr.Add(0); gRadW.Add(double.PositiveInfinity); gWear.Add(-1); gClean.Add(part.Get("clean_h", 0) * 3600);
+                    gTr.Add(0); gRadW.Add(double.PositiveInfinity); gWear.Add(-1); gClean.Add(part.Get("clean_h", 0) * 3600); gPipe.Add(0);
                     if (part.Law == "solar")
                     {
                         gL.Add(0); gA.Add(part.Need("area_m2")); gE.Add(part.Need("cell_efficiency")); gD.Add(part.Get("dust_loss_per_sol", 0));
@@ -824,7 +829,7 @@ internal sealed class Model
                     if (ratio <= 1) throw new DataException($"{def.Id}: thermal_ratio is heat out per W of power, so above 1");
                     double shed = Rates.MachineRadiatorW(data, h);
                     if (gB.Count == g0) throw new DataException($"{def.Id}: a machine radiator sheds a generator's waste heat; it has none");
-                    for (int g = g0; g < gB.Count; g++) { gTr[g] = ratio - 1; gRadW[g] = shed; }
+                    for (int g = g0; g < gB.Count; g++) { gTr[g] = ratio - 1; gRadW[g] = shed; if (ResHeat >= 0) gPipe[g] = h.Get("pipe_w_m", 0); }
                 }
                 // wear: a part named by "of" (a converter), else every machine of the building; named ones win
                 foreach (var wp in wearParts.OrderBy(w => w.Of != null))
@@ -1073,6 +1078,25 @@ internal sealed class Model
             VDemandPump[v] = -1;
             if (VRadM2[v] <= 0) continue;
             VDemandPump[v] = dNet.Count; dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bCool); dKind.Add(8); dIdx.Add(v); dPart.Add("Radiator pump");
+        }
+        // reactor heat: on a site with a pipe every room asks for it in the bands of its heaters (HeatWear.cs: only what is joined to the main hab asks for anything)
+        GPipeM = new double[GBuilding.Length]; GPipeLossW = new double[GBuilding.Length];
+        var piped = new bool[S];
+        for (int g = 0; g < GBuilding.Length; g++)
+        {
+            if (gPipe[g] <= 0 || homeOf(BSite[GBuilding[g]]) is not (>= 0 and var hab)) continue;
+            int r = GBuilding[g];
+            piped[BSite[r]] = true;
+            GPipeM[g] = Math.Max(0.1, BBox[r].GapTo(BBox[hab]).Gap); GPipeLossW[g] = GPipeM[g] * gPipe[g];
+        }
+        VDemandPipe = Enumerable.Repeat(-1, V).ToArray();
+        for (int v = 0; v < V; v++)
+        {
+            if (!piped[VSite[v]]) continue;
+            int b = VBuilding[v], net = SiteNet[VSite[v], ResHeat];
+            VDemandPipe[v] = dNet.Count;
+            dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bHeat); dKind.Add(17); dIdx.Add(v); dPart.Add("Reactor heat (life support)");
+            dNet.Add(net); dConv.Add(-1); dOwner.Add(b); dBand.Add(bComfort); dKind.Add(18); dIdx.Add(v); dPart.Add("Reactor heat (comfort)");
         }
         // the spares pickup: crew waiting at a site's pad for spare parts ask for them in the spares band
         int bSpares = Spine.BandIndex(Spine.BandOf.TryGetValue("spares", out var bsp) ? bsp : "industry");

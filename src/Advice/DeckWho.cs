@@ -138,6 +138,6 @@ public static partial class Deck
         if (b is { Off: true } or { ShutDown: true }) return w["heater_off"];
         if (b != null && b.Wear.Any(x => x.Broken && x.Part.Contains("eater", StringComparison.Ordinal))) return w["heater_broken"];
         if (Unheated(v)) return w["heater_dark"];
-        return v.WarmInH is > 0 and var h ? Said(w["heater_soon"], ("hours", HoursWords(h))) : v.HeaterLsW + v.HeaterComfortW + v.MachinesW + v.CrewW <= v.WallsW + v.RadiatorW ? w["heater_small"] : "";
+        return v.WarmInH is > 0 and var h ? Said(w["heater_soon"], ("hours", HoursWords(h))) : v.HeaterLsW + v.HeaterComfortW + v.PipeW + v.MachinesW + v.CrewW <= v.WallsW + v.RadiatorW ? w["heater_small"] : "";
     }
 }

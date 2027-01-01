@@ -176,6 +176,9 @@ public sealed record VolumeSnap(string BuildingId, string Name, string Site, dou
     /// <summary>What its walls lose heat to (K): the outside air on the surface; under soil, the ground near the year's mean (OutsideK
     /// damped by its cover, habitats).</summary>
     public double WallsSeeK { get; init; } = double.NaN;
+    /// <summary>What the reactor's heat gives it (W). Piped: it is joined to the main hab on a base with a heat pipe; else it has its electric heaters only.</summary>
+    public double PipeW { get; init; }
+    public bool Piped { get; init; }
     /// <summary>What it takes to warm it by a kelvin (J/K).</summary>
     public double HeatCapJPerK { get; init; }
     /// <summary>Kept cool on purpose (its floors above are lower then): empty till morning, when it is WarmK again by WarmByH (local clock), or switched off and only kept free of frost.</summary>
@@ -187,7 +190,7 @@ public sealed record VolumeSnap(string BuildingId, string Name, string Site, dou
     {
         get
         {
-            double gain = HeaterLsW + HeaterComfortW + MachinesW + CrewW, ends = WallsSeeK + gain / UaWPerK;   // where it settles at this heat
+            double gain = HeaterLsW + HeaterComfortW + PipeW + MachinesW + CrewW, ends = WallsSeeK + gain / UaWPerK;   // where it settles at this heat
             if (TempK >= LifeSupportFloorK) return 0;
             return ends > LifeSupportFloorK ? HeatCapJPerK / UaWPerK * Math.Log((ends - TempK) / (ends - LifeSupportFloorK)) / 3600 : null;
         }
@@ -201,6 +204,11 @@ public enum LowHeat : byte { No, Night, Off }
 /// electric output its rating gives and the panels allow (W).</summary>
 public sealed record RadiatorSnap(double ShedW, double CapacityW, bool Capped)
 {
+    /// <summary>Its heat pipe to the main hab: how long (m, 0: none), what it loses on the way, what reaches the base and what the rooms take of that (W).</summary>
+    public double PipeM { get; init; }
+    public double PipeLossW { get; init; }
+    public double PipeW { get; init; }
+    public double ToBaseW { get; init; }
     public int Panels { get; init; }
     public int PanelsFull { get; init; }
     public double RatedW { get; init; }
@@ -921,9 +929,11 @@ public sealed class ColonySnapshot
     /// night's mean cold. What the home hints weigh against the battery's spare.</summary>
     public IReadOnlyDictionary<string, double> HomeNightW { get; init; } = new Dictionary<string, double>();
     /// <summary>By kind with a room: what its walls lose through a night kept warm (W), a home or not; and by kind of generator, what a new one makes
-    /// through a night on average (W; panels are not in it). What the card says before a building is placed.</summary>
+    /// through a night on average (W; panels are not in it). Both less what the heat pipe still has to spare: a room joined to the base takes that first. What the card says before a building is placed.</summary>
     public IReadOnlyDictionary<string, double> NightWallW { get; init; } = new Dictionary<string, double>();
     public IReadOnlyDictionary<string, double> NightMadeW { get; init; } = new Dictionary<string, double>();
+    /// <summary>What the rooms on the reactor's heat pipe need on average over a sol (W): the electric heaters' share of it is all of it when the reactor is cold.</summary>
+    public double PipedMeanW { get; init; }
     /// <summary>Who wanted how much power this tick, on the base's own net, and got how much: machines and heaters apart.</summary>
     public IReadOnlyList<PowerDrawSnap> PowerDraws { get; init; } = Array.Empty<PowerDrawSnap>();
     /// <summary>By band without power now for the battery's floor: the sol that began, minus infinity if nobody saw it.</summary>

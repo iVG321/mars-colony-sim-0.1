@@ -676,7 +676,7 @@ public static partial class Loader
             if (p.Name.StartsWith('_')) continue;
             var kind = Str(p.Value, "kind") switch
             {
-                "energy" => ResourceKind.Energy, "mass" => ResourceKind.Mass, "gas" => ResourceKind.Gas, "points" => ResourceKind.Points, "data" => ResourceKind.Data,
+                "energy" => ResourceKind.Energy, "mass" => ResourceKind.Mass, "gas" => ResourceKind.Gas, "points" => ResourceKind.Points, "data" => ResourceKind.Data, "heat" => ResourceKind.Heat,
                 var k => throw new DataException($"resource {p.Name}: unknown kind '{k}'"),
             };
             double mm = Num(p.Value, "molar_mass_kg_mol", 0);
@@ -773,7 +773,7 @@ public static partial class Loader
         IReadOnlyDictionary<string, string> Words(JsonElement e) => e.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
         var h = new HintsDef
         {
-            StormBatteryFrac = Val("storm_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
+            StormBatteryFrac = Val("storm_battery_frac").GetDouble(), PipeHeatersW = Val("pipe_heaters_w").GetDouble(), PipeBatteryFrac = Val("pipe_battery_frac").GetDouble(), SparesShortSols = Val("spares_short_sols").GetDouble(),
             BunksLeadSols = Val("bunks_lead_sols").GetDouble(), SpendFromMs = Val("spend_from_ms").GetDouble(), SpareSayH = Val("spare_say_h").GetDouble(), SpareAgainTimes = Val("spare_again_times").GetDouble(), ClearedForgetH = Val("cleared_forget_h").GetDouble(), SaveAheadSols = Val("save_ahead_sols").GetDouble(), SaveOrder = List("save_order"), WashesPerSol = Val("washes_per_sol").GetDouble(),
             DepotPickStorm = List("depot_pick_storm"), DepotPick = List("depot_pick"), StormPlace = List("storm_place"), HomeKinds = List("home_kinds"), PowerKinds = List("power_kinds"),
             NearNightsSols = Val("near_nights_sols").GetDouble(), PowerShortShare = Val("power_short_share").GetDouble(),

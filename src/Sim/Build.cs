@@ -582,9 +582,9 @@ public sealed partial class Colony
 
         // heat: a volume keeps its temperature by its building; a new room starts at what its walls see, the outside air or the ground (the heat ledger takes it in)
         var volT = new double[m.VolumeCount];
-        var vPic = new double[10][];
+        var vPic = new double[13][];
         for (int k = 0; k < vPic.Length; k++) vPic[k] = new double[m.VolumeCount];
-        var vOldPic = new[] { _volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap };
+        var vOldPic = new[] { _volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap, _volPipeW, _volPipeLs, _volPipeCf };
         var keptVol = new bool[old.VolumeCount];
         for (int v = 0; v < m.VolumeCount; v++)
         {
@@ -691,8 +691,8 @@ public sealed partial class Colony
         _mHave = have; _bDone = done;
         _dust = dust; _genAge = age; _genCold = cold; _genWBy = genW; _genWasteW = waste; _genCapped = capped;
         _volT = volT;
-        (_volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap)
-            = (vPic[0], vPic[1], vPic[2], vPic[3], vPic[4], vPic[5], vPic[6], vPic[7], vPic[8], vPic[9]);
+        (_volMachW, _volCrewW, _volLsW, _volCfW, _volLossW, _volRadW, _volLsAsk, _volCfAsk, _volRadWant, _volRadCap, _volPipeW, _volPipeLs, _volPipeCf)
+            = (vPic[0], vPic[1], vPic[2], vPic[3], vPic[4], vPic[5], vPic[6], vPic[7], vPic[8], vPic[9], vPic[10], vPic[11], vPic[12]);
         _wear = wear; _wearRun = wearRun; _jSpares = jSp; _jDone = jDone;
         _lockQueue = lq; _lockProgress = lp; _lockDone = ld; _lockWaitS = lw;
         _vented = vented;

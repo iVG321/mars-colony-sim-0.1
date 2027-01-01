@@ -5,7 +5,7 @@ namespace MarsColony.View;
 
 /// <summary>
 /// The power yard tied to the base: a cable on the ground from every panel, battery, turbine and reactor to its nearest neighbour on the way
-/// home, and warning posts round the fenced ground of a reactor (the clearance it keeps from everything: header clearance.all). Only a
+/// home, the reactor's heat pipe beside it (to the nearest room it warms), and warning posts round the fenced ground of a reactor (the clearance it keeps from everything: header clearance.all). Only a
 /// picture: power reaches the base's net without them, and nobody builds them. Made again only when the layout or the ground changes.
 /// </summary>
 public sealed partial class PowerLines : Node3D
@@ -15,6 +15,11 @@ public sealed partial class PowerLines : Node3D
     static readonly Color Cable = new(0.19f, 0.14f, 0.12f), Post = new(0.52f, 0.50f, 0.48f);
 
     readonly MeshInstance3D _cables = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = Cable, Roughness = 0.8f } };
+    // the heat pipe: an insulated line half sunk in the ground, so a rover gets over it as it does over the cable, with a dark collar every few metres
+    const float PipeM = 0.17f, PipeUpM = 0.11f, CollarM = 0.235f; const int PipeSides = 10, CollarEvery = 6; const double PipeAsideM = 1.6;
+    static readonly Color Jacket = new(0.80f, 0.78f, 0.74f), Collar = new(0.72f, 0.36f, 0.16f);
+    readonly MeshInstance3D _pipe = new() { MaterialOverride = new StandardMaterial3D { AlbedoColor = Jacket, Roughness = 0.45f, Metallic = 0.25f } };
+    readonly MultiMeshInstance3D _collars = Many(new CylinderMesh { TopRadius = CollarM, BottomRadius = CollarM, Height = 0.34f, RadialSegments = 12, Rings = 1 }, Collar);
     readonly MultiMeshInstance3D _posts = Many(new CylinderMesh { TopRadius = PostM / 2, BottomRadius = PostM / 2, Height = PostTallM, RadialSegments = 6, Rings = 1 }, Post);
     readonly SignBoards _signs = new();
     // where a cable comes home: a cabinet against the wall with a warning plate, so the line has somewhere to go
@@ -32,7 +37,7 @@ public sealed partial class PowerLines : Node3D
         MaterialOverride = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f },
     };
 
-    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_boxes); AddChild(_lids); }
+    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_boxes); AddChild(_lids); AddChild(_pipe); AddChild(_collars); }
 
     public void Apply(ColonySnapshot s, GameData data)
     {
@@ -63,6 +68,7 @@ public sealed partial class PowerLines : Node3D
                 for (int i = 0; i < left.Count; i++) if (Gap(left[i], b) is var g && g < best[i].Gap) best[i] = (b, g);
             }
         }
+        Pipes(s);
         Home.AddRange(homes.Select(h => ((double)h.Origin.X, (double)-h.Origin.Z)));
         if (any) st.GenerateNormals();
         _cables.Mesh = any ? st.Commit() : null;
@@ -71,6 +77,50 @@ public sealed partial class PowerLines : Node3D
         var signs = homes.ConvertAll(h => (h.TranslatedLocal(new Vector3(0, 0.72f, 0.46f)).ScaledLocal(Vector3.One * PlateScale), new SignFace(SignKind.Electric)));
         Fence(s, data, signs);
         _signs.Set(signs);
+    }
+
+    /// <summary>The heat pipe of each reactor that has one: to the nearest room it warms. Under whatever stands in its way it runs in the ground.</summary>
+    void Pipes(ColonySnapshot s)
+    {
+        var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
+        bool any = false; var collars = new List<Transform3D>();
+        var warmed = s.Volumes.Where(v => v.Piped).Select(v => v.BuildingId).ToHashSet();
+        foreach (var r in s.Buildings.Where(b => b.Work == null && b.Radiator is { PipeM: > 0 }))
+        {
+            if (s.Buildings.Where(b => b.Site == r.Site && warmed.Contains(b.Id)).MinBy(b => Gap(b, r)) is not { } room) continue;
+            var others = s.Buildings.Where(b => b.Site == r.Site && b != r && b != room).ToList();
+            var (way, _) = Way(r, room, others, PipeAsideM);
+            var boxes = others.Select(b => b.Box.Grow(0.3)).ToList();
+            var at = way.Select(p => { bool under = boxes.Exists(o => o.Holds(p.X, p.Y)); return new Vector3((float)p.X, OnLand.At(p.X, p.Y) + (under ? -0.5f : PipeUpM), (float)-p.Y); }).ToList();
+            if (at.Count < 2) continue;
+            any = true;
+            Along.AddRange(way);
+            Vector3[] Ring(int k)
+            {
+                var along = (at[Math.Min(k + 1, at.Count - 1)] - at[Math.Max(k - 1, 0)]).Normalized();
+                var side = along.Cross(Vector3.Up).Normalized(); var up = side.Cross(along);
+                return Enumerable.Range(0, PipeSides).Select(i => { float a = Mathf.Tau * i / PipeSides; return side * Mathf.Cos(a) + up * Mathf.Sin(a); }).ToArray();
+            }
+            var last = Ring(0);
+            for (int k = 1; k < at.Count; k++)
+            {
+                var ring = Ring(k);
+                for (int i = 0; i < PipeSides; i++)
+                {
+                    int j = (i + 1) % PipeSides;
+                    void V(int of, Vector3 n) { st.SetNormal(n); st.AddVertex(at[of] + n * PipeM); }
+                    V(k - 1, last[i]); V(k, ring[j]); V(k, ring[i]); V(k - 1, last[i]); V(k - 1, last[j]); V(k, ring[j]);
+                }
+                last = ring;
+                if (k % CollarEvery == 3)
+                {
+                    var along = (at[k] - at[k - 1]).Normalized(); var side = along.Cross(Vector3.Up).Normalized();
+                    collars.Add(new Transform3D(new Basis(side, along, side.Cross(along)), at[k]));
+                }
+            }
+        }
+        _pipe.Mesh = any ? st.Commit() : null;
+        Fill(_collars, collars);
     }
 
     /// <summary>A spot on a building's outer wall, its back to the wall (sim x, y on the footprint's edge).</summary>
@@ -105,9 +155,10 @@ public sealed partial class PowerLines : Node3D
 
     static double Gap(BuildingSnap a, BuildingSnap b) => a.Box.GapTo(b.Box).Gap;
 
-    /// <summary>One cable between the walls that face each other, a little slack in it. Where it ends.</summary>
-    (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b, IEnumerable<BuildingSnap> others)
+    /// <summary>The way of a line between the walls of two buildings that face each other, a point a metre, round the rocks and with a little slack; asideM: so far beside where the cable runs. And where it ends.</summary>
+    static (List<(double X, double Y)> Way, (double X, double Y) End) Way(BuildingSnap a, BuildingSnap b, IEnumerable<BuildingSnap> others, double asideM = 0)
     {
+        var none = new List<(double X, double Y)>();
         // where the two overlap along an axis it runs straight across; else from the near corners
         static (double, double) Ends(double a, double ha, double b, double hb)
         {
@@ -120,14 +171,14 @@ public sealed partial class PowerLines : Node3D
         {
             // at an angle: from wall to wall along the line between the two middles
             double mx = b.X - a.X, my = b.Y - a.Y, far = Math.Sqrt(mx * mx + my * my);
-            if (far < 0.1) return (b.X, b.Y);
+            if (far < 0.1) return (none, (b.X, b.Y));
             (mx, my) = (mx / far, my / far);
             double from = Math.Min(far / 2, a.Box.Wall(mx, my)), to = Math.Max(far / 2, far - b.Box.Wall(mx, my));
             (ax, ay, bx, by) = (a.X + mx * from, a.Y + my * from, a.X + mx * to, a.Y + my * to);
         }
         if (b.Indoor) (bx, by) = FreeWall(b, others.Where(o => o != a && o != b).Select(o => o.Box.Grow(BoxRoomM)).ToList(), ax, ay, bx, by);
         double dx = bx - ax, dy = by - ay, len = Math.Sqrt(dx * dx + dy * dy);
-        if (len < 0.1) return (bx, by);
+        if (len < 0.1) return (none, (bx, by));
         double nx = -dy / len, ny = dx / len, slack = Math.Min(1.2, len * 0.03);
         int n = Math.Max(1, (int)Math.Ceiling(len / CableStepM));
         // round the rocks in its way, on the side it already passes them: how far along each lies, how far out it has to go, over what stretch
@@ -144,13 +195,22 @@ public sealed partial class PowerLines : Node3D
             double t = k / (double)n, off = Slack(t), most = 0;
             foreach (var (along, way, half) in rocks)
                 if (Math.Abs(t * len - along) / half is var u && u < 1 && way * Math.Pow(1 - u * u, 2) is var push && Math.Abs(push) > Math.Abs(most)) most = push;
-            off += most * Math.Min(1, Math.Min(t, 1 - t) * len);   // it still ends at the walls
+            off += (most + asideM) * Math.Min(1, Math.Min(t, 1 - t) * len / (1 + 3 * asideM));   // it still ends at the walls
             return (ax + dx * t + nx * off, ay + dy * t + ny * off);
         }
+        for (int k = 0; k <= n; k++) none.Add(At(k));
+        return (none, (bx, by));
+    }
+
+    /// <summary>One cable along that way. Where it ends.</summary>
+    (double X, double Y) Lay(SurfaceTool st, BuildingSnap a, BuildingSnap b, IEnumerable<BuildingSnap> others)
+    {
+        var (way, end) = Way(a, b, others);
         static Vector3 On((double X, double Y) p, double ox, double oy, float up) => new((float)(p.X + ox), OnLand.At(p.X + ox, p.Y + oy) + up, (float)-(p.Y + oy));
-        for (int k = 0; k < n; k++)
+        for (int k = 0; k + 1 < way.Count; k++)
         {
-            var (p, q) = (At(k), At(k + 1));
+            var (p, q) = (way[k], way[k + 1]);
+            double len = Math.Max(1e-6, Math.Sqrt((q.X - p.X) * (q.X - p.X) + (q.Y - p.Y) * (q.Y - p.Y))), nx = -(q.Y - p.Y) / len, ny = (q.X - p.X) / len;
             Along.Add(p);
             // a low ridge: up one side, down the other
             foreach (double side in new[] { 1.0, -1.0 })
@@ -161,7 +221,7 @@ public sealed partial class PowerLines : Node3D
                 else { st.AddVertex(e0); st.AddVertex(t1); st.AddVertex(e1); st.AddVertex(e0); st.AddVertex(t0); st.AddVertex(t1); }
             }
         }
-        return (bx, by);
+        return end;
     }
 
     /// <summary>Posts round the ground a reactor keeps for itself; where two of those meet, one fence round both. Each reactor has one sign

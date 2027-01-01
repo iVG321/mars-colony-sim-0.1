@@ -27,6 +27,8 @@ public sealed partial class Colony
     double[] _volMachW = Array.Empty<double>(), _volCrewW = Array.Empty<double>(), _volLsW = Array.Empty<double>(), _volCfW = Array.Empty<double>();
     double[] _volLossW = Array.Empty<double>(), _volRadW = Array.Empty<double>();
     double[] _volLsAsk = Array.Empty<double>(), _volCfAsk = Array.Empty<double>(), _volRadWant = Array.Empty<double>(), _volRadCap = Array.Empty<double>();
+    /// <summary>Reactor heat (the pipe to the main hab): per volume what it got (W), and the shares of its asks it was given last time, life support and comfort: the electric heaters make up the rest.</summary>
+    [SaveMayLack] double[] _volPipeW = Array.Empty<double>(), _volPipeLs = Array.Empty<double>(), _volPipeCf = Array.Empty<double>();
     double[] _wearRun = Array.Empty<double>();  // per wear part: its run share last tick
     double[] _genWasteW = Array.Empty<double>();// per generator: waste heat its radiator shed (W)
     bool[] _genCapped = Array.Empty<bool>();    // per generator: held under its output by its radiator
@@ -36,6 +38,7 @@ public sealed partial class Colony
     [NotSaved] double[] _jSpeed = Array.Empty<double>(); // per job: the crew at the seat by how fast they work (Rest.cs)
     [NotSaved] double[] _jInflight = Array.Empty<double>(), _siteSparesAsk = Array.Empty<double>();
     [NotSaved] bool _anyJobOpen;
+    [NotSaved] double[] _volPipeLsAsk = Array.Empty<double>(), _volPipeCfAsk = Array.Empty<double>();   // per volume, this tick (W)
     // ---- numbers from data
     [NotSaved] double _coldHarmK, _hotHarmK, _tempBandK, _tempEmptyS;
 
@@ -63,6 +66,7 @@ public sealed partial class Colony
         _volMachW = Fit(_volMachW, V); _volCrewW = Fit(_volCrewW, V); _volLsW = Fit(_volLsW, V); _volCfW = Fit(_volCfW, V);
         _volLossW = Fit(_volLossW, V); _volRadW = Fit(_volRadW, V);
         _volLsAsk = Fit(_volLsAsk, V); _volCfAsk = Fit(_volCfAsk, V); _volRadWant = Fit(_volRadWant, V); _volRadCap = Fit(_volRadCap, V);
+        _volPipeW = Fit(_volPipeW, V); _volPipeLs = Fit(_volPipeLs, V); _volPipeCf = Fit(_volPipeCf, V);
         _wearRun = Fit(_wearRun, m.WearCount);
         _genWasteW = Fit(_genWasteW, m.GBuilding.Length);
         _genCapped = _genCapped.Length == m.GBuilding.Length ? _genCapped : new bool[m.GBuilding.Length];
@@ -75,6 +79,7 @@ public sealed partial class Colony
         int J = m.JobCount;
         _jCrew = new int[J]; _jWorkers = new int[J]; _jSpeed = new double[J]; _jWaiting = new int[J]; _jInflight = new double[J];
         _siteSparesAsk = new double[m.SiteId.Length];
+        _volPipeLsAsk = new double[m.VolumeCount]; _volPipeCfAsk = new double[m.VolumeCount];
     }
 
     void CopyHeatWear(Colony o)
@@ -86,6 +91,7 @@ public sealed partial class Colony
         _volMachW = (double[])o._volMachW.Clone(); _volCrewW = (double[])o._volCrewW.Clone(); _volLsW = (double[])o._volLsW.Clone(); _volCfW = (double[])o._volCfW.Clone();
         _volLossW = (double[])o._volLossW.Clone(); _volRadW = (double[])o._volRadW.Clone();
         _volLsAsk = (double[])o._volLsAsk.Clone(); _volCfAsk = (double[])o._volCfAsk.Clone(); _volRadWant = (double[])o._volRadWant.Clone(); _volRadCap = (double[])o._volRadCap.Clone();
+        _volPipeW = (double[])o._volPipeW.Clone(); _volPipeLs = (double[])o._volPipeLs.Clone(); _volPipeCf = (double[])o._volPipeCf.Clone();
         _wearRun = (double[])o._wearRun.Clone(); _genWasteW = (double[])o._genWasteW.Clone(); _genCapped = (bool[])o._genCapped.Clone();
         _coldHarmK = o._coldHarmK; _hotHarmK = o._hotHarmK; _tempBandK = o._tempBandK; _tempEmptyS = o._tempEmptyS;
     }
@@ -181,6 +187,7 @@ public sealed partial class Colony
         CountBodies();
         _dawnK = Rates.OutsideK(m.Data, _time / m.SolS, _sleepTo);
         var h = m.Spine.Heat;
+        Array.Clear(_volPipeLsAsk); Array.Clear(_volPipeCfAsk);
         for (int v = 0; v < m.VolumeCount; v++)
         {
             double t = _volT[v], cap = m.VCap[v];
@@ -194,6 +201,12 @@ public sealed partial class Colony
             double ls = t < floor && RoomEmpty(v) ? 0 : Math.Clamp(To(floor), 0, m.VHeaterW[v]);
             double cf = Math.Max(0, Math.Clamp(Math.Min(To(warm), Math.Max(0, -free) + cap * Math.Max(0, warm - t) / h.CatchUpS), 0, m.VHeaterW[v]) - ls);   // the last hundredth of a degree over a while, not in one tick at full power
             double radCap = m.VRadM2[v] > 0 ? Heat.RadiatorW(m.VEps[v], m.Sigma, m.VRadM2[v], t - m.VApproach[v], m.SinkK) : 0;
+            if (m.VDemandPipe[v] is var pd and >= 0 && _p.Free[m.DNet[pd]] > 0 && m.Nav.WithHome(m.VBuilding[v]))
+            {
+                // the reactor's heat first, all it wants of it; its electric heaters only for the share the pipe had no heat for last tick (nothing in the pipe: all of it, at once)
+                _volPipeLsAsk[v] = ls; _volPipeCfAsk[v] = cf;
+                ls *= 1 - _volPipeLs[v]; cf *= 1 - _volPipeCf[v];
+            }
             _volLsAsk[v] = ls; _volCfAsk[v] = cf; _volRadCap[v] = radCap;
             _volRadWant[v] = Math.Clamp(-To(h.CoolAboveK), 0, radCap);
         }
@@ -225,6 +238,9 @@ public sealed partial class Colony
         return Math.Clamp(ends - (ends - h.EmptyNightReadyK) * Math.Exp(left / 24 * m.SolS * m.VUA[v] / m.VCap[v]), h.EmptyNightK, h.ComfortFloorK);
     }
 
+    /// <summary>What of generator g's waste heat reaches the base by its pipe (W): less what the pipe loses on the way, nothing from a cold reactor.</summary>
+    double PipedW(int g) => M.GPipeM[g] > 0 ? Math.Max(0, _genWasteW[g] - M.GPipeLossW[g]) : 0;
+
     double RadPumpAskW(int v) => _volRadCap[v] > 0 ? M.VPumpW[v] * _volRadWant[v] / _volRadCap[v] : 0;
 
     /// <summary>The heat each volume got this tick, and its new temperature. The heat ledger takes every term.</summary>
@@ -252,7 +268,14 @@ public sealed partial class Colony
             double crew = BodiesW(v);
             double loss = Heat.WallLossW(1, m.VUA[v], t, Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]));
             double rad = m.VDemandPump[v] >= 0 ? Share(m.VDemandPump[v]) * _volRadWant[v] : 0;
-            double gain = _volMachW[v] + crew + _volLsW[v] + _volCfW[v];
+            _volPipeW[v] = 0;
+            if (m.VDemandPipe[v] is var pd and >= 0)
+            {
+                _volPipeW[v] = (_r.Grant[pd] + _r.Grant[pd + 1]) / dt;
+                bool any = _p.Free[m.DNet[pd]] > 0;   // asked for nothing: what there is would do
+                _volPipeLs[v] = any ? Share(pd) : 0; _volPipeCf[v] = any ? Share(pd + 1) : 0;
+            }
+            double gain = _volMachW[v] + crew + _volLsW[v] + _volCfW[v] + _volPipeW[v];
             _volCrewW[v] = crew; _volLossW[v] = loss; _volRadW[v] = rad;
             _volT[v] = t + dt * (gain - loss - rad) / m.VCap[v];
             _heatIn += gain * dt;

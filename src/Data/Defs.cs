@@ -4,7 +4,7 @@ namespace MarsColony.Data;
 public enum PartType { Converter, Generator, Store, Conduit, AirVolume, Heat, Shield, Place, WorkSeat, Wear, Sensor, Drive }
 
 /// <summary>Data: gigabytes the dishes can send (comms). It weighs nothing and is in no ledger.</summary>
-public enum ResourceKind { Energy, Mass, Gas, Points, Data }
+public enum ResourceKind { Energy, Mass, Gas, Points, Data, Heat }
 
 public sealed class ResourceDef
 {
@@ -831,6 +831,9 @@ public sealed class StepsDef
 public sealed class HintsDef
 {
     public double StormBatteryFrac { get; init; } = 0.5;
+    /// <summary>The heat pipe's row (DeckPipe.cs): from how many watts of electric heat on it is said, and under which battery share with a cold reactor it is a warning.</summary>
+    public double PipeHeatersW { get; init; } = 300;
+    public double PipeBatteryFrac { get; init; } = 0.4;
     public double SparesShortSols { get; init; } = 30;
     public double BunksLeadSols { get; init; } = 40;
     public double SpendFromMs { get; init; } = 5;

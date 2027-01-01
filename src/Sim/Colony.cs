@@ -534,6 +534,7 @@ public sealed partial class Colony
                 _genWasteW[g] = w * m.GThermalRatio[g];
             }
             _p.Free[m.GNet[g]] += w * dt;
+            if (m.GPipeM[g] > 0) _p.Free[m.SiteNet[m.BSite[b], m.ResHeat]] += PipedW(g) * dt;   // and its waste heat down the pipe to the base
             _genWBy[g] = w;
             if (m.NetOwner[m.GNet[g]] < 0) _genW += w;   // the base's own: an outpost's panels light nothing here
         }
@@ -713,6 +714,11 @@ public sealed partial class Colony
                     break;
                 case 7: // the rest of the way to comfort, in the homes band
                     _p.DFull[d] = _volCfAsk[idx] * dt;
+                    _p.DMin[d] = 0;
+                    break;
+                case 17: // the same two from the reactor's heat (HeatWear.cs)
+                case 18:
+                    _p.DFull[d] = (m.DKind[d] == 17 ? _volPipeLsAsk : _volPipeCfAsk)[idx] * dt;
                     _p.DMin[d] = 0;
                     break;
                 case 8: // the radiator's pump, as hard as the heat it has to shed

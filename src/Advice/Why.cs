@@ -314,7 +314,7 @@ public static partial class Why
         return got >= asked * 0.999 - 1 && (NetHeatW(v) > 1 || asked < v.HeaterRatedW - 1);
     }
 
-    static double NetHeatW(VolumeSnap v) => v.HeaterLsW + v.HeaterComfortW + v.MachinesW + v.CrewW - v.WallsW - v.RadiatorW;
+    static double NetHeatW(VolumeSnap v) => v.HeaterLsW + v.HeaterComfortW + v.PipeW + v.MachinesW + v.CrewW - v.WallsW - v.RadiatorW;
 
     /// <summary>A room's temperature as a why line when it is off its setpoints: "Main Hab 9 °C: heater cut, battery under life support floor",
     /// "Main Hab 31 °C: radiator undersized". Null while it sits between its comfort floor and its cooling line.</summary>
@@ -332,7 +332,7 @@ public static partial class Why
             {
                 // a home nobody has moved into yet: when it is ready, or that it never will be on this much power
                 var cut = got < asked * 0.999 - 1 ? Cut("Heater (life support)") ?? Cut("Heater (comfort)") : null;
-                string gets = string.Format(Inv, "heater gets {0:0.0} of {1:0.0} kW{2}", got / 1000, asked / 1000, cut != null ? ", " + Reason(b.Labels, cut.Reason, cut.Cause, cut.Band, cut.Resource, cut.LimitResource) : "");
+                string gets = asked < 1 && v.PipeW > 1 ? string.Format(Inv, "{0:0.0} kW from the reactor", v.PipeW / 1000) : string.Format(Inv, "heater gets {0:0.0} of {1:0.0} kW{2}", got / 1000, asked / 1000, cut != null ? ", " + Reason(b.Labels, cut.Reason, cut.Cause, cut.Band, cut.Resource, cut.LimitResource) : "");
                 return v.WarmInH is { } h ? string.Format(Inv, "{0}: built and warming up, ready for crew in about {1:0} h ({2})", t, Math.Ceiling(h), gets)
                     : $"{t}: built, but not getting enough power to warm up, {gets}. More power fixes it";
             }
@@ -345,6 +345,7 @@ public static partial class Why
             }
             // a heater at full power is "too small" only while the room still loses more than it gains; a cold room that gains is warming up
             double netW = NetHeatW(v);
+            if (netW > 1 && v.PipeW > 1) return string.Format(Inv, "{0}: warming up on the reactor's heat, {1:0.0} kW{2}", t, v.PipeW / 1000, got > 1 ? string.Format(Inv, " and {0:0.0} kW from its heater", got / 1000) : "");
             if (netW > 1) return string.Format(Inv, "{0}: warming up, heater at its full {1:0.0} kW and gaining {2:0.0} kW", t, v.HeaterRatedW / 1000, netW / 1000);
             if (asked >= v.HeaterRatedW - 1) return string.Format(Inv, "{0}: heater at its full {1:0.0} kW, {2}: too small for the night", t, v.HeaterRatedW / 1000, cold);
             return $"{t}: warming up";

@@ -166,7 +166,7 @@ public sealed partial class Colony
             var vs = new VolumeSnap(m.BId[b], m.BName[b], m.SiteId[site], _volT[v], _outsideK,
                 _volMachW[v], _volCrewW[v], v < _volBodies.Length ? _volBodies[v] : 0, _volLsW[v], _volLsAsk[v], _volCfW[v], _volCfAsk[v], m.VHeaterW[v],
                 _volLossW[v], _volRadW[v], _volRadWant[v], _volRadCap[v], m.VUA[v], home, LsFloorK(v), off ? LsFloorK(v) : rests ? h.EmptyNightK : morning && !home ? h.EmptyNightReadyK - 1 : h.ComfortFloorK, h.CoolAboveK)
-                { KeptLow = off ? LowHeat.Off : rests ? LowHeat.Night : LowHeat.No, WarmByH = _sleepTo, WarmK = h.EmptyNightReadyK, HeatCapJPerK = m.VCap[v], WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]) };
+                { KeptLow = off ? LowHeat.Off : rests ? LowHeat.Night : LowHeat.No, WarmByH = _sleepTo, WarmK = h.EmptyNightReadyK, HeatCapJPerK = m.VCap[v], WallsSeeK = Heat.GroundK(_outsideK, m.GroundMeanK, m.VDamp[v]), PipeW = _volPipeW[v], Piped = m.VDemandPipe[v] >= 0 && m.Nav.WithHome(b) };
             volumes.Add(vs); volOf[b] = vs;
         }
         var radOf = new RadiatorSnap?[m.BuildingCount];
@@ -176,7 +176,7 @@ public sealed partial class Colony
         {
             int b = m.GBuilding[g];
             if (m.GThermalRatio[g] > 0) radOf[b] = new RadiatorSnap(_genWasteW[g], m.GRadiatorW[g], _genCapped[g])
-                { Panels = m.GPanels[g], PanelsFull = m.PanelsFull(g), RatedW = m.GRatedW[g], AllowedW = Math.Min(m.GRatedW[g], m.GRadiatorW[g] / m.GThermalRatio[g]) };
+                { Panels = m.GPanels[g], PanelsFull = m.PanelsFull(g), RatedW = m.GRatedW[g], AllowedW = Math.Min(m.GRatedW[g], m.GRadiatorW[g] / m.GThermalRatio[g]), PipeM = m.GPipeM[g], PipeLossW = Math.Min(_genWasteW[g], m.GPipeLossW[g]), PipeW = PipedW(g), ToBaseW = PipedW(g) * PipeUsed(m.BSite[b]) };
             if (m.GLaw[g] == 1 && m.BState[b] == LayoutEntry.Standing) rampH[b] = Math.Max(rampH[b], (m.GRampS[g] - UpS(g)) / 3600);
             if (m.GDustPerSol[g] > 0) dustOf[b] = Math.Min(dustOf[b], _dust[g]);
             if (cleanOf[g] >= 0 && JobOpen(cleanOf[g])) cleanJob[b] = JobOf(cleanOf[g]);
@@ -270,7 +270,7 @@ public sealed partial class Colony
         for (int k = 0; _posed && k < _r.CutCount; k++)
         {
             var c = _r.Cuts[k];
-            if (m.ResKind[m.NetRes[c.Net]] == ResourceKind.Data) continue;   // calls and results wait their turn: LinkSnap tells it
+            if (m.ResKind[m.NetRes[c.Net]] is ResourceKind.Data or ResourceKind.Heat) continue;   // calls and results wait their turn: LinkSnap tells it
             int lacks = m.NetRes[c.LimitNet >= 0 && Map(c.Reason) == CutWhy.InputShort ? c.LimitNet : c.Net];
             cuts.Add(new CutSnap(m.BId[c.Owner], m.DPart[c.Demand], m.ResId[m.NetRes[c.Net]], m.Spine.Bands[c.Band],
                 c.Asked / dt, c.Got / dt, Map(c.Reason), Map(c.Cause), c.LimitNet >= 0 ? m.ResId[m.NetRes[c.LimitNet]] : null)
@@ -280,7 +280,7 @@ public sealed partial class Colony
         var stores = new List<StoreSnap>();
         for (int r = 0; r < m.ResId.Length; r++)
         {
-            if (m.ResKind[r] == ResourceKind.Data) continue;
+            if (m.ResKind[r] is ResourceKind.Data or ResourceKind.Heat) continue;
             double level = 0, cap = 0; bool any = false;
             for (int i = 0; i < m.StoreCount; i++)
             {
@@ -329,11 +329,11 @@ public sealed partial class Colony
             MsEarned = _msIn, MsSpent = _msOut, MsHeld = MsNow(), MsError = MsError(),
         };
 
-        var (homeNightW, nightWallW, nightMadeW, nightH) = HomeNights();
+        var (homeNightW, nightWallW, nightMadeW, nightH, pipedW) = HomeNights();
         return new ColonySnapshot
         {
             Way = m.Way, IceHunt = Plan.IceHunt, IceAim = Plan.IceAim, StormKeep = Plan.StormKeep, StormKeptSol = Plan.StormKeptSol,
-            Upgrades = m.UpgradesAll, Covers = m.Covers, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
+            Upgrades = m.UpgradesAll, Covers = m.Covers, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, PipedMeanW = pipedW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
             Stocks = StockSnapshot(), Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
             Bands = m.Spine.Bands, BandNames = m.Spine.BandNames, BandFloors = m.Spine.ReserveFloor,
             Buildings = buildings, Ground = KnownGround(), OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = WithRides(ScoutPicture()), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Feet = Feet(), Worn = WornPicture(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
@@ -431,7 +431,7 @@ public sealed partial class Colony
         var f = new List<FlowSnap>?[m.BuildingCount];
         void Add(int b, string part, string res, double perS, bool vent = false)
         {
-            if (Math.Abs(perS) < 1e-15 || m.Data.Resources.TryGetValue(res, out var rd) && rd.Kind == ResourceKind.Data) return;
+            if (Math.Abs(perS) < 1e-15 || m.Data.Resources.TryGetValue(res, out var rd) && rd.Kind is ResourceKind.Data or ResourceKind.Heat) return;
             (f[b] ??= new List<FlowSnap>()).Add(new FlowSnap(part, res, perS, vent));
         }
         if (!_posed) return f;
@@ -468,6 +468,9 @@ public sealed partial class Colony
         }
         return f;
     }
+
+    /// <summary>The share of the heat in the site's pipe its rooms take now.</summary>
+    double PipeUsed(int site) => M.ResHeat >= 0 && M.SiteNet[site, M.ResHeat] is var n && _posed && _p.Free[n] > 0 ? Math.Clamp(_r.FromFree[n] / _p.Free[n], 0, 1) : 0;
 
     double BatteryFrac()
     {
@@ -620,26 +623,34 @@ public sealed partial class Colony
 
     /// <summary>What one more empty home of each kind draws through a night (W): its walls at the comfort floor against the mean cold of the
     /// hours without sun, and how many hours those are.</summary>
-    (Dictionary<string, double> W, Dictionary<string, double> Walls, Dictionary<string, double> Made, double NightH) HomeNights()
+    (Dictionary<string, double> W, Dictionary<string, double> Walls, Dictionary<string, double> Made, double NightH, double PipedW) HomeNights()
     {
         var m = M; var d = m.Data;
-        double sols = _time / m.SolS, ls = Rates.Ls(d, sols), cold = 0; int dark = 0; var hours = new List<int>();
+        double sols = _time / m.SolS, ls = Rates.Ls(d, sols), cold = 0, all = 0; int dark = 0; var hours = new List<int>();
         for (int h = 0; h < 24; h++)
         {
+            all += Rates.OutsideK(d, sols, h + 0.5) / 24;
             if (Solar.CosZenith(d.Law("latitude"), ls, d.Law("obliquity"), h + 0.5) > 0) continue;
             cold += Rates.OutsideK(d, sols, h + 0.5); dark++; hours.Add(h);
         }
         var w = new Dictionary<string, double>(StringComparer.Ordinal); var walls = new Dictionary<string, double>(StringComparer.Ordinal);
         var made = NightMadeW(hours);
-        if (dark == 0) return (w, walls, made, 0);
+        // what the rooms on the heat pipe take, and by night what is left in it for one more: that much of a new room's heat costs no power
+        double Loses(int v, double outK) => Math.Max(0, m.VUA[v] * (m.Spine.Heat.ComfortFloorK - Rates.WallsSeeK(outK, m.GroundMeanK, m.VDamp[v])));
+        double piped = 0, taken = 0, left = 0;
+        for (int v = 0; v < m.VolumeCount; v++)
+            if (m.VDemandPipe[v] >= 0 && m.Nav.WithHome(m.VBuilding[v])) { piped += Math.Max(0, Loses(v, all) - _volMachW[v] - _volCrewW[v]); if (dark > 0) taken += Loses(v, cold / dark); }
+        for (int g = 0; g < m.GBuilding.Length; g++) left += PipedW(g);
+        left = Math.Max(0, left - taken);
+        if (dark == 0) return (w, walls, made, 0, piped);
         cold /= dark;
         foreach (var def in m.Data.Buildings.Values)
             if (def.Parts.FirstOrDefault(p => p.Type == PartType.Heat) is { } heat && heat.Get("wall_m2", 0) > 0)
             {
-                walls[def.Id] = Math.Max(0, Rates.WallUA(d, def, heat) * (m.Spine.Heat.ComfortFloorK - Rates.WallsSeeK(cold, m.GroundMeanK, Rates.CoverDamping(d, Rates.CoverM(def)))));
+                walls[def.Id] = Math.Max(0, -left + Rates.WallUA(d, def, heat) * (m.Spine.Heat.ComfortFloorK - Rates.WallsSeeK(cold, m.GroundMeanK, Rates.CoverDamping(d, Rates.CoverM(def)))));
                 if (def.IsHome) w[def.Id] = walls[def.Id];
             }
-        return (w, walls, made, dark);
+        return (w, walls, made, dark, piped);
     }
 
     /// <summary>For a what-if forecast on a copy only: switch a building off (as the player's Switch off), to see what its loss leads to.</summary>

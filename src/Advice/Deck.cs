@@ -481,6 +481,7 @@ public static partial class Deck
         needs.AddRange(MoodNeeds(s, data));
         needs.AddRange(EarthNeeds(s, f, data));
         needs.AddRange(StormNeeds(s, f, data));
+        needs.AddRange(PipeNeeds(s, data));
         needs.AddRange(LinkNeeds(s));
         needs.AddRange(QuietNeeds(s, data));
         var at = new Look(s, f, data);
@@ -789,8 +790,8 @@ public static partial class Deck
     }
 
     static string HeatTip(VolumeSnap v) => string.Format(Inv,
-        "{0}: {1}. Heaters hold {2} (life support) and {3} (homes); the radiator sheds over {4}. In: machines {5:0.00}, crew {6:0.00}, heaters {7:0.00} kW. Out: walls {8:0.00}, radiator {9:0.00} kW",
-        v.Name, Cdeg(v.TempK), Cdeg(v.LifeSupportFloorK), Cdeg(v.ComfortFloorK), Cdeg(v.CoolAboveK), v.MachinesW / 1000, v.CrewW / 1000, (v.HeaterLsW + v.HeaterComfortW) / 1000, v.WallsW / 1000, v.RadiatorW / 1000);
+        "{0}: {1}. Heaters hold {2} (life support) and {3} (homes); the radiator sheds over {4}. In: machines {5:0.00}, crew {6:0.00}, electric heaters {7:0.00}, reactor {10:0.00} kW. Out: walls {8:0.00}, radiator {9:0.00} kW",
+        v.Name, Cdeg(v.TempK), Cdeg(v.LifeSupportFloorK), Cdeg(v.ComfortFloorK), Cdeg(v.CoolAboveK), v.MachinesW / 1000, v.CrewW / 1000, (v.HeaterLsW + v.HeaterComfortW) / 1000, v.WallsW / 1000, v.RadiatorW / 1000, v.PipeW / 1000);
 
     /// <summary>Under the life support floor or well over the cooling line: warning; under comfort: notice.</summary>
     static Tone TempTone(double k, VolumeSnap? v)

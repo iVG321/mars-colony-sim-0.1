@@ -69,6 +69,24 @@ static class RestRun
             var w = System.Diagnostics.Stopwatch.StartNew(); for (int k = 0; k < 500; k++) hit += MarsColony.Advice.Deck.WorstOff(MarsColony.Advice.Deck.Souls(s, gd, at)) is null ? 0 : 1;
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0} people: {1:0.000} ms a look ({2})", s.Colonists.Count, w.Elapsed.TotalMilliseconds / 500, hit)); return;
         }
+        if (args[0] == "heat")   // FILE SOLS [KEEP]: what warming the rooms takes out of the battery: electric heat by night and in all, the battery's lowest, steel made, the bands left without power, the coldest room; played on by itself, KEEP what the storm battery pays for
+        {
+            var h = ColonyHost.LoadSave(data, args[1]); double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS, night = 0, all = 0, pipe = 0, low = 1, steel = 0, cold = 999, lowStorm = 1, stormNight = 0; int day = (int)(h.TimeS / h.SolS);
+            if (args.Length > 3) { h.Order(new StormOrder(args[3], h.TimeS / h.SolS)); h.ApplyOrders(); }
+            var gone = new Dictionary<string, double>(); double kwh = h.TickS / 3.6e6, hr = h.TickS / 3600;
+            while (h.TimeS < till)
+            {
+                h.Step(1); var s = h.Snapshot(); bool storm = s.Storms.Any(x => x.Phase is StormPhase.Rising or StormPhase.Peak or StormPhase.Clearing); double w = s.Volumes.Sum(v => v.HeaterLsW + v.HeaterComfortW); pipe += s.Volumes.Sum(v => v.PipeW) * kwh;
+                all += w * kwh; if (s.SunElevationDeg <= 0) { night += w * kwh; if (storm) stormNight += w * kwh; }
+                low = Math.Min(low, s.BatteryFrac); if (storm) lowStorm = Math.Min(lowStorm, s.BatteryFrac); steel += s.Buildings.Sum(b => b.Flows.Where(f => f.Resource == "steel" && f.PerS > 0).Sum(f => f.PerS)) * h.TickS;
+                cold = Math.Min(cold, s.Volumes.Where(v => v.CrewHome).Select(v => v.TempK).DefaultIfEmpty(999).Min());
+                foreach (var b in s.PowerCutSince.Keys) gone[b] = gone.GetValueOrDefault(b) + hr;
+                if ((int)(h.TimeS / h.SolS) == day) continue; day++;
+                Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "  sol {0}: electric heat {1:0.0} kWh by night, {2:0.0} in all{3}; battery lowest {4:0}% of {5:0} kWh; steel {6:0.0} kg; coldest home {7:0.0} C; no power for {8}; rooms {9}; alive {10}{11}", day - 1, night, all, pipe > 0 ? $", reactor heat {pipe:0} kWh" : "", low * 100, s.BatteryCapacityJ / 3.6e6, steel, cold - 273.15, string.Join(" ", gone.Select(g => $"{g.Key} {g.Value:0.0}h")), s.Volumes.Count, s.Colonists.Count(c => c.Alive), storm ? "  STORM" : ""));
+                night = all = steel = pipe = 0; low = 1; cold = 999; gone.Clear();
+            }
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "storm: battery lowest {0:0}%, electric heat in its nights {1:0.0} kWh", lowStorm * 100, stormNight)); return;
+        }
         if (args[0] == "ice")   // FILE SOLS: who brings the ice, and what is left of the water
         {
             var h = ColonyHost.LoadSave(data, args[1]); double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS; var was = new Dictionary<string, string>(); int day = -1;

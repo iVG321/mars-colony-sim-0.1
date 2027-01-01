@@ -99,6 +99,19 @@ internal sealed class NavMap
                 }
     }
 
+    bool[]? _withHome;
+
+    /// <summary>Room b is its site's first home, or joined to it through any number of rooms: the heat pipe's water runs through all of them. One shut off for a hole is not, nor what lies behind it.</summary>
+    public bool WithHome(int b)
+    {
+        if (_withHome is { } known) return known[b];
+        var with = new bool[_m.BuildingCount]; var todo = new Queue<int>();
+        foreach (int home in _m.SiteHome) if (home >= 0 && !with[home]) { with[home] = true; todo.Enqueue(home); }
+        while (todo.Count > 0) foreach (var d in _doors[todo.Dequeue()] ?? new()) if (!with[d.B]) { with[d.B] = true; todo.Enqueue(d.B); }
+        _withHome = with;
+        return with[b];
+    }
+
     /// <summary>Where two rooms meet: their footprints touch (within the dock gap) along a shared stretch at least a body wide. The door is
     /// the middle of that stretch, on the line between them. Rooms may stand wall to wall without a way through: their hatches have to meet too.</summary>
     (double X, double Y)? Door(int a, int b)

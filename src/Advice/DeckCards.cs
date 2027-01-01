@@ -180,8 +180,11 @@ public static partial class Deck
                 rows.Add(new DeckRow("Switched off", $"kept at {Why.C(v.LifeSupportFloorK)}", Tone.Calm, "Only free of frost. Switch it on and it warms up before anyone goes in"));
             if (IsOpening(b) && b.Hole == null && v.TempK < v.LifeSupportFloorK)
                 rows.Add(new DeckRow("Opens at", $"{Why.C(v.LifeSupportFloorK)}, {WarmsIn(v)}", v.WarmInH == null ? Tone.Warning : Tone.Calm, "Its hatches open once it is this warm and its air is in. At the heat it gets now"));
+            if (v.Piped) rows.Add(new DeckRow("Warmed by the reactor", v.PipeW > 1 ? string.Format(Inv, "{0:0.0} kW", v.PipeW / 1000) : s.Buildings.Any(r => r.Radiator is { PipeW: > 0 }) ? "warm enough" : "pipe is cold", v.PipeW > 1 || s.Buildings.Any(r => r.Radiator is { PipeW: > 0 }) ? Tone.Calm : Tone.Notice,
+                "The heat pipe from the reactor reaches this room through the main hab. It costs no power. When the pipe has too little, the electric heater makes up the rest by itself"));
+            else if (s.Volumes.Any(x => x.Piped && x.Site == v.Site)) rows.Add(new DeckRow("Not on the heat pipe", "electric only", Tone.Notice, "The reactor's heat reaches every room joined to the main hab by a hatch or a passage. This one stands apart"));
             double got = v.HeaterLsW + v.HeaterComfortW, ask = v.HeaterLsAskW + v.HeaterComfortAskW;
-            if (ask > 1) rows.Add(new DeckRow("Heater", got < ask * 0.999 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", got / 1000, ask / 1000) : string.Format(Inv, "{0:0.0} kW", got / 1000), got < ask * 0.999 ? Tone.Warning : Tone.Calm, HeatTip(v)));
+            if (ask > 1) rows.Add(new DeckRow("Electric heater", got < ask * 0.999 ? string.Format(Inv, "{0:0.0} of {1:0.0} kW", got / 1000, ask / 1000) : string.Format(Inv, "{0:0.0} kW", got / 1000), got < ask * 0.999 ? Tone.Warning : Tone.Calm, HeatTip(v)));
         }
         if (!double.IsNaN(b.ViewOpen))
             rows.Add(new DeckRow("View outside", string.Format(Inv, "{0:0}% open", b.ViewOpen * 100), b.ViewOpen < 0.6 ? Tone.Notice : Tone.Calm,
@@ -276,6 +279,12 @@ public static partial class Deck
         if (b.RampLeftH > 0.05) rows.Add(new DeckRow("Full power", string.Format(Inv, "in {0:0.0} h", b.RampLeftH), Tone.Notice, "It comes up slowly from cold. While somebody works on its cooling loop it gives nothing"));
         if (b.Radiator is { } rad)
         {
+            if (rad.PipeM > 0)
+            {
+                string tip = string.Format(Inv, "What it throws away while it makes power, {0:0.0} kW now, goes down a pipe to the main hab and on to every room joined to it. {1:0.0} kW are lost on the {2:0} m. What nobody takes leaves by the radiator. No heat while it is cold: then the electric heaters take over", rad.ShedW / 1000, rad.PipeLossW / 1000, rad.PipeM);
+                rows.Add(new DeckRow("Heat for the base", string.Format(Inv, "{0:0.0} of {1:0.0} kW", rad.ToBaseW / 1000, rad.PipeW / 1000), rad.PipeW < 1 ? Tone.Notice : Tone.Calm, tip) { Bar = rad.PipeW > 1 ? Math.Clamp(rad.ToBaseW / rad.PipeW, 0, 1) : 0 });
+                rows.Add(new DeckRow("Heat left over", string.Format(Inv, "{0:0.0} kW", (rad.PipeW - rad.ToBaseW) / 1000), Tone.Calm, tip));
+            }
             if (rad.PanelsFull > 0)
                 rows.Add(new DeckRow("Radiator panels", $"{rad.Panels} of {rad.PanelsFull}", rad.Panels < rad.PanelsFull ? Tone.Notice : Tone.Calm,
                     string.Format(Inv, "They let it run up to {0:0} of {1:0} kW. Each one more, close by, lets it run harder", rad.AllowedW / 1000, rad.RatedW / 1000)) { Bar = Math.Clamp(rad.Panels / (double)rad.PanelsFull, 0, 1), Meter = Meter.Level });

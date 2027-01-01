@@ -38,8 +38,8 @@
     },
     "parts": [
       { "part": "generator", "law": "fission", "rated_kw": 7, "most_kw": 10, "most_note": "With whatever is fitted to it: 10 kWe is what the type is designed for (NASA Kilopower, 1 to 10 kWe)", "dust_loss_per_sol": 0.08, "clean_h": 2.5, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
-      { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 25, "emissivity": 0.9, "loop_k": 390,
-        "note": "Thermal ratio 4.33 (NASA Kilopower 43.3 kWth / 10 kWe; old kilopower.thermal_ratio): 26.6 kW of waste heat at 8 kWe. Radiator: the old unit's 390 K coated panels (emissivity 0.9), sized here at 25 m2 to shed 27 kW to the 210 K sky. Its output is capped at what the radiator can shed" },
+      { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 25, "emissivity": 0.9, "loop_k": 390, "pipe_w_m": 30,
+        "note": "Thermal ratio 4.33 (NASA Kilopower 43.3 kWth / 10 kWe; old kilopower.thermal_ratio): 26.6 kW of waste heat at 8 kWe. Radiator: the old unit's 390 K coated panels (emissivity 0.9), sized here at 25 m2 to shed 27 kW to the 210 K sky. Its output is capped at what the radiator can shed. pipe_w_m (lever, 1 Jan 2027, skeleton 18m): it has a heat pipe to the main hab, standing from day 1, and every metre loses this many watts: two insulated lines, about 180 K warmer than the ground" },
       { "part": "wear", "life_run_h": 87600, "spares_kg": 120, "repair_h": 16, "note": "Pumps, Stirling convertors and controls: ten years of running (the fission law's own service life). Three spares, placeholder" }
     ]
   },
@@ -57,7 +57,7 @@
     },
     "parts": [
       { "part": "generator", "law": "fission", "rated_kw": 3.0, "fade_per_year": 0.03, "ramp_h": 6, "life_years": 10 },
-      { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 11, "emissivity": 0.9, "loop_k": 390, "note": "As the big unit: 10 kW of waste heat at 3 kWe, 11 m2 sheds 11.9 kW" },
+      { "part": "heat", "thermal_ratio": 4.33, "radiator_m2": 11, "emissivity": 0.9, "loop_k": 390, "pipe_w_m": 30, "note": "As the big unit: 10 kW of waste heat at 3 kWe, 11 m2 sheds 11.9 kW" },
       { "part": "wear", "life_run_h": 87600, "spares_kg": 120, "repair_h": 16, "note": "As the big unit" }
     ]
   },

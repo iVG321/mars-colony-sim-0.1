@@ -225,7 +225,7 @@
       "blurb": "Two steel wings from the workshop that carry off more heat, so the reactor may run harder. They sit in its cooling loop: it has to be cold while the crew join them on.",
       "build_cost": { "steel_kg": 20, "beams_kg": 10, "crew_hours": 8, "crew": 2, "power_kw": 0.3 },
       "gives": [ { "part": "generator", "add": { "rated_kw": 1.5 }, "says": "kW, day and night (10 kW at most, with manned control)" } ],
-      "costs": [ { "says": "The reactor is off about {off_h} h while they fit them, then takes {ramp_h} h back to full power" }, { "says": "The battery and the panels must cover about {cover_h} h: {kwh} kWh. The battery holds {has_kwh} now" } ],
+      "costs": [ { "says": "The reactor is off about {off_h} h while they fit them, then takes {ramp_h} h back to full power" }, { "says": "The battery and the panels must cover about {cover_h} h: {kwh} kWh{heat}. The battery holds {has_kwh} now" } ],
       "with": [ { "part": "heat", "add": { "radiator_m2": 5.5 } } ],
       "helps": [], "not_in": [],
       "status": "lever", "note": "Ivo, 31 Dec 2026: radiator upgrades for more power from the Kilopower, the first around sol 10 with steel and the workshop running. Numbers suggested: 7 to 8.5 kW; 25 to 30.5 m2 sheds 33 kW, enough for 9.9 kWe at thermal_ratio 4.33. 1.5 kW is about 37 kWh a sol, what seven framed panels give in sun; its 30 kg of steel and beams is about what the frames of seven take (4 kg each). stops (Sim/Upgrades.cs): no output while somebody works on it, and its ramp_h from cold after that; a night in between and it warms up again",

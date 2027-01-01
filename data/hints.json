@@ -2,6 +2,8 @@
   "_about": "HALE-9's hints (early loop, Ivo 2026-12-19): a few one-line hints fired by the situation, each with a button that does the thing (puts a building in your hand, or buys a depot drop). A line with no doable verb is never a hint: it stays a notice. The Advice layer reads these and the snapshot only; nothing here changes the sim. Levers, not physics: tune freely.",
 
   "storm_battery_frac": { "value": 0.5, "unit": "1", "status": "lever", "note": "The storm hint fires when the forecast's battery through a storm ahead falls under this share, or cuts the homes at their floor (the plants resting at their steps is no trouble, 12-26)" },
+  "pipe_heaters_w": { "value": 300, "unit": "W", "status": "lever", "note": "HALE-9 says that the electric heaters took over from the reactor's heat pipe once the rooms on the pipe ask them for this much" },
+  "pipe_battery_frac": { "value": 0.4, "unit": "1", "status": "lever", "note": "With a cold reactor that row turns from a notice into a warning when the battery stands under this share" },
   "spares_short_sols": { "value": 30, "unit": "sol", "status": "lever", "note": "The spares hint fires when the forecast's spares run out within this many sols at the present rate, or a repair waits for spares now" },
   "bunks_lead_sols": { "value": 40, "unit": "sol", "status": "lever", "note": "The bunks hint fires this many sols before a crew ship lands without free built bunks for its seats; it turns to a warning inside a quarter of it" },
   "spare_say_h": { "value": 3, "unit": "h", "status": "lever", "note": "HALE-9 says there is money to spend once, for this long, and then keeps quiet about it (Ivo, 12-27)" },

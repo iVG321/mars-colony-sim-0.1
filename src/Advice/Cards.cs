@@ -40,11 +40,14 @@ public static class Cards
                 Why.C(v.TempK), Why.C(v.OutsideK), Why.C(v.LifeSupportFloorK), Why.C(v.ComfortFloorK), Why.C(v.CoolAboveK)));
             lines.Add(string.Format(Inv, "Heat in: machines {0:0.00} kW, crew {1:0.00} kW ({2}), heater {3:0.00} of {4:0.00} kW asked (life support) + {5:0.00} of {6:0.00} kW (comfort)",
                 v.MachinesW / 1000, v.CrewW / 1000, v.Crew, v.HeaterLsW / 1000, v.HeaterLsAskW / 1000, v.HeaterComfortW / 1000, v.HeaterComfortAskW / 1000));
+            if (v.Piped) lines.Add(string.Format(Inv, "Reactor heat through the pipe: {0:0.00} kW", v.PipeW / 1000));
             lines.Add(string.Format(Inv, "Heat out: walls {0:0.00} kW (U x A {1:0.0} W/K), radiator {2:0.00} of {3:0.00} kW wanted ({4:0.00} kW at most)",
                 v.WallsW / 1000, v.UaWPerK, v.RadiatorW / 1000, v.RadiatorWantW / 1000, v.RadiatorCapW / 1000));
         }
         if (b.Radiator is { } rad)
             lines.Add(string.Format(Inv, "Radiator: sheds {0:0.0} of {1:0.0} kW of waste heat{2}", rad.ShedW / 1000, rad.CapacityW / 1000, rad.Capped ? " (at its limit: the output is held to it)" : ""));
+        if (b.Radiator is { PipeM: > 0 } pipe)
+            lines.Add(string.Format(Inv, "Heat pipe, {0:0} m: {1:0.0} kW reach the base, its rooms take {2:0.0}; {3:0.0} kW lost on the way", pipe.PipeM, pipe.PipeW / 1000, pipe.ToBaseW / 1000, pipe.PipeLossW / 1000));
         foreach (var w in b.Wear)
             lines.Add(string.Format(Inv, "{0}: condition {1:0}%, output {2:0}%, {3}; a repair takes {4:0} kg of spares{5}", w.Part, w.Condition * 100, w.Output * 100,
                 w.Broken ? "broken" : Deck.WearLeft(w, "breaks in {0:0.0} sols at today's run") ?? "idle, not wearing",
