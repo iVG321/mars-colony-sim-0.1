@@ -241,6 +241,8 @@ public sealed record WorkSnap(
     public double DigM3 { get; init; }
     /// <summary>Too far from the base to walk to (rules.ride_beyond_m): a driver takes a vehicle with a trailer, its kit and themselves out to it.</summary>
     public bool Ride { get; init; }
+    /// <summary>A far site people walk to all the same, and why no rover takes them (LoadSnap.OnFoot); 0: it is near, or a ride.</summary>
+    public byte OnFoot { get; init; }
     public double DigS { get; init; }
     public double SpoilKg { get; init; }
     public double SpoilDoneKg { get; init; }
@@ -475,7 +477,10 @@ public sealed record CrewMemberSnap(
     /// <summary>Anything of the player's still on them: a job they were given, one waiting for them, or a standing order paused for a meal or bed.</summary>
     public bool HasOrder => ByYou || OrderWaiting || OrderForId != null || SeatId != null || SiteSeatId != null;
     /// <summary>There is something for the player's Stop to end: an order, a place, or work they picked themselves. Aboard a vehicle nobody stops: that is the vehicle's trip.</summary>
-    public bool CanStop => Alive && Doing != CrewDoing.Driving && (HasOrder || Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Shelter));
+    /// <summary>They came on a rover and are out of it, at work beside it (Sim/Rides.cs). Riding: in it or beside it, one of its crew.</summary>
+    public bool Afoot { get; init; }
+    public bool Riding => Afoot || Doing == CrewDoing.Driving;
+    public bool CanStop => Alive && !Riding && (HasOrder || Job is not (CrewJob.None or CrewJob.Eat or CrewJob.Shelter));
     /// <summary>The plant whose seat the player gave them (they work it every day, breaking for meals and bed); null if none.</summary>
     public string? SeatId { get; init; }
     /// <summary>The building whose site the player gave them a place on (they carry for it and build on it until it is done); null if none.</summary>

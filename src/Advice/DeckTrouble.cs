@@ -132,9 +132,9 @@ public static partial class Deck
         if (fl.Active)
         {
             double minutes = (fl.StartSol - s.Sol) * s.SolS / 60, left = fl.OpenMsv * Math.Clamp((fl.EndSol - s.Sol) / (fl.EndSol - fl.StartSol), 0, 1);
-            var outside = s.Colonists.Where(c => c.Alive && (c.Outside || c.Doing == CrewDoing.Driving)).ToList();
-            var riders = outside.Where(c => c.Doing == CrewDoing.Driving).ToList();
-            var ordered = outside.Where(c => c.HasOrder && c.Doing != CrewDoing.Driving).ToList();
+            var outside = s.Colonists.Where(c => c.Alive && (c.Outside || c.Riding)).ToList();
+            var riders = outside.Where(c => c.Riding).ToList();
+            var ordered = outside.Where(c => c.HasOrder && !c.Riding).ToList();
             int coming = outside.Count - riders.Count - ordered.Count;
             bool danger = outside.Any(c => c.FlareMsv + left >= d.SickMsv);
             string kind = fl.Big ? "Big solar flare" : "Weak solar flare", bad = fl.Big ? "" : FlareDays(s, fl, data) + ". ";
@@ -255,5 +255,5 @@ public static partial class Deck
     static bool UnderSoil(GameData data, string kind) => data.Buildings.TryGetValue(kind, out var k) && k.Parts.Any(p => p.Type == PartType.Shield && p.Get("cover_m", 0) > 0);
 
     /// <summary>The colonists out there on the player's order, for the "Call them in" button.</summary>
-    public static IReadOnlyList<CrewMemberSnap> OutOnOrders(ColonySnapshot s) => s.Colonists.Where(c => c.Alive && c.Outside && c.HasOrder && c.Doing != CrewDoing.Driving).ToList();
+    public static IReadOnlyList<CrewMemberSnap> OutOnOrders(ColonySnapshot s) => s.Colonists.Where(c => c.Alive && c.Outside && c.HasOrder && !c.Riding).ToList();
 }

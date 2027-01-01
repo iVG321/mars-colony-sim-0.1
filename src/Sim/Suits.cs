@@ -72,8 +72,8 @@ public sealed partial class Colony
     bool NoAirToCarry(int i, int from, int to) => SuitsOn && _cOut[i] && _suAir[i] < SU("air_h") * SU("out_again")
         && _suAir[i] < AirHomeH(i) + Math.Sqrt((M.BX[from] - M.BX[to]) * (M.BX[from] - M.BX[to]) + (M.BY[from] - M.BY[to]) * (M.BY[from] - M.BY[to])) * SU("home_detour") * CD.SlowFresh / _walkSpeed / 3600;
 
-    /// <summary>What an hour aboard takes out of somebody, next to an hour on foot: little on the seat, more at work beside it, nothing in a cabin.</summary>
-    double RideLoad(int i) => _cRide[i] is var v && (v < 0 || v >= VehicleCount) || KindOf(v).HasCabin ? 0 : _vMode[v] == VOut ? SU("ride_work") : SU("ride_tire");
+    /// <summary>What an hour aboard takes out of somebody, next to an hour on foot: little on the seat, all of it at work beside it, nothing in a cabin.</summary>
+    double RideLoad(int i) => _cRide[i] is var v && (v < 0 || v >= VehicleCount) || KindOf(v).HasCabin ? 0 : Afoot(i) ? 1 : SU("ride_tire");
 
     /// <summary>One tick: riding, outside or in.</summary>
     void SuitTick(int i, double dt)
@@ -84,7 +84,7 @@ public sealed partial class Colony
         {
             int v = _cRide[i];
             if (v < 0 || v >= _vO2.Length) return;
-            bool works = _vMode[v] == VOut && !KindOf(v).HasCabin;
+            bool works = Afoot(i);
             double use = (works ? 1 : SU("ride_air")) * h;
             if (works) _suWorn[i] += h * (1 + SU("storm_wear_more") * StormDeep);
             double want = use + Math.Min(full - _suAir[i], full * h / SU("fill_h")), got = Math.Min(want, _vO2[v] / SU("o2_kg_h"));

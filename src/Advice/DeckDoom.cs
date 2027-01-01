@@ -121,7 +121,7 @@ public static partial class Deck
     {
         if (site.Work is not { Down: false, Ride: false } w) return Array.Empty<CrewMemberSnap>();
         int on = s.Colonists.Count(c => c.Alive && c.JobFor == site.Id);
-        return s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.JobFor != site.Id && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving)).Take(Math.Max(0, w.Seats - on)).ToList();
+        return s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && c.JobFor != site.Id && !c.Riding && c.Doing != CrewDoing.Sleeping).Take(Math.Max(0, w.Seats - on)).ToList();
     }
 
     /// <summary>What the player reads after sending them.</summary>

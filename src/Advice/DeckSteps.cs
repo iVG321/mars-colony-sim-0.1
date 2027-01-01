@@ -255,7 +255,7 @@ public static partial class Deck
 
     // ---- check-ups ---------------------------------------------------------------------------------------------------
 
-    static bool AtHand(CrewMemberSnap c) => c.Alive && !c.Child && !c.Sick && !c.HasOrder && double.IsNaN(c.OffTillS) && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving);
+    static bool AtHand(CrewMemberSnap c) => c.Alive && !c.Child && !c.Sick && !c.HasOrder && double.IsNaN(c.OffTillS) && !c.Riding && c.Doing != CrewDoing.Sleeping;
 
     /// <summary>Somebody has the player's order to this building.</summary>
     static bool SentTo(ColonySnapshot s, BuildingSnap b) => s.Colonists.Any(c => c.Alive && c.HasOrder && !c.ToSpot && c.OrderAt is { } o && Math.Abs(o.X - b.X) + Math.Abs(o.Y - b.Y) < 0.5);

@@ -81,8 +81,9 @@ public sealed partial class VehicleLayer : Node3D
             b.Body.Transform = ride.Body;
             if (b.Trailer != null) b.Trailer.Transform = ride.Body.AffineInverse() * ride.Trailer;
             DrawGear(b.Model, ride);
-            b.Driver.Visible = v.Aboard && !s.Sites.Any(x => x.State == SiteState.Working && x.VehicleId == v.Id);
-            for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) { r.Visible = b.Driver.Visible && q <= v.Riders.Length; PoseRider(r, q); }
+            bool seated = v.Aboard && !s.Sites.Any(x => x.State == SiteState.Working && x.VehicleId == v.Id);
+            for (int q = 1; q < v.Seats && !v.Cabin; q++) if (b.Body.GetNodeOrNull<Node3D>($"rider{q}") is { } r) { r.Visible = seated && !v.RidersOut && q <= v.Riders.Length; PoseRider(r, q); }
+            b.Driver.Visible = seated && !v.DriverOut;
             PoseRider(b.Driver, 0);
             if (b.Load != null)
             {

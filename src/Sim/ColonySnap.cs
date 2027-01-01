@@ -225,7 +225,7 @@ public sealed partial class Colony
         for (int i = 0; i < _alive.Length; i++)
         {
             int a = m.BAirlock[_cAt[i]] >= 0 ? m.BAirlock[_cAt[i]] : m.SiteAirlock[_home[i]]; // the lock they are at or heading to, else the site's first
-            colonists.Add(new CrewMemberSnap(i, _name[i], _alive[i], m.BId[HomeOf(i)], m.BId[_cAt[i]], m.BId[_cGoal[i]], DoingOf(i), _cOut[i],
+            colonists.Add(new CrewMemberSnap(i, _name[i], _alive[i], m.BId[HomeOf(i)], m.BId[AtOf(i)], m.BId[_cGoal[i]], DoingOf(i), _cOut[i],
                 _cX0[i], _cY0[i], _cT0[i], _cX1[i], _cY1[i], _cT1[i], _nO2[i], _nWater[i], _nFood[i], _nSleep[i],
                 a >= 0 ? m.BId[m.ABuilding[a]] : null)
             {
@@ -233,7 +233,7 @@ public sealed partial class Colony
                 Hands = HandsOn(i),
                 OutsideH = i < _outH.Length ? _outH[i] : 0, OutsideCapH = 1, OutsidePushed = i < _outPush.Length && _outPush[i], OutsidePay = i < _outPay.Length ? _outPay[i] : 0, Collapsed = i < _fell.Length && _fell[i], Ruin = i < _ruin.Length ? _ruin[i] : 0, HasShower = HasShower(i), OwnBed = OwnBed(i), Rested = RestedOf(i), OffTillS = DayOff(i) ? _offTill[i] : double.NaN,
                 Load = _cJob[i] == JobCarry && i < _hTo.Length ? new LoadSnap(CD.Word(m.ResId[_hRes[i]]), _hKg[i], _hFrom[i], _hTo[i], _hWhy[i]) : null,
-                CarryKg = _cCarry[i] > 0 ? _cCarry[i] : CartKg(i) > 0 ? CartKg(i) : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Warm = _nWarm[i],
+                CarryKg = Afoot(i) ? AfootKg(i) : _cCarry[i] > 0 ? _cCarry[i] : CartKg(i) > 0 ? CartKg(i) : errand is { Stage: FetchStage.Carrying } && errand.Who == i ? errandKg : 0, Scoops = errand is { Stage: FetchStage.Scooping } && errand.Who == i, JobFor = Afoot(i) ? m.BId[AtOf(i)] : _cFor[i] >= 0 ? m.BId[_cFor[i]] : null, Afoot = Afoot(i), Warm = _nWarm[i],
                 SuitH = i < _suAir.Length ? _suAir[i] : SU("air_h"), SuitFullH = SU("air_h"), SuitDueH = SU("service_h") - (i < _suWorn.Length ? _suWorn[i] : 0), SuitLow = AirLow(i), AtBench = AtBench(i) ? _suAt[i] : (byte)0,
                 NightGives = CD.Outside.Count > 0 ? RestPerH(i) * CD.Out("sleep_h") : 0,
                 HomeK = m.BVolume[HomeOf(i)] >= 0 ? _volT[m.BVolume[HomeOf(i)]] : double.NaN,
@@ -393,7 +393,7 @@ public sealed partial class Colony
             m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
         {
             Place = _workPlace[w], Queue = lined, First = _workFirst[w],
-            Materials = mats, Ride = RideNow(b), Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
+            Materials = mats, Ride = RideNow(b), OnFoot = m.BRide[b] && !m.BField[b] ? WalksFar(b) : (byte)0, Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,
             DigS = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3 / m.Data.Crew.Need("dig_m3_per_crew_h") * 3600,
             LevelS = m.WDown[w] ? 0 : m.BLevelS[b], Places = SitePlaces(w), CrowdShare = _crowdShare, HaulS = HaulLeftS(w), SolWorkH = m.Data.Crew.Need("site_work_h_per_sol"),

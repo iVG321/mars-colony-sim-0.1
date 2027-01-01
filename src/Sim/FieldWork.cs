@@ -105,8 +105,8 @@ public sealed partial class Colony
         }
     }
 
-    /// <summary>Nobody walks there now: too far, or (skeleton 18b) a heavy kit still has to come on the haul rover. With all of that kit there people walk out and build.</summary>
-    bool RideNow(int b) => M.BRide[b] && (M.BField[b] || !KitThere(b));
+    /// <summary>Nobody walks there now: too far, a heavy kit still has to come on the haul rover, or a rover can take people there, now or once it is back (Rides.cs).</summary>
+    bool RideNow(int b) => M.BRide[b] && (M.BField[b] || WalksFar(b) == 0);
     bool KitThere(int b)
     {
         int w = M.BWork[b];
@@ -245,7 +245,7 @@ public sealed partial class Colony
         for (int v = 0; v < VehicleCount; v++)
         {
             var def = KindOf(v);
-            if (def.Seat == null || def.Cargo == null || !IdleAtHome(v) || LateBlocked(v, tEnd)) continue;
+            if (def.Seat == null || def.HasCabin && def.Cargo == null || !IdleAtHome(v) || LateBlocked(v, tEnd)) continue;
             int best = -1, bestPack = -1; bool bestSite = false;
             foreach (int b in m.RideList)
             {
@@ -256,10 +256,11 @@ public sealed partial class Colony
                 bool taken = false;
                 for (int u = 0; u < VehicleCount && !taken; u++) taken = u != v && FieldStage(_vHaul[u]) && SameStop(b, Array.IndexOf(m.BId, _vHaulTo[u]));
                 // a trailer with another kind of load in it is emptied first (HaulWants)
-                int pack = CargoKg(v) > 1 && !AboardFor(v, b) ? -1 : PackAt(v, b);
+                int pack = def.Cargo == null || CargoKg(v) > 1 && !AboardFor(v, b) ? -1 : PackAt(v, b);
                 if (taken && pack < 0) continue;   // a second rover goes only with more to bring
                 if (pack < 0 && !AboardFor(v, b) && !(WorkThere(b) && CargoKg(v) <= 1)) continue;
-                if (pack < 0 && !RideNow(b)) continue;   // the kit is there: whoever is free walks
+                // the kit is there and people are at it on foot already (no rover could go): theirs to finish
+                if (pack < 0 && !m.BField[b] && m.BWork[b] is var bw and >= 0 && _wBuilders[bw] >= Math.Min(2, SitePlaces(bw))) continue;
                 (best, bestPack, bestSite) = (b, pack, site);
             }
             if (best < 0) continue;
@@ -268,11 +269,11 @@ public sealed partial class Colony
             double d = HomeM(v, sx, sy);
             var car = CarFor(v);
             var cargo = def.Cargo;
-            double kg = bestPack >= 0 ? cargo.Need("capacity_kg") : CargoKg(v);
-            var full = new RoutePlanner.Car(def, VR, m.Data.Law("mars_gravity"), cargo.Get("trailer_kg", 0) + kg);
+            double kg = bestPack >= 0 ? cargo!.Need("capacity_kg") : CargoKg(v), loadH = cargo != null ? kg / cargo.Need("load_kg_h") + kg / cargo.Need("unload_kg_h") : 0;
+            var full = new RoutePlanner.Car(def, VR, m.Data.Law("mars_gravity"), (cargo?.Get("trailer_kg", 0) ?? 0) + kg);
             if (def.Battery != null && _vCharge[v] - VR.Need("reserve_frac") * BatteryJ(def) < d * (car.FlatJPerM + full.FlatJPerM) / Eta(def)) { Waits(v, WaitCharge, best); continue; }
             double workS = VR.Need("field_work_min_h") * 3600;
-            if (2 * d / car.Speed + kg / cargo.Need("load_kg_h") * 3600 + kg / cargo.Need("unload_kg_h") * 3600 + workS > toDarkS) { Waits(v, WaitDark, best); continue; }
+            if (2 * d / car.Speed + loadH * 3600 + workS > toDarkS) { Waits(v, WaitDark, best); continue; }
             _vTrip[v] = TripHaul; _vHaul[v] = bestPack >= 0 ? HaulPackOut : HaulKitOut;
             _vHaulFrom[v] = bestPack >= 0 ? m.BId[bestPack] : ""; _vHaulTo[v] = m.BId[best]; _vHaulT[v] = tEnd; _vWhy[v] = 0;
         }
@@ -282,7 +283,7 @@ public sealed partial class Colony
     void FieldStep(int v, double tEnd)
     {
         var m = M; int nr = m.ResId.Length;
-        var cargo = KindOf(v).Cargo!;
+        var cargo = KindOf(v).Cargo;
         int b = Array.IndexOf(m.BId, _vHaulTo[v]);
         if (b < 0) { EndHaul(v, tEnd); return; }
         double waitS = VR.Need("haul_wait_h") * 3600;
@@ -299,7 +300,7 @@ public sealed partial class Colony
             }
             case HaulUnload:
             {
-                double left = cargo.Need("unload_kg_h") / 3600 * m.Dt, moved = 0;
+                double left = cargo != null ? cargo.Need("unload_kg_h") / 3600 * m.Dt : 0, moved = 0;
                 foreach (int t in m.RideList)
                 {
                     int w = m.BWork[t];

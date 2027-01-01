@@ -473,7 +473,7 @@ public sealed partial class Colony
         int pick = -1; double pickFrac = double.MaxValue;
         for (int q = m.WMatStart[w]; q < m.WMatEnd[w]; q++)
         {
-            if (m.MSource[q] < 0 || Holed(Src(q)) || (from >= 0 && Src(q) != from) || (m.MIsKit[q] && !_mKitOk[q])) continue;
+            if (m.MSource[q] < 0 || Holed(Src(q)) || (from >= 0 && Src(q) != from) || (m.MIsKit[q] && !_mKitOk[q]) || FarMat(q) && OnFoot(m.WSite[w], m.MRes[q]) == 0) continue;   // far: the rover brings it (TrayHaul.cs)
             double crate = _solidOf.Length > 0 && !m.MIsKit[q] && _solidOf[m.MRes[q]] is { } sd ? Math.Min(m.MCrate[q], sd.LoadKg) : m.MCrate[q], going = (_mHaulers[q] + _mWaiting[q]) * crate;
             double load = Math.Min(crate, MatRoom(q) - going);
             if (load <= KitEps || ForSiteKg(q) - (turn ? KeptAhead(w, q) : 0) < going + load - KitEps) continue;

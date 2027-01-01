@@ -744,7 +744,7 @@ public sealed partial class Colony
     {
         if (!_alive[i]) return CrewDoing.Dead;
         if (_cPhase[i] == InLock) return CrewDoing.WaitingLock;
-        if (_cPhase[i] == Riding) return CrewDoing.Driving;
+        if (_cPhase[i] == Riding) return Afoot(i) ? AfootDoing(i) : CrewDoing.Driving;
         if (_cJob[i] is JobHaul or JobCarry) return CrewDoing.Hauling;
         if (_cJob[i] == JobSpares) return CrewDoing.FetchingSpares;
         if (_cJob[i] == JobRepair && _cPhase[i] == AtPlace && _cAt[i] == _cFor[i]) return M.JWear[_cTask[i]] >= 0 ? CrewDoing.Repairing : CrewDoing.Cleaning;

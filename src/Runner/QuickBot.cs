@@ -95,6 +95,7 @@ sealed class QuickBot
 
     readonly HashSet<string> _suitSaid = new();
     double _steelKg, _steelAt;
+    readonly Dictionary<int, string> _footOf = new();
     readonly HashSet<string> _darkNow = new(StringComparer.Ordinal);
     readonly HashSet<string> _heardOf = new(StringComparer.Ordinal);
     /// <summary>Every few ticks.</summary>
@@ -162,6 +163,17 @@ sealed class QuickBot
                 + " | " + string.Join(" ", s.Colonists.Select(c => c.Name[..3] + ":" + c.Doing + (c.Load is { } l ? $"({l.Word} {l.Kg:0})" : "") + $" {c.OutsideH:0.0}/{c.OutsideCapH:0}h" + (c.OutsidePay > 0 ? $" pays {c.OutsidePay:0.0}" : ""))));
         }
         if (hours >= _checkAt) { _checkAt = hours + CheckEveryH; _checks.Look(s, _door.LastForecast); }
+        // FOOT=1: who is out past 90 m from the main hab, on foot, at work beside their rover or in it, and at what; once per change
+        if (Environment.GetEnvironmentVariable("FOOT") != null && s is var fs && fs.Buildings.FirstOrDefault(b => b.Kind.StartsWith("base_", StringComparison.Ordinal)) is { } hub)
+            foreach (var c in fs.Colonists.Where(c => c.Alive))
+            {
+                double away = Math.Sqrt((c.X1 - hub.X) * (c.X1 - hub.X) + (c.Y1 - hub.Y) * (c.Y1 - hub.Y));
+                string how = !c.Outside || away < 90 ? "" : (c.Afoot ? "BESIDE " : c.Riding ? "IN " : "FOOT ") + (c.Riding ? Deck.VehicleOf(fs, c)?.Status : c.Job + " " + c.JobFor + (c.ToSpot ? " spot" : ""));
+                how = System.Text.RegularExpressions.Regex.Replace(how, @"\(.*", "");
+                if (_footOf.GetValueOrDefault(c.Index, "") == how) continue;
+                _footOf[c.Index] = how;
+                if (how.Length > 0) Console.WriteLine(string.Format(Inv, "  FAR sol {0:0.00} {1:0.0}h {2} {3:0} m {4} {5} air {6:0.0} tired {7:0}%", fs.Sol, fs.LocalHour, c.Name.Split(' ')[0], away, how, c.Doing, c.SuitH, c.OutsidePay * 100));
+            }
         if (s.Sol >= _saveAt)
         {
             _saveAt += SaveEverySols;

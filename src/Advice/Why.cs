@@ -393,8 +393,9 @@ public static partial class Why
     {
         if (s.Vehicles.FirstOrDefault(v => v.HaulTo == b.Id) is { } on) return $"{Deck.Low(on.Name)} on the job: {on.Status.Replace("field work: ", "", StringComparison.Ordinal)} ({done})";
         var hub = s.Buildings.Where(x => x.Indoor && x.Work == null).MinBy(x => (x.X - b.X) * (x.X - b.X) + (x.Y - b.Y) * (x.Y - b.Y));
-        string far = hub != null && Math.Sqrt((hub.X - b.X) * (hub.X - b.X) + (hub.Y - b.Y) * (hub.Y - b.Y)) < 500 ? "too heavy to carry out there" : "too far to walk";
-        var drivers = s.Vehicles.Where(v => v.HasSeat && v.CargoCapKg > 0).ToList();
+        string far = hub != null && Math.Sqrt((hub.X - b.X) * (hub.X - b.X) + (hub.Y - b.Y) * (hub.Y - b.Y)) < 500 ? "a ride away" : "too far to walk";
+        bool kit = b.Work!.Down || b.Work.Materials.Where(x => !x.Piped).All(x => x.HaveKg >= x.NeedKg - 0.5);   // all of it lies there: any rover takes the people
+        var drivers = s.Vehicles.Where(v => v.HasSeat && (kit || v.CargoCapKg > 0)).ToList();
         if (drivers.Count == 0) return $"waiting: {far}, and no rover with a seat and a trailer to take the kit out ({done})";
         // the work has used what is out there and the base has nothing more of it: say what is short, not how far it is
         var mats = b.Work!.Materials.Where(x => x.NeedKg > 0).ToList();
@@ -402,7 +403,9 @@ public static partial class Why
         if (!b.Work.Down && lacking.Count > 0 && lacking.All(x => x.SourceKg < 1e-6) && b.Work.Built >= mats.Min(x => x.HaveKg / x.NeedKg) - 1e-6)
             return $"waiting: short of {string.Join(" and ", lacking.Select(x => string.Format(Inv, "{0} ({1:0} of {2:0} kg there)", x.Word, x.HaveKg, x.NeedKg)))}, none in store to take out ({done})";
         if (drivers.FirstOrDefault(v => v.Waits != null) is { } w) return $"waiting: {far}; {w.Waits} ({done})";
-        return $"waiting: {far}, a driver takes the kit out by rover in the morning ({done})";
+        // a rover that is out on another job comes for them after it; else it waits for the morning
+        if (drivers.FirstOrDefault(v => v.ToDarkS > 2 * 3600 && v.Trip != VehicleTrip.None && v.HaulTo != b.Id) is { } busy) return $"waiting: {far}, once the {Deck.Low(busy.Name)} is back ({done})";
+        return kit ? $"waiting: {far}, its people drive out by rover in the morning ({done})" : $"waiting: {far}, a driver takes the kit out by rover in the morning ({done})";
     }
 
     /// <summary>A bigger room whose work is done and that still takes in its air: how much of it is in, and all of it (kg). Null: it is not that far, or it takes none.</summary>
@@ -431,6 +434,7 @@ public static partial class Why
             if (tools != null) return $"waiting: power ({done})";
             string slow = !b.Indoor && s?.Storms.Min(x => (double?)x.WorkPace) is < 0.95 ? ", slower in the dust storm" : "";
             if (w.Levelling) return $"levelling its ground, {pct} done{slow}";
+            if (w.OnFoot != 0) slow += Deck.WhyOnFoot(w.OnFoot);
             return w.Down ? $"being taken down, {pct}{slow}" : $"being built, {pct}{slow}";
         }
         if (s?.Flare is { Active: true } && !b.Indoor) return $"waiting: nobody goes outside in the solar flare ({done})";
@@ -530,9 +534,9 @@ public static partial class Why
     /// and what it still wants beside it. Empty for a spot on the base.</summary>
     public static string FarPlace(BuildingDef def, double x, double y, PlaceCheck c, ColonySnapshot s, GameData data)
     {
-        if (c.Ok && !def.OwnGrid && c.Field == null && data.Carry is { RoverFromM: > 0 } cr && def.Cost.KitKg >= cr.RoverFromKg && s.Vehicles.FirstOrDefault(v => v.HasSeat && v.CargoCapKg > 0) is { } big
-            && s.Buildings.FirstOrDefault(b => b.Kind.StartsWith("base_t", StringComparison.Ordinal)) is { } main && Math.Sqrt((main.X - x) * (main.X - x) + (main.Y - y) * (main.Y - y)) is var away && away > cr.RoverFromM)
-            return string.Format(Inv, "{0:0} m out: the {1} takes the kit", away, Deck.Low(big.Name));
+        if (c.Ok && !def.OwnGrid && c.Field == null && data.Carry is { RideFromM: > 0 } cr && s.Vehicles.FirstOrDefault(v => v.HasSeat && v.CargoCapKg > 0) is { } big
+            && s.Buildings.FirstOrDefault(b => b.Kind.StartsWith("base_t", StringComparison.Ordinal)) is { } main && Math.Sqrt((main.X - x) * (main.X - x) + (main.Y - y) * (main.Y - y)) is var away && away > cr.RideFromM)
+            return string.Format(Inv, "{0:0} m out: the {1} takes the kit and its builders", away, Deck.Low(big.Name));
         if (!c.Ok || !def.OwnGrid && c.Field == null || data.VehicleRules is not { } vr) return "";
         var home = s.Buildings.Where(b => b.Indoor).OrderBy(b => (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y)).FirstOrDefault();
         if (home == null) return "";

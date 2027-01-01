@@ -168,8 +168,11 @@ public sealed partial class Colony
         double load = Math.Min(m.MCrate[k], Math.Max(1, m.MCap[k] - _mHave[k]));
         int best = LoosePlace(n); double most = best >= 0 ? LiesAt(best, n) : 0;
         if (most >= load) return best;
+        // nobody walks to a far machine for what one near the site makes too: they wait for that one
+        int site = m.WBuilding[m.MWork[k]]; bool near = false;
+        for (int t = 0; t < _trKey.Length && !near; t++) near = !_trIn[t] && _trN[t] == n && !_bOff[_trB[t]] && !FarHaul(_trB[t], site);
         for (int t = 0; t < _trKey.Length; t++)
-            if (!_trIn[t] && _trN[t] == n && _trKg[t] > most + 1e-6) { most = _trKg[t]; best = _trB[t]; }
+            if (!_trIn[t] && _trN[t] == n && _trKg[t] > most + 1e-6 && !(near && FarHaul(_trB[t], site))) { most = _trKg[t]; best = _trB[t]; }
         if (most < load && FromTrays(k))
             for (int t = 0; t < _trKey.Length; t++)
                 if (_trIn[t] && _trN[t] == n && _trKg[t] >= load) { most = _trKg[t]; best = _trB[t]; }
@@ -224,7 +227,9 @@ public sealed partial class Colony
                 int to = LoosePlace(n);
                 if (!CD.Jams || to < 0 || to == b || _trKg[t] < (rank == CarryJam ? CD.ClearSoon : CD.ClearFree) * _trCap[t] || m.ResId[r] is "ice" or "regolith" or "iron_sand" || Coming(b, r, false) > 0 || SpentFor(i, JobCarry, to)) continue;
                 double full = 1 - _trKg[t] / _trCap[t];
-                if (full < best) { best = full; bFrom = b; bTo = to; bRes = r; }
+                byte foot = 0;
+                if (FarHaul(b, to) && (rank != CarryJam || (foot = NoRover(site, true)) == 0)) continue;   // a far heap: the rover takes it (TrayHaul.cs Empties); on foot only before the machine jams
+                if (full < best) { best = full; bFrom = b; bTo = to; bRes = r; why = foot; }
                 continue;
             }
             bool life = m.ResId[r] == "ice" && CleanWaterKg() < CD.IceUrgentSols * AliveCount * m.CrewWater * m.SolS;

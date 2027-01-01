@@ -197,7 +197,7 @@ public sealed partial class Colony
     [NotSaved] int[] _workQueue = Array.Empty<int>(), _workPlace = Array.Empty<int>();   // the works in building order (site by site, as Model.SiteWorkList), and each one's place in its site's line (from 1; 0: too far to walk, a driver's)
     [NotSaved] bool[] _workFirst = Array.Empty<bool>();                                  // marked "Build first"
     [NotSaved] bool[] _workLate = Array.Empty<bool>();                                   // work that asks in a band under construction's (upgrades.json work_as): after every other site
-    [NotSaved] int _queueVersion = -1, _firstSeen;
+    [NotSaved] int _queueVersion = -1, _queueRides, _firstSeen;
     [NotSaved] Model? _queueModel;
 
     /// <summary>The order the crew take the sites in: those the player wants first, then by the player's priority up or down, then the oldest;
@@ -206,8 +206,10 @@ public sealed partial class Colony
     int[] WorkQueue()
     {
         var m = M;
-        if (_queueVersion == Plan.Version && ReferenceEquals(_queueModel, m)) return _workQueue;
-        _queueVersion = Plan.Version; _queueModel = m;
+        int rides = 0;   // who can only be ridden to now: those stand in no queue
+        foreach (int r in m.RideList) rides = rides * 31 + (RideNow(r) ? r + 1 : 0);
+        if (_queueVersion == Plan.Version && ReferenceEquals(_queueModel, m) && _queueRides == rides) return _workQueue;
+        _queueVersion = Plan.Version; _queueModel = m; _queueRides = rides;
         var rank = new int[m.WorkCount]; var bump = new int[m.WorkCount];
         _workFirst = new bool[m.WorkCount]; _workLate = new bool[m.WorkCount]; _workPlace = new int[m.WorkCount];
         Array.Fill(rank, int.MaxValue);
@@ -386,7 +388,7 @@ public sealed partial class Colony
         {
             int fb = m.WBuilding[m.MWork[k]];
             if (m.BRide[fb] && _mWaiting[k] == 0 && _r.Grant[m.MPickup[k]] is var g and > 0)
-            { int fv = m.MSource[k] >= 0 ? PackerFor(fb, m.MSource[k]) : -1; if (fv >= 0) PackIn(fv, m.MRes[k], g); else PutInNet(m.MNet[k], g); }
+            { int fv = m.MSource[k] >= 0 ? PackerFor(fb, m.MSource[k]) : -1; if (fv >= 0) { PackIn(fv, m.MRes[k], g); if (!m.MIsKit[k]) TakeAt(Src(k), m.MNet[k], g, FromTrays(k)); } else PutInNet(m.MNet[k], g); }
         }
         bool anyPickup = false;
         for (int k = 0; k < m.MatCount && !anyPickup; k++) if (m.MAir[k] < 0 && _r.Grant[m.MPickup[k]] > 0) anyPickup = true;
@@ -403,7 +405,7 @@ public sealed partial class Colony
         // skeleton 18: where a load is fetched can change between the asking and the taking (Src): what nobody took goes back to the store (all of it, or the share of one of two: the first load can move the source to the other digger)
         if (anyPickup)
             for (int k = 0; k < m.MatCount; k++)
-                if (m.MAir[k] < 0 && !m.MIsKit[k] && m.MNet[k] >= 0 && !m.BRide[m.WBuilding[m.MWork[k]]] && _mWaiting[k] > 0 && _r.Grant[m.MPickup[k]] is var got and > 0 && got - _mTook.GetValueOrDefault(k) is var back && back > 1e-9 * got) PutInNet(m.MNet[k], back);
+                if (m.MAir[k] < 0 && !m.MIsKit[k] && m.MNet[k] >= 0 && _mWaiting[k] > 0 && _r.Grant[m.MPickup[k]] is var got and > 0 && got - _mTook.GetValueOrDefault(k) is var back && back > 1e-9 * got) PutInNet(m.MNet[k], back);
         _mTook.Clear();
         List<int>? done = null;
         for (int w = 0; w < m.WorkCount; w++)

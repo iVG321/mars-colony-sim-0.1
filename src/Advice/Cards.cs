@@ -165,7 +165,7 @@ public static class Cards
                 : "their turn at the crates";
             return (c.ByYou ? "Ordered by you, waiting: " : "Waiting at the pad: ") + wait;
         }
-        if (c.Doing == CrewDoing.Driving) return Deck.VehicleOf(s, c) is { } ride ? $"At the wheel of the {ride.Name}: pick it to drive it or send it on a route" : "Aboard a vehicle";
+        if (c.Riding) return Deck.VehicleOf(s, c) is { } ride ? $"At the wheel of the {ride.Name}: pick it to drive it or send it on a route" : "Aboard a vehicle";
         if (c.ByYou) return OrderLine(s, c);
         if (!double.IsNaN(c.BadDayEndS) && c.Job is CrewJob.None or CrewJob.Use or CrewJob.Eat)
             return $"Having a bad day ({Deck.MoodReasons(s, c, 2)}): off work until {Deck.SolClock(s, c.BadDayEndS / s.SolS)}. Life support repairs and your orders still come first";

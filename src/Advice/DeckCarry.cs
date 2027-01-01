@@ -15,7 +15,7 @@ public static partial class Deck
         : $"Off to fetch {l.Word} from {NameOf(s, l.FromId)}, for {NameOf(s, l.ToId)}") + WhyOnFoot(l.OnFoot);
 
     /// <summary>A far load is the rover's: whoever carries one on foot says why no rover does.</summary>
-    static string WhyOnFoot(byte why) => why switch { 0 => "", 1 => ", on foot: no rover goes out in this", 2 => ", on foot: too dark for the rover", 3 => ", on foot: the rover is flat", 4 => ", on foot: no rover here", _ => ", on foot: the rover could not get there" };
+    internal static string WhyOnFoot(byte why) => why switch { 0 => "", 1 => ", on foot: no rover goes out in this", 2 => ", on foot: too dark for the rover", 3 => ", on foot: the rover is flat", 4 => ", on foot: no rover here", _ => ", on foot: the rover could not get there" };
 
     /// <summary>Why a machine stands still over its trays, in one plain sentence; null when that is not it.</summary>
     public static string? TrayLine(ColonySnapshot s, BuildingSnap b)

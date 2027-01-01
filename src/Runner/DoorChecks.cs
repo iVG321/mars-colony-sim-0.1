@@ -43,7 +43,7 @@ public sealed class DoorChecks(GameData data, Action<string> write)
             if (!c.Outside && by.GetValueOrDefault(c.AtId) is { Room.Stage: not RoomStage.InUse } shut)
                 Is(s, $"shut{c.Index}{shut.Id}", 0, string.Format(Inv, "IN A SHUT ROOM: {0} is in {1} ({2}, {3:0} °C): {4}", c.Name, shut.Name, shut.Room!.Stage, (shut.Heat?.TempK ?? 273.15) - 273.15, Deck.Status(c, s.TimeS)));
             if (c.Warm < 0.8 || c.Food < 0.2 || c.Water < 0.2 || c.O2 < 0.8) Is(s, "harm" + c.Index, 0, string.Format(Inv, "HARM: {0} warmth {1:0.00} food {2:0.00} water {3:0.00} air {4:0.00}: {5}", c.Name, c.Warm, c.Food, c.Water, c.O2, Deck.Status(c, s.TimeS)));
-            if (c.Outside && c.Doing != CrewDoing.Driving) { _out.TryAdd(c.Index, s.Sol); if ((s.Sol - _out[c.Index]) * 24 > 8) Is(s, "suit" + c.Index, 0, string.Format(Inv, "ENDLESS SUIT: {0} has been outside for {1:0.0} h without a break", c.Name, (s.Sol - _out[c.Index]) * 24)); }
+            if (c.Outside && !c.Riding) { _out.TryAdd(c.Index, s.Sol); if ((s.Sol - _out[c.Index]) * 24 > 8) Is(s, "suit" + c.Index, 0, string.Format(Inv, "ENDLESS SUIT: {0} has been outside for {1:0.0} h without a break", c.Name, (s.Sol - _out[c.Index]) * 24)); }
             else _out.Remove(c.Index);
             var t = _trips.GetValueOrDefault(c.Index, (c.Outside, new()));
             if (t.Item1 != c.Outside) t.Item2.Add(s.Sol);

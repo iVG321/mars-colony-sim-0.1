@@ -38,7 +38,7 @@ public sealed partial class Colony
     int HoleRover(int k, out double x, out double y)
     {
         x = y = 0;
-        double from = CD.HolesFromM;
+        double from = CD.RideFromM;
         if (from <= 0 || StormHold || _tripsHold || IsNight(LocalHour)) return -1;
         HoleRideSize();
         var d = Scout.Deposits[k];
@@ -64,7 +64,7 @@ public sealed partial class Colony
     /// <summary>No rover can take people to deposit k this minute, but one is out on a trip or charging, and the day is young: worth the wait. Its number, or -1: they walk.</summary>
     int HoleRoverSoon(int k)
     {
-        if (CD.HolesFromM <= 0 || StormHold || _tripsHold || LocalHour >= CD.HolesWaitH || !HoleFar(k)) return -1;
+        if (CD.RideFromM <= 0 || StormHold || _tripsHold || LocalHour >= CD.HolesWaitH || !HoleFar(k)) return -1;
         for (int v = 0; v < VehicleCount; v++)
             if (KindOf(v) is { Seat: not null, HasCabin: false } && !LateBlocked(v, _time)) return v;
         return -1;
@@ -72,16 +72,16 @@ public sealed partial class Colony
 
     bool HoleFar(int k)
     {
-        if (CD.HolesFromM <= 0 || M.SiteHome.Length == 0 || M.SiteHome[0] is not (var h and >= 0)) return false;
+        if (CD.RideFromM <= 0 || M.SiteHome.Length == 0 || M.SiteHome[0] is not (var h and >= 0)) return false;
         var d = Scout.Deposits[k];
-        return (M.BX[h] - d.X) * (M.BX[h] - d.X) + (M.BY[h] - d.Y) * (M.BY[h] - d.Y) >= CD.HolesFromM * CD.HolesFromM;
+        return (M.BX[h] - d.X) * (M.BX[h] - d.X) + (M.BY[h] - d.Y) * (M.BY[h] - d.Y) >= CD.RideFromM * CD.RideFromM;
     }
 
     /// <summary>For the ice's card: the rover that would take people to deposit k now, null when they would walk; far: the ice is far enough to ride to.</summary>
     string? HoleRideWord(int k, out bool far, out string? soon)
     {
         far = false; soon = null;
-        if (CD.HolesFromM <= 0 || k >= _depFound.Length || Drilled(k) || !_depRadar[k] || Scout.Deposits[k].Family != MarsColony.World.Scouting.ShallowIce && !DarkPatch(k)) return null;
+        if (CD.RideFromM <= 0 || k >= _depFound.Length || Drilled(k) || !_depRadar[k] || Scout.Deposits[k].Family != MarsColony.World.Scouting.ShallowIce && !DarkPatch(k)) return null;
         far = HoleFar(k);
         if (!far) return null;
         if (HoleRover(k, out _, out _) is var v and >= 0) return KindOf(v).Name;
@@ -95,7 +95,7 @@ public sealed partial class Colony
     /// <summary>The survey picture is kept while the map stands still; which rover could go changes by the hour, so its words are set anew every few minutes.</summary>
     ScoutSnap WithRides(ScoutSnap s)
     {
-        if (CD.HolesFromM <= 0) return s;
+        if (CD.RideFromM <= 0) return s;
         if (ReferenceEquals(_ridesOf, s) && _ridesNow != null && _time - _ridesAt < 300 && _time >= _ridesAt) return _ridesNow;
         _ridesOf = s; _ridesAt = _time;
         return _ridesNow = s with { Found = s.Found.Select(f => HoleRideWord(f.Index, out bool far, out var soon) is var by && by == f.RidesBy && soon == f.RidesSoon && far == f.FarIce ? f : f with { RidesBy = by, RidesSoon = soon, FarIce = far }).ToList() };

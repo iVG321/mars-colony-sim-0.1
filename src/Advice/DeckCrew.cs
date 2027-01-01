@@ -150,7 +150,7 @@ public static partial class Deck
     /// <summary>"Outside, until lunch 12:00", "Main Hab, 64% done".</summary>
     static string WhereWords(ColonySnapshot s, CrewMemberSnap c, IReadOnlyDictionary<string, BuildingSnap> byId)
     {
-        string place = c.Outside || c.Doing == CrewDoing.Driving ? "Outside" : byId.TryGetValue(c.AtId, out var b) ? b.Name : "Indoors";
+        string place = c.Outside || c.Riding ? "Outside" : byId.TryGetValue(c.AtId, out var b) ? b.Name : "Indoors";
         if (c.Doing == CrewDoing.Building && byId.TryGetValue(c.AtId, out var site) && site.Work is { } w) return string.Format(Inv, "{0}, {1:0}% done", place, Math.Floor(w.Done * 100));
         if (!double.IsNaN(c.BadDayEndS)) return $"{place}, until {SolClock(s, c.BadDayEndS / s.SolS)}";
         double In(double h) => double.IsNaN(h) ? 99 : ((h - s.LocalHour) % 24 + 24) % 24;

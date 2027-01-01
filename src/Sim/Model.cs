@@ -1253,8 +1253,8 @@ internal sealed class Model
             double hx = h >= 0 ? BX[h] : SiteX[BSite[b]], hy = h >= 0 ? BY[h] : SiteY[BSite[b]];
             double away2 = (BX[b] - hx) * (BX[b] - hx) + (BY[b] - hy) * (BY[b] - hy);
             BRide[b] = BField[b] && away2 > ride * ride;
-            // skeleton 18b: a heavy kit for a site a good walk away goes on the haul rover too, and its driver builds there (data/carry.json rover); once it stands people walk to it
-            if (data.Carry.On && data.Carry.RoverFromM > 0 && BState[b] == LayoutEntry.UnderWay && !BIndoor[b] && BDef[b].Fit == null && BDef[b].Cost.KitKg >= data.Carry.RoverFromKg && away2 > data.Carry.RoverFromM * data.Carry.RoverFromM
+            // skeleton 18b, 18p: a site a good walk away is a ride too, with its kit, and its people build there (data/carry.json rover); once it stands people walk to it
+            if (data.Carry.On && data.Carry.RideFromM > 0 && BState[b] == LayoutEntry.UnderWay && !BIndoor[b] && BDef[b].Fit == null && away2 > data.Carry.RideFromM * data.Carry.RideFromM
                 && Enumerable.Range(0, BId.Length).Any(p => BSite[p] == BSite[b] && BState[p] == LayoutEntry.Standing && BDef[p].Special?.Kind == "vehicle_dock")) BRide[b] = true;
         }
         BLead = new int[BId.Length];

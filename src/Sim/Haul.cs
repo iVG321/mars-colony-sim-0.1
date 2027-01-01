@@ -414,6 +414,7 @@ public sealed partial class Colony
             HaulPackOut => $"field work: fetching what the {toName} needs",
             HaulPack => $"field work: loading for the {toName} ({kg:0} kg aboard)",
             HaulKitOut => kg > 1 ? $"field work: bringing {kg:0} kg to the {toName}" : $"field work: driving out to the {toName}",
+            HaulUnload when kg < 0.5 => $"field work: {_name[_vDriver[v]]} works on the {toName}",
             HaulUnload => $"field work: unloading at the {toName} ({kg:0} kg left)",
             HaulBladeOut when _vMode[v] != VDriving => _vDriver[v] >= 0 ? $"to level ground: waiting for {_name[_vDriver[v]]} to climb in" : "to level ground: waiting for a driver",
             HaulBladeOut => $"driving over to level the ground for the {toName}",

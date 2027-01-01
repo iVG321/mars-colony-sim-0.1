@@ -89,7 +89,7 @@ public static partial class Deck
     /// <summary>Who can walk out for soil now, whoever has nothing on first; nobody at night, in a storm or a flare.</summary>
     public static IReadOnlyList<CrewMemberSnap> FetchHands(ColonySnapshot s, GameData data)
         => s.LocalHour < data.Tech.FetchHours.From || s.LocalHour > data.Tech.FetchHours.To || OutsideHeld(s) ? Array.Empty<CrewMemberSnap>()
-            : s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && !c.ByYou && c.CarryKg <= 0 && double.IsNaN(c.BadDayEndS) && c.Doing is not (CrewDoing.Sleeping or CrewDoing.Driving))
+            : s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder && !c.ByYou && c.CarryKg <= 0 && double.IsNaN(c.BadDayEndS) && !c.Riding && c.Doing != CrewDoing.Sleeping)
                 .OrderBy(c => c.Job == CrewJob.None ? 0 : 1).ThenBy(c => c.Index).ToList();
 
     /// <summary>What somebody is at, for a key with their name on it: "free", "building".</summary>
@@ -116,7 +116,7 @@ public static partial class Deck
         FetchStage.Walking => "Walking out for a scoop of Mars", FetchStage.Scooping => "Scooping up soil for the lab", FetchStage.Carrying => "Carrying the soil to the lab", _ => null,
     } : null;
 
-    /// <summary>What somebody does who sits in a parked rover that is on a job: they build from it, load it or level the ground. Null: no job, or it still drives.</summary>
+    /// <summary>What somebody does who came with a parked rover that is on a job: they build beside it, load it or level the ground from its seat. Null: no job, or it still drives.</summary>
     static (string Short, string Long)? RideWork(ColonySnapshot s, CrewMemberSnap c)
     {
         if (VehicleOf(s, c) is not { Moving: false, HaulTo: not null } ride) return null;
@@ -124,6 +124,8 @@ public static partial class Deck
         return ride.Status.Contains(" works on the ", StringComparison.Ordinal) ? ("building", $"Building {to}")
             : ride.Status.StartsWith("field work: unloading", StringComparison.Ordinal) ? ("unloading the rover", $"Unloading the {Low(ride.Name)} at {to}")
             : ride.Status.StartsWith("field work: loading", StringComparison.Ordinal) ? ("loading the rover", $"Loading the {Low(ride.Name)} for {to}")
+            : ride.Status.StartsWith("haul: loading", StringComparison.Ordinal) ? ("loading the rover", $"Loading the {Low(ride.Name)} at {NameOf(s, ride.HaulFrom ?? ride.HaulTo)}")
+            : ride.Status.StartsWith("haul: tipping", StringComparison.Ordinal) ? ("unloading the rover", $"Unloading the {Low(ride.Name)} at {to}")
             : ride.Status.StartsWith("levelling", StringComparison.Ordinal) ? ("levelling ground", $"Levelling the ground for {to}") : null;
     }
 

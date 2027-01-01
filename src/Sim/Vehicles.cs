@@ -433,7 +433,7 @@ public sealed partial class Colony
                     break;
                 case VOut:
                     // loading, tipping or working out there on a haul (Haul.cs, FieldWork.cs)
-                    if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip or HaulPack or HaulUnload or HaulSite or HaulBlade) { if (_vAboard[v] || driverless) HaulWork(v, tEnd); break; }
+                    if (_vTrip[v] == TripHaul && _vHaul[v] is HaulLoad or HaulTip or HaulPack or HaulUnload or HaulSite or HaulBlade) { if (_vAboard[v] || driverless) { HaulWork(v, tEnd); WorkAfoot(v, tEnd); } break; }
                     // a known site worked out: home with what came of it (Expeditions.cs)
                     if (WorkSite(v, m.Dt)) { _vTrip[v] = TripHome; _vWhy[v] = 0; StartLeg(v, _time); break; }
                     // waiting out on the map with its driver: home at their bedtime, or on to a new trip
@@ -490,9 +490,10 @@ public sealed partial class Colony
         bool points = _vTrip[v] is TripSurvey or TripGo or TripHaul;
         bool home = _vTrip[v] is TripSurvey or TripHome or TripPark;
         if (!points && !home) return;
+        double back = BackIn(v, t);
         // the leg starts a tick from now: it is planned off the sim thread meanwhile (a 2-3 km leg takes tens of ms), the vehicle waits
         // where it stands; the same numbers plan the same leg however long the planning takes, so a run stays deterministic
-        _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = t + PlanWaitS; _vLRev[v] = rev; _vLDone[v] = 0;
+        _vLx[v] = _vX[v]; _vLy[v] = _vY[v]; _vLh[v] = _vH[v]; _vLt[v] = t + Math.Max(PlanWaitS, back); _vLRev[v] = rev; _vLDone[v] = 0;
         _vLPoints[v] = points; _vLHome[v] = home;
         if (home) PickHome(v);
         if (_vTrip[v] == TripPark) { _vAt[v] = ""; var (px, py) = OpenParkSpot(v); _vLPx[v] = px; _vLPy[v] = py; }
@@ -976,7 +977,7 @@ public sealed partial class Colony
             int home = Array.IndexOf(m.BId, _vHome[v]);
             list.Add(new VehicleSnap(_vId[v], _vKind[v], def.Name, _vX[v], _vY[v], _vH[v], VehicleStatus(v), _vCharge[v], cap)
             {
-                DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
+                DriverIndex = dr, DriverName = dr >= 0 ? _name[dr] : null, Aboard = _vAboard[v], DriverOut = dr >= 0 && Afoot(dr), RidersOut = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Any(i => i >= 0 && Afoot(i)), HasSeat = def.Seat != null, Seats = def.Seats, Blade = def.Blade != null, Cabin = def.HasCabin, CabinFlareShare = def.HasCabin ? Rates.FlareShare(m.Data, def.CabinGcm2) : 1,
                 Riders = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).ToArray(), RiderNames = Enumerable.Range(0, MateMax).Select(q => MateAboard(v, q)).Where(i => i >= 0).Select(i => _name[i]).ToArray(),
                 O2Kg = v < _vO2.Length ? _vO2[v] : 0, O2CapKg = TankCap(v), HolesAt = v < _vBore.Length ? _vBore[v] - 1 : -1,
                 KeepSurvey = Plan.KeepsSurveying(_vId[v]),
@@ -1004,6 +1005,7 @@ public sealed partial class Colony
         string who = dr >= 0 ? _name[dr] : "";
         return _vMode[v] switch
         {
+            VDriving when _time < _vLt[v] && dr >= 0 && Afoot(dr) => "everybody climbs back in",
             VDriving when _time < _vLt[v] => "planning the route",
             VDriving when _vLHome[v] && !_vLPoints[v] => _vWhy[v] == 1 ? "heading home: battery low" : _vWhy[v] == 2 ? "heading home: could not get through" : _vWhy[v] == 4 ? "heading home: solar flare" : "heading home",
             VDriving when _vLHome[v] => PathIfReady(v) is { Missed: > 0 } rp ? $"on a survey route, leaving out {rp.Missed} point{(rp.Missed == 1 ? "" : "s")} it cannot reach" : "on a survey route",

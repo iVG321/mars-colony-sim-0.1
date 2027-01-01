@@ -87,6 +87,9 @@ public sealed record VehicleSnap(string Id, string Kind, string Name, double X, 
     public int DriverIndex { get; init; } = -1;
     public string? DriverName { get; init; }
     public bool Aboard { get; init; }
+    /// <summary>Its driver, or somebody who rode along, is out of the seat and at work beside it (Sim/Rides.cs).</summary>
+    public bool DriverOut { get; init; }
+    public bool RidersOut { get; init; }
     public bool HasSeat { get; init; }
     /// <summary>Seats, the driver's counted; who rides along now; whether it levels ground, and whether they sit in a closed cabin.</summary>
     public int Seats { get; init; }
