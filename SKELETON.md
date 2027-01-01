@@ -38,7 +38,20 @@
 
 **Checked:** three bots to sol 20, two ways to sol 300: nobody dead. Saves and the solver. 1,000 people: 0.45 ms a tick, before 0.46 to 0.49.
 
-**Weak:** on the tight start seven of eight die of thirst on sol 99 on the usual map; before the pipe nobody did. Three other maps: nobody dead, but 100 to 560 kg less water at sol 100. My reading, not proven: with power to spare people wash more, and that bot put up a common room and a gym and no atmosphere processor. HALE-9 talked about power there, not water. Frame time was not measured. Not seen on screen: a room that stands apart, a pipe with too little heat, a rover crossing the pipe.
+**The tight start's thirst was a bug, now fixed (18m.3).** Seven of eight died on sol 99. Not washing: showers took 2 kg a sol more at most. Four people stood at the cargo pad from sol 37 on, waiting for beams for a glass furnace. 68 kg of beams lay on the pad and about 30 in a machine's tray. Each tick the four were given 40 kg, which left less on the pad than in the tray, so the game decided the place to fetch beams was the tray, gave nobody anything and put it all back. That was 60 suit hours a sol instead of about 15, and a suit boils off 0.45 kg of water an hour. The rule is from 30 December; the pipe only moved the run onto it. Now whoever stood there when the load was asked for gets it (Build.cs, _atLoad). No number was changed.
+
+| tight start | before the pipe | pipe | pipe, fixed |
+|---|---|---|---|
+| dead by sol 100 | 0 | 7 | 0 |
+| water at sol 100, usual map (kg) | 1024 | 0 | 995 |
+| water at sol 100, maps 1 / 2 / 3 (kg) | 968 / 1035 / 1012 | 867 / 629 / 452 | 977 / 939 / 992 |
+| dead by sol 300 | 12 | not run | 0 |
+
+Normal start and its industry way to sol 300: nobody dead. Still open on the tight start: at sol 300 the spares are gone, a CO2 scrubber is at 2%, and the forecast says the air goes bad in 10 sols. Left alone, for Ivo to know: suits may boil off the base's water down to 15 kg for everybody together (suit_keep_kg), which is two kilos each for eight people.
+
+**A rover over the pipe:** sent across it on Ivo's save, it drove straight over without stopping or going round. In the picture its wheels cut through the top of the pipe (28 cm above the ground) instead of climbing it. Only a picture fault; not changed.
+
+**Weak:** frame time was not measured. Not seen on screen: a room that stands apart, a pipe with too little heat.
 
 **Fixes from your evening of 31 Dec. Your saves open in it.**
 
