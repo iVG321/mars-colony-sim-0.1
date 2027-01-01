@@ -2,6 +2,58 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Storm dust, the black sand, moving a digger (night of 1 to 2 Jan). Your old saves open; all of it is for every colony.**
+
+*The reactor in the storm*
+
+- **Its dust is sixteen times slower:** `dust_loss_per_sol` 0.08 to 0.005 in `data/buildings/power.json`. One brushing in the whole storm is enough; if nobody ever goes, 74% of its power is left. (Target from your task, the number is Claude's.) The solar panels' dust is as it was.
+- "Dust chokes" is said only under 60%; before that the card just says how much dust there is. Under a clear sky people wipe it by themselves, like a panel.
+- **The storm is soft now.** Your battery steps are untouched and nothing else was changed to make up for it. How it should bite is yours to pick.
+
+*The black sand*
+
+- **The yellow line is the rule:** a digger whose middle is inside it gets the rich rate, in old saves too. The card gives the line's own width, about 43 m; it said 60.
+- **The ghost says what a spot gives:** 4.8 kg of iron sand an hour on black sand, 2.4 on ordinary dirt. Ordinary dirt is amber once black sand is known, and still allowed. The line stays on the ground while you place or move a digger.
+
+*Moving a digger*
+
+- **The two halves know each other.** Call off the new site (or Ctrl+Z) while the old digger is still coming down and it stands again; call off the packing up and the new site goes too.
+- **Another spot:** a key on the new site's card, until its crates are there. A rover on its way turns to the new place. Levelling already done is left behind.
+- **No dead "No digger to spare":** the card says where the digger is, being packed up or in its crates on the haul rover, with a button that helps.
+- Crates no site wants any more come off the trailer at home, by night and in a storm too.
+- **In the save:** one more text mark in a list that was there already. No new format, old saves open.
+
+*Far work*
+
+- **Everything farther than 100 m from every room is a ride** (`ride_from_m` in `data/carry.json`): kits, builders, later shifts and loads already were; repairs with their spares are now. The rover waits and brings everybody home. Digger, drill and smelter run by themselves, so nobody has a shift out there.
+- On foot only when no rover can go, and the card says why. Still on foot: a look you send somebody to take yourself ("Check").
+
+*Dig site and ice well*
+
+- **Their button comes only with their kit.** Until then the card says what the thing is for and what is missing. Without a kit a click was refused, but dragging laid out a site that waited forever.
+- Kits for the dig site and the soil oven are sold nowhere, and the build menu still lists both. Left alone: that is a design talk with you.
+
+*The blotchy card and the hidden corners*
+
+- **The blank plate on a card is calm metal** at every width. Dust lies along its edges, most at the foot. The blotches were one small dust sheet laid side by side over the whole plate. A panel at 93% is a little dusty; before, any panel waiting to be wiped looked filthy.
+- **A picked solar panel has its yellow frame on its own leaning edge,** and it shows over its neighbours and through the storm. On the ground it seemed to hold the next panel too. Other buildings keep their frame on the ground.
+
+*Checked*
+
+- Four ways to sol 20 on the final build: nobody dead. Lowest battery in the storm 50 to 66%, coldest home 20 degrees, life support never cut. In the dark first the science lab (1.2 to 2.8 sols in all), then the workshop (up to 1.3). 179 to 209 kg of steel by sol 13. The bot brushed the reactor once in the whole storm.
+- Normal start to sol 300: nobody dead, lowest battery in the storm 64%, lowest ever 45% (sol 125).
+- Tight start to sol 300: nobody dead. The battery is empty at times from sol 2.9 and in the storm, life support cut for 1 hour of 96.
+- Four of your saves open, play on, and save and load the same.
+- A cancelled move at every stage, on a save with the black sand found: nobody there yet, half packed, on the rover, at the new spot, another spot before and during the drive.
+- At 150 to 170 m: builders, later shifts, kit, loads and two repairs all rode and came home together.
+- The plate clean, fully dusty and fully worn, at 1600, 1920 and 2560 wide.
+
+*Weak spots*
+
+- Crates coming off the trailer while a storm blows were not tried by themselves.
+- `tools/gate.ps1` was not run; the same runs were made by hand.
+- Frame times were not taken, because you were playing.
+
 **Rovers, the battery and clearer cards (1 Jan, late night). Your old saves open; all of it is for every colony.**
 
 *People and rovers*
@@ -11,7 +63,7 @@
 - **On foot only when no rover can go,** and the card says why: storm, dark, flat battery, none free.
 - **Why two walked back to the ice drill:** once the whole kit lay there, the old rule said "whoever is free walks". Now they drive out again after the night, a meal or for air. (Claude's choice, where they could also have stayed.)
 - **"Unloading (0 kg left)" was only words.** The trailer was empty and they were building. The card says so now.
-- Left as it was: somebody who works at a far machine or mends it still walks there, and outposts past 530 m keep their own rule.
+- Left as it was: outposts past 530 m keep their own rule. (Repairs at a far machine ride too since 2 Jan.)
 - **Rovers pull away and brake.** 1.7 s to full speed at 1x, a loaded haul rover 3.8 s, and they stop where they change between forward and back (`pull_away_s`, `brake_s` in `data/vehicles.json`). It is in the planned drive itself, so the picture and the saves agree. (Claude's choice and numbers.)
 - **The second trip follows the first one's tracks** and leaves them only on the last stretch (`trail_cost`). The more trips took a line, the stronger it pulls.
 - **They back round when the way lies behind them,** instead of driving a wide loop (`turn_back_deg`, 80 degrees). The 16 m circle stays.
@@ -480,7 +532,7 @@ Made of the workshop's own beams, one per room, no slot, one job for one or two 
 
 Before, the reactor and the turbine carried the base through the storm and nothing had to be given up.
 
-- **Dust chokes the reactor.** Its radiator silts up, down to a third in a sol at the peak. Somebody has to walk out there and brush it off, about three hours with the way there and back, two or three times a sol. HALE-9 asks and names who: "Send Bram". You decide who pays.
+- **Dust chokes the reactor.** Its radiator silts up slowly, to about three quarters over the whole storm (since 2 Jan; it was a third in a sol). Somebody can walk out there and brush it off, about three hours with the way there and back; once is enough. HALE-9 asks and names who: "Send Bram". You decide who pays.
 - **An hour out in the storm tires more than twice as much** (2.2 times). That is why rest matters before it: whoever comes in worn out has nobody to send. Left alone, people go by themselves only when it is under 60%, and only someone with 40% rest or more.
 - **5% of the sun at the peak** (was 15%).
 - **Dirt against the walls** (new, sol 8 on). The digger's leftover dirt had no use. 600 kg and half a day in suits, and a room loses a fifth less heat. There is dirt for about two or three of the four rooms. It goes through the upgrade system, like the small things. The big regolith bags would take 11 to 18 tons.
