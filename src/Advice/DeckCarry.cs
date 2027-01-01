@@ -43,9 +43,9 @@ public static partial class Deck
 
     static DeckColumn? TrayColumn(ColonySnapshot s, BuildingSnap b) => b.Trays.Count == 0 || b.Work != null ? null : new DeckColumn("TRAYS", b.Trays.Where(t => !t.In || !Unmade(s, t.Resource)).Select(t => t.Loose
         ? new DeckRow($"{Cap(t.Word)} lying here", string.Format(Inv, "{0:#,0} kg", t.Kg), Tone.Calm, "In no tray: brought here out of the way, or landed here. Anybody can fetch it")
-        : new DeckRow(t.In ? $"{Cap(t.Word)} in front" : $"{Cap(t.Word)} made", string.Format(Inv, "{0:0} of {1:0} kg", t.Kg, t.CapKg) + (t.ComingKg > 0 ? " · more coming" : ""),
+        : new DeckRow(t.In ? $"{Cap(t.Word)} in" : $"{Cap(t.Word)} out", string.Format(Inv, "{0:0} of {1:0} kg", t.Kg, t.CapKg) + (t.ComingKg > 0 ? " · more coming" : ""),
             t.In ? t.Kg < 1 ? Tone.Warning : Tone.Calm : t.Kg >= t.CapKg - 1 ? Tone.Warning : Tone.Calm,
-            t.In ? "It uses only what lies in this tray. Somebody carries it here" : "What it made, till somebody takes it away. Full, it stops") { Bar = t.CapKg > 0 ? Math.Clamp(t.Kg / t.CapKg, 0, 1) : null, Meter = Meter.Level }).ToList());
+            t.In ? "It uses only what lies in this tray. Somebody carries it here" : "What it made, till somebody takes it away. Full, it stops") { Bar = t.CapKg > 0 ? Math.Clamp(t.Kg / t.CapKg, 0, 1) : null, Meter = t.In ? Meter.Level : Meter.Progress }).ToList());
 
     /// <summary>How tired somebody is, and what a night gives back (data/carry.json outside).</summary>
     static IEnumerable<DeckRow> HoursRows(ColonySnapshot s, CrewMemberSnap c)

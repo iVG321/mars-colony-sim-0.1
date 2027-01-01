@@ -111,7 +111,7 @@ static class RowKeys
     public static float WidthOf(IReadOnlyList<RowKey> keys) => keys.FirstOrDefault(k => k.Stops != null)?.Stops is { } stops ? SliderW + 6 + Mathf.Ceil(stops.Max(k => MetalPaint.Width(MetalPaint.Bold, k.Label, 13))) : keys.Sum(WideOf) + Space * Math.Max(0, keys.Count - 1);
 
     /// <summary>Draws them with their right end at x; the rects to click go into hits.</summary>
-    public static void Draw(CanvasItem ci, IReadOnlyList<RowKey> keys, float right, float y, float h, Vector2 mouse, List<(Rect2, RowKey)> hits)
+    public static void Draw(CanvasItem ci, IReadOnlyList<RowKey> keys, float right, float y, float h, Vector2 mouse, List<(Rect2, RowKey)> hits, int? held = null)
     {
         float x = right - WidthOf(keys);
         if (keys.FirstOrDefault(k => k.Stops != null) is { Stops: { } stops } now)
@@ -119,8 +119,9 @@ static class RowKeys
             // one slider for the three: the word it is at, and a stop for each choice
             const float wide = SliderW;
             var bar = new Rect2(right - wide, y, wide, h);
-            MetalPaint.Text(ci, MetalPaint.Bold, new Vector2(bar.Position.X - 6 - MetalPaint.Width(MetalPaint.Bold, now.Label, 13), y + h / 2 + 4.7f), now.Label, 13, now.Lit ? MetalPaint.Ink : MetalPaint.InkDim);
-            SwitchPaint.Slider(ci, bar, now.At, stops.Count, bar.HasPoint(mouse) ? 1 : 0);
+            string says = held is { } at && at < stops.Count ? stops[at].Label : now.Label;
+            MetalPaint.Text(ci, MetalPaint.Bold, new Vector2(bar.Position.X - 6 - MetalPaint.Width(MetalPaint.Bold, says, 13), y + h / 2 + 4.7f), says, 13, now.Lit || held != null ? MetalPaint.Ink : MetalPaint.InkDim);
+            SwitchPaint.Slider(ci, bar, held ?? now.At, stops.Count, bar.HasPoint(mouse) ? 1 : 0);
             for (int i = 0; i < stops.Count; i++) hits.Add((new Rect2(bar.Position.X + i * wide / stops.Count, y, wide / stops.Count, h), stops[i]));
             return;
         }

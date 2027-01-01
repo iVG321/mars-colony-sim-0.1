@@ -79,6 +79,10 @@ public sealed partial class PickCard : Control
             _thumb = thumb != null && ResourceLoader.Exists(thumb) ? GD.Load<Texture2D>(thumb) : null;
         }
         for (int i = 0; i < _keys.Length; i++) _now[i] = i < keys.Count ? keys[i] : null;
+        foreach (var p in _panels) p.Columns.Small = Small;
+        if (_of != card.Kind + ":" + card.Title) { Array.Clear(_need); _close = false; }
+        // words that grew past their glass: the widths are shared out again, and never taken back while this card is up
+        else if (_roomy && _shown.Select((p, i) => i >= Most || !_panels[i].Visible || !Lists(p) || _panels[i].Columns.Fits(p.Columns, _panels[i].Size.X - 2 * G.Side, ListHigh)).Contains(false)) _laid = "";
         Lay();
         for (int i = 0; i < _keys.Length; i++)
         {
@@ -119,12 +123,21 @@ public sealed partial class PickCard : Control
     void Lay()
     {
         if (_card is not { } card) return;
-        string key = $"{Size}|{string.Join(",", _shown.Select(p => $"{p.Wide}{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}|{_lone}|{(card.Upgrades is { } u0 ? UpgradeBoard.Want(u0, Panel.Inner(Size.Y - 6)) : 0)}";
+        string key = $"{Size}|{string.Join(",", _shown.Select(p => $"{p.Wide}/{string.Join(".", p.Columns.Select(c => c.Rows.Count))}/{p.Columns.Any(c => c.Mid.Length > 0)}{Seated(p)}{p.Columns[0].Tiles?.Count}"))}|{_now[0] != null}|{_now[1] != null}|{_lone}|{(card.Upgrades is { } u0 ? UpgradeBoard.Want(u0, Panel.Inner(Size.Y - 6)) : 0)}";
         if (key == _laid) return;
         _laid = key;
+        Share(card);
+        // still too long: the picture stands behind the words and gives the lists its room
+        if (!_roomy && !_tight && !_close && Size.X >= 640 && card.Upgrades != null) { _close = true; Share(card); }
+    }
+    bool _close;
+
+    void Share(DeckCard card)
+    {
         float ups = card.Upgrades is { } fits ? UpgradeBoard.Want(fits, Panel.Inner(Size.Y - 6)) + 2 * G.Side : 0;
         _tight = false;
         if (ups > 0 && _shown.Count > 0 && _shown[0].Columns[0].Tiles is { } much) _tight = Size.X - HeadW - 2 * G.Frame - ups - 2 * Gap < ItemBoard.Least(much.Count) + 2 * G.Side + (_shown.Any(p => Seated(p) > 0) ? 90 : 0);
+        _tight |= _close && ups > 0;
         if (_tight) ups = UpgradeBoard.Want(card.Upgrades!, Panel.Inner(Size.Y - 6), true) + 2 * G.Side;
         _fits.Tight = _tight;
         var row = KeyRow;
@@ -173,21 +186,29 @@ public sealed partial class PickCard : Control
         float free = room - own.Sum(), sharing = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)_shown[i].Wide);
         for (int i = 0; i < count; i++) if (own[i] == 0 && Table(i) && free * (float)_shown[i].Wide / sharing < TableWide) own[i] = Mathf.Min(TableWide, free / Math.Max(1, own.Count(o => o == 0)) * 1.2f);
         float tables = own.Sum(), others = Enumerable.Range(0, count).Where(i => own[i] == 0).Sum(i => (float)_shown[i].Wide);
-        float Share(int i) => own[i] > 0 ? Mathf.Floor(own[i]) : Mathf.Floor((room - tables) * (float)_shown[i].Wide / others);
+        float Part(int i) => own[i] > 0 ? Mathf.Floor(own[i]) : Mathf.Floor((room - tables) * (float)_shown[i].Wide / others);
         wells.Clear();
-        for (int i = 0; i < Most; i++)
+        var wides = new float[count];
+        for (int i = 0; i < count; i++)
         {
-            _panels[i].Visible = i < count;
-            if (i >= count) continue;
-            float wide = i == count - 1 ? pw - G.Frame - at : Share(i);
+            float wide = i == count - 1 ? pw - G.Frame - at : Part(i);
             // a plant with little to say does not stretch over the whole console: the rest is a blank plate
             if (i == count - 1 && _shown[0].Columns[0].Tiles != null && i > 0 && own[i] == 0 && G.LastMost * _shown[i].Columns.Count + 2 * G.Side is var most && wide > most + 60) wide = most;
             // nor does a card's only panel: what its places, its tiles or its columns can use
             if (count == 1) wide = Mathf.Min(wide, 2 * G.Side + (own[0] > 0 ? own[0] : _shown[0].Columns[0].Tiles is { } few ? ItemBoard.Wide(few.Count, room - 2 * G.Side) : Mathf.Max(G.LoneMost * _shown[0].Columns.Count, G.LastMost * Mathf.Ceil(_shown[0].Columns.Max(c => c.Rows.Count) / Mathf.Max(1, Panel.Inner(Size.Y - 6) / (Small ? 17 : 19))))));
-            var well = new Rect2(at, 3, wide, Size.Y - 6);
+            wides[i] = wide;
+            at += wide + Gap;
+        }
+        MakeRoom(wides);
+        at = G.Frame;
+        for (int i = 0; i < Most; i++)
+        {
+            _panels[i].Visible = i < count;
+            if (i >= count) continue;
+            var well = new Rect2(at, 3, wides[i], Size.Y - 6);
             wells.Add(well);
             (_panels[i].Position, _panels[i].Size) = (new Vector2(px + at, 3), well.Size);
-            at += wide + Gap;
+            at += wides[i] + Gap;
         }
         if (ups > 0)
         {
@@ -197,7 +218,45 @@ public sealed partial class PickCard : Control
             (_fits.Position, _fits.Size) = (_fitGlass.Position + new Vector2(G.Side, G.Top), new Vector2(ups - 2 * G.Side, Panel.Inner(well.Size.Y)));
         }
         float side = G.Frame - G.Out;     // the picture's glass begins and ends where the panels' does
-        _metal.Holes(Pic > 0 ? new Rect2(side, side, Pic - 2 * side, Pic - 2 * side) : default, wells.Select(w => new Rect2(w.Position + new Vector2(px, 0), w.Size)).ToList());
+        _metal.Holes(Pic > 0 ? new Rect2(side, side, Pic - 2 * side, Pic - 2 * side) : Behind ? new Rect2(side, side, HeadW - 2 * side - 1, Size.Y - 2 * side) : default, wells.Select(w => new Rect2(w.Position + new Vector2(px, 0), w.Size)).ToList());
+    }
+
+    readonly float[] _need = new float[Most];
+    bool _roomy;     // every list fits on its glass
+    static bool Lists(DeckPanel p) => p.Columns.All(c => c.Seats == null && c.Tiles == null);
+    float ListHigh => Size.Y - 6 - G.Top - 2;
+
+    /// <summary>Every list as wide as it takes to show all its rows at once: what it lacks comes from the panels beside it that have some to spare. Where that is not
+    /// enough the lines stand a little closer on the whole card, and only a list that is still too long scrolls.</summary>
+    void MakeRoom(float[] wides)
+    {
+        float high = ListHigh;
+        // first with every row on a line of its own, then with some of them broken in two; closer lines only after that
+        foreach (var (dense, whole) in new[] { (false, true), (false, false), (true, true), (true, false) })
+        {
+            bool last = dense && !whole;
+            var need = new float[wides.Length];
+            bool all = true;
+            for (int i = 0; i < wides.Length; i++)
+            {
+                var p = _shown[i];
+                var cols = _panels[i].Columns;
+                cols.Dense = dense;
+                if (!Lists(p)) { need[i] = p.Columns[0].Tiles is { } t ? Mathf.Min(wides[i], ItemBoard.Least(t.Count) + 2 * G.Side) : wides[i]; continue; }
+                float w = p.Columns.Any(c => c.Mid.Length > 0) ? 176 : 100;
+                while (w < 620 && !(cols.Fits(p.Columns, w - 2 * G.Side, high) && (!whole || cols.OneLine(p.Columns, w - 2 * G.Side)))) w += 12;
+                if (w >= 620) { all = false; w = wides[i]; }
+                need[i] = _need[i] = Mathf.Max(w, _need[i]);
+            }
+            float lack = Enumerable.Range(0, need.Length).Sum(i => Mathf.Max(0, need[i] - wides[i])), spare = Enumerable.Range(0, need.Length).Sum(i => Mathf.Max(0, wides[i] - need[i]));
+            _roomy = all && lack <= spare;
+            if (!_roomy && !last) { Array.Clear(_need); continue; }
+            if (lack <= 0) return;
+            float share = Mathf.Min(1, spare / lack), total = wides.Sum();
+            for (int i = 0; i < wides.Length; i++) wides[i] = Mathf.Floor(wides[i] < need[i] ? wides[i] + (need[i] - wides[i]) * share : spare > 0 ? wides[i] - (wides[i] - need[i]) * lack * share / spare : wides[i]);
+            wides[^1] += total - wides.Sum();
+            return;
+        }
     }
 
     /// <summary>What a panel with places in it needs: their keys, and a readable width for whatever stands beside them. 0: it has none.</summary>
@@ -209,6 +268,7 @@ public sealed partial class PickCard : Control
         if (_card is not { } card) return;
         float pic = Pic;
         if (pic > 0) Picture(card, pic);
+        else if (Behind) Backdrop(card);
         var (x, room) = Words;
         float y = 3 + G.Top + G.Title, floor = (_keyStrip.Visible ? KeyRow.Position.Y : Size.Y) - 4;
         int fs = Small ? 12 : 14;
@@ -248,6 +308,24 @@ public sealed partial class PickCard : Control
             string says = MetalPaint.Width(MetalPaint.Face, note, fs - 1) <= room ? note : note.Split(',')[0];
             MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y += fs + 2), MetalPaint.Fit(MetalPaint.Face, says, fs - 1, room), fs - 1, MetalPaint.InkDim);
         }
+    }
+
+    /// <summary>A plant with so many tiles that its picture has no place of its own: it stands behind the words, dark under them and clear between them and the keys.</summary>
+    bool Behind => _tight && Size.X >= 640 && _face == null && _thumb != null;
+
+    void Backdrop(DeckCard card)
+    {
+        var glass = new Rect2(0, 0, HeadW - 1, Size.Y).Grow(G.Out - G.Frame);
+        var ts = _thumb!.GetSize();
+        // the middle of it, as wide as the glass is, and the lower part where the building stands on its ground
+        float high = ts.X * glass.Size.Y / glass.Size.X, top = Mathf.Max(0, (ts.Y - high) * 0.55f);
+        DrawTextureRectRegion(_thumb, glass, new Rect2(0, top, ts.X, Mathf.Min(high, ts.Y)));
+        var dark = new Color(0.03f, 0.03f, 0.033f);
+        // dark as far down as the why goes, clear a little further on
+        int fs = Small ? 11 : 13, lines = card.Why.Length == 0 ? 0 : MetalPaint.Wrap(MetalPaint.Face, card.Why, fs, Words.Wide, 3).Count;
+        float y1 = glass.Position.Y, words = y1 + 32 + (fs + 3) * lines, clear = words + 20;
+        DrawRect(new Rect2(glass.Position, new Vector2(glass.Size.X, words - y1)), dark with { A = 0.70f });
+        for (float y = words; y < glass.End.Y; y += 1) DrawRect(new Rect2(glass.Position.X, y, glass.Size.X, 1), dark with { A = Mathf.Lerp(0.70f, 0.05f, Mathf.Clamp((y - words) / (clear - words), 0, 1)) });
     }
 
     void Picture(DeckCard card, float pic)

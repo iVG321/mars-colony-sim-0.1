@@ -169,8 +169,8 @@ public sealed partial class ItemBoard : Control
             int lines = takes ? 2 : 3, line = L.StatePx + 1;
             var ink = t.Dim ? MetalPaint.InkFaint : t.Tone == Tone.Calm ? MetalPaint.InkDim : MetalPaint.ToneInk(t.Tone, MetalPaint.InkDim).Lerp(Colors.White, 0.15f);
             float y = top + L.StatePx - 1;
-            if (wide >= 40)     // narrower than a word: the lamps and the hover say it
-            foreach (var says in MetalPaint.Wrap(MetalPaint.Face, t.State, L.StatePx, wide, lines)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(side, y), says, L.StatePx, ink); y += line; }
+            if (wide >= 24)     // narrower than a word: the lamps and the hover say it
+            foreach (var says in Words(t, wide, lines)) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(side, y), says, L.StatePx, ink); y += line; }
             _tips.Add((new Rect2(c.At.Position, new Vector2(c.At.Size.X, foot)), t.Tip));
             float at = side;
             if (takes && wide >= t.In.Count * (L.TakesPx + 3) + 34) at = MetalPaint.Text(this, MetalPaint.Caps, new Vector2(side, foot - L.TakesPx / 2 + 4), "FROM", 9, Faded(MetalPaint.InkFaint)) + 5;
@@ -194,9 +194,17 @@ public sealed partial class ItemBoard : Control
             // amber while it fills, green once there is enough; with no level to reach the lamps only say how full its store is
             if (level || t.Foot.StartsWith("Room", StringComparison.Ordinal)) _leds.Put(t.Key, lamps, LedKind.Along, t.Share, level && t.Enough ? Meter.Level : Meter.Progress, level && !t.Enough ? Tone.Warning : Tone.Calm);
             if (level) Metal(this, c.Strip, i * 60 + 30);
-            else MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, c.Strip.Position.Y + 14), MetalPaint.Fit(MetalPaint.Face, t.Foot, L.StatePx, room), L.StatePx, Faded(MetalPaint.InkDim));
+            else MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, c.Strip.Position.Y + 14), MetalPaint.Fit(MetalPaint.Face, t.Foot, MetalPaint.FitSize(MetalPaint.Face, t.Foot, L.StatePx, 9, room), room), MetalPaint.FitSize(MetalPaint.Face, t.Foot, L.StatePx, 9, room), Faded(MetalPaint.InkDim));
         }
         _leds.End();
+    }
+
+    /// <summary>The state whole, or in short where it would be cut, or nothing where even that would: the hover has all of it.</summary>
+    static IReadOnlyList<string> Words(ItemTile t, float wide, int lines)
+    {
+        foreach (var say in new[] { t.State, t.Brief })
+            if (say.Length > 0 && MetalPaint.Wrap(MetalPaint.Face, say, L.StatePx, wide, lines) is var got && !got.Any(l => l.EndsWith('…'))) return got;
+        return t.Brief.Length == 0 ? MetalPaint.Wrap(MetalPaint.Face, t.State, L.StatePx, wide, lines) : Array.Empty<string>();
     }
 
     /// <summary>The item on its small screen, lit from behind; an amber edge and a 1 in the corner: it is made first.</summary>

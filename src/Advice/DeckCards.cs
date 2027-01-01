@@ -99,11 +99,11 @@ public static partial class Deck
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
         if (IceRow(s, b) is { } iceRow) state.Insert(0, iceRow);
-        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Uses the battery down to", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
+        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Battery floor", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". It uses the battery down to here. Under it, it runs on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
         if (!marked && data != null)
             foreach (var res in b.Parts.SelectMany(p => p.In).Select(i => i.Item1).Distinct())
                 if (Why.KeptForCrew(s, b, res, data) is > 0 and var stay)
-                    state.Insert(Math.Min(1, state.Count), new DeckRow($"Leaves {Why.Res(s.Labels, res)}", string.Format(Inv, "{0:#,0} kg", stay), s.Stores.Where(x => x.Resource == res).Sum(x => x.Level) <= stay + 0.5 ? Tone.Notice : Tone.Calm,
+                    state.Insert(Math.Min(1, state.Count), new DeckRow($"Keeps {Why.Res(s.Labels, res)}", string.Format(Inv, "{0:#,0} kg", stay), s.Stores.Where(x => x.Resource == res).Sum(x => x.Level) <= stay + 0.5 ? Tone.Notice : Tone.Calm,
                         string.Format(Inv, "{0:0} kg for each person here. It takes none of that", stay / Math.Max(1, s.Crew.Alive))));
         if (data != null && b.Work == null && NextDeckRow(s, f, data, b) is { } deck) state.Insert(0, deck);
         // a buffer gas maker lives on spare power: flat out is not what it gets done
@@ -167,13 +167,17 @@ public static partial class Deck
     static DeckColumn? FlowTable(BuildingSnap b)
     {
         var rows = new List<DeckRow>();
+        var small = new HashSet<string>(StringComparer.Ordinal);
         foreach (var g in b.Flows.Where(x => !x.Vent && Math.Abs(x.PerS) > 0 && x.Part is not ("Loading" or "Refill")).GroupBy(x => x.Resource).OrderByDescending(g => g.Key == "power").ThenByDescending(g => g.Any(x => x.PerS > 0)).ThenByDescending(g => g.Sum(x => Math.Abs(x.PerS))))
         {
             double takes = -g.Where(x => x.PerS < 0).Sum(x => x.PerS), makes = g.Where(x => x.PerS > 0).Sum(x => x.PerS);
             string tip = string.Join("\n", g.Select(x => $"{x.Part}: {(x.PerS < 0 ? "takes" : "makes")} {Flow(g.Key, Math.Abs(x.PerS))}"));
             if (makes > 0 && g.Key != "power" && b.Labels.TryGetValue(g.Key, out var lab) && lab.Store.Length > 0) tip += $"\nGoes into the {lab.Store}";
+            if (g.Key != "power" && Math.Max(takes, makes) * 86400 < 1) small.Add(Cap(Why.Res(b.Labels, g.Key)));
             rows.Add(new DeckRow(g.Key == "power" ? "Power, now" : Cap(Why.Res(b.Labels, g.Key)), makes > 0 ? Flow(g.Key, makes) : "", makes > 0 ? Tone.Good : Tone.Calm, tip) { Mid = takes > 0 ? Flow(g.Key, takes) : "" });
         }
+        // a home moves ten things a day: what is under a kilo does not get a row of its own, the heaviest of the long list stays
+        if (rows.Count > 7) rows.RemoveAll(r => small.Contains(r.Left));
         return rows.Count == 0 ? null : new DeckColumn("IN A DAY", rows) { Mid = "takes", Note = "makes" };
     }
 
@@ -192,7 +196,7 @@ public static partial class Deck
                 rows.Add(new DeckRow("Switched off", $"kept at {Why.C(v.LifeSupportFloorK)}", Tone.Calm, "Only free of frost. Switch it on and it warms up before anyone goes in"));
             if (IsOpening(b) && b.Hole == null && v.TempK < v.LifeSupportFloorK)
                 rows.Add(new DeckRow("Opens at", $"{Why.C(v.LifeSupportFloorK)}, {WarmsIn(v)}", v.WarmInH == null ? Tone.Warning : Tone.Calm, "Its hatches open once it is this warm and its air is in. At the heat it gets now"));
-            if (v.Piped) rows.Add(new DeckRow("Warmed by the reactor", v.PipeW > 1 ? string.Format(Inv, "{0:0.0} kW", v.PipeW / 1000) : s.Buildings.Any(r => r.Radiator is { PipeW: > 0 }) ? "warm enough" : "pipe is cold", v.PipeW > 1 || s.Buildings.Any(r => r.Radiator is { PipeW: > 0 }) ? Tone.Calm : Tone.Notice,
+            if (v.Piped) rows.Add(new DeckRow("Reactor heat", v.PipeW > 1 ? string.Format(Inv, "{0:0.0} kW", v.PipeW / 1000) : s.Buildings.Any(r => r.Radiator is { PipeW: > 0 }) ? "warm enough" : "pipe is cold", v.PipeW > 1 || s.Buildings.Any(r => r.Radiator is { PipeW: > 0 }) ? Tone.Calm : Tone.Notice,
                 "The heat pipe from the reactor reaches this room through the main hab. It costs no power. When the pipe has too little, the electric heater makes up the rest by itself"));
             else if (s.Volumes.Any(x => x.Piped && x.Site == v.Site)) rows.Add(new DeckRow("Not on the heat pipe", "electric only", Tone.Notice, "The reactor's heat reaches every room joined to the main hab by a hatch or a passage. This one stands apart"));
             double got = v.HeaterLsW + v.HeaterComfortW, ask = v.HeaterLsAskW + v.HeaterComfortAskW;
@@ -290,7 +294,7 @@ public static partial class Deck
         if (b.Cleaning != null || b.Dust < 0.995)
             rows.Add(new DeckRow("Clear of dust", string.Format(Inv, "{0:0}%", b.Dust * 100), b.Cleaning != null ? Tone.Notice : Tone.Calm, b.Cleaning != null ? Sentence(Why.Clean(b.Cleaning)) : "The crew wipe it when a tenth of its output is gone") { Bar = Math.Clamp(b.Dust, 0, 1), Meter = Meter.Level });
         if (b.Ground is { } gr)
-            rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "Left in the ground", b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
+            rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "In the ground", b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
                 $"{gr.Name} held {Mass(gr.CapKg)} of {Why.Res(b.Labels, gr.Yield)} at the start; every digger on it shares what is left") { Bar = gr.CapKg > 0 ? Math.Clamp(gr.LeftKg / gr.CapKg, 0, 1) : null });
         if (b.Warm is { } up)
         {
@@ -440,7 +444,7 @@ public static partial class Deck
         foreach (var l in s.Labels.Values.Where(l => l.Tip.Length > 0 && l.PieceKg <= 0))
             if (st.TryGetValue(l.Id, out var x) && x.Capacity > 0) plants.Add(Store(x, l.Tip));
 
-        var cols = new List<DeckColumn> { new("CREW", crew), Standards(s), new("POWER", power), new("STORES", stores) };
+        var cols = new List<DeckColumn> { new("CREW", crew.Concat(Standards(s)).ToList()), new("POWER", power), new("STORES", stores) };
         // what stood in the top strip till 25 Dec: how long without Earth, the line to it, how far the forecast looks
         var earth = new List<DeckRow>();
         if (QuietRow(s, data) is { } quiet) earth.Add(quiet);

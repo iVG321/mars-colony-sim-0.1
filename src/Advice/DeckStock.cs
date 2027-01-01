@@ -17,6 +17,8 @@ public sealed record ItemTile(string Key, string Name, string Picture, string St
     public RowKey? Less { get; init; }
     public RowKey? Keep { get; init; }
     public RowKey? More { get; init; }
+    /// <summary>The state again in two or three short words, for a tile too narrow for all of it.</summary>
+    public string Brief { get; init; } = "";
     /// <summary>What stands in the keys' place where there is no level.</summary>
     public string Foot { get; init; } = "";
 }
@@ -95,6 +97,7 @@ public static partial class Deck
             + $"\nAt full speed {Amount(hour)} an hour" + (power > 0 ? string.Format(Inv, ", with {0:0.0} kW", power / 1000) : "")
             + (gives.Count > 1 ? $". It leaves {string.Join(" and ", gives.Where(g => g != item).Select(g => Why.Res(b.Labels, g)))} too" : "");
         string key = b.Kind + ":" + part.Name + ":" + item;
+        string brief = b.Off || b.ShutDown ? "Off" : runs ? "Making it" : lacks != null ? $"No {Why.Res(b.Labels, lacks)}" : stock != null && !wanted ? "Enough" : little is { } few ? $"Low {Why.Res(b.Labels, few.Res)}" : b.NoPower ? "No power" : "Waiting";
         if (stock is not { } x)
         {
             var stores = s.Stores.Where(z => z.Resource == item).ToList();
@@ -103,7 +106,7 @@ public static partial class Deck
             var from = past ? $"{name} from {source}" : name;
             return new ItemTile(key, from, res.Picture, state, tone, cannot, tip, Mass(here), open ? 0 : Math.Clamp(here / room, 0, 1), false, takes)
             {
-                Foot = past ? $"Uses up all the {source}" : open ? "No limit" : "Room for " + Mass(room),
+                Brief = brief, Foot = past ? $"Uses up all the {source}" : open ? "No limit" : "Room for " + Mass(room),
             };
         }
         string keep = StockAmount(x, x.Keep), what = x.PieceKg > 0 && data.Resources[item].Pieces is { Length: > 0 } p2 ? Low(p2) : word;
@@ -112,7 +115,7 @@ public static partial class Deck
             + (x.ForSites > 0.5 ? $"\nBuilding sites still want {StockAmount(x, x.ForSites)}: that is made on top" : "\nWhat a building site needs is made on top");
         return new ItemTile(key, name, res.Picture, state, tone, cannot, tip, StockAmount(x, x.Level), x.Keep > 0 ? Math.Clamp(x.Level / x.Keep, 0, 1) : 1, x.Level >= x.Keep - 1e-6, takes)
         {
-            First = new RowKey("first:" + item, "", (x.First ? $"{name} first: made before anything else.\nClick: back in line with the rest" : "Click: make this first, before anything else, until there is enough of it") + "\n" + tip, true, x.First),
+            Brief = brief, First = new RowKey("first:" + item, "", (x.First ? $"{name} first: made before anything else.\nClick: back in line with the rest" : "Click: make this first, before anything else, until there is enough of it") + "\n" + tip, true, x.First),
             Less = new RowKey("keep:-:" + item, "−", down ? $"Keep {StockAmount(x, x.Down)}" : x.Least > 0 ? $"Never under {StockAmount(x, x.Least)}: a repair may need it" : "None for the shelf: made only when a site needs it", down),
             Keep = new RowKey("keep:auto:" + item, keep, rule + (x.Set ? "\nYou set this. Click: back to auto, the colony picks the level, more as more people come" : "\nOn auto: the colony picks the level, more as more people come. Click: hold it as it is now"), true, x.Set),
             More = new RowKey("keep:+:" + item, "+", up ? $"Keep {StockAmount(x, x.Up)}" : "The stores hold no more. Another store makes room", up),
