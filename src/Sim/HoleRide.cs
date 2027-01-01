@@ -81,7 +81,7 @@ public sealed partial class Colony
     string? HoleRideWord(int k, out bool far, out string? soon)
     {
         far = false; soon = null;
-        if (CD.HolesFromM <= 0 || k >= _depFound.Length || _depFound[k] || !_depRadar[k] || Scout.Deposits[k].Family != MarsColony.World.Scouting.ShallowIce) return null;
+        if (CD.HolesFromM <= 0 || k >= _depFound.Length || _depFound[k] || !_depRadar[k] || Scout.Deposits[k].Family != MarsColony.World.Scouting.ShallowIce && !DarkPatch(k)) return null;
         far = HoleFar(k);
         if (!far) return null;
         if (HoleRover(k, out _, out _) is var v and >= 0) return KindOf(v).Name;
@@ -159,7 +159,7 @@ public sealed partial class Colony
     {
         if (_vMode[v] != VOut) { LeaveBore(i); return; }   // it left without them: home on foot
         int k = _vBore[v] - 1;
-        if (_vTrip[v] == TripNone && k >= 0 && _vBoreLeft[v] > 0 && !_tripsHold && !StormHold && k < _depFound.Length && !_depFound[k])
+        if (_vTrip[v] == TripNone && k >= 0 && _vBoreLeft[v] > 0 && !_tripsHold && !StormHold && k < _depFound.Length && !_depFound[k] && !RockAt(k))
         {
             double drive = HomeM(v, _vX[v], _vY[v]) / CarFor(v).Speed, hole = Scout.SurveyTimeS + CD.HolesSpareH * 3600;
             double air = _suAir.Length > i && SuitsOn ? _suAir[i] + _vO2[v] / SU("o2_kg_h") / 2 : 99;

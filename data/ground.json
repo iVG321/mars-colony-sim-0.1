@@ -9,5 +9,12 @@
     "depth_m": { "value": 0.5, "unit": "m", "status": "assumption", "note": "Dug depth of the shallow icy layer the drill works over its patch (Phoenix found pore ice 5-18 cm down; SWIM: ice within the top metre). Sets how much the patch holds: area x depth x soil density, counted down as it is dug (Model.GroundCapKg, Colony._groundDug). 24 x 20 m x 0.5 m x 1,500 kg/m3 = 360 t of soil, about 25 t of ice at 7%: a few hundred sols of one drill" },
     "soil_density_kg_m3": { "value": 1500, "unit": "kg/m3", "status": "sourced", "source": "Bulk density of Martian regolith about 1,200-1,600 kg/m3 (Viking and MER soil mechanics, old constants regolith)" },
     "_finite_note": "Finite (Ivo 12-19): the near patch runs out; the drill stops with \"dug out\" and the forecast names the sol ahead. The rich deposits farther out (old ice map, 1-1.3 km) come with the rovers"
+  },
+
+  "black_sand": {
+    "name": "Black sand",
+    "iron_share": { "value": 0.24, "unit": "kg iron sand / kg dug", "status": "assumption",
+      "source": "Dark dunes of basalt sand, olivine, pyroxene and magnetite, at Gale (Bagnold dunes, Curiosity 2015 to 2017); the share a magnet keeps is this game's",
+      "note": "Twice what ordinary dirt gives: the digger's rich_ rate (data/buildings/industry.json). Black sand is Ivo's name. It does not run out" }
   }
 }

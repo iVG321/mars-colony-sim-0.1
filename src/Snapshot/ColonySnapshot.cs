@@ -833,6 +833,8 @@ public sealed record FoundDepositSnap(int Index, string Family, double X, double
     public double Confidence { get; init; } = 1;
     /// <summary>The first ice, hidden near the base: a core pulled on foot proves it, and a drill can stand there.</summary>
     public bool Near { get; init; }
+    /// <summary>A dark patch orbit saw: black sand once it is proved (ByRadar false), a maybe before that.</summary>
+    public bool Sand { get; init; }
     /// <summary>The first core near the base, on its way to the lab's check, and who pulled it.</summary>
     public IceCoreStage Core { get; init; }
     public int CoreWho { get; init; } = -1;
@@ -852,6 +854,8 @@ public sealed record ScoutSnap(int Version, ulong[] Explored, ulong[] Surveyed, 
     public int NearLeft { get; init; }
     /// <summary>A core pulled this close to the middle of a find proves it (m).</summary>
     public double CoreReachM { get; init; }
+    /// <summary>Dark patches that turned out to be only rock.</summary>
+    public int DarkRocks { get; init; }
 }
 
 public sealed class ColonySnapshot
@@ -862,6 +866,10 @@ public sealed class ColonySnapshot
     /// <summary>The standing word to drill holes in the ice of this deposit: once (Keep false: at first light or when somebody is free), or going on by itself. And where the player aimed.</summary>
     public (int Deposit, bool Keep)? IceHunt { get; init; }
     public (int Deposit, double X, double Y)? IceAim { get; init; }
+    /// <summary>The same for the black sand hunt.</summary>
+    public (int Deposit, bool Keep)? SandHunt { get; init; }
+    /// <summary>The standing word that goes for this spot.</summary>
+    public (int Deposit, bool Keep)? HuntFor(FoundDepositSnap f) => f.Sand ? SandHunt : IceHunt;
     public string StormKeep { get; init; } = ""; public double StormKeptSol { get; init; }
     /// <summary>The items with a stock level (spine.json store_targets keep), one level each for the whole colony.</summary>
     public IReadOnlyList<StockSnap> Stocks { get; init; } = Array.Empty<StockSnap>();

@@ -122,7 +122,7 @@ public sealed partial class Colony
         bool copied = sites.Id.Length != scenario.Sites.Count;   // a start copied for scale: a patch at every copy, and panels somebody has kept clean
         bool hunt = scenario.IceHunt && !copied;
         double iceFromM = hunt ? new MarsColony.World.DataSet("world.json", data.WorldJson).Number("deposits.near_ride_min", "m") : 0;
-        sites.Bake(data, worldSeed, entries, hunt, iceFromM);
+        sites.Bake(data, worldSeed, entries, hunt, iceFromM, hunt && !data.OldDiggers);
         sites.Settle(data, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");

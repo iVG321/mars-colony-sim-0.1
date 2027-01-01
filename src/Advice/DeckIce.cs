@@ -31,7 +31,7 @@ public static partial class Deck
     static string FarWords(double m) => m < 1000 ? string.Format(Inv, "{0:0} m", Math.Round(m / 10) * 10) : string.Format(Inv, "{0:0.0} km", m / 1000);
 
     /// <summary>The kind of building that brings a find's ice up.</summary>
-    static BuildingDef? IceTaker(FoundDepositSnap f, GameData data) => data.Buildings.Values.FirstOrDefault(d => f.Near ? d.SitsOn != null : d.DigsFamily == f.Family);
+    static BuildingDef? IceTaker(FoundDepositSnap f, GameData data) => data.Buildings.Values.FirstOrDefault(d => f.Sand ? d.RichOn != null : f.Near ? d.SitsOn != null : d.DigsFamily == f.Family);
 
     /// <summary>Who has the player's order to this spot: on their way, or at work on it.</summary>
     public static IReadOnlyList<CrewMemberSnap> IceGoers(ColonySnapshot s, IceSpot at) => IceGoers(s, at.X, at.Y, at.Find is { } f ? FindReach(s, f) : at.RadiusM);
@@ -45,14 +45,15 @@ public static partial class Deck
         : c.OrderAt is { } o && c.Doing == CrewDoing.Walking && Math.Abs(c.X1 - o.X) + Math.Abs(c.Y1 - o.Y) < 1 && c.T1 > s.TimeS ? "there in " + Hours(c.T1 - s.TimeS) : "on the way";
 
     /// <summary>The news when a core is up, when a circle turns out empty, and when somebody comes back without one.</summary>
-    public static string IceProved(FoundDepositSnap f, GameData data) => string.Format(Inv, "The ice core is clean: about {0:#,0} t of water, no space worms. {1}", Math.Max(1, f.WaterKg / 1000), IceTaker(f, data) is { } d ? $"The {Low(d.Name)} can go there now" : "").TrimEnd();
+    public static string IceProved(FoundDepositSnap f, GameData data) => f.Sand ? "Black sand, heavy with iron. A digger here gives twice as much" : string.Format(Inv, "The ice core is clean: about {0:#,0} t of water, no space worms. {1}", Math.Max(1, f.WaterKg / 1000), IceTaker(f, data) is { } d ? $"The {Low(d.Name)} can go there now" : "").TrimEnd();
     public static string IceCoreUp(ColonySnapshot s, GameData data, FoundDepositSnap f) => $"The ice core is up. {(CoreAt(s, data, f) is { Press: not null } ? "It needs a lab before anybody drills" : $"{NameOf(s, f.CoreWho)} takes it to the lab first")}";
+    public const string OnlyRock = "Only dark rock. The next dark patch is on the map";
     public const string IceRock = "Nothing but rock there. One spot less to look at";
     public static string IceEmptyHanded(string name) => $"{name} came away before the ice core was up. Send somebody again";
 
     /// <summary>What stands on a find and digs it.</summary>
     static BuildingSnap? IceDigger(ColonySnapshot s, GameData data, IceSpot at) => at.Find is not { } f ? null
-        : s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var d) && (f.Near ? d.SitsOn != null : d.DigsFamily == f.Family) && (b.X - at.X) * (b.X - at.X) + (b.Y - at.Y) * (b.Y - at.Y) <= at.RadiusM * at.RadiusM);
+        : s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var d) && (f.Sand ? d.RichOn != null : f.Near ? d.SitsOn != null : d.DigsFamily == f.Family) && (b.X - at.X) * (b.X - at.X) + (b.Y - at.Y) * (b.Y - at.Y) <= at.RadiusM * at.RadiusM);
 
     /// <summary>The vehicle out on a trip with a stop inside the spot.</summary>
     static VehicleSnap? IceRover(ColonySnapshot s, IceSpot at)
@@ -99,19 +100,42 @@ public static partial class Deck
         }
         if (f.Core != IceCoreStage.None) return CoreAt(s, data, f) is var held ? held.Press is { } help ? new(held.Verb!, Lock(s, help["place:".Length..]) == null ? help : null, held.Why) : new("Wait for the lab", null, held.Why) : null;
         var taker = IceTaker(f, data);
-        if (f.ByRadar && (f.Near || taker == null || BaseFar(s, f.X, f.Y) <= data.Steps.CoreWalkM))
+        if (f.ByRadar && (f.Near || f.Sand || taker == null || BaseFar(s, f.X, f.Y) <= data.Steps.CoreWalkM))
         {
             string core = f.HolesWanted > 0 ? "Drill holes" : "Take ice core", auto = "auto:" + CorePress(f), so = f.HolesWanted > 0 ? $"{HolesSo(f)}. " : "";
-            if (s.IceHunt is { Keep: true } h && h.Deposit == f.Index) return new(core, null, $"{so}They go by themselves, by daylight. Right click stops it", auto, true);
+            if (s.HuntFor(f) is { Keep: true } h && h.Deposit == f.Index) return new(core, null, $"{so}They go by themselves, by daylight. Right click stops it", auto, true);
             if (s.Vehicles.FirstOrDefault(v => v.HolesAt == f.Index) is { } out2) return new(core, null, $"{so}They are out with the {Low(out2.Name)}. {RightAuto}", auto);
             if (IceGoers(s, at).Count > 0) return new(core, null, $"{so}Somebody is on it already. {RightAuto}", auto);
-            if (s.IceHunt is { } once && once.Deposit == f.Index) return new(core, null, $"{so}{HuntWaits(s, data, f)}. {RightAuto}", auto);
+            if (s.HuntFor(f) is { } once && once.Deposit == f.Index) return new(core, null, $"{so}{HuntWaits(s, data, f)}. {RightAuto}", auto);
             return CoreNo(s, data, f) is { } no ? new(core, null, so + no, auto) : new(core, CorePress(f), $"{so}{(CoreLater(s, data) ?? HoleWay(f, data))}. {RightAuto}", auto);
         }
         if (taker == null) return null;
+        if (f.Sand) return IceDigger(s, data, at) != null ? null : SandMove(s, data, f) is { } dig ? new(dig.Verb, dig.Press, $"One digger here feeds a whole smelter. {dig.Why}") : new("Place a digger", null, "No digger to spare");
         string kind = KindWord(data, taker.Id);
         return s.Tech is { } t && Lock(s, taker.Id) is { } lk ? new($"Place {kind}", "place:" + taker.Id, LockWords(t, lk, data))
             : new(IceDigger(s, data, at) != null ? $"Place another {kind}" : $"Place {kind}", "place:" + taker.Id, $"Pick the exact place for the {kind} on this ice");
+    }
+
+    /// <summary>How a digger gets to the black sand: out of its crate, or packed up where it stands. Null: there is none.</summary>
+    static (string Verb, string Press, string Why)? SandMove(ColonySnapshot s, GameData data, FoundDepositSnap f)
+    {
+        string at = string.Format(Inv, ":{0:0.0}:{1:0.0}", f.X, f.Y);
+        if (data.Buildings.Values.FirstOrDefault(d => d.RichOn != null) is not { } digger) return null;
+        if (KitsWaiting(s, data, Stores(s), digger.Id) > 0) return ("Place a digger", "place:" + digger.Id + at, "One still lies in its crate.");
+        return MovableDigger(s, data) is { } b && !OnRich(s, data, b) ? ("Move a digger there", "move:" + b.Id + ":" + digger.Id + at, "Packing it up, hauling and setting up: about a sol.") : null;
+    }
+
+    /// <summary>The dark patch orbit saw, and the black sand in it: mentioned, never on top. After the ice is proved, so the two hunts stay apart.</summary>
+    static Need? SandRow(ColonySnapshot s, GameData data)
+    {
+        if (s.Scout is not { } sc || sc.Found.FirstOrDefault(f => f.Sand) is not { } f || !IceKnown(s, data)) return null;
+        string far = FarWords(BaseFar(s, f.X, f.Y));
+        if (!f.ByRadar)
+            return s.Buildings.Any(b => data.Buildings[b.Kind].RichOn is { } rich && Placement.Under(data.Buildings[b.Kind], rich, b.X, b.Y, b.RotDeg, s.Ground) >= 0) || SandMove(s, data, f) is not { } go ? null
+                : new Need("Black sand, " + far + " out", "A digger there gives twice the iron sand. " + go.Why, Tone.Calm, "industry", null) { Verb = go.Verb, Press = go.Press };
+        string title = sc.DarkRocks > 0 ? "Another dark patch, " + far + " out" : "Orbit shows a dark patch, " + far + " out";
+        if (s.SandHunt is { } h && h.Deposit == f.Index || s.Vehicles.Any(v => v.HolesAt == f.Index)) return new Need(title, $"{HolesSo(f)}. " + (f.Bores.Count > 0 ? "The last one: " + Low1(BoreWord(f.Bores[^1].Worth, true)) + "." : "They go by daylight."), Tone.Calm, "industry", null);
+        return new Need(title, f.Bores.Count > 0 ? $"{HolesSo(f)}. The last one: {Low1(BoreWord(f.Bores[^1].Worth, true))}." : "Black sand, or just dark rock. A few test holes will tell.", Tone.Calm, "industry", null) { Verb = CoreNo(s, data, f) == null ? "Send 2 people" : null, Press = CoreNo(s, data, f) == null ? CorePress(f) : null };
     }
 
     const string RightAuto = "Right click: it goes on by itself";
@@ -129,14 +153,14 @@ public static partial class Deck
     public static string IceWay(FoundDepositSnap f, double m) => string.Format(Inv, " · {0} · {1:0} m, {2}", HolesSo(f), m, f.FarIce ? "by rover" : "on foot");
 
     /// <summary>What a hole said, in a few words, and what it counts.</summary>
-    public static string BoreWord(int worth) => worth switch { 3 => "Clean ice, thick as a wall", 2 => "Frost all through it", 1 => "A little frost", _ => "Dry dust" };
+    public static string BoreWord(int worth, bool sand = false) => sand ? worth switch { 3 => "Black sand, a whole handful", 2 => "Dark grains all through it", 1 => "A few dark grains", _ => "Dark rock, no sand" } : worth switch { 3 => "Clean ice, thick as a wall", 2 => "Frost all through it", 1 => "A little frost", _ => "Dry dust" };
 
     /// <summary>The news of the last hole: what came up, and whether that is warmer or colder than the one before.</summary>
     public static string BoreToast(FoundDepositSnap f)
     {
         var b = f.Bores;
         int now = b[^1].Worth, was = b.Count > 1 ? b[^2].Worth : now;
-        return $"{BoreWord(now)}{(now > was ? ", better than the last one" : now < was ? ", worse than the last one" : "")}. {(now == 3 ? "Counts for three. " : now == 2 ? "Counts for two. " : now == 0 ? "Counts for nothing. " : "")}{HolesSo(f)}";
+        return $"{BoreWord(now, f.Sand)}{(now > was ? f.Sand ? ", warmer than the last one" : ", better than the last one" : now < was ? f.Sand ? ", colder than the last one" : ", worse than the last one" : "")}. {(now == 3 ? "Counts for three. " : now == 2 ? "Counts for two. " : now == 0 ? "Counts for nothing. " : "")}{HolesSo(f)}";
     }
 
     /// <summary>The player's word stands and nobody has gone yet: when they do.</summary>
@@ -155,12 +179,13 @@ public static partial class Deck
         => s.LocalHour > data.Steps.CoreHours.To || s.LocalHour < data.Steps.CoreHours.From ? $"Too late today: they go at first light ({Cards.Clock(data.Steps.CoreHours.From)})".Replace("Too late today", s.LocalHour < data.Steps.CoreHours.From ? "Still dark" : "Too late today", StringComparison.Ordinal) : null;
 
     public static string HuntToast(ColonySnapshot s, GameData data, bool on, bool keep, int ice)
-        => !on ? "Called off. Nobody goes to the ice by themselves" : keep ? $"They keep drilling by themselves, {CoreClock(data)}. Worn-out people stay home" : (CoreLater(s, data) ?? (s.Scout?.Found.FirstOrDefault(f => f.Index == ice) is { } f ? HoleWay(f, data) : "Two people get their suits on")) + ". Click the ground there to pick where";
+        => !on ? "Called off. Nobody goes there by themselves" : keep ? $"They keep drilling by themselves, {CoreClock(data)}. Worn-out people stay home" : (CoreLater(s, data) ?? (s.Scout?.Found.FirstOrDefault(f => f.Index == ice) is { } f ? HoleWay(f, data) : "Two people get their suits on")) + ". Click the ground there to pick where";
 
     /// <summary>The card of a picked spot.</summary>
     public static DeckCard Ice(ColonySnapshot s, GameData data, IceSpot at)
     {
         var next = NextOnIce(s, data, at);
+        if (at.Find is { Sand: true } sand) return SandCard(s, data, at, sand, next);
         var goers = IceGoers(s, at);
         var rover = IceRover(s, at);
         var digger = IceDigger(s, data, at);
@@ -180,7 +205,7 @@ public static partial class Deck
         {
             know.Add(new("Holes", string.Format(Inv, "{0} of {1}", Math.Min(f.Holes, f.HolesWanted), f.HolesWanted), Tone.Calm, "At all of them the ice drill can stand here. The ice is thickest in one place: a hole in clean ice counts for three, frost for two, dust for nothing") { Bar = Math.Clamp(f.Holes / (double)f.HolesWanted, 0, 1) });
             for (int i = f.Bores.Count - 1; i >= 0 && i >= f.Bores.Count - 3; i--)
-                know.Add(new(i == f.Bores.Count - 1 ? "Last hole" : "Before that", BoreWord(f.Bores[i].Worth).Split(',')[0], f.Bores[i].Worth >= 2 ? Tone.Good : Tone.Calm, "Every hole is a dot on the ground: the brighter, the more ice. Right click the ground in the circle and the next ones go there"));
+                know.Add(new(i == f.Bores.Count - 1 ? "Last hole" : "Before that", BoreWord(f.Bores[i].Worth, f.Sand).Split(',')[0], f.Bores[i].Worth >= 2 ? Tone.Good : Tone.Calm, "Every hole is a dot on the ground: the brighter, the more ice. Right click the ground in the circle and the next ones go there"));
         }
         if (core != null) know.Add(new("Ice core", core.Share is { } tested ? string.Format(Inv, "{0:0}% tested", tested * 100) : f!.Core == IceCoreStage.Carried ? "on its way in" : "in the base", Tone.Calm, "The lab looks at the first one before anybody drills") { Bar = core.Share });
         var there = goers.Select(c => new DeckRow(c.Name, ThereIn(s, c), Tone.Good, $"{c.Name}: click for their card. They stand there for an hour; then we know", $"crew:{c.Index}") { Bar = c.SurveyShare >= 0 ? c.SurveyShare : null }).ToList();
@@ -199,9 +224,32 @@ public static partial class Deck
             Sentence(status), tone, why, "ice", new List<DeckColumn> { new("THE SPOT", spot), new("WHAT WE KNOW", know), new("WHO IS ON IT", there) });
     }
 
+    /// <summary>The card of a dark patch.</summary>
+    static DeckCard SandCard(ColonySnapshot s, GameData data, IceSpot at, FoundDepositSnap f, IceMove? next)
+    {
+        var goers = IceGoers(s, at); var digger = IceDigger(s, data, at);
+        var spot = new List<DeckRow> { new("From the base", FarWords(BaseFar(s, at.X, at.Y))), new("Across", "about " + FarWords(2 * at.RadiusM)) };
+        var know = new List<DeckRow>();
+        if (f.ByRadar)
+        {
+            know.Add(new("Black sand", string.Format(Inv, "{0:0}%", f.Confidence * 100), Tone.Calm, "Or only dark rock. Orbit cannot tell them apart. Then orbit has another patch") { Bar = f.Confidence });
+            know.Add(new("Holes", string.Format(Inv, "{0} of {1}", Math.Min(f.Holes, f.HolesWanted), f.HolesWanted), Tone.Calm, "A handful of black sand counts for three, dark grains for two, a few grains for one. A few holes with nothing in them, and it is only rock") { Bar = Math.Clamp(f.Holes / (double)f.HolesWanted, 0, 1) });
+            for (int i = f.Bores.Count - 1; i >= 0 && i >= f.Bores.Count - 3; i--)
+                know.Add(new(i == f.Bores.Count - 1 ? "Last hole" : "Before that", BoreWord(f.Bores[i].Worth, true), f.Bores[i].Worth >= 2 ? Tone.Good : Tone.Calm, "Every hole is a dot on the ground. Right click the ground in the patch and the next ones go there"));
+        }
+        else know.Add(new("A digger here", "4.8 kg of iron sand an hour", Tone.Good, "Ordinary dirt gives half of that. A smelter eats 4.5"));
+        var there = goers.Select(c => new DeckRow(c.Name, ThereIn(s, c), Tone.Good, $"{c.Name}: click for their card", $"crew:{c.Index}") { Bar = c.SurveyShare >= 0 ? c.SurveyShare : null }).ToList();
+        if (digger != null) there.Add(new DeckRow(digger.Name, digger.Work != null ? "going up" : "stands here", Tone.Good, $"{digger.Name}: click for its card", digger.Id));
+        if (there.Count == 0) there.Add(new DeckRow("Nobody", ""));
+        var (status, tone) = digger != null ? (digger.Work != null ? "the digger goes up here" : "a digger stands here", Tone.Good) : goers.Count > 0 ? ("people are on it", Tone.Good) : f.ByRadar ? ("not tried yet", Tone.Warning) : ("real, ready to dig", Tone.Notice);
+        return new DeckCard(f.ByRadar ? "Dark patch" : "Black sand", f.ByRadar ? "Seen from orbit" : "Proved by test holes", Sentence(status), tone, goers.Count > 0 || digger != null ? "" : next?.Why ?? "", "regolith", new List<DeckColumn> { new("THE SPOT", spot), new("WHAT WE KNOW", know), new("WHO IS ON IT", there) });
+    }
+
     /// <summary>A find. By radar alone the water is a guess and says so; the one great deposit (<paramref name="rich"/>: its name) never says how much there is.</summary>
     public static IceWords IceFound(FoundDepositSnap f, string? rich, GameData data)
     {
+        if (f.Sand) return f.ByRadar ? new IceWords("dark patch", "A dark patch", new List<string> { string.Format(Inv, "Black sand {0:0}%, just dark rock {1:0}%", f.Confidence * 100, 100 - f.Confidence * 100), HolesSo(f) }, "Click it: a few test holes will tell", Tone.Warning)
+            : new IceWords("black sand", "Black sand", new List<string> { "Twice the iron of ordinary dirt" }, "Place or move a digger here", Tone.Notice);
         string water = string.Format(Inv, "{0:#,0} t", Math.Max(1, f.WaterKg / 1000));
         var lines = new List<string> { f.ByRadar ? string.Format(Inv, "Radar is {0:0}% sure", f.Confidence * 100) : f.Near ? "An ice core proved it" : "Surveyed on foot" };
         lines.Add(rich != null ? "More water than the colony can use" : $"About {water} of water");
@@ -220,6 +268,6 @@ public static partial class Deck
     }
 
     /// <summary>The line of news when ice is found.</summary>
-    public static string IceNews(FoundDepositSnap f, string? rich) => rich != null ? string.Format(Inv, "Ice found: {0}, {1:0}% ice {2:0.#} m down", Low(rich), f.WaterFraction * 100, f.DepthM)
+    public static string IceNews(FoundDepositSnap f, string? rich) => f.Sand ? "Orbit shows a dark patch out there. Black sand, or only rock" : rich != null ? string.Format(Inv, "Ice found: {0}, {1:0}% ice {2:0.#} m down", Low(rich), f.WaterFraction * 100, f.DepthM)
         : string.Format(Inv, "Ice found: {0}, {1:0}% ice {2:0.#} m down, about {3:#,0} t of water", f.Family, f.WaterFraction * 100, f.DepthM, f.WaterKg / 1000);
 }

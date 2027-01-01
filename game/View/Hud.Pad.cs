@@ -109,8 +109,8 @@ public sealed partial class Hud
             {
                 next != null ? new(next.Press ?? "", next.Verb, "", next.Why, next.Press != null, next.AutoOn, next.Auto) : null,
                 new("look", "Look there", "", "The camera goes to it"),
-            }, s.IceHunt is { } hunt && ice.Find is { } hf && hunt.Deposit == hf.Index
-                ? new DeckKey?[] { new("calloff:" + hf.Index, "Call it off", "", "Nobody goes to this ice any more till you say so. Who is out there finishes the hole they are at"), null, null, null, null, null } : NoKeys);
+            }, ice.Find is { } hf && s.HuntFor(hf) is { } hunt && hunt.Deposit == hf.Index
+                ? new DeckKey?[] { new("calloff:" + hf.Index, "Call it off", "", "Nobody goes there any more till you say so. Who is out there finishes the hole they are at"), null, null, null, null, null } : NoKeys);
         }
         if (sel.Site is { } known)
         {

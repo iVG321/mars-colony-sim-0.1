@@ -16,6 +16,8 @@ public sealed class IceTags
         public IceWords Words = null!;
         /// <summary>Sure: a full drop. Maybe: amber, nobody has looked. Rich: the one great deposit, a bigger plate.</summary>
         public bool Sure, Maybe, Rich;
+        /// <summary>A dark patch or black sand: no drop on its plate.</summary>
+        public bool Sand;
         /// <summary>How far somebody at work on it has come, 0 to 1; below 0: nobody is.</summary>
         public float Share = -1;
         internal Rect2 Box;
@@ -122,7 +124,7 @@ public sealed class IceTags
     static Vector2 SizeOf(Mark m)
     {
         int px = PxOf(m);
-        return new Vector2(Mathf.Ceil(MetalPaint.Width(MetalPaint.Face, m.Words.Tag, px) + (m.Maybe ? 0 : px + 5) + 14), Mathf.Ceil(px * 1.7f));
+        return new Vector2(Mathf.Ceil(MetalPaint.Width(MetalPaint.Face, m.Words.Tag, px) + (m.Maybe || m.Sand ? 0 : px + 5) + 14), Mathf.Ceil(px * 1.7f));
     }
 
     readonly StyleBoxFlat _plate = Plate(ConsoleLook.IceInk with { A = 0.22f }), _lit = Plate(ConsoleLook.IceInk), _litMaybe = Plate(ConsoleLook.IceMaybeInk), _card = Plate(ConsoleLook.IceInk with { A = 0.35f });
@@ -159,7 +161,7 @@ public sealed class IceTags
             bool over = ReferenceEquals(m, Hovered) || ReferenceEquals(m, Picked);
             on.DrawStyleBox(over ? m.Maybe ? _litMaybe : _lit : _plate, m.Box);
             float x = m.Box.Position.X + 7, baseY = Mathf.Round(m.Box.GetCenter().Y + px * 0.36f);
-            if (!m.Maybe)
+            if (!m.Maybe && !m.Sand)
             {
                 Signs.Draw(on, m.Sure ? "water" : "water_maybe", new Vector2(x, Mathf.Round(m.Box.GetCenter().Y - px / 2f)), px, ConsoleLook.IceInk);
                 x += px + 5;

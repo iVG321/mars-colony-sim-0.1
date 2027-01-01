@@ -31,7 +31,7 @@ internal sealed class SitePlan
     /// <summary>Draws the map for a seed round the sites as the scenario lays them out (not what the player builds later, so the map never
     /// moves under a colony): per site, the box round its origin, its starting buildings and its ground patches.
     /// hunt: the colony has to find its first ice (scenario ice_hunt): the land is the same, the scenario's patch is not there.</summary>
-    public void Bake(GameData data, ulong seed, IReadOnlyList<LayoutEntry> entries, bool hunt, double iceFromM)
+    public void Bake(GameData data, ulong seed, IReadOnlyList<LayoutEntry> entries, bool hunt, double iceFromM, bool dark = false)
     {
         var boxes = new SiteBox[Id.Length];
         for (int s = 0; s < Id.Length; s++) boxes[s] = new SiteBox(X[s], Y[s], X[s], Y[s]);
@@ -52,13 +52,19 @@ internal sealed class SitePlan
         }
         NearIce? near = null;
         if (hunt && data.Ground.TryGetValue(IcySoil, out var icy))
-            near = new NearIce(things.Take(things.Count - Ground.Length).ToList(), icy.Num["depth_m"] * icy.Num["soil_density_kg_m3"] * icy.Num["ice_share"], icy.Num["ice_share"], iceFromM);
+            near = new NearIce(things.Take(things.Count - Ground.Length).ToList(), icy.Num["depth_m"] * icy.Num["soil_density_kg_m3"] * icy.Num["ice_share"], icy.Num["ice_share"], iceFromM) { Dark = dark };
         World = WorldMap.Bake(new DataSet("world.json", data.WorldJson), seed, boxes, things, data.StonesJson, near);
         if (near != null)
         {
             var at = Enumerable.Range(0, World.Scout.Deposits.Count).Where(k => World.Scout.Deposits[k].Family == Scouting.ShallowIce).ToArray();
             Ground = at.Select((k, n) => new GroundPatch($"near-{n + 1}", IcySoil, World.Scout.Deposits[k].X, World.Scout.Deposits[k].Y, World.Scout.NearPatchW, World.Scout.NearPatchD)).ToArray();
             GroundOf = at;
+            if (dark)
+            {
+                var sand = Enumerable.Range(0, World.Scout.Deposits.Count).Where(k => World.Scout.Deposits[k].Type == Scouting.BlackSand).ToArray();
+                Ground = [.. Ground, .. sand.Select((k, n) => new GroundPatch($"sand-{n + 1}", "black_sand", World.Scout.Deposits[k].X, World.Scout.Deposits[k].Y, World.Scout.NearPatchW, World.Scout.NearPatchD))];
+                GroundOf = [.. at, .. sand];
+            }
         }
         else { GroundOf = new int[Ground.Length]; Array.Fill(GroundOf, -1); }
     }

@@ -58,6 +58,7 @@ public sealed partial class Colony
     /// <summary>The apply phase, after the walks: everyone outside explores round them; anyone standing out long enough maps their spot.</summary>
     void Survey(double tEnd)
     {
+        DarkStep();
         if (_cFogCell.Length < _alive.Length) GrowSurvey(_alive.Length);
         var sc = Scout;
         for (int i = 0; i < _alive.Length; i++)
@@ -87,7 +88,7 @@ public sealed partial class Colony
         var (x, y) = sc.SurveyedCentre(c);
         for (int k = 0; k < _depFound.Length; k++)
         {
-            if (_depFound[k] || sc.Deposits[k].Family == MarsColony.World.Scouting.ShallowIce) continue;   // near the base only a core proves it (CoreIn), not boots passing by
+            if (_depFound[k] || sc.Deposits[k].Family is MarsColony.World.Scouting.ShallowIce or MarsColony.World.Scouting.DarkGround) continue;   // near the base only a core proves it (CoreIn), not boots passing by
             var d = sc.Deposits[k];
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;
@@ -107,6 +108,7 @@ public sealed partial class Colony
         for (int k = 0; k < _depFound.Length; k++)
         {
             var d = sc.Deposits[k];
+            if (!_depFound[k] && d.Family == MarsColony.World.Scouting.DarkGround && (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) <= d.RadiusM * d.RadiusM) { SandBored(k, x, y, who); continue; }
             if (_depFound[k] || d.Family != MarsColony.World.Scouting.ShallowIce) continue;
             bool reached = (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) <= sc.SurveyRadiusM * sc.SurveyRadiusM;
             foreach (var h in sc.Hints) reached |= h.Near && h.DepositIndex == k && (h.X - x) * (h.X - x) + (h.Y - y) * (h.Y - y) <= h.RadiusM * h.RadiusM;
@@ -177,16 +179,16 @@ public sealed partial class Colony
         {
             if (!_depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k) });
         }
         for (int k = 0; k < _depRadar.Length; k++)
         {
             if (!_depRadar[k] || _depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, ByRadar = true, Confidence = VR.Need("radar_confidence"), Core = CoreStageOf(k, out int who), CoreWho = who, Holes = HolesAt(k), HolesWanted = CD.IceHoles, Bores = BoresOf(k) });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k), ByRadar = true, Confidence = DarkPatch(k) ? CD.SandOdds : VR.Need("radar_confidence"), Core = CoreStageOf(k, out int who), CoreWho = who, Holes = HolesAt(k), HolesWanted = HolesWanted(k), Bores = BoresOf(k) });
         }
         return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) {
-            Radar = (ulong[])_fogRadar.Clone(), CoreReachM = sc.SurveyRadiusM, NearHints = sc.Hints.Count(h => h.Near),
+            Radar = (ulong[])_fogRadar.Clone(), CoreReachM = sc.SurveyRadiusM, DarkRocks = _tMade.Count(x => x.StartsWith(RockMark, StringComparison.Ordinal)), NearHints = sc.Hints.Count(h => h.Near),
             NearLeft = sc.Hints.Count(h => h.Near && !sc.Settled(h, _fogMapped, _fogRadar, FoundSet(), M.Data.Hints.SurveyDoneShare, M.Data.Hints.SurveyRadarDoneShare)),
         };
 

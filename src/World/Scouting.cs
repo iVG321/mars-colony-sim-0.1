@@ -14,7 +14,11 @@ public sealed record HintSpot(int Id, double X, double Y, double RadiusM, double
 /// <summary>What the first ice of a colony that has to look for it (scenario ice_hunt) is made of: the starting buildings it has to lie in reach of (sim metres), and what a
 /// square metre of a drill's patch holds (data/ground.json).</summary>
 /// FromM: none of it nearer to the middle of the base than this, 0: deposits.near_distance_min.
-public sealed record NearIce(IReadOnlyList<SiteBox> Builds, double WaterKgPerM2, double WaterFraction, double FromM);
+public sealed record NearIce(IReadOnlyList<SiteBox> Builds, double WaterKgPerM2, double WaterFraction, double FromM)
+{
+    /// <summary>Orbit marks dark patches too, for the black sand hunt.</summary>
+    public bool Dark { get; init; }
+}
 
 /// <summary>One hidden water deposit in sim metres: its family as the design names it ("icy regolith" near, dug and hauled; "buried
 /// glacier" far, a drill outpost later), the old generator's type, and the old record (map frame) for its shape.</summary>
@@ -31,6 +35,9 @@ public sealed class Scouting
     public const string IcyRegolith = "icy regolith", BuriedGlacier = "buried glacier";
     /// <summary>The small patches near the base that an ice drill works (one patch each, once a core has proved it).</summary>
     public const string ShallowIce = "shallow ice";
+
+    /// <summary>A dark patch seen from orbit: black sand, or only dark rock (Type). One patch for a digger each.</summary>
+    public const string DarkGround = "dark patch", BlackSand = "black sand", DarkRock = "dark rock";
 
     readonly WorldMap _w;
     public DepositMap Map { get; }
@@ -104,6 +111,7 @@ public sealed class Scouting
             hints.Add(new HintSpot(h.Id, w.SimX(h.X), w.SimY(h.Y), h.RadiusM, SignalOdds[b], di));
         }
         if (near != null) AddNear(d, near, seed, deps, hints);
+        if (near is { Dark: true }) AddDark(d, near, seed, deps, hints);
         Hints = hints;
     }
 
@@ -162,6 +170,38 @@ public sealed class Scouting
         }
         int id = hints.Count == 0 ? 0 : hints.Max(h => h.Id);
         foreach (var h in made.OrderBy(h => h.X)) hints.Add(h with { Id = ++id });   // told apart by where they are, not by which was drawn first
+    }
+
+    /// <summary>The dark patches orbit sees round a new colony (Ivo, 2027-01-01): most are black sand, the others only dark rock, and one at least is real. They lie clear of the circles
+    /// that may hold ice, and a stream of their own draws them, so nothing else on the map moves.</summary>
+    void AddDark(DataSet d, NearIce near, ulong seed, List<DepositSpot> deps, List<HintSpot> hints)
+    {
+        double N(string k, string unit) => d.Number("deposits.dark_" + k, unit);
+        var rng = new SplitMix64(seed + d.Get("rng_offsets.dark").UInt64());
+        int count = d.Get("deposits.dark_count").Int32(); double share = N("real_share", "1"), from = N("distance_min", "m"), to = N("distance_max", "m"), reach = N("reach", "m"), clear = N("clear", "m"), core = N("radius", "m");
+        static double Sq(double v) => v * v;
+        double Gap(double x, double y) => near.Builds.Min(b => Math.Sqrt(Sq(Math.Max(0, Math.Max(b.X0 - x, x - b.X1))) + Sq(Math.Max(0, Math.Max(b.Y0 - y, y - b.Y1)))));
+        var real = new bool[count];
+        for (int k = 0; k < count; k++) real[k] = rng.Uniform(0, 1) < share;
+        if (!real.Contains(true)) real[count - 1] = true;
+        var spots = new List<(double X, double Y)>();
+        for (int k = 0; k < count; k++)
+        {
+            (double X, double Y) best = default; double least = double.MaxValue;
+            for (int t = 0; t < 400; t++)
+            {
+                double r = rng.Uniform(from, to), a = rng.Uniform(0, 2 * Math.PI), x = HubX + r * Math.Cos(a), y = HubY + r * Math.Sin(a), gap = Gap(x, y);
+                double bad = Rough(x, y, NearPatchW, NearPatchD) + (gap > reach ? 100 + gap : 0) + (gap < clear ? 100 + clear - gap : 0);
+                foreach (var h in hints) if (h.Near && Math.Sqrt(Sq(h.X - x) + Sq(h.Y - y)) is var ice && ice < h.RadiusM + core * 1.5 + 10) bad += 50 + h.RadiusM;
+                foreach (var o in spots) if (Math.Sqrt(Sq(o.X - x) + Sq(o.Y - y)) is var other && other < 4 * core) bad += 50;
+                if (bad < least) (best, least) = ((x, y), bad);
+                if (least <= 0) break;
+            }
+            spots.Add(best);
+            string type = real[k] ? BlackSand : DarkRock;
+            var shape = new WaterDeposit(Map.Deposits.Count + 100 + k, _w.MapX(best.X), _w.MapY(best.Y), core * 1.5 + 1, type, 0, 0, 0) { ShapeSeed = rng.NextU64(), CoreM = core, Warp = 0.3 };   // not on the ice map: there is no water in it
+            deps.Add(new DepositSpot(best.X, best.Y, shape.RadiusM, DarkGround, type, 0, 0, 0, shape));
+        }
     }
 
     /// <summary>How bad a w x h m patch round a point is to stand on: the share of its cells in rocks, and how far its steepest one is past a gentle slope.</summary>

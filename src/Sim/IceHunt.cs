@@ -39,6 +39,7 @@ public sealed partial class Colony
     /// <summary>What a hole at (x, y) is worth to the drill: 3 clean ice, 2 frost all through, 1 a little frost, 0 dust; and dust where somebody has drilled already.</summary>
     int BoreWorth(int k, double x, double y)
     {
+        if (Scout.Deposits[k].Type == MarsColony.World.Scouting.DarkRock) return 0;
         foreach (var b in Bores()) if (b.Dep == k && (b.X - x) * (b.X - x) + (b.Y - y) * (b.Y - y) < CD.HoleApartM * CD.HoleApartM * 0.5) return 0;
         var (tx, ty) = ThickestAt(k);
         double f = Math.Sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y)) / Math.Max(1, Scout.Deposits[k].RadiusM);
@@ -55,8 +56,8 @@ public sealed partial class Colony
     (double X, double Y) NextBore(int k)
     {
         var d = Scout.Deposits[k];
-        double cx = d.X, cy = d.Y, step = 0.85 * d.RadiusM / Math.Sqrt(Math.Max(1, CD.IceHoles)), apart = CD.HoleApartM;
-        if (Plan.IceAim is { } aim && aim.Deposit == k) (cx, cy, step) = (aim.X, aim.Y, apart * 1.05);
+        double cx = d.X, cy = d.Y, step = 0.85 * d.RadiusM / Math.Sqrt(Math.Max(1, HolesWanted(k))), apart = CD.HoleApartM;
+        if ((DarkPatch(k) ? Plan.SandAim : Plan.IceAim) is { } aim && aim.Deposit == k) (cx, cy, step) = (aim.X, aim.Y, apart * 1.05);
         else if (Bores().Where(b => b.Dep == k).ToList() is { Count: > 1 } had && had[^1].Worth == 0 && had.MaxBy(b => b.Worth) is { Worth: > 0 } best) (cx, cy, step) = (best.X, best.Y, apart * 1.05);   // dust: anybody walks back to where the ice was good
         for (int n = 0; n < 60; n++)
         {
@@ -79,11 +80,19 @@ public sealed partial class Colony
     }
 
     /// <summary>The inputs phase, after the orders: sends the next ones out.</summary>
-    void IceHuntStep()
+    void IceHuntStep() { HuntStep(Plan.IceHunt, false); HuntStep(Plan.SandHunt, true); }
+
+    void HuntStep((int Deposit, bool Keep)? order, bool sand)
     {
-        if (Plan.IceHunt is not { } hunt) return;
+        if (order is not { } hunt) return;
         int k = hunt.Deposit;
-        if (k < 0 || k >= _depFound.Length || _depFound[k]) { Plan.Give(new IceHuntOrder(k, false, false)); return; }
+        if (k < 0 || k >= _depFound.Length || _depFound[k] || sand && RockAt(k)) { Plan.Give(new IceHuntOrder(k, false, false) { Sand = sand }); return; }
+        if (sand && Plan.IceHunt is { } ice && !RidersOnHoles(ice.Deposit))   // the ice first: its people are out there, or the black sand waits
+        {
+            bool out2 = false;
+            for (int i = 0; i < _alive.Length; i++) out2 |= _alive[i] && OnBore(i, ice.Deposit);
+            if (!out2) return;
+        }
         var (from, to) = M.Data.Steps.CoreHours;
         double hour = LocalHour;
         if (hour < from || hour > to || _tripsHold || _outsideHold || FlareHold || !_posed) return;
@@ -105,7 +114,7 @@ public sealed partial class Colony
             sent = true;
         }
         if (riders.Count > 0) RideOut(rover, k, rx, ry, riders);
-        if (sent && !hunt.Keep) Plan.Give(new IceHuntOrder(k, false, false));
+        if (sent && !hunt.Keep) Plan.Give(new IceHuntOrder(k, false, false) { Sand = sand });
     }
 
     IReadOnlyList<BoreSnap> BoresOf(int k) => Bores().Where(b => b.Dep == k).Select(b => new BoreSnap(b.X, b.Y, b.Worth)).ToList();

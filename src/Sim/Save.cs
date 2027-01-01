@@ -231,9 +231,9 @@ public sealed partial class Colony
             bool hunt = saved.TryGetValue(nameof(_iceHunt), out var hf) && hf.Value is (int, byte[] { Length: 1 } hb) && hb[0] != 0;
             int landRound = saved.TryGetValue(nameof(_landRound), out var lf) && lf.Value is (int, byte[] { Length: 4 } lb) ? BitConverter.ToInt32(lb) : 0;
             double iceFromM = saved.TryGetValue(nameof(_iceFromM), out var mf) && mf.Value is (int, byte[] { Length: 8 } mb) ? BitConverter.ToDouble(mb) : 0;
-            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries.Where(e => e.Joined <= landRound).ToList(), hunt, iceFromM);
             int roomRound = saved.TryGetValue(nameof(_roomRound), out var rf) && rf.Value is (int, byte[] { Length: 4 } rb) ? BitConverter.ToInt32(rb) : 0;
             if (roomRound < 1 && !data.OldRooms || roomRound < 2 && !data.OldDiggers) throw new OldRoomsException(roomRound < 1, roomRound < 2);
+            sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries.Where(e => e.Joined <= landRound).ToList(), hunt, iceFromM, hunt && roomRound >= 2);
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
             byte[] state = Numbers<byte>(saved, "_lState"); bool[] shut = Numbers<bool>(saved, "_lShut");

@@ -166,7 +166,7 @@ public sealed partial class ScoutLayer : Node3D
     void UpdateIce(ScoutSnap fog)
     {
         bool changed = false;
-        var found = fog.Found.Where(f => !(f.Near && f.ByRadar)).Select(f => f.Index).ToArray();   // near the base the ground shows its ice only once a core proved it
+        var found = fog.Found.Where(f => !(f.Near && f.ByRadar) && !f.Sand).Select(f => f.Index).ToArray();   // near the base the ground shows its ice only once a core proved it
         bool newFind = found.Length != _foundShown;
         for (int w = 0; w < fog.Surveyed.Length; w++)
         {
@@ -230,9 +230,12 @@ public sealed partial class ScoutLayer : Node3D
         {
             string? rich = RichName(f.Index);
             if (!had.TryGetValue(f.Index, out var m)) _finds[m = new IceTags.Mark { At = Local(f.X, f.Y, 0.3f) + Position, Rich = rich != null }] = f.Index;
-            (m.Sure, m.Words) = (!f.ByRadar, Deck.IceFound(f, rich, Data) is var w && f.Near && f.ByRadar ? w with { Tag = w.Tag + Deck.IceWay(f, FromHub(f.X, f.Y)) } : w);
+            (m.Sure, m.Words) = (!f.ByRadar, Deck.IceFound(f, rich, Data) is var w && (f.Near || f.Sand) && f.ByRadar ? w with { Tag = w.Tag + Deck.IceWay(f, FromHub(f.X, f.Y)) } : w);
+            (m.Sand, m.Maybe) = (f.Sand, f.Sand && f.ByRadar);
+            if (f.Sand) Darken(f);
             Tags.Marks.Add(m);
         }
+        foreach (var (m, k) in _finds.Where(p => !found.Contains(p.Value)).Select(p => (p.Key, p.Value)).ToList()) { _finds.Remove(m); if (_ground.Remove(m, out var gone)) gone.QueueFree(); }   // it was only dark rock
         foreach (var h in _sc.Hints)
         {
             double mapped = _sc.HintSurveyed(fog.Surveyed, h);
@@ -312,6 +315,21 @@ public sealed partial class ScoutLayer : Node3D
         => Tags.Picked = id == null ? null : Tags.Marks.FirstOrDefault(m => IdOf(m) == id);
 
     public Vector3? At(string id, ScoutSnap fog) => Spot(id, fog) is { } p ? Local(p.X, p.Y, 0) + Position : null;
+
+    readonly HashSet<int> _darkened = new();
+
+    /// <summary>The dark patch itself: a soft stain on the ground, rock or sand, and it stays.</summary>
+    void Darken(FoundDepositSnap f)
+    {
+        if (!_darkened.Add(f.Index)) return;
+        var fade = new Gradient { Offsets = [0f, 0.45f, 0.75f, 1f], Colors = [new(1, 1, 1, 0.84f), new(1, 1, 1, 0.76f), new(1, 1, 1, 0.34f), new(1, 1, 1, 0)] };
+        _marks.AddChild(new Decal
+        {
+            Position = Local(f.X, f.Y, 0), Size = new Vector3((float)f.RadiusM * 2.5f, 40, (float)f.RadiusM * 2.2f), Rotation = new Vector3(0, f.Index * 1.3f, 0),
+            TextureAlbedo = new GradientTexture2D { Gradient = fade, Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(0.5f, 0.5f), FillTo = new(1f, 0.5f) },
+            Modulate = new Color(0.055f, 0.045f, 0.045f), UpperFade = 0.01f, LowerFade = 0.01f,
+        });
+    }
 
     void ShowGround()
     {

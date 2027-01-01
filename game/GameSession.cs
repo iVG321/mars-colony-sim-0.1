@@ -988,8 +988,8 @@ public partial class GameSession : Node3D
                 {
                     // people go and drill holes: now, or at first light (Sim/IceHunt.cs)
                     int dep = int.Parse(id[5..], Inv);
-                    bool off = s.IceHunt is { Keep: false } h && h.Deposit == dep;
-                    _live.Order(new IceHuntOrder(dep, false, !off));
+                    bool off = HuntAt(s, dep) is { Keep: false } h && h.Deposit == dep;
+                    _live.Order(new IceHuntOrder(dep, false, !off) { Sand = SandAt(s, dep) });
                     Said?.Invoke(Deck.HuntToast(s, _data, !off, false, dep));
                     if (!IcePicked) { Select("ice:" + dep.ToString(Inv)); LookAt("ice:" + dep.ToString(Inv)); }
                     _hudDirty = true;
@@ -997,13 +997,13 @@ public partial class GameSession : Node3D
                 else if (id.StartsWith("calloff:", StringComparison.Ordinal))
                 {
                     int dep = int.Parse(id[8..], Inv);
-                    if (s.IceHunt is { } on && on.Deposit == dep) { _live.Order(new IceHuntOrder(dep, on.Keep, false)); Said?.Invoke(Deck.HuntToast(s, _data, false, on.Keep, dep)); }
+                    if (HuntAt(s, dep) is { } on && on.Deposit == dep) { _live.Order(new IceHuntOrder(dep, on.Keep, false) { Sand = SandAt(s, dep) }); Said?.Invoke(Deck.HuntToast(s, _data, false, on.Keep, dep)); }
                     _hudDirty = true;
                 }
                 else if (id.StartsWith("auto:core:", StringComparison.Ordinal))
                 {
-                    bool off = s.IceHunt is { Keep: true } kept && kept.Deposit == int.Parse(id[10..], Inv);
-                    _live.Order(new IceHuntOrder(int.Parse(id[10..], Inv), true, !off));
+                    bool off = HuntAt(s, int.Parse(id[10..], Inv)) is { Keep: true } kept && kept.Deposit == int.Parse(id[10..], Inv);
+                    _live.Order(new IceHuntOrder(int.Parse(id[10..], Inv), true, !off) { Sand = SandAt(s, int.Parse(id[10..], Inv)) });
                     Said?.Invoke(Deck.HuntToast(s, _data, !off, true, int.Parse(id[10..], Inv)));
                     _hudDirty = true;
                 }
@@ -1029,6 +1029,11 @@ public partial class GameSession : Node3D
                     string vid = to[0];
                     if (s.Vehicles.Any(x => x.Id == vid)) { if (to.Length == 1) Select("veh:" + vid); SendSurvey(vid, s, to.Length > 1 ? int.Parse(to[1], Inv) : -1); }
                 }
+                else if (id.StartsWith("place:", StringComparison.Ordinal) && id.Split(':') is { Length: 4 } at)
+                {
+                    Press("place:" + at[1]); if (_placing != at[1]) Press("place:" + at[1]);   // the press is a switch: in the hand either way
+                    LookDown(double.Parse(at[2], Inv), double.Parse(at[3], Inv));
+                }
                 else if (id.StartsWith("place:", StringComparison.Ordinal) && Deck.Lock(s, id[6..]) is { } lk && s.Tech is { } tm)
                 {
                     // the tech map holds the kind back: say why and open the map on its node
@@ -1040,7 +1045,7 @@ public partial class GameSession : Node3D
                 {
                     CloseAsk();
                     if (Deck.DismantleNo(s, mover) is { } stays) Said?.Invoke($"{mover.Name}: {stays}");
-                    else { StopPlacing(); _cancelling = _goHere = false; _placing = mv.Length > 2 ? mv[2] : Deck.MovesAs(_data, mover.Kind); _moving = mover.Id; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; ShowWhereItGoes(s); Said?.Invoke($"Where to? Click the new spot, and they pack the {Deck.Short(mover)} up"); }
+                    else { StopPlacing(); _cancelling = _goHere = false; _placing = mv.Length > 2 ? mv[2] : Deck.MovesAs(_data, mover.Kind); _moving = mover.Id; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; ShowWhereItGoes(s); if (mv.Length > 4) LookDown(double.Parse(mv[3], Inv), double.Parse(mv[4], Inv)); Said?.Invoke($"Where to? Click the new spot, and they pack the {Deck.Short(mover)} up"); }
                 }
                 else if (id.StartsWith("place:", StringComparison.Ordinal)) { _moving = null; _cancelling = _goHere = false; _row = null; _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;
@@ -1068,7 +1073,13 @@ public partial class GameSession : Node3D
         _rig.Focus = at; _rig.ZoomTo(Mathf.Max(90f, (float)spot.RadiusM));
     }
 
+    /// <summary>The camera over a spot, near enough to place something there.</summary>
+    void LookDown(double x, double y) { _rig.Focus = new Vector3((float)x, 0, (float)-y); _rig.ZoomTo(90f); }
+
     string Tab => _hud.Tab;
+
+    static bool SandAt(ColonySnapshot s, int deposit) => s.Scout?.Found.Any(f => f.Index == deposit && f.Sand) == true;
+    static (int Deposit, bool Keep)? HuntAt(ColonySnapshot s, int deposit) => SandAt(s, deposit) ? s.SandHunt : s.IceHunt;
 
     string? _moving;   // the machine that is packed up when the one in the hand is set down
 
@@ -2175,11 +2186,13 @@ public partial class GameSession : Node3D
             Said?.Invoke($"The amber tags: {_host.World.Scout.Hints.Count} spots that might hold ice. Right-click a colonist onto one and they survey it");
         }
         SayIce(s, fog);
+        if (_rocksSeen >= 0 && fog.DarkRocks > _rocksSeen) Said?.Invoke(Deck.OnlyRock);
+        _rocksSeen = fog.DarkRocks;
         foreach (var f in fog.Found)
             if (_findsSeen.Add(f.Index))
                 Said?.Invoke(Deck.IceNews(f, _scout.RichName(f.Index)));
     }
-    HashSet<int>? _findsSeen;
+    HashSet<int>? _findsSeen; int _rocksSeen = -1;
 
     /// <summary>What came of the people sent to the ice: the sample is in, there is nothing there, or they left before it was done.</summary>
     void SayIce(ColonySnapshot s, ScoutSnap fog)
@@ -2330,10 +2343,10 @@ public partial class GameSession : Node3D
         if (crew.Count == 0 && IcePicked && s.Scout is { } fog && _scout.Spot(_selected!, fog) is { Find: { ByRadar: true, HolesWanted: > 0 } ice } && GroundAt(screen) is { } aim)
         {
             // the ice's own card is open: the next holes go round this spot
-            if ((aim.X - ice.X) * (aim.X - ice.X) + (aim.Y - ice.Y) * (aim.Y - ice.Y) > ice.RadiusM * ice.RadiusM) { Said?.Invoke("That is outside the ice"); return; }
-            _live.Order(new IceAimOrder(ice.Index, aim.X, aim.Y));
-            if (s.IceHunt == null) _live.Order(new IceHuntOrder(ice.Index, false, true));
-            Said?.Invoke("The next holes go here. " + Deck.HuntToast(s, _data, true, s.IceHunt is { Keep: true }, ice.Index).Split(". Click")[0]);
+            if ((aim.X - ice.X) * (aim.X - ice.X) + (aim.Y - ice.Y) * (aim.Y - ice.Y) > ice.RadiusM * ice.RadiusM) { Said?.Invoke(ice.Sand ? "That is outside the dark patch" : "That is outside the ice"); return; }
+            _live.Order(new IceAimOrder(ice.Index, aim.X, aim.Y) { Sand = ice.Sand });
+            if (s.HuntFor(ice) == null) _live.Order(new IceHuntOrder(ice.Index, false, true) { Sand = ice.Sand });
+            Said?.Invoke("The next holes go here. " + Deck.HuntToast(s, _data, true, s.HuntFor(ice) is { Keep: true }, ice.Index).Split(". Click")[0]);
             _marks.Ping(aim.X, aim.Y, 2f, ok: true);
             _hudDirty = true;
             return;

@@ -14,6 +14,14 @@
 - A colony from before keeps its own ice drill crate and its 4.8 everywhere (`data/old_diggers.json`).
 - Checked: four ways to sol 20, and two more with both diggers on dirt first and one moved later: nobody dead. Normal start to sol 300: nobody dead. The first 25 kg of steel comes on sol 2.8 to 4.9, the drill stands on sol 4.3 to 8.2.
 
+*Black sand*
+
+- **A second hunt, with the ice hunt's own code.** Orbit shows a dark patch 110 to 210 m out. People go by rover and make test holes: warmer, colder. About 4 holes settle it. Right click aims the next ones, and autocast works as on ice.
+- **Three patches a map,** shown one after the other. Each is black sand 6 times in 10, and one at least always is. Three holes with nothing in them: "Only dark rock", and the next patch is on the map.
+- **A digger on it gives 4.8** and the haul rover brings the iron sand home. It does not run out.
+- **It keeps out of the ice's way:** it has its own standing order, nobody goes by themselves while the ice still needs people, and HALE-9 mentions it only once the ice is proven. Until the mast is in, orbit sees it from day 1.
+- Checked: four ways and three other maps to sol 20, nobody dead. The sand was found on sol 4 to 9, and one map had two patches of rock first.
+
 **The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
 
 - **A heat pipe stands from day 1,** from the Kilopower to the base. It warms the main hab and every room joined to it by a hatch or a passage. A room that stands apart stays on its electric heater, and so does one shut off for a hole, with whatever lies behind it.

@@ -847,7 +847,7 @@ public sealed partial class Colony
         var (x, y) = sc.SurveyedCentre(c);
         for (int k = 0; k < _depRadar.Length; k++)
         {
-            if (_depRadar[k] || _depFound[k]) continue;
+            if (_depRadar[k] || _depFound[k] || DarkPatch(k)) continue;
             var d = sc.Deposits[k];
             if ((d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) > d.RadiusM * d.RadiusM) continue;
             if (!sc.DepositInCell(k, c)) continue;

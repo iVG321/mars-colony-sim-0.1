@@ -284,6 +284,12 @@
       "status": "lever",
       "source": "0.1: each hint's signal strength draw"
     },
+    "dark": {
+      "value": 22,
+      "unit": "1",
+      "status": "lever",
+      "source": "0.1: the dark patches of the black sand hunt"
+    },
     "near_ice": {
       "value": 21,
       "unit": "1",
@@ -1272,6 +1278,48 @@
   },
   "deposits": {
     "_about": "Water ice on the map (old ice map 2026-12-10, ported as it was into src/World/Deposits.cs and IceField.cs): a shallow icy soil field everywhere (field_*), a few icy soil patches (shown as 'icy regolith'), a few buried ice lenses and one rich ice sheet (both shown as 'buried glacier'). Drawn once from the seed and the terrain, hidden until the crew survey the ground; orbit gives only fuzzy hints with honest odds. Distances from the base hub. 0.1: a scenario with ice_hunt has its first ice hidden near the base (near_*): changing those numbers moves the ice under every colony that looks for it. One without has its own patch beside the base, known from sol 0; the old scouted patch is off (scouted_count 0).",
+    "dark_count": {
+      "value": 3,
+      "unit": "1",
+      "status": "lever",
+      "note": "Dark patches orbit sees round a new colony, shown one after the other (Ivo, 2027-01-01: the black sand hunt)"
+    },
+    "dark_real_share": {
+      "value": 0.6,
+      "unit": "1",
+      "status": "lever",
+      "note": "Ivo: 60% are black sand, 40% only dark rock; at least one on a map is real"
+    },
+    "dark_distance_min": {
+      "value": 115,
+      "unit": "m",
+      "status": "lever",
+      "note": "Nearest, from the middle of the base: far enough to ride"
+    },
+    "dark_distance_max": {
+      "value": 210,
+      "unit": "m",
+      "status": "lever",
+      "note": "Farthest"
+    },
+    "dark_reach": {
+      "value": 140,
+      "unit": "m",
+      "status": "lever",
+      "note": "Within this of a starting building: a digger there is on the base cables"
+    },
+    "dark_clear": {
+      "value": 45,
+      "unit": "m",
+      "status": "lever",
+      "note": "None nearer to a starting building: a digger keeps 40 m off the rooms"
+    },
+    "dark_radius": {
+      "value": 20,
+      "unit": "m",
+      "status": "lever",
+      "note": "Radius of the patch"
+    },
     "near_count": {
       "value": 3,
       "unit": "1",

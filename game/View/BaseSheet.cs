@@ -66,7 +66,7 @@ public sealed class BaseSheet
             var lit = buildings.LampsOf(b) is { } l ? blocks[i] with { X = l.X, Z = l.Z, Hx = l.Hx, Hz = l.Hz, C = 1, S = 0 } : blocks[i];
             lamps[i] = lit with { Shade = 0, Light = light[i], Yard = 0 };
         }
-        var ice = s.Ground.Select(g => new Block((float)g.X, (float)-g.Y, (float)g.W / 2, (float)g.D / 2, 0, 0, 0)).ToArray();
+        var ice = s.Ground.Where(g => g.Kind != "black_sand").Select(g => new Block((float)g.X, (float)-g.Y, (float)g.W / 2, (float)g.D / 2, 0, 0, 0)).ToArray();
         _job = Task.Run(() => Bake(blocks, lamps, ice));
     }
 

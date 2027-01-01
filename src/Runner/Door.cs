@@ -239,7 +239,7 @@ public sealed class Door
         foreach (var b in s.Buildings.OrderBy(b => b.Kind)) o.AppendLine(string.Format(Inv, "{0} {1}{2} at {3:0.#},{4:0.#} turned {5:0} size {6:0.#} x {7:0.#}: {8}", b.Id, b.Name, b.Work != null ? " (site)" : "", b.X, b.Y, b.RotDeg, b.HalfX * 2, b.HalfY * 2, Deck.HoverTag(s, b)));
         foreach (var v in s.Vehicles) o.AppendLine($"veh:{v.Id} {v.Name}");
         for (int i = 0; i < (s.Earth?.Drops.Count ?? 0); i++) o.AppendLine($"drop:{i} {s.Earth!.Drops[i].Label} capsule {(s.Earth.Drops[i].Down ? "landed" : "on its way")}");
-        foreach (var x in s.Scout?.Found ?? Array.Empty<FoundDepositSnap>()) o.AppendLine(string.Format(Inv, "ice found at {0:0},{1:0} ({2:0}% water)", x.X, x.Y, x.WaterFraction * 100));
+        foreach (var x in s.Scout?.Found ?? Array.Empty<FoundDepositSnap>()) o.AppendLine(x.Sand ? string.Format(Inv, "{0} at {1:0},{2:0}", x.ByRadar ? "dark patch" : "black sand", x.X, x.Y) : string.Format(Inv, "ice found at {0:0},{1:0} ({2:0}% water)", x.X, x.Y, x.WaterFraction * 100));
         foreach (var (h, i) in _host.World.Scout.Hints.Select((h, i) => (h, i))) o.AppendLine(string.Format(Inv, "amber tag \"maybe ice\" {0} at {1:0},{2:0}, about {3:0} m across", i, h.X, h.Y, h.RadiusM * 2));
         return o.ToString();
     }
@@ -332,6 +332,8 @@ public sealed class Door
     // ---- the hands
 
     string Give(params Order[] orders) { _pace.Ordered(orders, _host.TimeS / _host.SolS); foreach (var o in orders) _host.Order(o); _host.ApplyOrders(); if (!double.IsPositiveInfinity(ForecastEveryS)) _f = null; return "ok"; }
+
+    static bool Sands(ColonySnapshot s, int deposit) => s.Scout?.Found.Any(f => f.Index == deposit && f.Sand) == true;
 
     string Place(ColonySnapshot s, string[] p)
     {
@@ -463,8 +465,8 @@ public sealed class Door
             case "robots": return Deck.RobotOffer(s, _data) is { } off ? off.Title + "\n" + off.Lead + "\n" + Dump(off.Choices) : "No kit to give, or no machine that could take it now";
             case "crewto": { if (B(rest) is not { } x) return "gone"; var hands = Deck.Hands(s, x); foreach (var w in hands) Give(new CrewOrder(w.Index, x.Id)); return Deck.HandsToast(x, hands); }
             case "check": { var trip = Deck.CheckTrip(s, _data, id); foreach (var (w, at) in trip) Give(new CrewOrder(w.Index, at.Id)); return Deck.CheckToast(trip); }
-            case "core": { bool stop = s.IceHunt is { Keep: false } h && h.Deposit == int.Parse(rest, Inv); Give(new IceHuntOrder(int.Parse(rest, Inv), false, !stop)); return Deck.HuntToast(s, _data, !stop, false, int.Parse(rest, Inv)); }
-            case "auto" when rest.StartsWith("core:", StringComparison.Ordinal): { bool stop = s.IceHunt is { Keep: true } kept && kept.Deposit == int.Parse(rest[5..], Inv); Give(new IceHuntOrder(int.Parse(rest[5..], Inv), true, !stop)); return Deck.HuntToast(s, _data, !stop, true, int.Parse(rest[5..], Inv)); }
+            case "core": { bool stop = Sands(s, int.Parse(rest, Inv)) is var sand && (sand ? s.SandHunt : s.IceHunt) is { Keep: false } h && h.Deposit == int.Parse(rest, Inv); Give(new IceHuntOrder(int.Parse(rest, Inv), false, !stop) { Sand = Sands(s, int.Parse(rest, Inv)) }); return Deck.HuntToast(s, _data, !stop, false, int.Parse(rest, Inv)); }
+            case "auto" when rest.StartsWith("core:", StringComparison.Ordinal): { bool stop = (Sands(s, int.Parse(rest[5..], Inv)) ? s.SandHunt : s.IceHunt) is { Keep: true } kept && kept.Deposit == int.Parse(rest[5..], Inv); Give(new IceHuntOrder(int.Parse(rest[5..], Inv), true, !stop) { Sand = Sands(s, int.Parse(rest[5..], Inv)) }); return Deck.HuntToast(s, _data, !stop, true, int.Parse(rest[5..], Inv)); }
             case "auto" when rest.StartsWith("survey:", StringComparison.Ordinal): { string rv = rest[7..]; bool stop = s.Vehicles.FirstOrDefault(v => v.Id == rv)?.KeepSurvey == true; return Give(KeepSurveyOrder.For(_data, rv, !stop, _host.SolS)); }
             case "callin": { var out_ = Deck.OutOnOrders(s); foreach (var w in out_) Give(new StopOrder(w.Index)); return out_.Count > 0 ? Deck.Stopped(out_) : "nobody is out there on your word"; }
             case "brush": { Give(new CrewOrder(int.Parse(p[1], Inv), p[2])); return "on the way to the reactor"; }
@@ -473,7 +475,7 @@ public sealed class Door
             case "survey" when p.Length > 1 || veh != null: { veh = p.Length > 1 ? rest : veh!; if (ColonyHost.Survey(_data, _host.World, s, veh) is not { } loop) return ColonyHost.NoSurveyWords(_data, _host.World, s, veh); Give(new VehicleRouteOrder(veh, VehicleRouteOrder.Encode(loop.Loop))); if (loop.Cost.Morning) Give(new VehicleMorningOrder(veh)); return "It goes round the next hint; a driver walks out first"; }
             case "keepsurvey" when veh != null: return Give(KeepSurveyOrder.For(_data, veh, true, _host.SolS));
             case "site": { if (s.Sites.FirstOrDefault(x => x.Id == rest) is not { } known) return "gone"; bool dawn = Deck.SiteVehicle(s, _data, known) == null; if (Deck.SiteVehicle(s, _data, known, morning: dawn) is not { } go) return Deck.SiteRefusal(s, _data, known) ?? "no vehicle"; Give(new VehicleGoOrder(go.Vehicle.Id, known.X, known.Y)); if (dawn) Give(new VehicleMorningOrder(go.Vehicle.Id)); return $"{go.Vehicle.Name}: to the {known.Label}"; }
-            case "place": return Place(s, new[] { "place", rest });
+            case "place": return Place(s, ("place:" + rest).Split(':'));
             case "pick" or "goto" or "select": return Card(s, _picked = rest);
             case "person": return Card(s, _picked = "crew:" + rest);
             case "tab": return rest == "needs" ? Look(s, false) : Tab(s, rest);

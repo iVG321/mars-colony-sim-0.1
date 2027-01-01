@@ -10,6 +10,8 @@
   "self_run": ["regolith_digger", "smelter", "steelworks", "polymer_plant", "polymer_works", "brick_press", "glass_furnace", "ice_drill", "ice_melter", "soil_oven"],
   "ice_holes": 14,
   "ice_holes_note": "Ice under a circle is proved by this many short holes, one a person a trip (world.json fog.survey_time each): the effort sets when the drill can go down, no date and no lock",
+  "sand_holes": 7, "sand_rock_after": 3, "sand_odds": 0.6,
+  "sand_note": "The black sand hunt (src/Sim/SandHunt.cs): a dark patch is proved by holes worth this much, and only dark rock after that many with nothing in them. sand_odds: what the card says; the map draws by data/world.json deposits.dark_real_share",
   "hole_apart_m": 5,
   "hole_note": "The ice is thickest at one hidden place in the circle. A hole near it counts for 3 (clean ice), farther off for 2, then 1, and out at the edge for nothing (src/Sim/IceHunt.cs)",
   "cart_kg": 100,

@@ -327,11 +327,15 @@ public sealed partial class WorldLayer : Node3D
         }
     }
 
+    int _told = -1;
     public void Ground(IReadOnlyList<MarsColony.Data.GroundPatch> patches)
     {
         // a find near the base turns into ground a drill can stand on while the game runs
         if (_rims.GetParent() == null) AddChild(_rims);
-        if (ReferenceEquals(patches, _patches) || patches.Count == _patches.Count) return;
+        if (patches.Count == _told) return;
+        _told = patches.Count;
+        patches = patches.Where(p => p.Kind != "black_sand").ToList();   // white ground is ice; the sand has its own stain (ScoutLayer)
+        if (patches.Count == _patches.Count) return;
         _patches = patches;
         if (_rims.Visible) _rims.Mesh = Rims();
     }
