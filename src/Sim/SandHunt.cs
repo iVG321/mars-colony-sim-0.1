@@ -30,13 +30,24 @@ public sealed partial class Colony
         return now;
     }
 
-    /// <summary>Has the picture from orbit come down?</summary>
-    bool OrbitSeen => true;
+    const string OrbitMark = "orbit:";   // "orbit:<when its first picture is down, s>" in _tMade
+
+    /// <summary>How long till the first picture from orbit is down (s): NaN with none on its way, or there already.</summary>
+    double PictureInS => OrbitAt is var at && at > _time ? at - _time : double.NaN;
+    double OrbitAt { get { foreach (var x in _tMade) if (x.StartsWith(OrbitMark, StringComparison.Ordinal)) return double.Parse(x.AsSpan(OrbitMark.Length), System.Globalization.CultureInfo.InvariantCulture); return double.NaN; } }
+
+    /// <summary>Has the picture from orbit come down? The mast asks for it, and it takes a sol (carry.json orbit_sols).</summary>
+    bool OrbitSeen()
+    {
+        double at = OrbitAt;
+        if (double.IsNaN(at) && BigDishUp) _tMade = [.. _tMade, OrbitMark + (_time + CD.Out("orbit_sols") * M.SolS).ToString("R", System.Globalization.CultureInfo.InvariantCulture)];
+        return at <= _time;
+    }
 
     /// <summary>Once a tick, after the survey: the next dark patch goes on the map.</summary>
     void DarkStep()
     {
-        if (CD.SandHoles <= 0 || _depFound.Length == 0 || !DarkPatch(_depFound.Length - 1) || !OrbitSeen || DarkNow() is not (var k and >= 0) || _depRadar[k]) return;
+        if (CD.SandHoles <= 0 || _depFound.Length == 0 || !DarkPatch(_depFound.Length - 1) || DarkNow() is not (var k and >= 0) || _depRadar[k] || !OrbitSeen()) return;
         _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS;
         _fogVersion++;
     }

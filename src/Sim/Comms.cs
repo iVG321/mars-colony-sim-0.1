@@ -138,11 +138,16 @@ public sealed partial class Colony
         PayIn(e.Points * Tk.PointsToMs);
     }
 
+    /// <summary>Nothing that hears Earth is big enough for video letters: text messages only (Ivo, 2027-01-01). A colony from before its landing brought a mast is never told so.</summary>
+    bool TextsOnly => Lk != null && !M.Data.OldDiggers && !BigDishUp;
+    bool BigDishUp { get { for (int a = 0; a < M.LkBuilding.Length; a++) if (DishUp(a) && M.LkGbS[a] * M.SolS >= M.Data.People.Num("home_video_gb_sol")) return true; return false; } }
+
     /// <summary>Once an hour: the crew get used to the calls they have been getting.</summary>
     void CallsSettle(double dt)
     {
         if (Lk is not { } l) return;
         double got = _lkAskGb > 0 ? Math.Min(1, _lkGotGb / _lkAskGb) : _lkCalls;
+        if (TextsOnly) got = Math.Min(got, M.Data.People.Num("home_text"));
         _lkCalls += (got - _lkCalls) * (1 - Math.Exp(-dt / l.CallsSettleS));
         _lkAskGb = _lkGotGb = 0;
     }
@@ -181,7 +186,7 @@ public sealed partial class Colony
         {
             Down = LinkDown, DownSols = _lkDownS / m.SolS, SunBetween = sun, SunFromSol = (mid - l.SunS / 2) / m.SolS, SunToSol = (mid + l.SunS / 2) / m.SolS,
             SunWarnSols = l.SunWarnS / m.SolS, SunLoudSols = l.SunLoudS / m.SolS,
-            GbSol = rate * m.SolS, CallsAskGbSol = ask, CallsShare = _lkCalls, ResultsGbSol = results / m.Dt * m.SolS, Results = wait, SentGb = _rsSentGb, Dishes = dishes,
+            GbSol = rate * m.SolS, CallsAskGbSol = ask, CallsShare = _lkCalls, TextsOnly = TextsOnly, PictureInSols = PictureInS / M.SolS, ResultsGbSol = results / m.Dt * m.SolS, Results = wait, SentGb = _rsSentGb, Dishes = dishes,
             DelayMin = Link.DistanceAu(_time - l.FirstSunS, _e.PeriodS, l.EarthAu, l.MarsAu) * l.LightSPerAu / 60,
             FlareNoticeH = m.Data.Events.Flares != null ? (_posed ? FlareNoticeS() : m.Data.Events.Flares.WarnS) / 3600 : 0,
         };

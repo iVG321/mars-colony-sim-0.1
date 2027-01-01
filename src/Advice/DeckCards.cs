@@ -311,6 +311,10 @@ public static partial class Deck
             Need("Comfort", c.Comfort, Tone.Calm, "A bunk of their own, room to live in, a warm home"),
             Need("Clean", c.Clean, Tone.Calm, "Wet wipes keep it at half; somewhere to wash does the rest"),
         };
+        if (c.Alive && s.Link is { TextsOnly: true } texts)
+            life.Insert(1, new("From home", "texts only", texts.CallsShare < 0.6 ? Tone.Notice : Tone.Calm, "Text messages, a few lines at a time. With the base's own dish it stays half full, and from sol 7 nobody gets past content. A comms mast brings video letters") { Bar = texts.CallsShare, Meter = Meter.Level });
+        else if (c.Alive && s.Link is { } full)
+            life.Insert(1, new("From home", string.Format(Inv, "{0:0}%", full.CallsShare * 100), Tone.Calm, "Video letters from home, every sol. It takes a few sols to fill") { Bar = full.CallsShare, Meter = Meter.Level });
         DeckRow? bunk = null;
         if (c.Alive)
         {

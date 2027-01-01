@@ -175,6 +175,8 @@ public sealed partial class Colony
         CallsSettle(dt);
         double homePull = Lk == null ? 0 : _lkCalls < content ? p.Num("home_low") * (content - _lkCalls) / content : p.Num("home_high") * (_lkCalls - content) / (1 - content);
 
+        double moodTop = MoodTop();
+
         var pulls = new float[n * MoodTerms];
         var sum = new double[MoodTerms]; var heads = new int[MoodTerms];
         double total = 0; _moodLow = 0;
@@ -229,7 +231,7 @@ public sealed partial class Colony
             }
             // tired people sink sooner than anything else moves a mood, and a day off is felt the same day (carry.json tired_mood_sols)
             double k2 = (PayMood(i) < -0.03 || _coop[i] > 0.3) && to < _mood[i] || DayOff(i) && to > _mood[i] ? 1 - Math.Exp(-dt / (CD.Out("tired_mood_sols") * m.SolS)) : moodK;
-            _mood[i] = Math.Clamp(_mood[i] + (Math.Clamp(to, 0, 1) - _mood[i]) * k2, 0, 1);
+            _mood[i] = Math.Clamp(_mood[i] + (Math.Clamp(to, 0, moodTop) - _mood[i]) * k2, 0, 1);
             total += _mood[i];
             if (_mood[i] < lowAt) _moodLow++;
         }
@@ -279,11 +281,14 @@ public sealed partial class Colony
         return (MoodWord)w;
     }
 
+    /// <summary>How high a mood can climb now: nobody is fully satisfied without a decent line home (Ivo, 2027-01-01; people.json home_cap).</summary>
+    double MoodTop() => Lk != null && !M.Data.OldDiggers && _lkCalls < M.Data.People.Num("content") && _time / M.SolS >= M.Data.People.Num("home_cap_from_sol") ? M.Data.People.Num("home_cap") : 1;
+
     /// <summary>Where colonist i's mood is heading: neutral and all the pulls on it.</summary>
     double MoodTo(int i)
     {
         double to = _mdNeutral;
         for (int k = 0; k < MoodTerms; k++) to += _moodPull[i * MoodTerms + k];
-        return Math.Clamp(to, 0, 1);
+        return Math.Clamp(to, 0, MoodTop());
     }
 }

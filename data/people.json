@@ -22,6 +22,10 @@
   "clean_high":        { "value": 0.08, "unit": "1", "status": "placeholder", "source": "old needs.hygiene.morale_high" },
 
   "home_low":          { "value": -0.12, "unit": "1", "status": "placeholder", "note": "Comms (12-22): nobody has heard from home for a while. Counts by the traits' weight for company, so the homesick feel it most" },
+  "home_text":         { "value": 0.5, "unit": "1", "status": "lever", "note": "Skeleton 18n.4 (Ivo, 1 Jan: people are never fully satisfied without a decent connection): with no dish that carries video letters (home_video_gb_sol) they get text messages, and word from home fills this far and no further. Colonies from the landing with two diggers on" },
+  "home_video_gb_sol": { "value": 5, "unit": "GB/sol", "status": "lever", "note": "From this much a dish brings video letters: the mast (11), not the base's own (0.6)" },
+  "home_cap_from_sol": { "value": 7, "unit": "sol", "status": "lever", "note": "From here on nobody's mood climbs past home_cap while word from home is under content" },
+  "home_cap":          { "value": 0.74, "unit": "1", "status": "lever", "note": "Just under happy: content at best, never in high spirits" },
   "home_high":         { "value": 0.04, "unit": "1", "status": "placeholder", "note": "And with a call home every sol" },
 
   "need_start":        { "value": 0.8, "unit": "1", "status": "placeholder", "source": "old needs.start", "note": "Where company, comfort and cleanness stand on the day they land" },

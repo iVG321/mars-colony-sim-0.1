@@ -39,6 +39,7 @@
     {"id": "holes", "label": "Drill holes in the ice", "do": "survey", "why": "The drill comes in a box. It wants ground we are sure of.", "after": "survey"},
     {"id": "drill", "label": "Place the ice drill", "verb": "Place ice drill", "place": "ice_drill", "why": "The ice is down there. A digger with the drill on.", "after": "holes"},
     {"id": "melter", "label": "Place the ice melter", "verb": "Place ice melter", "place": "ice_melter", "why": "Nobody drinks ice. This makes it water.", "after": "drill"},
+    {"id": "mast", "label": "Place the comms mast", "verb": "Place mast", "place": "comms_mast", "after": "holes", "from_sol": 5, "why": "Video letters from home. And a picture of this place from above."},
     {"id": "frames4", "label": "Put the solar cells on beams", "verb": "Place a panel", "place": "regolith_panel", "count": 4, "after": "workshop", "why": "Cells from Earth, beams from us. More power."},
     {"id": "hood", "label": "Fit a hood on the smelter", "verb": "Fit the hood", "do": "fit", "exp": "furnace_hood", "node": "smelter", "after": "workshop", "why": "The same steel for a third less power.", "path": "industry"},
     {"id": "beds", "label": "Make spring beds for the quarters", "verb": "Make spring beds", "do": "fit", "exp": "spring_beds", "node": "crew_quarters", "after": "workshop", "from_sol": 6, "why": "Steel springs. A night in one is worth more.", "path": "people"},

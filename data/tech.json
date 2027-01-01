@@ -66,8 +66,7 @@
       { "kinds": ["habitat_gallery", "habitat_complex", "base_t3", "suit_hall"], "from": ["base_t2", "habitat_vault", "airlock_mars"] }
     ],
     "research": [
-      { "kinds": ["science_lab"] },
-      { "kinds": ["comms_mast"], "from": ["science_lab"] },
+      { "kinds": ["science_lab", "comms_mast"] },
       { "kinds": ["laser_link"], "from": ["comms_mast"] }
     ],
     "vehicles": [

@@ -32,6 +32,10 @@ public sealed class LinkSnap
     /// <summary>What everyone's calls home would take (GB a sol), and the share the crew has been getting (0 to 1).</summary>
     public double CallsAskGbSol { get; init; }
     public double CallsShare { get; init; }
+    /// <summary>No dish brings video letters now: text messages only, and word from home fills halfway.</summary>
+    public bool TextsOnly { get; init; }
+    /// <summary>How long till the first picture from orbit is down (sols), NaN when none is on its way.</summary>
+    public double PictureInSols { get; init; } = double.NaN;
     /// <summary>What the lab's results get now (GB a sol), the ones waiting, and all sent so far (GB).</summary>
     public double ResultsGbSol { get; init; }
     public required IReadOnlyList<ResultSnap> Results { get; init; }

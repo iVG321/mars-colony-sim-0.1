@@ -19,8 +19,8 @@
 - **A second hunt, with the ice hunt's own code.** Orbit shows a dark patch 110 to 210 m out. People go by rover and make test holes: warmer, colder. About 4 holes settle it. Right click aims the next ones, and autocast works as on ice.
 - **Three patches a map,** shown one after the other. Each is black sand 6 times in 10, and one at least always is. Three holes with nothing in them: "Only dark rock", and the next patch is on the map.
 - **A digger on it gives 4.8** and the haul rover brings the iron sand home. It does not run out.
-- **It keeps out of the ice's way:** it has its own standing order, nobody goes by themselves while the ice still needs people, and HALE-9 mentions it only once the ice is proven. Until the mast is in, orbit sees it from day 1.
-- Checked: four ways and three other maps to sol 20, nobody dead. The sand was found on sol 4 to 9, and one map had two patches of rock first.
+- **It keeps out of the ice's way:** it has its own standing order, nobody goes by themselves while the ice still needs people, and HALE-9 mentions it only once the ice is proven. The picture from orbit comes with the mast (below).
+- Checked: four ways and three other maps to sol 20, nobody dead. The sand is found about two sols after the picture, and one map had two patches of rock first.
 
 *The ice core goes through the lab*
 
@@ -30,6 +30,15 @@
 - **HALE-9 offers a digger to the black sand only once a drill stands.** You can still do it yourself.
 - **A bug found on the way, in every colony:** a building whose crate weighed 399.99999999999994 of 400 kg was never finished. An ice drill stood at 97% for ten sols. Fixed.
 - Checked: seven runs to sol 20, nobody dead. The drill stands on sol 5 to 10 (4 to 8 before the lab's test), water never under 189 kg.
+
+*The comms mast*
+
+- **Its crate lies on the pad from the landing:** 700 kg, 8 hours of work. It needs no lab first.
+- **The picture from orbit comes a sol after it stands,** with the dark patch on it. So the black sand hunt starts with the mast.
+- **Word from home** is a new bar on everybody's card, "From home". With the base's own dish they get text messages and it stays half full. The mast brings video letters, and it fills in a few sols.
+- **From sol 7 nobody gets past "content" without it** (mood stops at 74%). With it "in high spirits" is possible again. Numbers: `home_*` in `data/people.json`.
+- HALE-9 lists the mast from sol 5, after the holes in the ice. It is one step among the others.
+- Checked: seven runs to sol 20, nobody dead. The mast stands on sol 5 to 14.
 
 **The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
 

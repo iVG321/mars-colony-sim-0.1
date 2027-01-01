@@ -28,7 +28,9 @@ public static partial class Deck
                 string.Join("\n", l.Results.Select(r => string.Format(Inv, "{0}: {1} of {2} GB left, pays {3:0}", r.Label, Gb(r.LeftGb), Gb(r.SizeGb), r.PaysMs)))
                 + (!double.IsFinite(l.WaitSols) ? "" : string.Format(Inv, "\nAll home in about {0}", Sols(l.WaitSols)))) { Bar = 1 - Math.Clamp(l.WaitingGb / Math.Max(1e-9, l.Results.Sum(r => r.SizeGb)), 0, 1) });
         else rows.Add(new("Lab results waiting", "none", Tone.Calm, "The lab's experiments pay when their results are home. None waits now"));
-        rows.Add(new("Calls home", string.Format(Inv, "{0:0}%", l.CallsShare * 100), l.CallsShare < 0.5 ? Tone.Notice : Tone.Calm,
+        if (!double.IsNaN(l.PictureInSols)) rows.Add(new("Picture from orbit", string.Format(Inv, "in {0:0} h", Math.Max(1, l.PictureInSols * 24.66)), Tone.Good, "The first picture of the ground round the base, from above. Something dark may show"));
+        if (l.TextsOnly) rows.Add(new("Word from home", "text messages", Tone.Notice, "This dish is too small for more. People stay content at best, from sol 7 on. A comms mast brings video letters, and a picture of the ground from orbit") { Bar = l.CallsShare, Meter = Meter.Level });
+        else rows.Add(new("Calls home", string.Format(Inv, "{0:0}%", l.CallsShare * 100), l.CallsShare < 0.5 ? Tone.Notice : Tone.Calm,
             string.Format(Inv, "The share of their calls the crew have been getting. Everybody calling every sol takes {0} GB. Few calls pull moods down, the homesick most", Gb(l.CallsAskGbSol))) { Bar = l.CallsShare, Meter = Meter.Level });
         rows.Add(new("A message takes", string.Format(Inv, "{0:0} min", l.DelayMin), Tone.Calm, "One way, at the speed of light. It is 4 to 21 minutes as the planets go round, and no dish makes it shorter"));
         if (l.FlareNoticeH > 0)
