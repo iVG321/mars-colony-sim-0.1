@@ -2,6 +2,54 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Rovers, the battery and clearer cards (1 Jan, late night). Your old saves open; all of it is for every colony.**
+
+*People and rovers*
+
+- **People climb out where they work.** They unload, carry the crates and build on foot beside the rover, then climb back in and drive home. The same when loading. Levelling with the blade is done from the seat. On foot, suit air and tiredness count as on foot.
+- **One rule for all rides:** a job outside more than 100 m away takes a rover (`ride_from_m` in `data/carry.json`; it replaces 90, 70 and 100 m). It covers kits, building, test holes, ice, dirt, sand and slag. Two who go to the same place go together and the rover waits for them.
+- **On foot only when no rover can go,** and the card says why: storm, dark, flat battery, none free.
+- **Why two walked back to the ice drill:** once the whole kit lay there, the old rule said "whoever is free walks". Now they drive out again after the night, a meal or for air. (Claude's choice, where they could also have stayed.)
+- **"Unloading (0 kg left)" was only words.** The trailer was empty and they were building. The card says so now.
+- Left as it was: somebody who works at a far machine or mends it still walks there, and outposts past 530 m keep their own rule.
+- **Rovers pull away and brake.** 1.7 s to full speed at 1x, a loaded haul rover 3.8 s, and they stop where they change between forward and back (`pull_away_s`, `brake_s` in `data/vehicles.json`). It is in the planned drive itself, so the picture and the saves agree. (Claude's choice and numbers.)
+- **The second trip follows the first one's tracks** and leaves them only on the last stretch (`trail_cost`). The more trips took a line, the stronger it pulls.
+- **They back round when the way lies behind them,** instead of driving a wide loop (`turn_back_deg`, 80 degrees). The 16 m circle stays.
+- Surveys still go over new ground, in a loop.
+
+*The battery*
+
+- **Your steps are back:** Low 75%, Normal 66%, High 50%, Essential 33%. The reactor stays at 7 kW.
+- **The storm no longer bites.** What you choose for the storm runs the battery down only to the food step, 50%, and then rests. Before it went to about 10%.
+- Two ways to give it teeth back, for you to pick from: (a) in a storm your choice may go below its step, to a floor of its own such as 10%; (b) a longer or darker storm (`hold_sols`, `peak_insolation` in `data/events.json`).
+- Tuned around the lower steps and not changed back: the storm itself (sol 14, two sols at its worst, 5% of the sun, 20 times the dust), ice drill and melter in the Normal group, building work in the Essential group.
+
+*Cards*
+
+- **Priority is a gear lever:** a notch and a lamp for each level, an amber knob to click or drag. PgUp and PgDn move the same one. A level it cannot have is a screw that says why. Life support is locked at Critical.
+- **An upgrade's hover is numbers:** a line for each change, by how much, what it was and what it becomes, and the price in the same form. They are worked out from this building and `upgrades.json`.
+- **The wind turbine's card shows night, day, a whole sol and a dust storm.** The small one: 1.1 kW at 02:00, 0.18 at 14:00, 14 kWh a sol, 31 in a storm. The tall one 37 and 82, the wind plant 117 and 257.
+- **The lab's results wait on HALE-9's card until you read them,** also in the save: what was found, what it costs, the way out with its button. Which of three causes hid the salty core from you is not known (the card's time ran out, the tech map was open, or a save was loaded in between); all three are closed.
+- **Ice tags stand only over their own ground.** Spots that had left the screen kept their old place and hung over the proven ice.
+- **Sliders can be dragged,** and at 1600 x 900 the cards fit without scrolling. At 1280 x 720 some still scroll.
+
+*Checked*
+
+- Every new switch, slider and the lever pressed with real mouse input.
+- Four ways to sol 20 on the final rules: nobody dead. First 25 kg of steel on sol 2.9 to 6.0, 179 to 209 kg by sol 13 (185 to 230 before the rovers pulled away slowly). Lowest battery in the storm 50 to 66%.
+- Normal start to sol 300: nobody dead. Lowest battery in the storm 50%, lowest ever 34% (sol 211). First 25 kg of steel on sol 3.3, 179 kg by sol 13. In the storm the science lab goes dark first (sol 13.5, 1.7 sols in all), then the workshop (13.9, half a sol). Nobody cold, life support never cut.
+- Tight start to sol 300: nobody dead. The battery is empty at times from sol 2.9 and in the storm, life support was cut for 1 hour of 96, first 25 kg of steel on sol 22.9.
+- Your two saves (sol 8 and sol 11) open, play on, and save and load the same; a save made while a rover drives as well.
+- 12 round trips to the ice on your map: all arrive, and a route is planned in about 1 ms instead of 14.
+
+*Weak spots*
+
+- A rover that sets off from the cargo pad for its own pad still drives a wide circle now and then; out of eleven trips, one.
+- If something is placed while a rover drives, it stops at once and pulls away again.
+- About 5% less steel by sol 20, because the rovers take longer.
+- How the rovers' pulling away looks at 5x and 10x was checked by numbers (no jolt over 1% of top speed in a second), not by eye.
+- Frame times were not taken, because you were playing.
+
 **Slower reactor and new controls (1 Jan, night). Your old saves open and keep their full reactor; the new look and the Check keys are for every colony.**
 
 *The reactor takes three sols*
