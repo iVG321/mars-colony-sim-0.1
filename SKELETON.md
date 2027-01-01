@@ -52,6 +52,12 @@
 - HALE-9 lists the tests as steps among the others; the bot's four ways each pick their own.
 - Checked: seven runs to sol 20, nobody dead. First 25 kg of steel on sol 2.8 to 5.0, the drill on sol 4.2 to 10.2, water never under 201 kg. One more run built the home-made digger: studied from sol 6, standing by sol 24.
 
+*Wheels and the heat pipe*
+
+- **Where a rover drives over it, the pipe goes into the ground,** in a filled trench with a collar at each end. Everywhere else it stays as it was.
+- It happens when a rover sets out on a way that crosses, and a loaded game puts the trenches back where the tracks are. When the tracks have faded and you load again, the pipe is whole.
+- Only a picture, old saves too. Seen in your sol 13 save with the scout rover sent across.
+
 **The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
 
 - **A heat pipe stands from day 1,** from the Kilopower to the base. It warms the main hab and every room joined to it by a hatch or a passage. A room that stands apart stays on its electric heater, and so does one shut off for a hole, with whatever lies behind it.
@@ -83,7 +89,7 @@
 - Every Kilopower brings its own pipe, a second one too. The bigger reactors have none.
 - A room takes no more from the pipe than its electric heater could give, so a new room warms up as fast as before, without the battery.
 - Empty rooms still cool down at night, though it saves nothing now.
-- The pipe lies half in the ground like the cable, so rovers drive over it, and runs under what you build on top of it.
+- The pipe lies half in the ground like the cable, goes right into it where rovers cross, and runs under what you build on top of it.
 - Saves: the format number is the same. A save made from now on does not open in an older copy of the game.
 
 **Checked:** three bots to sol 20, two ways to sol 300: nobody dead. Saves and the solver. 1,000 people: 0.45 ms a tick, before 0.46 to 0.49.
@@ -99,7 +105,7 @@
 
 Normal start and its industry way to sol 300: nobody dead. Still open on the tight start: at sol 300 the spares are gone, a CO2 scrubber is at 2%, and the forecast says the air goes bad in 10 sols. Left alone, for Ivo to know: suits may boil off the base's water down to 15 kg for everybody together (suit_keep_kg), which is two kilos each for eight people.
 
-**A rover over the pipe:** sent across it on Ivo's save, it drove straight over without stopping or going round. In the picture its wheels cut through the top of the pipe (28 cm above the ground) instead of climbing it. Only a picture fault; not changed.
+**A rover over the pipe:** sent across it on Ivo's save, it drove straight over without stopping or going round. In the picture its wheels cut through the top of the pipe (28 cm above the ground) instead of climbing it. Only a picture fault, and fixed since: see "Wheels and the heat pipe" above.
 
 **Weak:** frame time was not measured. Not seen on screen: a room that stands apart, a pipe with too little heat.
 

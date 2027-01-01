@@ -15,7 +15,7 @@ public sealed partial class PowerLines : Node3D
     static readonly Color Cable = new(0.19f, 0.14f, 0.12f), Post = new(0.52f, 0.50f, 0.48f);
 
     readonly MeshInstance3D _cables = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = Cable, Roughness = 0.8f } };
-    // the heat pipe: an insulated line half sunk in the ground, so a rover gets over it as it does over the cable, with a dark collar every few metres
+    // the heat pipe: an insulated line half sunk in the ground, with a dark collar every few metres; where wheels cross it, in a filled trench
     const float PipeM = 0.17f, PipeUpM = 0.11f, CollarM = 0.235f; const int PipeSides = 10, CollarEvery = 6; const double PipeAsideM = 1.6;
     static readonly Color Jacket = new(0.80f, 0.78f, 0.74f), Collar = new(0.72f, 0.36f, 0.16f);
     readonly MeshInstance3D _pipe = new() { MaterialOverride = new StandardMaterial3D { AlbedoColor = Jacket, Roughness = 0.45f, Metallic = 0.25f } };
@@ -37,11 +37,11 @@ public sealed partial class PowerLines : Node3D
         MaterialOverride = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.9f },
     };
 
-    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_boxes); AddChild(_lids); AddChild(_pipe); AddChild(_collars); }
+    public override void _Ready() { AddChild(_cables); AddChild(_posts); AddChild(_signs); AddChild(_boxes); AddChild(_lids); AddChild(_pipe); AddChild(_fill); AddChild(_collars); }
 
     public void Apply(ColonySnapshot s, GameData data)
     {
-        if (_shown == (s.LayoutVersion, OnLand.Now)) return;
+        if (_shown == (s.LayoutVersion, OnLand.Now)) { if (Crossed(s)) LayPipes(); return; }
         _shown = (s.LayoutVersion, OnLand.Now);
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
@@ -82,8 +82,7 @@ public sealed partial class PowerLines : Node3D
     /// <summary>The heat pipe of each reactor that has one: to the nearest room it warms. Under whatever stands in its way it runs in the ground.</summary>
     void Pipes(ColonySnapshot s, GameData data)
     {
-        var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
-        bool any = false; var collars = new List<Transform3D>();
+        _runs.Clear(); _marksSeen = null; _pathsSeen.Clear();
         var warmed = s.Volumes.Where(v => v.Piped).Select(v => v.BuildingId).ToHashSet();
         foreach (var r in s.Buildings.Where(b => b.Work == null && b.Radiator is { PipeM: > 0 }))
         {
@@ -91,10 +90,85 @@ public sealed partial class PowerLines : Node3D
             var others = s.Buildings.Where(b => b.Site == r.Site && b != r && b != room).ToList();
             var (way, _) = Way(r, room, others, PipeAsideM);
             var boxes = others.Select(b => b.Box.Grow(0.3)).ToList();
-            var at = way.Select(p => { bool under = boxes.Exists(o => o.Holds(p.X, p.Y)); return new Vector3((float)p.X, OnLand.At(p.X, p.Y) + (under ? -0.5f : PipeUpM), (float)-p.Y); }).ToList();
-            if (at.Count < 2) continue;
-            any = true;
+            if (way.Count < 2) continue;
+            _runs.Add(new Run(way, way.Select(p => boxes.Exists(o => o.Holds(p.X, p.Y))).ToArray(), new bool[way.Count]));
             Along.AddRange(way);
+        }
+        Crossed(s);
+        LayPipes();
+    }
+
+    /// <summary>A heat pipe's way, a point a metre: where a building stands on it, and where wheels go over it.</summary>
+    sealed record Run(List<(double X, double Y)> Way, bool[] Under, bool[] Wheels);
+    readonly List<Run> _runs = new();
+    TrackMark[]? _marksSeen;
+    readonly Dictionary<string, DrivePath> _pathsSeen = new();
+    // where wheels go over it the pipe lies in a filled trench: its top this far down, the fill a little proud of the ground, and this much more of it than the wheels are wide
+    const float TrenchM = 0.05f, FillUpM = 0.03f, FillHalfM = 0.32f; const double WheelSpareM = 0.9, MarkGapM = 12;
+    static readonly Color Filled = new(0.30f, 0.20f, 0.145f);
+    readonly MeshInstance3D _fill = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { AlbedoColor = Filled, Roughness = 1f } };
+
+    /// <summary>Where wheels have gone over a pipe (the sim's own track marks, kept in the save) or are about to (the way a vehicle has set out on). True: there is a new place.</summary>
+    bool Crossed(ColonySnapshot s)
+    {
+        if (_runs.Count == 0) return false;
+        bool more = false;
+        void Over(double ax, double ay, double bx, double by, double wideM)
+        {
+            double most = wideM / 2 + WheelSpareM, dx = bx - ax, dy = by - ay, len2 = Math.Max(1e-9, dx * dx + dy * dy);
+            foreach (var r in _runs)
+                for (int k = 0; k < r.Way.Count; k++)
+                {
+                    if (r.Wheels[k]) continue;
+                    var (x, y) = r.Way[k];
+                    double t = Math.Clamp(((x - ax) * dx + (y - ay) * dy) / len2, 0, 1), ox = ax + dx * t - x, oy = ay + dy * t - y;
+                    if (ox * ox + oy * oy < most * most) r.Wheels[k] = more = true;
+                }
+        }
+        if (s.Tracks is { } tr && !ReferenceEquals(tr.Marks, _marksSeen))
+        {
+            float since = _marksSeen is { Length: > 0 } old ? old[^1].Sol : float.MinValue;
+            _marksSeen = tr.Marks;
+            var last = new Dictionary<int, TrackMark>();
+            foreach (var m in tr.Marks)
+            {
+                if (m.Sol >= since && last.TryGetValue(m.Veh, out var p) && (m.X - p.X) * (m.X - p.X) + (m.Y - p.Y) * (m.Y - p.Y) < MarkGapM * MarkGapM) Over(p.X, p.Y, m.X, m.Y, m.WideM);
+                last[m.Veh] = m;
+            }
+        }
+        foreach (var v in s.Vehicles)
+        {
+            if (v.Path is not { } way || _pathsSeen.GetValueOrDefault(v.Id) == way) continue;
+            _pathsSeen[v.Id] = way;
+            for (int k = 0; k + 1 < way.Count; k++) Over(way.X[k], way.Y[k], way.X[k + 1], way.Y[k + 1], 2);
+        }
+        return more;
+    }
+
+    /// <summary>The pipes as they lie now: on the ground, under a building, or in a filled trench where wheels cross.</summary>
+    void LayPipes()
+    {
+        var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
+        var dirt = new SurfaceTool(); dirt.Begin(Mesh.PrimitiveType.Triangles);
+        bool any = false, filled = false; var collars = new List<Transform3D>();
+        foreach (var run in _runs)
+        {
+            var way = run.Way;
+            var at = way.Select((p, k) => new Vector3((float)p.X, OnLand.At(p.X, p.Y) + (run.Under[k] ? -0.5f : run.Wheels[k] ? -TrenchM - PipeM : PipeUpM), (float)-p.Y)).ToList();
+            any = true;
+            for (int k = 0; k + 1 < way.Count; k++)
+            {
+                if (run.Under[k] || run.Under[k + 1] || !run.Wheels[k] && !run.Wheels[k + 1]) continue;
+                filled = true;
+                var (p, q) = (way[k], way[k + 1]);
+                double len = Math.Max(1e-6, Math.Sqrt((q.X - p.X) * (q.X - p.X) + (q.Y - p.Y) * (q.Y - p.Y))), nx = -(q.Y - p.Y) / len, ny = (q.X - p.X) / len;
+                Vector3 On((double X, double Y) c, bool deep, double out_, float up) => new((float)(c.X + nx * out_), OnLand.At(c.X + nx * out_, c.Y + ny * out_) + (deep ? up : -0.02f), (float)-(c.Y + ny * out_));
+                foreach (double side in new[] { 1.0, -1.0 })
+                {
+                    Vector3 e0 = On(p, run.Wheels[k], FillHalfM * side, -0.02f), e1 = On(q, run.Wheels[k + 1], FillHalfM * side, -0.02f), t0 = On(p, run.Wheels[k], 0, FillUpM), t1 = On(q, run.Wheels[k + 1], 0, FillUpM);
+                    foreach (var v in side > 0 ? new[] { e0, e1, t1, e0, t1, t0 } : new[] { e0, t1, e1, e0, t0, t1 }) { dirt.SetSmoothGroup(0); dirt.AddVertex(v); }
+                }
+            }
             Vector3[] Ring(int k)
             {
                 var along = (at[Math.Min(k + 1, at.Count - 1)] - at[Math.Max(k - 1, 0)]).Normalized();
@@ -112,7 +186,8 @@ public sealed partial class PowerLines : Node3D
                     V(k - 1, last[i]); V(k, ring[j]); V(k, ring[i]); V(k - 1, last[i]); V(k - 1, last[j]); V(k, ring[j]);
                 }
                 last = ring;
-                if (k % CollarEvery == 3)
+                bool Near(int n) => k >= n && run.Wheels[k - n] || k + n < at.Count && run.Wheels[k + n];
+                if (!run.Wheels[k] && (Near(1) || k % CollarEvery == 3 && !Near(2)))   // one where it goes into the ground, too
                 {
                     var along = (at[k] - at[k - 1]).Normalized(); var side = along.Cross(Vector3.Up).Normalized();
                     collars.Add(new Transform3D(new Basis(side, along, side.Cross(along)), at[k]));
@@ -120,6 +195,8 @@ public sealed partial class PowerLines : Node3D
             }
         }
         _pipe.Mesh = any ? st.Commit() : null;
+        if (filled) dirt.GenerateNormals();
+        _fill.Mesh = filled ? dirt.Commit() : null;
         Fill(_collars, collars);
     }
 
