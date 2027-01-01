@@ -159,6 +159,36 @@ public sealed partial class Colony
         return list;
     }
 
+    [NotSaved] double _windFor = double.NaN;
+    [NotSaved] IReadOnlyDictionary<string, WindSnap> _windKinds = new Dictionary<string, WindSnap>();
+
+    /// <summary>What a kind of turbine makes here, by the same wind the tick blows (Rates.WindMast) and a storm's peak (events.json peak_wind): only the spot's own calm changes it.</summary>
+    IReadOnlyDictionary<string, WindSnap> WindKinds()
+    {
+        if (_windFor == LuckWind) return _windKinds;
+        _windFor = LuckWind;
+        var d = M.Data;
+        double gust = d.Events.Storms.Count > 0 ? d.Events.Storms.Max(s => s.PeakWind) : 1, peak = d.Law("wind_peak_hour");
+        var all = new Dictionary<string, WindSnap>(StringComparer.Ordinal);
+        foreach (var def in d.Buildings.Values)
+        {
+            var rotors = def.Parts.Where(p => p.Type == PartType.Generator && p.Law == "wind").ToList();
+            if (rotors.Count == 0) continue;
+            double W(double hour, double x) => rotors.Sum(p => RotorNowW(p, Rates.WindMast(d, hour) * x));
+            double Sol(double x) => Enumerable.Range(0, 96).Average(i => W((i + 0.5) / 4, x)) * M.SolS / 3600;
+            all[def.Id] = new WindSnap(peak, W(peak, 1), W(peak + 12, 1), Sol(1), W(peak, gust), W(peak + 12, gust), Sol(gust));
+        }
+        return _windKinds = all;
+    }
+
+    /// <summary>A rotor in so much wind at the mast (m/s), on this spot.</summary>
+    double RotorNowW(PartDef p, double mast)
+    {
+        var d = M.Data;
+        return Laws.Wind.RotorW(Laws.Wind.AtHeight(mast, d.Law("wind_reference_height"), p.Need("hub_height_m"), d.Law("wind_roughness_length")),
+            d.Law("air_density"), p.Need("rotor_radius_m"), p.Need("power_coefficient"), p.Need("cut_in_m_s"), p.Need("rated_m_s"), p.Need("cut_out_m_s")) * LuckWind;
+    }
+
     /// <summary>What a new one of each kind makes through a night on average (W): a panel nothing, a turbine by the wind of the night the
     /// forecast looks at (this one while the sun is down, else the next), a storm it runs into with it.</summary>
     Dictionary<string, double> NightMadeW(List<int> darkHours)
@@ -171,9 +201,7 @@ public sealed partial class Colony
         foreach (var def in d.Buildings.Values)
             foreach (var p in def.Parts)
                 if (p.Type == PartType.Generator && p.Law != "solar")
-                    w[def.Id] = w.GetValueOrDefault(def.Id) + (p.Law == "fission" ? p.Get("rated_kw", 0) * 1000 : wind.Average(v =>
-                        Laws.Wind.RotorW(Laws.Wind.AtHeight(v, d.Law("wind_reference_height"), p.Need("hub_height_m"), d.Law("wind_roughness_length")),
-                            d.Law("air_density"), p.Need("rotor_radius_m"), p.Need("power_coefficient"), p.Need("cut_in_m_s"), p.Need("rated_m_s"), p.Need("cut_out_m_s")) * LuckWind));
+                    w[def.Id] = w.GetValueOrDefault(def.Id) + (p.Law == "fission" ? p.Get("rated_kw", 0) * 1000 : wind.Average(v => RotorNowW(p, v)));
         return w;
     }
 }

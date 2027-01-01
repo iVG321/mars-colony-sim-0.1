@@ -890,6 +890,8 @@ public sealed class ColonySnapshot
     /// <summary>The last storm that has cleared (null: none yet).</summary>
     public StormReportSnap? LastStorm { get; init; }
     /// <summary>How generously the colony lives: washing and meals, 0 sparing, 1 normal, 2 generous.</summary>
+    /// <summary>What each kind of wind turbine makes on this spot, by its kind.</summary>
+    public IReadOnlyDictionary<string, WindSnap> WindKinds { get; init; } = new Dictionary<string, WindSnap>();
     public int WaterStandard { get; init; } = 1;
     public int FoodStandard { get; init; } = 1;
     /// <summary>The career dose limit the cards show the crew's dose against (mSv, laws career_dose_limit_msv; habitats).</summary>

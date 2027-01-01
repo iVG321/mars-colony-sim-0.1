@@ -114,6 +114,7 @@ public sealed partial class Colony
         {
             _depFound[dep] = true; _depFoundSol[dep] = _time / M.SolS;
             NoteBy(LogKind.Found, Scout.Deposits[dep].Family + ", proved by a core", who);
+            News(IceKey + dep);
         }
         _tMade = _tMade.Where(x => !x.StartsWith(IceCoreMark, StringComparison.Ordinal)).ToArray();
         _fogVersion++;

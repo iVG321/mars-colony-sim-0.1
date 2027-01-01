@@ -423,6 +423,7 @@ public sealed partial class Colony
             if (o is VehicleMorningOrder wait) TripWaits(wait.VehicleId);
             if (o is SurveyDueOrder due) SurveyDue(due.VehicleId);
             if (o is LabOrder lo) LabOrderTaken(lo);
+            if (o is HeardOrder read) NewsHeard(read.Key);
             if (o is PushOrder push) PushTaken(push);
             if (o is DayOffOrder off) DayOffTaken(off.Colonist, off.On);
             if (o is TroubleOrder tr) TroubleOrderTaken(tr);

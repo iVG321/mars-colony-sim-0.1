@@ -11,7 +11,8 @@ namespace MarsColony.Sim;
 public sealed partial class Colony
 {
     // "luck|<job or ice:deposit>|<outcome>|<the share lost>" and, while the second go is on or done, "again|<job>": in _tMade, so the save needs nothing new
-    const string LuckMark = "luck|", AgainMark = "again|", IceKey = "ice:";
+    const string LuckMark = "luck|", AgainMark = "again|", IceKey = "ice:", NewsMark = "news|";   // "news|<key>": a result nobody has read yet; AgainKey before a job: it went wrong
+    const string AgainKey = "again:";
 
     [NotSaved] string[]? _luckRead;
     [NotSaved] readonly Dictionary<string, (LuckDef Def, double Lost)> _luck = new(StringComparer.Ordinal);
@@ -91,8 +92,34 @@ public sealed partial class Colony
         LuckRefresh();
         if (!_luck.TryGetValue(job, out var o) || o.Def.MoreS <= 0 || _again.Contains(job)) return false;
         _tMade = [.. _tMade, AgainMark + job];
+        News(AgainKey + job);
         SetLabNote("again:" + job);
         return true;
+    }
+
+    /// <summary>A test that can turn out well or badly has a result: it waits to be read, in the save too. A colony from before the luck has none of this.</summary>
+    void News(string key)
+    {
+        LuckRefresh();
+        string job = key.StartsWith(AgainKey, StringComparison.Ordinal) ? key[AgainKey.Length..] : key;
+        if (_luck.ContainsKey(job)) _tMade = [.. _tMade.Where(x => x != NewsMark + key && x != NewsMark + AgainKey + job), NewsMark + key];
+    }
+
+    void NewsHeard(string key) { if (Array.IndexOf(_tMade, NewsMark + key) >= 0) _tMade = _tMade.Where(x => x != NewsMark + key).ToArray(); }
+
+    LabNewsSnap[] NewsPicture()
+    {
+        LuckRefresh();
+        var all = new List<LabNewsSnap>();
+        foreach (var x in _tMade)
+        {
+            if (!x.StartsWith(NewsMark, StringComparison.Ordinal)) continue;
+            string key = x[NewsMark.Length..], on = key.StartsWith(AgainKey, StringComparison.Ordinal) ? key[AgainKey.Length..] : key;
+            if (!_luck.TryGetValue(on, out var o)) continue;
+            bool ice = on.StartsWith(IceKey, StringComparison.Ordinal);
+            all.Add(new LabNewsSnap(key, ice ? Tk.CoreJob : on, o.Def.Id, o.Lost, ice ? int.Parse(on[IceKey.Length..], System.Globalization.CultureInfo.InvariantCulture) : -1, on != key));
+        }
+        return all.ToArray();
     }
 
     /// <summary>What the player knows of it: the outcomes of what is done, and what went wrong with what has to be done again.</summary>
@@ -104,12 +131,12 @@ public sealed partial class Colony
         foreach (var (key, (def, lost)) in _luck)
         {
             if (key.StartsWith(IceKey, StringComparison.Ordinal)) continue;
-            if (Known(key) || _again.Contains(key)) all.Add(new LuckSnap(key, Known(key) ? def.Found : def.Again, def.Note, !Known(key)));
+            if (Known(key) || _again.Contains(key)) all.Add(new LuckSnap(key, Known(key) ? def.Found : def.Again, def.Note, !Known(key)) { Id = def.Id, Lost = lost });
         }
         // the ice: the first spot a core proved speaks for the box
         int first = -1;
         for (int k = 0; k < _depFound.Length; k++) if (_depFound[k] && _luck.ContainsKey(IceKey + k) && (first < 0 || _depFoundSol[k] < _depFoundSol[first])) first = k;
-        if (first >= 0 && Known(Tk.CoreJob)) all.Add(new LuckSnap(Tk.CoreJob, IceWords(first), _luck[IceKey + first].Def.Note, false));
+        if (first >= 0 && Known(Tk.CoreJob)) all.Add(new LuckSnap(Tk.CoreJob, IceWords(first), _luck[IceKey + first].Def.Note, false) { Id = _luck[IceKey + first].Def.Id, Lost = _luck[IceKey + first].Lost });
         return all.ToArray();
     }
 

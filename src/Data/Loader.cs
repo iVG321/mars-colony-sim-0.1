@@ -299,7 +299,7 @@ public static partial class Loader
                 string Txt(JsonElement e, string k) => e.TryGetProperty(k, out var t) ? t.GetString() ?? "" : "";
                 var outs = x.Value.EnumerateArray().Select(e => new LuckDef(Txt(e, "id"), Num(e, "share", 0), Txt(e, "found"), Txt(e, "note"))
                 {
-                    Again = Txt(e, "again"), IceX = Num(e, "ice_x", 1), LostFrom = Num(e, "lost_from", 0), LostTo = Num(e, "lost_to", Num(e, "lost_from", 0)), DustX = Num(e, "dust_x", 1), WindX = Num(e, "wind_x", 1),
+                    Again = Txt(e, "again"), Way = Txt(e, "way"), IceX = Num(e, "ice_x", 1), LostFrom = Num(e, "lost_from", 0), LostTo = Num(e, "lost_to", Num(e, "lost_from", 0)), DustX = Num(e, "dust_x", 1), WindX = Num(e, "wind_x", 1),
                     MoreS = Num(e, "more_hours", 0) * 3600, MoreWaterKg = Num(e, "more_water_kg", 0), ThirstOf = Txt(e, "thirst_of"), ThirstX = Num(e, "thirst_x", 1),
                 }).ToList();
                 if (!(x.Name.StartsWith("exp:", StringComparison.Ordinal) ? exps.Any(e => e.Id == x.Name[4..]) : x.Name.StartsWith("node:", StringComparison.Ordinal) && index.ContainsKey(x.Name[5..]))) throw new DataException($"{path}: luck for '{x.Name}', which the lab does not do");

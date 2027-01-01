@@ -26,19 +26,19 @@
       { "id": "pure", "share": 0.10, "ice_x": 10, "found": "Nearly pure ice. The drill needs a tenth of the hours anybody planned for.", "note": "Held it up to the window. You can read through it." },
       { "id": "clean", "share": 0.35, "lost_from": 0.04, "found": "Clean ice, no space worms. About {0:0}% of it is lost to salt.", "note": "Melted it, filtered it, drank it. Still alive." },
       { "id": "brackish", "share": 0.30, "lost_from": 0.12, "found": "A bit salty. About {0:0}% of the ice goes out with the salt. The rest is good water.", "note": "Tastes like a handrail. Filter helps." },
-      { "id": "salty", "share": 0.25, "lost_from": 0.25, "lost_to": 0.5, "found": "Salty. {0:0}% of the ice goes out with the salt, so the drill works longer for the same water. Ice in another spot is better three times in four, and the drill can be moved.", "note": "Spat it out. Filtered it twice. Drank it anyway." }
+      { "id": "salty", "share": 0.25, "lost_from": 0.25, "lost_to": 0.5, "found": "Salty. {0:0}% of the ice goes out with the salt, so the drill works longer for the same water.", "way": "Ice in another spot is better three times in four, and the drill can be moved.", "note": "Spat it out. Filtered it twice. Drank it anyway." }
     ],
     "exp:E-1": [
       { "id": "plain", "share": 0.70, "found": "", "note": "" },
-      { "id": "strong", "share": 0.30, "thirst_of": "exp:E-4", "thirst_x": 2, "found": "It is full of a toxic salt, twice what we expected. It still washes out, with twice the water.", "note": "Toxic salt, and plenty of it. Rinse. Rinse again." }
+      { "id": "strong", "share": 0.30, "thirst_of": "exp:E-4", "thirst_x": 2, "found": "It is full of a toxic salt, twice what we expected.", "way": "It still washes out, with twice the water.", "note": "Toxic salt, and plenty of it. Rinse. Rinse again." }
     ],
     "exp:E-11": [
       { "id": "plain", "share": 0.90, "found": "", "note": "" },
-      { "id": "dusty", "share": 0.10, "dust_x": 5, "found": "This is a dusty spot. A panel loses 1% of its power every sol here, not the 0.2% we counted on. Wiping helps, and glass that throws the dust off helps more.", "note": "Brushed one. Turned round. Dusty again." }
+      { "id": "dusty", "share": 0.10, "dust_x": 5, "found": "This is a dusty spot. A panel loses 1% of its power every sol here, not the 0.2% we counted on.", "way": "Wiping helps. Glass that throws the dust off helps more.", "note": "Brushed one. Turned round. Dusty again." }
     ],
     "exp:E-2": [
       { "id": "windy", "share": 0.75, "found": "", "note": "" },
-      { "id": "calm", "share": 0.25, "wind_x": 0.2, "found": "A calm spot. A turbine gives a fifth here of what it would elsewhere. Panels and batteries do better.", "note": "Three sols of writing down zero." }
+      { "id": "calm", "share": 0.25, "wind_x": 0.2, "found": "A calm spot. A turbine gives a fifth here of what it would elsewhere.", "way": "Panels and batteries do better here.", "note": "Three sols of writing down zero." }
     ],
     "exp:E-4": [
       { "id": "green", "share": 0.75, "found": "", "note": "" },

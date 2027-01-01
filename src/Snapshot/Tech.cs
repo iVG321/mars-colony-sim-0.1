@@ -76,7 +76,19 @@ public sealed record LabJobSnap(string Job, string Label, bool IsNode, double Do
 
 /// <summary>An experiment that runs by itself: its job, how much of its time is over (0 to 1), and the sols left.</summary>
 /// <summary>How a job turned out: what the lab says, the notebook's line, and whether it has to be done again (then Words says what went wrong).</summary>
-public sealed record LuckSnap(string Job, string Words, string Note, bool Again);
+public sealed record LuckSnap(string Job, string Words, string Note, bool Again)
+{
+    /// <summary>Which of its outcomes it was (data/tech.json luck), and the share lost where it is ice.</summary>
+    public string Id { get; init; } = "";
+    public double Lost { get; init; }
+}
+
+/// <summary>A result of the lab's nobody has read yet: its key (HeardOrder), the job, the outcome (data/tech.json luck), the share lost where it is ice, whose ice (-1: none), and
+/// whether it went wrong and has to be done again. It waits in the save till it is read.</summary>
+public sealed record LabNewsSnap(string Key, string Job, string Id, double Lost, int Deposit, bool Again);
+
+/// <summary>What a kind of wind turbine makes here in clear air and at the peak of a storm (W at the hour the wind blows hardest and twelve hours later, Wh over a whole sol).</summary>
+public sealed record WindSnap(double PeakHour, double NightW, double DayW, double SolWh, double StormNightW, double StormDayW, double StormSolWh);
 
 public sealed record SelfRunSnap(string Job, string Label, double Share, double LeftSols);
 
@@ -95,6 +107,8 @@ public sealed class TechSnap
     public IReadOnlyList<SelfRunSnap> Selfs { get; init; } = Array.Empty<SelfRunSnap>();
     /// <summary>How the lab's jobs turned out in this colony, as far as it knows.</summary>
     public IReadOnlyList<LuckSnap> Luck { get; init; } = Array.Empty<LuckSnap>();
+    /// <summary>Results that wait to be read, the oldest first.</summary>
+    public IReadOnlyList<LabNewsSnap> News { get; init; } = Array.Empty<LabNewsSnap>();
     public int Samples { get; init; }
     /// <summary>Samples aboard vehicles, handed in when they are back on a pad.</summary>
     public int SamplesAboard { get; init; }

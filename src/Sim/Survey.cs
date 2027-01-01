@@ -128,6 +128,7 @@ public sealed partial class Colony
             _fogVersion++;
             SamplesFromSurvey();
             NoteBy(LogKind.Found, d.Family + ", proved by a core", who);
+            News(IceKey + k);
         }
         foreach (var h in sc.Hints)
             if (h.Near && h.DepositIndex < 0 && (h.X - x) * (h.X - x) + (h.Y - y) * (h.Y - y) <= h.RadiusM * h.RadiusM && sc.Disc(_fogRadar, true, h.X, h.Y, h.RadiusM) > 0) _fogVersion++;

@@ -401,6 +401,7 @@ public sealed partial class Colony
             ResultDone(e);   // it pays once it is home (Comms.cs)
             if (e.Core) CoresCleared();
         }
+        if (Known(job)) News(job);
         LabTakesUp();
         SetLabNote($"done:{job}");
     }
@@ -545,7 +546,7 @@ public sealed partial class Colony
         int aboard = 0; foreach (int s in _vSamples) aboard += s;
         var snap = new TechSnap
         {
-            Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Luck = LuckPicture(), Selfs = Selfs().Count == 0 ? Array.Empty<SelfRunSnap>() : Selfs().Select(x => Exp(x.Id) is { } e ? new SelfRunSnap("exp:" + e.Id, e.Label, Math.Clamp((_time - x.StartS) / (e.Sols * M.SolS), 0, 1), Math.Max(0, e.Sols - (_time - x.StartS) / M.SolS)) : null).OfType<SelfRunSnap>().ToArray(), Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
+            Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Luck = LuckPicture(), News = NewsPicture(), Selfs = Selfs().Count == 0 ? Array.Empty<SelfRunSnap>() : Selfs().Select(x => Exp(x.Id) is { } e ? new SelfRunSnap("exp:" + e.Id, e.Label, Math.Clamp((_time - x.StartS) / (e.Sols * M.SolS), 0, 1), Math.Max(0, e.Sols - (_time - x.StartS) / M.SolS)) : null).OfType<SelfRunSnap>().ToArray(), Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
             Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, AllOpen = _techAll,
             PointsToMs = Tk.PointsToMs, Checked = _tMade.Where(m => m.StartsWith(CheckMark, StringComparison.Ordinal)).Select(m => m[CheckMark.Length..]).ToList(), OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
         };

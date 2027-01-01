@@ -467,6 +467,7 @@ public partial class GameSession : Node3D
         }
         _hud.SpeedPicked += PickSpeed;
         _hud.KeyPressed += Press;
+        _hud.Found.Heard += key => _live.Order(new HeardOrder(key));
         _hud.NeedPicked += id => { Select(id); if (id.StartsWith("site:", StringComparison.Ordinal) || id.StartsWith("crew:", StringComparison.Ordinal)) LookAt(id); };   // a site is far off, and somebody in trouble has to be found: the camera goes there
         _hud.Confirm.Confirmed += ConfirmedPowerLoss;
         _hud.Dismantle.Pressed += id => { if (id.Length > 0) Press(id); else CloseAsk(); };

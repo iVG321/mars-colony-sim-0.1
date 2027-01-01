@@ -187,6 +187,12 @@ public sealed partial class TechMap : Control
             _side.AddChild(Head("WHAT WE KNOW NOW", Brass));
             string found = b.Def.Found.Length > 0 ? b.Def.Found : "How it is done. The rest is work.";
             _side.AddChild(Line(found, MetalPaint.Ink));
+            // how it turned out here stays to be read: what it costs, and what can be done about it
+            if (t.Luck.FirstOrDefault(x => x.Job == b.Job) is { } luck)
+            {
+                if (Deck.ResultCost(s, data, luck.Job, luck.Id, luck.Lost) is { Length: > 0 } cost) _side.AddChild(Line(cost, MetalPaint.Amber));
+                if (data.Tech.Luck.GetValueOrDefault(luck.Job)?.FirstOrDefault(o => o.Id == luck.Id) is { Way.Length: > 0 } out1) _side.AddChild(Line(out1.Way, MetalPaint.InkDim));
+            }
             Gives(b, s, data, "YOURS TO BUILD");
             if (b.Again) { _side.AddChild(Gap(6)); Costs(b, t); Start(b, t, s, data, "DO IT AGAIN"); }
             return;

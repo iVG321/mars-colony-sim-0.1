@@ -44,6 +44,7 @@ public sealed partial class Colony
                 continue;
             }
             _xDone = [.. _xDone, e.Id];
+            News("exp:" + e.Id);
             NoteBy(LogKind.Experiment, e.Label, -1);
             ResultDone(e);
             SetLabNote($"done:exp:{e.Id}");

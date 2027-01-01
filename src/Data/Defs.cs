@@ -1182,6 +1182,8 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
 public sealed record LuckDef(string Id, double Share, string Found, string Note)
 {
     public string Again { get; init; } = "";
+    /// <summary>What can be done about it, in a sentence; "": nothing has to be.</summary>
+    public string Way { get; init; } = "";
     public double IceX { get; init; } = 1;
     public double LostFrom { get; init; }
     public double LostTo { get; init; }

@@ -73,6 +73,8 @@ public sealed record StaffOrder(string BuildingId, int Count) : Order;
 public sealed record NightOrder(string BuildingId, bool On) : Order;
 /// <summary>Close a room up (everyone out, air back in the tanks, cold) or open it again.</summary>
 public sealed record StoreRoomOrder(string BuildingId, bool Close) : Order;
+/// <summary>The player has read a result of the lab's (TechSnap.News Key): it need not be told again.</summary>
+public sealed record HeardOrder(string Key) : Order;
 /// <summary>How generously the colony lives: What is "water" or "food", Level 0 sparing, 1 normal, 2 generous.</summary>
 public sealed record StandardOrder(string What, int Level) : Order;
 /// <summary>How much of an item the colony keeps in stock (spine.json store_targets keep), everywhere it is made: Kg, or under 0 for the level data gives a crew this size.</summary>
