@@ -109,7 +109,8 @@ public sealed partial class Colony
         {
             var d = sc.Deposits[k];
             if (!_depFound[k] && d.Family == MarsColony.World.Scouting.DarkGround && (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) <= d.RadiusM * d.RadiusM) { SandBored(k, x, y, who); continue; }
-            if (_depFound[k] || d.Family != MarsColony.World.Scouting.ShallowIce) continue;
+            if (CD.IceHoles > 0 ? Drilled(k) : _depFound[k]) continue;
+            if (d.Family != MarsColony.World.Scouting.ShallowIce) continue;
             bool reached = (d.X - x) * (d.X - x) + (d.Y - y) * (d.Y - y) <= sc.SurveyRadiusM * sc.SurveyRadiusM;
             foreach (var h in sc.Hints) reached |= h.Near && h.DepositIndex == k && (h.X - x) * (h.X - x) + (h.Y - y) * (h.Y - y) <= h.RadiusM * h.RadiusM;
             if (!reached) continue;

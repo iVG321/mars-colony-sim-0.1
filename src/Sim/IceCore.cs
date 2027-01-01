@@ -36,10 +36,13 @@ public sealed partial class Colony
     bool NearIceProven { get { for (int k = 0; k < _depFound.Length; k++) if (_depFound[k] && Scout.Deposits[k].Family == MarsColony.World.Scouting.ShallowIce) return true; return false; } }
 
     /// <summary>Has a core pulled now to go to the lab first?</summary>
-    bool CoreAsksLab => CD.IceHoles == 0 && Tk.On && !_techAll && !NearIceProven && CoreCheck is { } e && !Known("exp:" + e.Id);
+    bool CoreAsksLab => (CD.IceHoles == 0 || !M.Data.OldDiggers) && Tk.On && !_techAll && !NearIceProven && CoreCheck is { } e && !Known("exp:" + e.Id);
 
     /// <summary>Is there soil in the base already: a core comes up through it, so the soil test needs nobody to walk out.</summary>
     bool SoilIn { get { foreach (var c in Cores()) if (c.At == CoreHome) return true; return Scout.NearPatchW > 0 ? NearIceProven : Array.Exists(_tMade, x => x.StartsWith(CoreMark, StringComparison.Ordinal)); } }
+
+    /// <summary>Is there nothing left to drill for at deposit k: it is proved, or its core is on its way through the lab?</summary>
+    bool Drilled(int k) => _depFound[k] || Cores().Exists(c => c.Dep == k);
 
     void CoreSet(int dep, char at, int who)
     {
@@ -54,7 +57,7 @@ public sealed partial class Colony
         if (Cores().Exists(c => c.Dep == k)) return;
         if (!_depRadar[k]) { _depRadar[k] = true; _depRadarSol[k] = _time / M.SolS; }   // on the map from now on, whether the radar had seen it or not
         CoreSet(k, CoreHeld, who);
-        if (M.LabBench.Length > 0) CrewOrderTaken(new CrewOrder(who, M.BId[M.CBuilding[M.LabBench[0]]]));
+        if (CD.IceHoles == 0 && M.LabBench.Length > 0) CrewOrderTaken(new CrewOrder(who, M.BId[M.CBuilding[M.LabBench[0]]]));
     }
 
     /// <summary>The apply phase, after the walks.</summary>
@@ -76,6 +79,7 @@ public sealed partial class Colony
         }
         if (!home) return;
         if (CoreCheck is not { } e) { CoresCleared(); return; }
+        if (_labJob == "exp:" + e.Id) CoreSeat();
         if (M.LabBench.Length == 0 || _labJob == "exp:" + e.Id || _labJob.StartsWith("exp:", StringComparison.Ordinal)) return;
         if (_labJob.Length > 0) _tMade = [.. _tMade, AsideMark + _labDoneS.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ":" + _labJob];
         int used = Math.Min(e.Samples, _samples);
@@ -85,6 +89,22 @@ public sealed partial class Colony
         // whoever brought it in looks first
         if (Cores().Find(c => c.At == CoreHome).Who is var i and >= 0 && i < _alive.Length && _alive[i] && !_cOut[i] && _cOrderKind[i] == OrderNone && _cByYou[i] < 0 && !NightFor(i, _time))
             CrewOrderTaken(new CrewOrder(i, M.BId[M.CBuilding[M.LabBench[0]]]));
+    }
+
+    /// <summary>Somebody sits down to the core as soon as there is a pair of hands: the base's water hangs on it, and the bench is the last thing anybody picks by themselves
+    /// (one map built for ten sols with the core beside an empty chair, 1 Jan). One person, by day, never off a word of the player's, a load, a repair or a drive; indoors first.</summary>
+    void CoreSeat()
+    {
+        if (CD.IceHoles == 0 || M.LabBench.Length == 0 || LocalHour is < 7 or > 17 || M.CBuilding[M.LabBench[0]] is var lab && (Resting(lab) || Stopped(lab))) return;
+        int best = -1;
+        for (int i = 0; i < _alive.Length; i++)
+        {
+            if (!_alive[i]) continue;
+            if (_cJob[i] == JobOperate && _cFor[i] == lab || _cOrder[i] == lab && _cOrderKind[i] != OrderNone || _cOrderFor[i] == lab) return;   // somebody has it
+            if (Child(i) || Ordered(i) || Laden(i) || OffWork(i) || NightFor(i, _time) || _cJob[i] is not (JobNone or JobBuild or JobHaul or JobOperate or JobCarry)) continue;
+            if (best < 0 || _cOut[best] && !_cOut[i]) best = i;
+        }
+        if (best >= 0) CrewOrderTaken(new CrewOrder(best, M.BId[lab]));
     }
 
     /// <summary>The lab has looked: every core in the base is ice and nothing else, and its ground is there for a drill.</summary>

@@ -22,6 +22,15 @@
 - **It keeps out of the ice's way:** it has its own standing order, nobody goes by themselves while the ice still needs people, and HALE-9 mentions it only once the ice is proven. Until the mast is in, orbit sees it from day 1.
 - Checked: four ways and three other maps to sol 20, nobody dead. The sand was found on sol 4 to 9, and one map had two patches of rock first.
 
+*The ice core goes through the lab*
+
+- **The drill waits for the lab's test of the core, 4 hours.** The trips don't wait: the holes go on with or without a lab. The last hole's core rides home with whoever drilled it.
+- **No lab yet:** "The drill waits till a lab has tested the ice core, and there is no lab yet", with a button for the lab.
+- **Somebody takes the seat by themselves** as soon as there is a pair of hands, by day, indoors first. Without that one map built for ten sols with the core beside an empty chair.
+- **HALE-9 offers a digger to the black sand only once a drill stands.** You can still do it yourself.
+- **A bug found on the way, in every colony:** a building whose crate weighed 399.99999999999994 of 400 kg was never finished. An ice drill stood at 97% for ten sols. Fixed.
+- Checked: seven runs to sol 20, nobody dead. The drill stands on sol 5 to 10 (4 to 8 before the lab's test), water never under 189 kg.
+
 **The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
 
 - **A heat pipe stands from day 1,** from the Kilopower to the base. It warms the main hab and every room joined to it by a hatch or a passage. A room that stands apart stays on its electric heater, and so does one shut off for a hole, with whatever lies behind it.

@@ -11,7 +11,7 @@
     "radar_out": "The rover is out looking.", "rover_wait": "The rover goes when it has sun and charge.",
     "missed": "Nothing but rock. {n} more to try.", "missed_last": "Nothing but rock. One more to try.",
     "holes": "Ice down there. {n} of {all} holes drilled. All {all}, and the drill has ground to stand on.", "found": "Radar says ice. Bring me an ice core.", "found_wait": "Radar says ice. We go for it by daylight.", "core_out": "They are out there, drilling the ice core.",
-    "core_in": "Lab first. Nobody drinks space worms.", "core_no_lab": "The ice core needs a lab. Worms, you know.", "core_lab_built": "The ice core waits till the lab is up.",
+    "core_in": "Lab first. Nobody drinks space worms.", "core_no_lab": "The drill waits till a lab has tested the ice core, and there is no lab yet.", "core_lab_built": "The ice core waits till the lab is up.",
     "core_busy": "{job} first, then the ice core.", "core_test": "We check the ice core. No worms so far.",
     "soil_verb": "Test the soil", "soil_here": "The ice core came up with soil. Use that.",
     "early": "Place it now. The {what} can come later.", "early_seat": "Place it now. Keep one person at the {kind}.", "keep_seat": "Keep one person at the {kind}, or it stops.",

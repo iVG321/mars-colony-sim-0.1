@@ -353,7 +353,7 @@ public sealed partial class Colony
         var m = M;
         double f = 1;
         for (int k = m.WMatStart[w]; k < m.WMatEnd[w]; k++) if (m.MAir[k] < 0) f = Math.Min(f, m.MCap[k] > 0 ? _mHave[k] / m.MCap[k] : 1);
-        return Math.Min(1, f);
+        return f > 1 - KitEps ? 1 : f;   // all of it is there, whatever the last digit says: at 399.99999999999994 of 400 kg an ice drill stood at 97% for ten sols (1 Jan)
     }
 
     bool MatsIn(int w)

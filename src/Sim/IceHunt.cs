@@ -86,7 +86,7 @@ public sealed partial class Colony
     {
         if (order is not { } hunt) return;
         int k = hunt.Deposit;
-        if (k < 0 || k >= _depFound.Length || _depFound[k] || sand && RockAt(k)) { Plan.Give(new IceHuntOrder(k, false, false) { Sand = sand }); return; }
+        if (k < 0 || k >= _depFound.Length || Drilled(k) || sand && RockAt(k)) { Plan.Give(new IceHuntOrder(k, false, false) { Sand = sand }); return; }
         if (sand && Plan.IceHunt is { } ice && !RidersOnHoles(ice.Deposit))   // the ice first: its people are out there, or the black sand waits
         {
             bool out2 = false;

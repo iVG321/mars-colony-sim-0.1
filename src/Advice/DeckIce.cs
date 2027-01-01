@@ -128,8 +128,9 @@ public static partial class Deck
     /// <summary>The dark patch orbit saw, and the black sand in it: mentioned, never on top. After the ice is proved, so the two hunts stay apart.</summary>
     static Need? SandRow(ColonySnapshot s, GameData data)
     {
-        if (s.Scout is not { } sc || sc.Found.FirstOrDefault(f => f.Sand) is not { } f || !IceKnown(s, data)) return null;
+        if (s.Scout is not { } sc || sc.Found.FirstOrDefault(f => f.Sand) is not { } f || !IceKnown(s, data) && CorePending(s) == null) return null;
         string far = FarWords(BaseFar(s, f.X, f.Y));
+        if (!f.ByRadar && !s.Buildings.Any(b => data.Buildings[b.Kind].KitOf != null)) return null;   // the drill first: no digger goes to the sand while none is on the ice
         if (!f.ByRadar)
             return s.Buildings.Any(b => data.Buildings[b.Kind].RichOn is { } rich && Placement.Under(data.Buildings[b.Kind], rich, b.X, b.Y, b.RotDeg, s.Ground) >= 0) || SandMove(s, data, f) is not { } go ? null
                 : new Need("Black sand, " + far + " out", "A digger there gives twice the iron sand. " + go.Why, Tone.Calm, "industry", null) { Verb = go.Verb, Press = go.Press };
