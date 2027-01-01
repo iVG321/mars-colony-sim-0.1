@@ -399,7 +399,7 @@ public sealed partial class Colony
             else
             {
                 _dust[m.JGen[j]] = 1; NoteSmall(LogKind.Cleaned, m.BName[m.JBuilding[j]], JobRepair, m.JBuilding[j]);
-                // sent to brush the reactor: that was the job, and it is done. In a storm it is dusty again in an hour, and they are not to stand there till sol 18
+                // sent to brush the reactor: that was the job, and it is done. They are not to stand there till the storm is over
                 if (m.GLaw[m.JGen[j]] == 1) for (int i = 0; i < _cOrderFor.Length; i++) if (_cOrderFor[i] == m.JBuilding[j]) EndOrder(i, m.JBuilding[j], OrderEndWhy.Done, JobRepair);
             }
         }

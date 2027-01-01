@@ -34,7 +34,7 @@ sealed class QuickBot
     /// <summary>Ivo's own pace of 30 December, by what stood when: each is laid out about as long before as it took him, and nothing else of HALE-9's list goes ahead of it.</summary>
     static readonly (string Kind, double Sol)[] IvoPace = { ("regolith_digger", 0.05), ("smelter", 0.9), ("science_lab", 1.3), ("workshop", 2.2), ("wash_station", 2.6), ("wind_turbine", 3.6), ("crew_quarters", 6.2), ("battery_bank", 7.2), ("ice_drill", 7.6), ("ice_melter", 7.7), ("common_room", 10) };
     static double _sol;
-    static bool Skips(string p) => Way switch
+    static bool Skips(string p) => _noBrush && p.Contains("brush:") || Way switch
     {
         "ivo" => p.StartsWith("dayoff:", StringComparison.Ordinal) || p.StartsWith("place:", StringComparison.Ordinal) && (_sol < 8.5 && IvoPace.Any(x => "place:" + x.Kind == p && _sol < x.Sol) || _sol < 8.5 && !IvoPace.Any(x => "place:" + x.Kind == p) && p != "place:regolith_panel" || _sol < 14 && p is "place:smelter" && _sol > 2),
         "rooms" => p is "place:regolith_digger" or "place:smelter" or "place:workshop",
@@ -219,6 +219,7 @@ sealed class QuickBot
             _steelKg += ds.Buildings.Sum(b => b.Flows.Where(x => x.Resource == "steel" && x.PerS > 0).Sum(x => x.PerS)) * (_sol - _steelAt) * ds.SolS;
             _steelAt = _sol;
             Console.WriteLine(string.Format(Inv, "  BAT sol {0:0.00} {1:0.000} made {2:0}", _sol, ds.BatteryFrac, _steelKg));
+            if (ds.Buildings.FirstOrDefault(x => x.Kind == "kilopower" && x.Dust < 0.999) is { } rx) Console.WriteLine(string.Format(Inv, "  RDUST sol {0:0.00} {1:0.000}", _sol, rx.Dust));
             foreach (var b in ds.Buildings.Where(b => b.Work == null)) if (b.NoPower ? _darkNow.Add(b.Id) : _darkNow.Remove(b.Id)) Console.WriteLine(string.Format(Inv, "  DARK sol {0:0.00} {1} {2}", _sol, b.Id, b.NoPower ? "off" : "on"));
         }
         // a result of the lab's: read, printed and cleared, as a player would
@@ -245,7 +246,7 @@ sealed class QuickBot
         }
     }
 
-    string? _handsKeep;
+    string? _handsKeep; static readonly bool _noBrush = Environment.GetEnvironmentVariable("NOBRUSH") != null;   // NOBRUSH=1: a player who never sends anybody to the reactor
 
     /// <summary>What it takes of the ways to get ready for the storm: people first and Ivo's way pile up dirt while there is some, the others take a battery first.</summary>
     string StormPick(ColonySnapshot s)

@@ -273,7 +273,7 @@ public static partial class Deck
         var who = s.Colonists.Where(c => c.Alive && !c.Child && !c.Sick && !c.HasOrder).MaxBy(c => c.Rested);
         if (who == null) return null;
         bool spent = who.Rested < WarnRested;
-        return new Need($"Dust chokes the reactor: {at}", spent ? string.Format(Inv, "Nobody is rested. {0} is the best we have, at {1:0}%. A storm tires them twice as fast.", FirstName(who.Name), who.Rested * 100)
+        return new Need(pile.Dust < 0.6 ? $"Dust chokes the reactor: {at}" : $"Dust on the reactor: {at}", spent ? string.Format(Inv, "Nobody is rested. {0} is the best we have, at {1:0}%. A storm tires them twice as fast.", FirstName(who.Name), who.Rested * 100)
             : s.Storms.Any(x => s.Sol >= x.StartSol && s.Sol <= x.EndSol) ? "Somebody has to brush it off. About three hours in the storm, and it tires twice as fast." : "Somebody has to brush it off. The sky is clear now: an easy walk.", pile.Dust < 0.6 ? Tone.Critical : Tone.Warning, "power", pile.Id)
             { Verb = spent ? $"Send {FirstName(who.Name)} all the same" : $"Send {FirstName(who.Name)}", Press = $"brush:{who.Index.ToString(Inv)}:{pile.Id}" };
     }
@@ -326,7 +326,7 @@ public static partial class Deck
         string Drain(double kw) => kwh > 0 ? string.Format(Inv, "about {0:0}% of the battery a day", kw * 10 / kwh * 100) : "power";
         double tire = data.Carry.Out("tire_per_h") * (storm ? 1 + data.Carry.Out("storm_tire_more") : 1) * 100;
         if (BrushRow(s, data) is { Press: { } brush } && s.Buildings.FirstOrDefault(b => b.Id == brush.Split(':')[2]) is { } pile)
-            Add(brush, "Brush the reactor", string.Format(Inv, "It makes {0:0}% of what it could.", pile.Dust * 100), "Send somebody", string.Format(Inv, "+{0:0.0} kW", (1 - pile.Dust) * 7), "Till the dust is back, half a day or so. And an hour under the sky helps who feels shut in", string.Format(Inv, "{0:0}% of their rest", tire * 3), "Three hours in a suit, with the way there and back");
+            Add(brush, "Brush the reactor", string.Format(Inv, "It makes {0:0}% of what it could.", pile.Dust * 100), "Send somebody", string.Format(Inv, "+{0:0.0} kW", (1 - pile.Dust) * 7), "It lasts: the dust takes more than a sol to come back. And an hour under the sky helps who feels shut in", string.Format(Inv, "{0:0}% of their rest", tire * 3), "Three hours in a suit, with the way there and back");
         double steel = Kg("steel"), want = s.Buildings.Where(b => b.Work is { Down: false }).SelectMany(b => b.Work!.Materials).Where(m => m.Resource == "beams").Sum(m => Math.Max(0, m.NeedKg - m.HaveKg - m.CarriedKg)) - Kg("beams");
         if (storm && Has("workshop") && steel >= 8 && s.StormKeep is not ("bench" or "works" or "both") && s.BatteryFrac > 0.2)
             Add(s.StormKeep == "lab" ? "storm:both" : "storm:bench", "Light the workshop", string.Format(Inv, "{0:0} kg of steel lie there and the bench is dark.", steel) + (want > 0.5 ? string.Format(Inv, " The sites want {0:0} kg of beams.", want) : ""), "Light the bench", "2 kg of beams an hour", string.Format(Inv, "By day, with somebody at it. A panel wants 4 kg, a battery {0:0}", Beams(data, "battery_bank")), Drain(2.5), s.StormKeep == "lab" ? "The lab stays lit too" : "It gets the battery instead of " + (s.StormKeep.Length > 0 ? KeepWord(s.StormKeep) : "nothing yet"));
