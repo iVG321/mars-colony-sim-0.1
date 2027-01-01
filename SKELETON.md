@@ -2,6 +2,44 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
+
+- **A heat pipe stands from day 1,** from the Kilopower to the base. It warms the main hab and every room joined to it by a hatch or a passage. A room that stands apart stays on its electric heater, and so does one shut off for a hole, with whatever lies behind it.
+- **What it carries:** at 7 kW the reactor throws away 23.3 kW. The 90 m of pipe lose 2.7, so 20.6 reach the base. Your six rooms take about 3 on average, so there is room for roughly 25 more. What nobody takes leaves by the radiator.
+- **The electric heaters are the backup.** They take over by themselves when the pipe is cold (wings being fitted, reactor off or broken) or has too little. Life support rooms come first, as before.
+- **Cards:** the reactor's has "Heat for the base" and "Heat left over", a room's has "Warmed by the reactor". HALE-9 speaks only when the heaters had to take over, and offers the switch if you turned the reactor off.
+- **The wings' tile counts the heat:** 86 kWh to cover in your sol 13 save, 30 of it heat. It said 56.
+
+**What it does to your sol 13 save,** played on by itself through the storm (sols 14 to 18), before and after:
+
+| | Before | After |
+|---|---|---|
+| Electric heat, a night | 38 to 50 kWh | 0 |
+| Electric heat, a whole sol | 57 to 102 kWh | 0 |
+| Lowest battery in the storm, saving it | 29% | 50% |
+| with warm rooms | 10% | 50% |
+| with the workshop | 18% | 50% |
+| with the smelters running | 4% | 10% |
+| Steel a sol, before the storm | 16 to 20 kg | 24 to 27 kg |
+| Steel a sol, in the storm | 0 | 2 to 7 kg (smelters running: 13 to 16) |
+| Steel a sol, after it | 27 to 29 kg | 37 kg, till the store is full on sol 20 |
+
+- **It gets soft.** Saving the battery, warm rooms and the workshop now end the same: 20 °C everywhere, battery at half. Only running the smelters still costs something. Dirt on the walls saves no power on a joined room, so HALE-9 does not offer it there. Nothing was retuned.
+- **Reactor off in the storm,** from 22:00 on its second night till the sky cleared, every room joined: nobody died. The coldest home got down to 8 °C (7 with the smelters running first). The cold was announced 35 hours ahead, 11 with the smelters running.
+
+**What I chose, and why**
+
+- 30 W lost a metre, a guess for two insulated lines. `pipe_w_m` in `data/buildings/power.json`.
+- Every Kilopower brings its own pipe, a second one too. The bigger reactors have none.
+- A room takes no more from the pipe than its electric heater could give, so a new room warms up as fast as before, without the battery.
+- Empty rooms still cool down at night, though it saves nothing now.
+- The pipe lies half in the ground like the cable, so rovers drive over it, and runs under what you build on top of it.
+- Saves: the format number is the same. A save made from now on does not open in an older copy of the game.
+
+**Checked:** three bots to sol 20, two ways to sol 300: nobody dead. Saves and the solver. 1,000 people: 0.45 ms a tick, before 0.46 to 0.49.
+
+**Weak:** on the tight start seven of eight die of thirst on sol 99 on the usual map; before the pipe nobody did. Three other maps: nobody dead, but 100 to 560 kg less water at sol 100. My reading, not proven: with power to spare people wash more, and that bot put up a common room and a gym and no atmosphere processor. HALE-9 talked about power there, not water. Frame time was not measured. Not seen on screen: a room that stands apart, a pipe with too little heat, a rover crossing the pipe.
+
 **Fixes from your evening of 31 Dec. Your saves open in it.**
 
 *People and rest*

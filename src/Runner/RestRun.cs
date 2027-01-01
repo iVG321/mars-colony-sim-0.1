@@ -85,7 +85,7 @@ static class RestRun
                 Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "  sol {0}: electric heat {1:0.0} kWh by night, {2:0.0} in all{3}; battery lowest {4:0}% of {5:0} kWh; steel {6:0.0} kg; coldest home {7:0.0} C; no power for {8}; rooms {9}; alive {10}{11}", day - 1, night, all, pipe > 0 ? $", reactor heat {pipe:0} kWh" : "", low * 100, s.BatteryCapacityJ / 3.6e6, steel, cold - 273.15, string.Join(" ", gone.Select(g => $"{g.Key} {g.Value:0.0}h")), s.Volumes.Count, s.Colonists.Count(c => c.Alive), storm ? "  STORM" : ""));
                 night = all = steel = pipe = 0; low = 1; cold = 999; gone.Clear();
             }
-            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "storm: battery lowest {0:0}%, electric heat in its nights {1:0.0} kWh", lowStorm * 100, stormNight)); return;
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "storm: battery lowest {0:0}%, electric heat in its nights {1:0.0} kWh", lowStorm * 100, stormNight)); var end = h.Snapshot(); foreach (var b in end.Buildings.Where(b => b.Kind is "smelter" or "regolith_digger")) Console.WriteLine("at the end: " + MarsColony.Advice.Why.Line(b, end.Cuts.Where(c => c.BuildingId == b.Id).ToList())); return;
         }
         if (args[0] == "cold")   // FILE KEEP [DIR]: the reactor switched off at 22:00 of the storm's second night, and left off: the heaters, the battery, the coldest room with people in it, and what HALE-9 says
         {
