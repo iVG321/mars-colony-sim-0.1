@@ -68,7 +68,7 @@ public sealed partial class PowerLines : Node3D
                 for (int i = 0; i < left.Count; i++) if (Gap(left[i], b) is var g && g < best[i].Gap) best[i] = (b, g);
             }
         }
-        Pipes(s);
+        Pipes(s, data);
         Home.AddRange(homes.Select(h => ((double)h.Origin.X, (double)-h.Origin.Z)));
         if (any) st.GenerateNormals();
         _cables.Mesh = any ? st.Commit() : null;
@@ -80,14 +80,14 @@ public sealed partial class PowerLines : Node3D
     }
 
     /// <summary>The heat pipe of each reactor that has one: to the nearest room it warms. Under whatever stands in its way it runs in the ground.</summary>
-    void Pipes(ColonySnapshot s)
+    void Pipes(ColonySnapshot s, GameData data)
     {
         var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
         bool any = false; var collars = new List<Transform3D>();
         var warmed = s.Volumes.Where(v => v.Piped).Select(v => v.BuildingId).ToHashSet();
         foreach (var r in s.Buildings.Where(b => b.Work == null && b.Radiator is { PipeM: > 0 }))
         {
-            if (s.Buildings.Where(b => b.Site == r.Site && warmed.Contains(b.Id)).MinBy(b => Gap(b, r)) is not { } room) continue;
+            if (s.Buildings.Where(b => b.Site == r.Site && warmed.Contains(b.Id)).MinBy(b => Gap(b, r) + (LockLayer.Shut(data.Buildings[b.Kind]) ? 1000 : 0)) is not { } room) continue;   // as the cable: not where the suits step out
             var others = s.Buildings.Where(b => b.Site == r.Site && b != r && b != room).ToList();
             var (way, _) = Way(r, room, others, PipeAsideM);
             var boxes = others.Select(b => b.Box.Grow(0.3)).ToList();
@@ -185,8 +185,8 @@ public sealed partial class PowerLines : Node3D
         var rocks = new List<(double Along, double Out, double Half)>();
         foreach (var (rx, ry, r) in OnLand.RocksIn(Math.Min(ax, bx) - 9, Math.Min(ay, by) - 9, Math.Max(ax, bx) + 9, Math.Max(ay, by) + 9))
         {
-            if (r < 0.3) continue;   // it lies over a small stone
-            double along = (rx - ax) * dx / len + (ry - ay) * dy / len, side = (rx - ax) * nx + (ry - ay) * ny - Slack(along / len), room = r + 0.5;
+            if (r < (asideM > 0 ? 0.15 : 0.3)) continue;   // it lies over a small stone
+            double along = (rx - ax) * dx / len + (ry - ay) * dy / len, side = (rx - ax) * nx + (ry - ay) * ny - Slack(along / len) - asideM, room = r + 0.5;
             if (along > 0 && along < len && Math.Abs(side) < room) rocks.Add((along, side > 0 ? side - room : side + room, 2.5 * room));
         }
         double Slack(double t) => slack * Math.Sin(t * Math.PI) * Math.Sin(t * len / 9 + ax);

@@ -261,7 +261,7 @@ public static partial class Deck
     /// <summary>In a storm dust chokes the reactor's radiator (data/buildings/power.json dust_loss_per_sol): somebody goes out and brushes it, or everything makes do with less.</summary>
     static Need? BrushRow(ColonySnapshot s, GameData data)
     {
-        if (s.Buildings.Where(b => b.Work == null && b.Cleaning != null && b.Dust < 0.85 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "fission")).MinBy(b => b.Dust) is not { } pile) return null;
+        if (s.Buildings.Where(b => b.Work == null && !b.Off && b.Cleaning != null && b.Dust < 0.85 && data.Buildings[b.Kind].Parts.Any(p => p.Law == "fission")).MinBy(b => b.Dust) is not { } pile) return null;
         string at = string.Format(Inv, "{0:0}%", pile.Dust * 100);
         if (s.Colonists.FirstOrDefault(c => c.Alive && (c.JobFor == pile.Id || c.OrderAt is { } o && Math.Abs(o.X - pile.X) + Math.Abs(o.Y - pile.Y) < 0.5)) is { } on)
             return new Need($"{FirstName(on.Name)} brushes off the reactor: {at}", "About three hours out there. They will come back tired.", Tone.Calm, "power", pile.Id);

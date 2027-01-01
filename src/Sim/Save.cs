@@ -268,7 +268,7 @@ public sealed partial class Colony
             c.FreeGoneJob();
             if (!saved.ContainsKey(nameof(_cutSince))) c.PowerPictureUnknown();
             // the packs come charged as the site's battery is now, so nothing jumps under or over its floor
-            if (later) { c.Relayout(entries, newPacks: c.BatteryFrac()); c.LandJoined(startEntries, knew); }
+            if (later) { c.Relayout(entries, newPacks: c.BatteryFrac()); c.LandJoined(startEntries, knew); c.Preview(); }   // what stands new in it (a heat pipe) shows its numbers before the first tick
             c.MarkHalfBuilt();
             c.CountBunks();
             return c; // the saved question and answer are the picture: no preview, so the load equals the save field for field

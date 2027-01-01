@@ -87,6 +87,23 @@ static class RestRun
             }
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "storm: battery lowest {0:0}%, electric heat in its nights {1:0.0} kWh", lowStorm * 100, stormNight)); return;
         }
+        if (args[0] == "cold")   // FILE KEEP [DIR]: the reactor switched off at 22:00 of the storm's second night, and left off: the heaters, the battery, the coldest room with people in it, and what HALE-9 says
+        {
+            var h = ColonyHost.LoadSave(data, args[1]); h.Order(new StormOrder(args[2], h.TimeS / h.SolS)); h.ApplyOrders(); var s = h.Snapshot(); int dark = 0; bool was = false;
+            while (true) { h.Step(1); s = h.Snapshot(); bool now = s.LocalHour >= 22 && s.Storms.Any(x => x.Phase is StormPhase.Rising or StormPhase.Peak); if (now && !was && ++dark == 2) break; was = now; }
+            if (args.Length > 3) h.Save(Path.Combine(args[3], "night.mcsave"));
+            string id = s.Buildings.First(b => b.Kind == "kilopower").Id; h.Order(new SwitchOrder(id, false)); h.ApplyOrders(); double t0 = h.TimeS; bool kept = false;
+            foreach (double at in new[] { 0.1, 1, 3, 6, 9, 12, 18, 24, 36, 48, 72 })
+            {
+                while (h.TimeS < t0 + at * 3600) h.Step(1);
+                if (!kept && at >= 1 && args.Length > 3) { kept = true; h.Save(Path.Combine(args[3], "cold.mcsave")); }
+                s = h.Snapshot(); var f = h.Forecast(3); var v = MarsColony.Advice.Deck.Speak(s, f, h.Data, everyGoal: true);
+                Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "  +{0:0.0} h: heaters {1:0.0} kW, pipe {2:0.0}; battery {3:0}%; coldest home {4:0.0} C, warmth {5:0.00}; alive {6}; cold harm {7}; deaths ahead {8}\n      HALE-9: [{9}] {10}", at, s.Volumes.Sum(x => x.HeaterLsW + x.HeaterComfortW) / 1000, s.Volumes.Sum(x => x.PipeW) / 1000, s.BatteryFrac * 100,
+                    s.Volumes.Where(x => x.CrewHome).Min(x => x.TempK) - 273.15, s.Colonists.Where(c => c.Alive).Select(c => c.Warm).DefaultIfEmpty(0).Min(), s.Colonists.Count(c => c.Alive), f.TempSols is { } ts ? $"in {ts * 24.66:0} h" : "none", f.DeathsAhead, v.Card.Tone, MarsColony.Advice.Deck.CardLine(v.Card)));
+                foreach (var x in v.Needs.SelectMany(y => y.Under.Append(y)).Where(y => y.Key == "pipe" || y.Title.Contains("old"))) Console.WriteLine($"      - [{x.Tone}] {x.Title} | {x.Detail}");
+            }
+            return;
+        }
         if (args[0] == "ice")   // FILE SOLS: who brings the ice, and what is left of the water
         {
             var h = ColonyHost.LoadSave(data, args[1]); double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS; var was = new Dictionary<string, string>(); int day = -1;
