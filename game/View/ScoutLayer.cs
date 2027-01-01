@@ -46,7 +46,7 @@ public sealed partial class ScoutLayer : Node3D
     readonly Dictionary<IceTags.Mark, int> _finds = new();
     readonly Dictionary<IceTags.Mark, MeshInstance3D> _ground = new();
     Node3D _marks = null!;
-    bool _sending;
+    bool _sending, _digging;
     public IceTags Tags { get; } = new();
     ulong[] _radar = System.Array.Empty<ulong>();   // the radar strips alone
 
@@ -260,6 +260,14 @@ public sealed partial class ScoutLayer : Node3D
         ShowGround();
     }
 
+    /// <summary>A digger is in the player's hand: the line round the black sand stays on the ground.</summary>
+    public void Digging(bool on)
+    {
+        if (_digging == on) return;
+        _digging = on;
+        ShowGround();
+    }
+
     // ---------------------------------------------------------------- picking one: "ice:K" a find (its deposit), "ice:hN" an orbital hint nobody has settled
 
     public const string Ice = "ice:";
@@ -336,7 +344,8 @@ public sealed partial class ScoutLayer : Node3D
     {
         foreach (var m in Tags.Marks)
         {
-            bool on = ReferenceEquals(m, Tags.Hovered) || ReferenceEquals(m, Tags.Picked) || m.Maybe && (_sending || _iceFull);
+            bool on = ReferenceEquals(m, Tags.Hovered) || ReferenceEquals(m, Tags.Picked) || m.Maybe && (_sending || _iceFull)
+                || _digging && _finds.TryGetValue(m, out int k) && _sc.Deposits[k].Type == Scouting.BlackSand && !m.Maybe;
             if (_ground.TryGetValue(m, out var g)) { if (g.Visible != on) g.Visible = on; }
             else if (on) _marks.AddChild(_ground[m] = Ground(m));
         }
@@ -345,7 +354,7 @@ public sealed partial class ScoutLayer : Node3D
     MeshInstance3D Ground(IceTags.Mark m) => new()
     {
         Mesh = _hints.TryGetValue(m, out var h) ? Circle(h) : Outline(_sc.Deposits[_finds[m]]),
-        MaterialOverride = InkOf(m.Maybe ? ConsoleLook.IceMaybeInk : ConsoleLook.IceInk),
+        MaterialOverride = InkOf(m.Maybe || m.Sand ? ConsoleLook.IceMaybeInk : ConsoleLook.IceInk),
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
     };
 
@@ -371,7 +380,7 @@ public sealed partial class ScoutLayer : Node3D
     }
 
     /// <summary>A deposit's own outline on the ground. Its small holes and crumbs are left out.</summary>
-    ArrayMesh Outline(DepositSpot d) => Line(Loops(d.Shape));
+    ArrayMesh Outline(DepositSpot d) => Line(DepositMap.Edges(d.Shape).Select(l => l.Select(p => new Vector2((float)p.X, (float)p.Y)).ToList()).ToList());
 
     /// <summary>Closed loops (map metres) as a thin bright line on the ground with a soft glow each side. Every point stands on the line itself and
     /// carries which way it goes from there; the shader takes it out by pixels, so the line is as thin close up as from far off.</summary>
@@ -411,52 +420,5 @@ public sealed partial class ScoutLayer : Node3D
         arrays[(int)Mesh.ArrayType.Index] = order.ToArray();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
-    }
-
-    /// <summary>The outer edges of a deposit (map metres), walked round its shape on a grid and rounded off: the biggest body and any at least a quarter as long.</summary>
-    static List<List<Vector2>> Loops(WaterDeposit d)
-    {
-        const double at = 0.02;   // as Scouting.DepositInCell
-        double step = Math.Max(1.5, d.RadiusM / 45);
-        int n = (int)Math.Ceiling(2 * d.RadiusM / step) + 3;
-        double x0 = d.X - d.RadiusM - step, y0 = d.Y - d.RadiusM - step;
-        var v = new double[n, n];
-        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) v[i, j] = DepositMap.Shape(d, x0 + i * step, y0 + j * step) - at;
-        // marching squares: every cut edge of the grid (told by its corner and direction) leads to the next, the ice always on the same hand
-        var next = new Dictionary<(int, int, bool), (int, int, bool)>();
-        for (int j = 0; j + 1 < n; j++)
-            for (int i = 0; i + 1 < n; i++)
-            {
-                bool a = v[i, j] > 0, b = v[i + 1, j] > 0, c = v[i + 1, j + 1] > 0, e = v[i, j + 1] > 0;
-                (int, int, bool) top = (i, j, true), right = (i + 1, j, false), bottom = (i, j + 1, true), left = (i, j, false);
-                // each side: into the cell where the ice is on one hand, out where it is on the other
-                var ins = new List<(int, int, bool)>(2); var outs = new List<(int, int, bool)>(2);
-                if (a != b) (a ? outs : ins).Add(top);
-                if (b != c) (b ? outs : ins).Add(right);
-                if (c != e) (c ? outs : ins).Add(bottom);
-                if (e != a) (e ? outs : ins).Add(left);
-                for (int k = 0; k < Math.Min(ins.Count, outs.Count); k++) next[ins[k]] = outs[k];
-            }
-        Vector2 Cut((int I, int J, bool Along) g)
-        {
-            double p = v[g.I, g.J], q = g.Along ? v[g.I + 1, g.J] : v[g.I, g.J + 1], t = p / (p - q);
-            return new Vector2((float)(x0 + (g.I + (g.Along ? t : 0)) * step), (float)(y0 + (g.J + (g.Along ? 0 : t)) * step));
-        }
-        var loops = new List<(List<Vector2> Points, float Area)>();
-        while (next.Count > 0)
-        {
-            var start = next.Keys.First(); var g = start;
-            var points = new List<Vector2>();
-            while (next.Remove(g, out var to)) { points.Add(Cut(g)); g = to; }
-            if (points.Count < 8) continue;
-            for (int pass = 0; pass < 2; pass++)
-                points = points.Select((p, i) => (points[(i + points.Count - 1) % points.Count] + 2 * p + points[(i + 1) % points.Count]) / 4).ToList();
-            float area = 0;
-            for (int i = 0; i < points.Count; i++) area += points[i].Cross(points[(i + 1) % points.Count]) / 2;
-            loops.Add((points, area));
-        }
-        if (loops.Count == 0) return new();
-        var big = loops.MaxBy(l => Math.Abs(l.Area));   // the biggest body turns the way the bodies turn; the holes turn the other way
-        return loops.Where(l => l.Area * big.Area > 0 && l.Points.Count * 4 >= big.Points.Count).Select(l => l.Points).ToList();
     }
 }

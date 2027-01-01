@@ -288,6 +288,16 @@ public sealed class Scouting
         return -1;
     }
 
+    double[] _across = Array.Empty<double>();
+    /// <summary>How far across the line round deposit k is (m), as the map draws it: the mean of its two widths.</summary>
+    public double AcrossM(int k)
+    {
+        if (_across.Length != Deposits.Count) _across = new double[Deposits.Count];
+        if (_across[k] > 0) return _across[k];
+        var at = DepositMap.Edges(Deposits[k].Shape).SelectMany(l => l).ToList();
+        return _across[k] = at.Count == 0 ? 2 * Deposits[k].RadiusM : (at.Max(p => p.X) - at.Min(p => p.X) + at.Max(p => p.Y) - at.Min(p => p.Y)) / 2;
+    }
+
     /// <summary>Whether deposit k shows in a surveyed cell (its shape reaches the cell's centre).</summary>
     public bool DepositInCell(int k, int c)
     {

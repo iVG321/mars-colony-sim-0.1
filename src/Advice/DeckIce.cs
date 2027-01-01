@@ -53,7 +53,7 @@ public static partial class Deck
 
     /// <summary>What stands on a find and digs it.</summary>
     static BuildingSnap? IceDigger(ColonySnapshot s, GameData data, IceSpot at) => at.Find is not { } f ? null
-        : s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var d) && (f.Sand ? d.RichOn != null : f.Near ? d.SitsOn != null : d.DigsFamily == f.Family) && (b.X - at.X) * (b.X - at.X) + (b.Y - at.Y) * (b.Y - at.Y) <= at.RadiusM * at.RadiusM);
+        : s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var d) && (f.Sand ? d.RichOn is { } rich && (f.ByRadar || Placement.Under(d, rich, b.X, b.Y, b.RotDeg, s.Ground) >= 0) : f.Near ? d.SitsOn != null : d.DigsFamily == f.Family) && (b.X - at.X) * (b.X - at.X) + (b.Y - at.Y) * (b.Y - at.Y) <= at.RadiusM * at.RadiusM);
 
     /// <summary>The vehicle out on a trip with a stop inside the spot.</summary>
     static VehicleSnap? IceRover(ColonySnapshot s, IceSpot at)
@@ -115,6 +115,10 @@ public static partial class Deck
         return s.Tech is { } t && Lock(s, taker.Id) is { } lk ? new($"Place {kind}", "place:" + taker.Id, LockWords(t, lk, data))
             : new(IceDigger(s, data, at) != null ? $"Place another {kind}" : $"Place {kind}", "place:" + taker.Id, $"Pick the exact place for the {kind} on this ice");
     }
+
+    /// <summary>The black sand card's button now, for the runner's check.</summary>
+    public static IceMove? SandCardMove(ColonySnapshot s, GameData data)
+        => s.Scout?.Found.FirstOrDefault(f => f.Sand && !f.ByRadar) is { } f ? NextOnIce(s, data, new IceSpot("", f.X, f.Y, f.RadiusM) { Find = f }) : null;
 
     /// <summary>How a digger gets to the black sand: out of its crate, or packed up where it stands. Null: there is none.</summary>
     static (string Verb, string Press, string Why)? SandMove(ColonySnapshot s, GameData data, FoundDepositSnap f)
@@ -191,7 +195,7 @@ public static partial class Deck
         var rover = IceRover(s, at);
         var digger = IceDigger(s, data, at);
         var f = at.Find;
-        var spot = new List<DeckRow> { new("From the base", FarWords(BaseFar(s, at.X, at.Y))), new("Across", "about " + FarWords(2 * at.RadiusM)) };
+        var spot = new List<DeckRow> { new("From the base", FarWords(BaseFar(s, at.X, at.Y))), new("Across", "about " + FarWords(at.Find is { AcrossM: > 0 } seen ? seen.AcrossM : 2 * at.RadiusM)) };
         if (f != null)
         {
             bool ours = f.Core != IceCoreStage.None;
@@ -229,7 +233,7 @@ public static partial class Deck
     static DeckCard SandCard(ColonySnapshot s, GameData data, IceSpot at, FoundDepositSnap f, IceMove? next)
     {
         var goers = IceGoers(s, at); var digger = IceDigger(s, data, at);
-        var spot = new List<DeckRow> { new("From the base", FarWords(BaseFar(s, at.X, at.Y))), new("Across", "about " + FarWords(2 * at.RadiusM)) };
+        var spot = new List<DeckRow> { new("From the base", FarWords(BaseFar(s, at.X, at.Y))), new("Across", "about " + FarWords(at.Find is { AcrossM: > 0 } seen ? seen.AcrossM : 2 * at.RadiusM)) };
         var know = new List<DeckRow>();
         if (f.ByRadar)
         {

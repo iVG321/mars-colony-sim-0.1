@@ -42,6 +42,8 @@ public sealed partial class Ghost : Node3D
     readonly MeshInstance3D _ring = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _blocker = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _ports = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    readonly ShaderMaterial _poorFlat = Edge(new Color(1f, 0.66f, 0.12f, 0.42f), 0.4f, 0.85f, 0);
+    readonly StandardMaterial3D _linePoor = Line(new Color(1f, 0.74f, 0.2f, 0.95f));
     readonly StandardMaterial3D _portMat = Line(new Color(0.45f, 1f, 0.5f, 0.85f));
     readonly MeshInstance3D _portFill = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.35f, 1f, 0.45f, 0.28f)) };
     readonly MeshInstance3D _shutPorts = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = Line(new Color(0.72f, 0.74f, 0.77f, 0.8f)) };
@@ -124,8 +126,9 @@ public sealed partial class Ghost : Node3D
     }
 
     /// <summary>The ghost of kind at sim (x, y) turned rot, coloured by the check, with its words.</summary>
-    public void Show(BuildingDef def, GameData data, double x, double y, double rot, PlaceCheck check, bool carried, string words, BuildingSnap? blocker, float height)
+    public void Show(BuildingDef def, GameData data, double x, double y, double rot, PlaceCheck check, bool carried, string words, BuildingSnap? blocker, float height, bool poor = false)
     {
+        poor &= check.Ok && !carried;   // it may stand there, and gives less than it could: amber
         Visible = true;
         _street.Visible = false;
         if (!_models.TryGetValue(def.Id, out var node))
@@ -146,14 +149,14 @@ public sealed partial class Ghost : Node3D
         // refused ground has no level: the ghost stands on the middle of it
         float z = check.Ok ? (float)check.Level.Z : OnLand.At(x, y);
         // a panel or a skid is low and lies flat to the camera: its faces need more colour than a room's
-        var mat = carried ? _carriedModel : def.Pressurised ? check.Ok ? _okModel : _badModel : check.Ok ? _okFlat : _badFlat;
+        var mat = carried ? _carriedModel : def.Pressurised ? check.Ok ? _okModel : _badModel : poor ? _poorFlat : check.Ok ? _okFlat : _badFlat;
         foreach (var child in node.GetChildren())
             if (child is MeshInstance3D mi && mi.MaterialOverride != mat) mi.MaterialOverride = mat;
         node.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(-(float)rot)), new Vector3((float)x, z + 0.02f, (float)-y));
 
         var footKey = (box, check.Ok, OnLand.Now);
         if (footKey != _footKey) { _footKey = footKey; _foot.Mesh = OnLand.Frame(box, 0.12f); }
-        _foot.MaterialOverride = carried ? _lineCarried : check.Ok ? _lineOk : _lineBad;
+        _foot.MaterialOverride = carried ? _lineCarried : poor ? _linePoor : check.Ok ? _lineOk : _lineBad;
         _foot.Visible = true;
         var soilKey = (box, (double)z, OnLand.Now);
         _soil.Visible = check.Ok && check.Level.WorkS > 0;
@@ -183,7 +186,7 @@ public sealed partial class Ghost : Node3D
             _blocker.Position = new Vector3((float)blocker.X, (float)blocker.Z + 0.08f, (float)-blocker.Y);
         }
         _label.Text = $"{def.Name}\n{words.Replace(". ", ".\n").Replace(": move it", ":\nmove it").Replace("; no power", ";\nno power").Replace(" and it snaps", "\nand it snaps")}";
-        _label.Modulate = carried ? Colors.White : check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
+        _label.Modulate = carried ? Colors.White : poor ? new Color(1f, 0.8f, 0.4f) : check.Ok ? new Color(0.78f, 1f, 0.78f) : new Color(1f, 0.72f, 0.66f);
         _label.Position = new Vector3((float)x, z + height + 1.5f, (float)-y);
     }
 

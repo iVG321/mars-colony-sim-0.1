@@ -181,13 +181,13 @@ public sealed partial class Colony
         {
             if (!_depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k), IceWords = IceWords(k), IceX = _sites.IceX.GetValueOrDefault(k, 1) });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { AcrossM = sc.AcrossM(k), RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k), IceWords = IceWords(k), IceX = _sites.IceX.GetValueOrDefault(k, 1) });
         }
         for (int k = 0; k < _depRadar.Length; k++)
         {
             if (!_depRadar[k] || _depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k), ByRadar = true, Confidence = DarkPatch(k) ? CD.SandOdds : VR.Need("radar_confidence"), Core = CoreStageOf(k, out int who), CoreWho = who, Holes = HolesAt(k), HolesWanted = HolesWanted(k), Bores = BoresOf(k) });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, RadarGuessKg(k)) { AcrossM = sc.AcrossM(k), RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k), ByRadar = true, Confidence = DarkPatch(k) ? CD.SandOdds : VR.Need("radar_confidence"), Core = CoreStageOf(k, out int who), CoreWho = who, Holes = HolesAt(k), HolesWanted = HolesWanted(k), Bores = BoresOf(k) });
         }
         return _scoutSnap = new ScoutSnap(_fogVersion, (ulong[])_fogSeen.Clone(), (ulong[])_fogMapped.Clone(), found) {
             Radar = (ulong[])_fogRadar.Clone(), CoreReachM = sc.SurveyRadiusM, DarkRocks = _tMade.Count(x => x.StartsWith(RockMark, StringComparison.Ordinal)), NearHints = sc.Hints.Count(h => h.Near),

@@ -223,7 +223,7 @@ public static class Placement
         return kind;
     }
 
-    /// <summary>The patch of this ground kind a building at (x, y, rot) stands wholly inside, -1 if none.</summary>
+    /// <summary>The patch of this ground kind a building at (x, y, rot) stands on, -1 if none: wholly inside a rectangle, or with its middle inside a line (GroundPatch.Edge).</summary>
     public static int Under(BuildingDef d, string kind, double x, double y, double rot, IReadOnlyList<GroundPatch>? ground)
     {
         if (ground == null) return -1;
@@ -231,6 +231,7 @@ public static class Placement
         for (int i = 0; i < ground.Count; i++)
         {
             var g = ground[i];
+            if (g.Edge != null) { if (g.Kind == kind && g.Inside(x, y)) return i; continue; }
             if (g.Kind == kind && x - hx >= g.X - g.W / 2 - Eps && x + hx <= g.X + g.W / 2 + Eps && y - hy >= g.Y - g.D / 2 - Eps && y + hy <= g.Y + g.D / 2 + Eps)
                 return i;
         }

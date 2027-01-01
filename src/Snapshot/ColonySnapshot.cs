@@ -231,6 +231,10 @@ public sealed record WorkSnap(
     public IReadOnlyList<MaterialSnap> Materials { get; init; } = Array.Empty<MaterialSnap>();
     /// <summary>Coming down: cut up for material and spares (else its kit is kept), and what it gives back when the crew are done.</summary>
     public bool Strip { get; init; }
+    /// <summary>The two halves of a move: the machine packed up for this site, the site this one is packed up for; and whether the site's crates are not there yet, so it can go elsewhere.</summary>
+    public string? MoveFrom { get; init; }
+    public string? MoveTo { get; init; }
+    public bool CanResite { get; init; }
     /// <summary>Its place in the building queue, from 1 (0: too far to walk to, a driver's), of how many, and whether the player said to build it first.</summary>
     public int Place { get; init; }
     public int Queue { get; init; }
@@ -846,6 +850,8 @@ public sealed record FoundDepositSnap(int Index, string Family, double X, double
     public double Confidence { get; init; } = 1;
     /// <summary>The first ice, hidden near the base: a core pulled on foot proves it, and a drill can stand there.</summary>
     public bool Near { get; init; }
+    /// <summary>How far across it is, by the line the map draws round it (m).</summary>
+    public double AcrossM { get; init; }
     /// <summary>A dark patch orbit saw: black sand once it is proved (ByRadar false), a maybe before that.</summary>
     public bool Sand { get; init; }
     /// <summary>The first core near the base, on its way to the lab's check, and who pulled it.</summary>

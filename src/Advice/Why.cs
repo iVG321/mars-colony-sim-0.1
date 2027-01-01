@@ -530,6 +530,19 @@ public static partial class Why
         };
     }
 
+    /// <summary>What a digger gives where the ghost stands, from the data: the whole rate on black sand, half of it on ordinary dirt. Poor: the player knows of black sand
+    /// and this is not it. "" for every other building.</summary>
+    public static (string Words, bool Poor) Dirt(BuildingDef def, double x, double y, double rot, ColonySnapshot s, GameData data)
+    {
+        if (def.RichOn is not { } rich || def.Parts.FirstOrDefault(p => p.Get("rich_iron_sand_kg_h", 0) > 0) is not { } part) return ("", false);
+        double best = part.Get("rich_iron_sand_kg_h", 0), plain = part.Out.Where(o => o.Resource == "iron_sand").Sum(o => o.PerSecond) * 3600;
+        string name = Deck.Low(data.Ground.TryGetValue(rich, out var g) ? g.Name : rich);
+        if (Data.Placement.Under(def, rich, x, y, rot, s.Ground) >= 0) return (string.Format(Inv, "On {0}: {1:0.0} kg of iron sand an hour", name, best), false);
+        bool known = s.Ground.Any(p => p.Kind == rich);
+        string share = Math.Abs(plain / best - 0.5) < 0.02 ? "half of what" : string.Format(Inv, "{0:0}% of what", plain / best * 100);
+        return (string.Format(Inv, "Ordinary dirt: {0:0.0} kg of iron sand an hour, {1} {2} gives", plain, share, name), known);
+    }
+
     /// <summary>What a building out in the field asks of the crew before it is placed: how far it is, who can get there and how (rules.ride_beyond_m),
     /// and what it still wants beside it. Empty for a spot on the base.</summary>
     public static string FarPlace(BuildingDef def, double x, double y, PlaceCheck c, ColonySnapshot s, GameData data)

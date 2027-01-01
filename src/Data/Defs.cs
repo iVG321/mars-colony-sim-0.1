@@ -517,7 +517,22 @@ public sealed class GroundDef
 
 /// <summary>A patch of ground on the map: a rectangle (centre x, y and size w along x, d along y, metres) of one ground kind.
 /// Never changes during a run; a building whose header says sits_on must stand wholly inside a patch of that kind.</summary>
-public readonly record struct GroundPatch(string Id, string Kind, double X, double Y, double W, double D);
+public readonly record struct GroundPatch(string Id, string Kind, double X, double Y, double W, double D)
+{
+    /// <summary>A patch with a shape of its own (black sand): closed lines round it, the very ones the map draws, and W and D are how far they reach. What counts there is where
+    /// the middle of a building stands. Null: a rectangle the whole building has to lie in.</summary>
+    public IReadOnlyList<(double X, double Y)[]>? Edge { get; init; }
+
+    /// <summary>Is this point inside one of the lines?</summary>
+    public bool Inside(double x, double y)
+    {
+        bool inside = false;
+        foreach (var line in Edge ?? Array.Empty<(double, double)[]>())
+            for (int i = 0, j = line.Length - 1; i < line.Length; j = i++)
+                if (line[i].Y > y != line[j].Y > y && x < (line[j].X - line[i].X) * (y - line[i].Y) / (line[j].Y - line[i].Y) + line[i].X) inside = !inside;
+        return inside;
+    }
+}
 
 
 /// <summary>

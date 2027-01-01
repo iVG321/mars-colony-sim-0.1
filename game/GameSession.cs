@@ -1103,6 +1103,7 @@ public partial class GameSession : Node3D
     {
         _world.Terrain.SetPlan(_placing != null);
         _world.FieldEdges = _placing != null;
+        _scout.Digging(_placing != null && _data.Buildings.TryGetValue(_placing, out var held) && held.RichOn != null);
         if (_placing == null || !_data.Buildings.TryGetValue(_placing, out var def)) { _ghost.Visible = false; return; }
         (double X, double Y)? at = _ghostPinned;
         if (at == null)
@@ -1143,6 +1144,7 @@ public partial class GameSession : Node3D
         _ghostRot = rot; _ghostKind = def.Id;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
+        var (dirt, poor) = Why.Dirt(def, x, y, rot, s, _data);
         string words = shut is { } grey ? Why.ShutHatch(grey.Why, _data) : carried ? "bring it to a green square and it snaps on"
             : room && _hatches.Count == 0 ? "no free hatch with room beside it: it has to join the base"
             : Why.Placement(_placeCheck, _data, Deck.HolesNow(s));
@@ -1167,9 +1169,10 @@ public partial class GameSession : Node3D
         _noKit = none;
         if (none) words = $"no {kits!.Value.Word} left: drag to plan {(def.Pressurised ? "one" : "a row")} without";
         if (!carried && Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;
+        if (dirt.Length > 0 && _placeCheck.Ok && !none) words = dirt + ". " + words;
         _placeWords = words;   // over the ghost at once, on the console with its next refresh: they change with every step of the mouse
         var blocker = !carried && _placeCheck.BlockerId != null ? s.Buildings.FirstOrDefault(b => b.Id == _placeCheck.BlockerId) : null;
-        _ghost.Show(def, _data, x, y, rot, _placeCheck, carried || none, words, blocker, _buildings.HeightOfKind(def.Id));
+        _ghost.Show(def, _data, x, y, rot, _placeCheck, carried || none, words, blocker, _buildings.HeightOfKind(def.Id), poor && !none);
         _ghost.InTheWay(_data, def, x, y, rot, carried ? PlaceCheck.Fine : _placeCheck, s);
         _ghost.KeptGround(_data, def, x, y, rot, s);
         _ghost.Perimeters(_data, def, x, y, rot, s);

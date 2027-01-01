@@ -64,11 +64,18 @@ internal sealed class SitePlan
             if (dark)
             {
                 var sand = Enumerable.Range(0, World.Scout.Deposits.Count).Where(k => World.Scout.Deposits[k].Type == Scouting.BlackSand).ToArray();
-                Ground = [.. Ground, .. sand.Select((k, n) => new GroundPatch($"sand-{n + 1}", "black_sand", World.Scout.Deposits[k].X, World.Scout.Deposits[k].Y, World.Scout.NearPatchW, World.Scout.NearPatchD))];
+                Ground = [.. Ground, .. sand.Select((k, n) => Shaped($"sand-{n + 1}", "black_sand", World.Scout.Deposits[k]))];
                 GroundOf = [.. at, .. sand];
             }
         }
         else { GroundOf = new int[Ground.Length]; Array.Fill(GroundOf, -1); }
+    }
+
+    /// <summary>A patch as its deposit lies: the line the map draws round it is the line that counts.</summary>
+    GroundPatch Shaped(string id, string kind, DepositSpot d)
+    {
+        var edge = DepositMap.Edges(d.Shape).Select(l => l.Select(p => (X: World.SimX(p.X), Y: World.SimY(p.Y))).ToArray()).ToList();
+        return new GroundPatch(id, kind, d.X, d.Y, edge.Count == 0 ? 0 : edge.Max(l => l.Max(p => p.X)) - edge.Min(l => l.Min(p => p.X)), edge.Count == 0 ? 0 : edge.Max(l => l.Max(p => p.Y)) - edge.Min(l => l.Min(p => p.Y))) { Edge = edge };
     }
 
     /// <summary>

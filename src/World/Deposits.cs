@@ -210,6 +210,54 @@ public sealed class DepositMap
         return v;
     }
 
+    /// <summary>The outer edges of a deposit (map metres), walked round its shape on a grid and rounded off: the biggest body and any at least a quarter as long.
+    /// One shape for the line on the ground and for what counts as standing on it.</summary>
+    public static List<List<(double X, double Y)>> Edges(WaterDeposit d)
+    {
+        const double at = 0.02;   // as Scouting.DepositInCell
+        double step = Math.Max(1.5, d.RadiusM / 45);
+        int n = (int)Math.Ceiling(2 * d.RadiusM / step) + 3;
+        double x0 = d.X - d.RadiusM - step, y0 = d.Y - d.RadiusM - step;
+        var v = new double[n, n];
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) v[i, j] = Shape(d, x0 + i * step, y0 + j * step) - at;
+        // marching squares: every cut edge of the grid (told by its corner and direction) leads to the next, the ice always on the same hand
+        var next = new Dictionary<(int, int, bool), (int, int, bool)>();
+        for (int j = 0; j + 1 < n; j++)
+            for (int i = 0; i + 1 < n; i++)
+            {
+                bool a = v[i, j] > 0, b = v[i + 1, j] > 0, c = v[i + 1, j + 1] > 0, e = v[i, j + 1] > 0;
+                (int, int, bool) top = (i, j, true), right = (i + 1, j, false), bottom = (i, j + 1, true), left = (i, j, false);
+                // each side: into the cell where the ice is on one hand, out where it is on the other
+                var ins = new List<(int, int, bool)>(2); var outs = new List<(int, int, bool)>(2);
+                if (a != b) (a ? outs : ins).Add(top);
+                if (b != c) (b ? outs : ins).Add(right);
+                if (c != e) (c ? outs : ins).Add(bottom);
+                if (e != a) (e ? outs : ins).Add(left);
+                for (int k = 0; k < Math.Min(ins.Count, outs.Count); k++) next[ins[k]] = outs[k];
+            }
+        (double X, double Y) Cut((int I, int J, bool Along) g)
+        {
+            double p = v[g.I, g.J], q = g.Along ? v[g.I + 1, g.J] : v[g.I, g.J + 1], t = p / (p - q);
+            return (x0 + (g.I + (g.Along ? t : 0)) * step, y0 + (g.J + (g.Along ? 0 : t)) * step);
+        }
+        var loops = new List<(List<(double X, double Y)> Points, double Area)>();
+        while (next.Count > 0)
+        {
+            var start = next.Keys.First(); var g = start;
+            var points = new List<(double X, double Y)>();
+            while (next.Remove(g, out var to)) { points.Add(Cut(g)); g = to; }
+            if (points.Count < 8) continue;
+            for (int pass = 0; pass < 2; pass++)
+                points = points.Select((p, i) => (A: points[(i + points.Count - 1) % points.Count], P: p, B: points[(i + 1) % points.Count])).Select(t => ((t.A.X + 2 * t.P.X + t.B.X) / 4, (t.A.Y + 2 * t.P.Y + t.B.Y) / 4)).ToList();
+            double area = 0;
+            for (int i = 0; i < points.Count; i++) { var (p, q) = (points[i], points[(i + 1) % points.Count]); area += (p.X * q.Y - p.Y * q.X) / 2; }
+            loops.Add((points, area));
+        }
+        if (loops.Count == 0) return new();
+        var big = loops.MaxBy(l => Math.Abs(l.Area));   // the biggest body turns the way the bodies turn; the holes turn the other way
+        return loops.Where(l => l.Area * big.Area > 0 && l.Points.Count * 4 >= big.Points.Count).Select(l => l.Points).ToList();
+    }
+
     /// The deposit's ice-bearing area weighted by its shape (m²), summed on a 4 m grid: what its water is made of.
     private static double Integral(WaterDeposit d)
     {
