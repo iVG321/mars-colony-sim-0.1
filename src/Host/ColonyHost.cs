@@ -269,6 +269,9 @@ public sealed class ColonyHost
         return Colony.RouteCost(data, LandOf(s, world), s, vehicleId, points, RouteMap(data, world, s, def.Drive.Need("max_slope_deg")), morning);
     }
 
+    /// <summary>The runner's probe of the tracks (Sim/Shuttle.cs).</summary>
+    public (List<DrivePath> Legs, List<TrackMark> Marks, List<double> PlanMs) Shuttle(ColonySnapshot s, IReadOnlyList<(double X, double Y)> goals, bool followed) => Colony.Shuttle(Data, LandOf(s, World), s, goals, followed);
+
     static DriveMap RouteMap(GameData data, WorldMap world, ColonySnapshot s, double slope)
     {
         DriveMap map;

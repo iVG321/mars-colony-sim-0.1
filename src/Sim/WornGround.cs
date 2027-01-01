@@ -229,6 +229,14 @@ public sealed partial class Colony
         _trackMark[_tmN++] = new TrackMark { X = (float)x, Y = (float)y, H = (float)h, Sol = GwSol, WideM = (float)KindOf(v).FootprintW, Veh = v };
     }
 
+    /// <summary>The marks made before time t, for a leg planned then: a save loaded on the way plans it again on the same ones, not on those the leg itself has made since.</summary>
+    TrackMark[] MarksBefore(double t)
+    {
+        float sol = (float)(t / M.SolS); int n = _tmN;
+        while (n > 0 && _trackMark[n - 1].Sol > sol) n--;
+        return _trackMark.AsSpan(0, n).ToArray();
+    }
+
     /// <summary>The marks of a save that has only the places: their headings from the places beside them, an age nobody can tell.</summary>
     TrackMark[] OldMarks()
     {

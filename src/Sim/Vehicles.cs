@@ -589,7 +589,8 @@ public sealed partial class Colony
         var start = new Pose(_vLx[v], _vLy[v], _vLh[v]);
         double rev = _vLRev[v];
         var roads = Roads();
-        return () => RoutePlanner.Plan(m.Drive(slope), car, start, rev, pts, dock, roads);
+        var marks = MarksBefore(_vLt[v] - PlanWaitS);
+        return () => RoutePlanner.Plan(m.Drive(slope), car, start, rev, pts, dock, roads, marks);
     }
 
     DrivePath PathOf(int v)
@@ -1034,7 +1035,7 @@ public sealed partial class Colony
         var home = s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Special?.Kind == "vehicle_dock" && b.Id == (vs.PadId ?? "")) ??
                    s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Special?.Kind == "vehicle_dock");
         DockTarget? dock = home != null ? RoutePlanner.DockOf(data.Buildings[home.Kind], home.X, home.Y, home.RotDeg) : null;
-        var path = RoutePlanner.Plan(map, car, new Pose(vs.X, vs.Y, vs.Heading), rev, points, dock, s.Roads);
+        var path = RoutePlanner.Plan(map, car, new Pose(vs.X, vs.Y, vs.Heading), rev, points, dock, s.Roads, s.Tracks?.Marks);
         double eta = def.Battery is { } b2 ? Math.Sqrt(b2.Need("round_trip")) : 1;
         double used = path.Energy / eta;
         // told in the dark it leaves at first light: tomorrow's daylight, and off its pad a full battery

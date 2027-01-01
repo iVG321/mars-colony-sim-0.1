@@ -240,12 +240,14 @@ public sealed class DriveMap
     /// <summary>A leg's own corridor round coarse cells it found it cannot weave through (closed, besides the shared grid's): an A* on the
     /// coarse grid, for that leg only (a vehicle stuck in a boulder field it took for open). Null if nothing reaches the goal.</summary>
     /// <param name="roads">Worn ground (Roads.cs): cells on it cost less by the car's gain, so the leg takes the track where one runs its way.</param>
-    public List<(double X, double Y)>? CorridorAround(double x, double y, double gx, double gy, HashSet<int> closed, RoadsSnap? roads = null, RoutePlanner.Car? car = null)
+    public List<(double X, double Y)>? CorridorAround(double x, double y, double gx, double gy, HashSet<int> closed, RoadsSnap? roads = null, RoutePlanner.Car? car = null,
+        RoutePlanner.Tracks? tracks = null, List<(double X, double Y)>? on = null)
     {
         // what a metre costs in a coarse cell, as a share of loose ground's (1 everywhere without roads)
         if (roads != null && (car == null || roads.CW != CW)) roads = null;
-        float Cost(int c) => roads == null ? 1f : (float)car!.CostOn(roads.Coarse[c]);
-        float least = roads == null ? 1f : (float)car!.CostOn(3);
+        float Cost(int c) => (roads == null ? 1f : (float)car!.CostOn(roads.Coarse[c])) * (tracks == null ? 1f : (float)tracks.Cost(c, car!.Trail));
+        float least = (roads == null ? 1f : (float)car!.CostOn(3)) * (tracks == null ? 1f : (float)(car!.Trail * car.Trail));
+        bool priced = roads != null || tracks != null;
         bool Shut(int c) => c < 0 || _coarse[c] || closed.Contains(c);
         int start = CoarseCell(x, y);
         int goal = CoarseCell(gx, gy);
@@ -260,7 +262,7 @@ public sealed class DriveMap
         float diag = (float)(Coarse * Math.Sqrt(2)), side = (float)Coarse;
         bool found = false;
         int guard = 0;
-        while (pq.TryDequeue(out int c, out float fc) && guard++ < (roads == null ? 60000 : 150000))
+        while (pq.TryDequeue(out int c, out float fc) && guard++ < (!priced ? 60000 : 150000))
         {
             if (c == goal) { found = true; break; }
             float gc = g[c];
@@ -291,9 +293,9 @@ public sealed class DriveMap
             {
                 double f = k / (double)n; int cc = CoarseCell(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
                 if (cc != start && Shut(cc)) return false;
-                if (roads != null) cost += Cost(cc) * len / (n + 1);
+                if (priced) cost += Cost(cc) * len / (n + 1);
             }
-            return roads == null || cost <= most;
+            return !priced || cost <= most;
         }
         var pts = new List<(double X, double Y)>();
         var (ax, ay) = (x, y);
@@ -301,9 +303,12 @@ public sealed class DriveMap
         while (at < cells.Count - 1)
         {
             int far = at + 1;
+            // on a track: from where it runs in one cell to where it runs in the next
+            if (tracks != null && tracks.Cells.TryGetValue(cells[far], out var tr) && far < cells.Count - 1) { pts.Add((tr.X, tr.Y)); on?.Add((tr.X, tr.Y)); (ax, ay) = (tr.X, tr.Y); at = far; continue; }
             // with roads a corner is cut only where the straight line costs no more than the way the search found (it would leave the track)
-            for (int k = roads == null ? cells.Count - 1 : Math.Min(cells.Count - 1, at + 24); k > at + 1; k--)
+            for (int k = !priced ? cells.Count - 1 : Math.Min(cells.Count - 1, at + 24); k > at + 1; k--)
             {
+                if (tracks != null && cells.Skip(at + 1).Take(k - at - 1).Any(tracks.Cells.ContainsKey)) continue;
                 var (kx, ky) = CoarseCentre(cells[k]);
                 if (Clear(ax, ay, kx, ky, (g[cells[k]] - g[cells[at]]) * 1.02)) { far = k; break; }
             }
@@ -402,6 +407,8 @@ public static class RoutePlanner
         public double RoadGain, OffTrack = 1; public int TrackStage;
         /// <summary>How hard it pulls away and brakes (m/s2): full speed in rules.pull_away_s and brake_s with nothing in tow, less by all it tows and carries.</summary>
         public double Pull, Brake;
+        /// <summary>What a metre on wheel marks counts as (rules.trail_cost), and how far behind the way must lie for it to back round (rad).</summary>
+        public double Trail, TurnBack;
         double Gain(int stage) => 1 + RoadGain * stage / 3;
         public double SpeedOn(int stage) => Speed * Gain(stage);
         /// <summary>The planner's price for a metre on ground of this stage, as a share of loose ground's.</summary>
@@ -419,6 +426,7 @@ public static class RoutePlanner
             StuckM = rules.Need("stuck_m"); Replans = (int)rules.Need("stuck_replans");
             ShuntAhead = rules.Need("shunt_ahead_m"); ShuntStates = (int)rules.Need("shunt_states"); LegStates = (int)rules.Need("shunt_leg_states"); ShuntBack = rules.Need("shunt_back_m");
             BackCost = rules.Need("back_cost"); GearM = rules.Need("gear_change_m"); DockLook = rules.Need("dock_look_m");
+            Trail = rules.Need("trail_cost"); TurnBack = rules.Need("turn_back_deg") * Math.PI / 180;
             CurveM = rules.Need("curve_m"); Slack = rules.Need("line_slack_m");
             RingM = 2 * Math.PI * R * rules.Need("ring_factor"); Seen = rules.Need("route_pass_m"); Pass = v.Sensor("ground_radar") is { } radar ? radar.Need("strip_m") : Seen;
             RoadGain = rules.Need("road_gain"); TrackStage = (int)rules.Need("track_stage");
@@ -440,6 +448,9 @@ public static class RoutePlanner
         public int Looked;
         readonly Car _c; readonly Land _w;
         public readonly RoadsSnap? Roads;
+        /// <summary>The tracks there were before this leg (null: none, or it does not mind), and the stretch of them it follows.</summary>
+        public Tracks? Tracks;
+        public readonly List<(double X, double Y)> Trail = new();
         public Builder(Car c, Land w, Pose p, RoadsSnap? roads) { _c = c; _w = w; Roads = roads; X.Add(p.X); Y.Add(p.Y); H.Add(p.H); T.Add(0); E.Add(0); }
         /// <summary>Did it get to point i backwards?</summary>
         public bool Back(int i) => i > 0 && (X[i] - X[i - 1]) * Math.Cos(H[i]) + (Y[i] - Y[i - 1]) * Math.Sin(H[i]) < 0;
@@ -467,9 +478,9 @@ public static class RoutePlanner
 
     /// <summary>Plans a leg: from start (backing out reverseFirst metres straight first: off a pad's bay), along the points in order, then
     /// onto the dock if one is given, else stopping at the last point.</summary>
-    public static DrivePath Plan(DriveMap map, Car car, Pose start, double reverseFirst, IReadOnlyList<(double X, double Y)> points, DockTarget? dock, RoadsSnap? roads = null)
+    public static DrivePath Plan(DriveMap map, Car car, Pose start, double reverseFirst, IReadOnlyList<(double X, double Y)> points, DockTarget? dock, RoadsSnap? roads = null, TrackMark[]? marks = null)
     {
-        var b = new Builder(car, map.Land, start, roads);
+        var b = new Builder(car, map.Land, start, roads) { Tracks = car.Trail < 1 && car.OffTrack <= 1 && marks is { Length: > 8 } ? TracksOf(map, marks) : null };
         // off the bay: straight back down the lane (the pad and its lane are clear by data: nothing may be built on them)
         if (reverseFirst > 0)
         {
@@ -503,6 +514,7 @@ public static class RoutePlanner
         }
         var passed = new int[points.Count];
         Array.Fill(passed, -1);
+        if (stops.Count > 0) BackRound(map, car, b, stops[0]);
         bool there = Line(map, car, b, stops, passed, dock);
         bool docks = there && dock != null;
         b = Ease(map, car, b, start);
@@ -601,6 +613,7 @@ public static class RoutePlanner
         {
             // worn ground is left where it is: a vehicle that keeps to tracks not at all, another only a wheel's width
             bool worn = b.Roads != null && b.Roads.StageAt(x[from + i], y[from + i]) >= car.TrackStage;
+            if (!worn) foreach (var (tx, ty) in b.Trail) if (Math.Abs(tx - x[from + i]) < 5 && Math.Abs(ty - y[from + i]) < 5) { worn = true; break; }
             most[i] = worn ? car.OffTrack > 1 ? 0 : Math.Min(car.Slack, car.HalfW) : car.Slack;
             hold[i] = i < 2 || i >= n - 2 || most[i] <= 0 ? Held : 1;
         }
@@ -735,6 +748,95 @@ public static class RoutePlanner
     }
 
     /// <summary>
+    /// The tracks there are, one line for all who went the same way: a mark counts only where nobody had driven within TrackApartM before (TripS earlier or more);
+    /// whoever came later gave that line their vote. Per cell of the coarse grid: where the line runs in it, and how many times it was driven.
+    /// </summary>
+    public sealed class Tracks
+    {
+        const double TrackApartM = 10, TripS = 400 / 88775.0;
+        public readonly Dictionary<int, (double X, double Y, int N, int Uses, float Last)> Cells = new();
+        public Tracks(DriveMap map, TrackMark[] marks)
+        {
+            var first = new Dictionary<(int, int), List<TrackMark>>();
+            foreach (var q in marks)
+            {
+                int i = (int)Math.Floor(q.X / TrackApartM), j = (int)Math.Floor(q.Y / TrackApartM);
+                TrackMark? older = null; double near = TrackApartM;
+                for (int o = 0; o < 9; o++)
+                    if (first.TryGetValue((i + o % 3 - 1, j + o / 3 - 1), out var l))
+                        foreach (var w in l) if (q.Sol - w.Sol > TripS && Dist(q.X, q.Y, w.X, w.Y) is var d && d < near) (older, near) = (w, d);
+                if (older is { } track)
+                {
+                    int c0 = map.CoarseCell(track.X, track.Y);
+                    if (c0 >= 0 && Cells.TryGetValue(c0, out var was) && q.Sol - was.Last > TripS) Cells[c0] = was with { Uses = was.Uses + 1, Last = q.Sol };
+                    continue;
+                }
+                if (!first.TryGetValue((i, j), out var list)) first[(i, j)] = list = new();
+                list.Add(q);
+                int c = map.CoarseCell(q.X, q.Y);
+                if (c < 0) continue;
+                Cells[c] = Cells.TryGetValue(c, out var e) ? e with { X = (e.X * e.N + q.X) / (e.N + 1), Y = (e.Y * e.N + q.Y) / (e.N + 1), N = e.N + 1, Last = q.Sol } : (q.X, q.Y, 1, 1, q.Sol);
+            }
+        }
+        /// <summary>What a metre in cell c counts as: trail where somebody drove once, less where more did.</summary>
+        public double Cost(int c, double trail) => Cells.TryGetValue(c, out var e) ? Math.Pow(trail, 0.5 + Math.Min(3, e.Uses) / 2.0) : 1;
+    }
+
+    static (TrackMark[] Of, DriveMap Map, Tracks Is)? s_tracks;
+    /// <summary>The tracks of these marks: kept for the next who asks with the same ones (a route being drawn asks at every move of the mouse).</summary>
+    static Tracks TracksOf(DriveMap map, TrackMark[] marks)
+    {
+        if (s_tracks is { } s && ReferenceEquals(s.Of, marks) && ReferenceEquals(s.Map, map)) return s.Is;
+        var made = new Tracks(map, marks);
+        s_tracks = (marks, map, made);
+        return made;
+    }
+
+    /// <summary>The way from a pose to (gx, gy) with the tracks there are to choose from, or null: no tracks, too near, no way, or it uses none of them. Notes the stretch on them (b.Trail).</summary>
+    static List<(double X, double Y)>? TrailWay(DriveMap map, Car car, Builder b, Pose at, double gx, double gy, bool lane)
+    {
+        if (b.Tracks is not { Cells.Count: > 0 } t || Dist(at.X, at.Y, gx, gy) < 2 * car.R) return null;
+        var on = new List<(double X, double Y)>();
+        var way = map.CorridorAround(at.X, at.Y, gx, gy, NoCells, b.Roads, car, t, on);
+        if (way == null || on.Count == 0) return null;
+        // the first of them lie inside its turning circle or beside it: it takes the track up where it can get onto it
+        while (way.Count > 1 && (Dist(at.X, at.Y, way[0].X, way[0].Y) < car.R || InsideTurn(at, way[0].X, way[0].Y, car.R, 0))) way.RemoveAt(0);
+        // and leaves it in time for its last turn: two circles' breadth before a pad's lane, where the tracks are full of everybody's turning
+        while (way.Count > 1 && Dist(gx, gy, way[^2].X, way[^2].Y) < car.R * (lane ? 2 : 1)) way.RemoveAt(way.Count - 2);
+        b.Trail.Clear(); b.Trail.AddRange(on);
+        return way;
+    }
+
+    /// <summary>The way lies behind it: it backs round with its wheels locked over until half the turn is done, and the rest is driven forwards. From heading straight away it comes
+    /// back on the very line it came by. Where something stands in the way it tries the other side, and then leaves it: the wide loop as ever.</summary>
+    static void BackRound(DriveMap map, Car car, Builder b, Stop to)
+    {
+        var p = b.Last;
+        double Left(Pose q, double x, double y) => Math.IEEERemainder(Math.Atan2(y - q.Y, x - q.X) - q.H, 2 * Math.PI);
+        if (Dist(p.X, p.Y, to.X, to.Y) < 2 * car.R || Math.Abs(Left(p, to.X, to.Y)) < Math.PI / 2) return;
+        var way = TrailWay(map, car, b, p, to.X, to.Y, to.Point < 0) ?? Way(map, car, b.Roads, p.X, p.Y, to.X, to.Y, to.Point < 0, null);
+        if (way == null) return;
+        var g = new Guide(p);
+        foreach (var (x, y) in way) g.Add(x, y, -1);
+        var (tx, ty) = g.Ahead(0, p.X, p.Y, 2.5 * car.R);
+        double left = Left(p, tx, ty);
+        if (Math.Abs(left) < car.TurnBack) return;
+        int at = b.X.Count - 1;
+        foreach (int side in new[] { Math.Sign(left), -Math.Sign(left) })
+        {
+            if (side != Math.Sign(left) && Math.Abs(left) < 150 * Math.PI / 180) break;
+            double turned = 0; var q = p; bool free = true;
+            while (free && turned < Math.Abs(Left(q, tx, ty)) && turned < Math.PI * 0.6)
+            {
+                var (x, y, h) = Advance(q.X, q.Y, q.H, -side / car.R, -car.Step);
+                if (free = !map.Rough(x, y) && !BodyBlocked(map, x, y, h, car.HalfW)) { b.Add(x, y, h, true); q = new Pose(x, y, h); turned += car.Step / car.R; }
+            }
+            if (free || turned > Math.PI / 4) return;
+            b.CutTo(at);
+        }
+    }
+
+    /// <summary>
     /// Drives the builder's vehicle along the stops in order, as one line, to the last one (with a dock: onto its lane's mouth, lined up).
     /// Where the steering gets stuck the try is cut back out of the route, then: a shunt from where it had got furthest; if none does it (or
     /// one was just made there) the ground ahead is shut for this stretch and another way looked for from the stretch's start. A stop still
@@ -764,7 +866,7 @@ public static class RoutePlanner
             {
                 var s = stops[k];
                 var p = k == at ? (b.Last.X, b.Last.Y) : (stops[k - 1].X, stops[k - 1].Y);
-                var way = k == at ? Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, closed) : s.Way ??= Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, null);
+                var way = k == at ? (k == 0 || s.Point < 0) && closed == null && TrailWay(map, car, b, b.Last, s.X, s.Y, s.Point < 0) is { } trod ? trod : Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, closed) : s.Way ??= Way(map, car, b.Roads, p.X, p.Y, s.X, s.Y, s.Point < 0, null);
                 if (way == null)
                 {
                     // no way to it at all: the line goes on without it (what comes after is asked for again from the stop before)
@@ -884,18 +986,20 @@ public static class RoutePlanner
     static (bool Ok, int Best, int Ring) Follow(DriveMap map, Car car, Builder b, Guide g, List<Stop> stops, DockTarget? dock, Action<int, int> pass)
     {
         int seg = 0, end = g.Count - 1;
+        // along tracks it keeps to them: it looks a shorter way ahead, or it would cut every bend of them a little more each trip
+        double Look(Pose p) { foreach (var (x, y) in b.Trail) if (Math.Abs(x - p.X) < 8 && Math.Abs(y - p.Y) < 8) return Math.Min(car.Pursuit, car.R * 0.75); return car.Pursuit; }
         double best = double.MaxValue, sinceBest = 0, kPrev = 0;
         int bestAt = b.X.Count - 1, start = bestAt;   // start: where the stretch it is on began
         bool complete = g.Stop[end] == stops.Count - 1;
         for (int step = 0; b.Len < car.MaxLeg; step++)
         {
-            var p = b.Last;
+            var p = b.Last; double look = Look(p);
             // corners behind it, or as near as its turn onto the next stretch needs
             while (seg < end - 1)
             {
                 double vx = g.X[seg + 1], vy = g.Y[seg + 1], dv = Dist(p.X, p.Y, vx, vy);
                 int stop = g.Stop[seg + 1];
-                if (stop < 0 ? dv >= car.Pursuit : dv > TurnIn(car, p, vx, vy, g.X[seg + 2], g.Y[seg + 2]) && !(dv <= car.Pass && Behind(p, vx, vy)) && !InsideTurn(p, vx, vy, car.R, car.Arrive)) break;
+                if (stop < 0 ? dv >= look : dv > TurnIn(car, p, vx, vy, g.X[seg + 2], g.Y[seg + 2]) && !(dv <= car.Pass && Behind(p, vx, vy)) && !InsideTurn(p, vx, vy, car.R, car.Arrive)) break;
                 seg++;
                 if (stop >= 0) { pass(stop, b.X.Count - 1); best = double.MaxValue; start = b.X.Count - 1; if (Seen(car, b, stops, stop + 1)) return (false, -1, -1); }
             }
@@ -927,7 +1031,7 @@ public static class RoutePlanner
             double left = Dist(p.X, p.Y, g.X[seg + 1], g.Y[seg + 1]) + g.Left(seg + 1);
             if (left < best - 1) { best = left; sinceBest = 0; bestAt = b.X.Count - 1; }
             if (sinceBest > car.StuckM) return (false, bestAt, -1);
-            var (tx, ty) = g.Ahead(seg, p.X, p.Y, car.Pursuit);
+            var (tx, ty) = g.Ahead(seg, p.X, p.Y, look);
             double want = Math.Atan2(ty - p.Y, tx - p.X);
             int bestJ = -1; double bestScore = double.MaxValue;
             for (int j = 0; j < car.Arcs; j++)

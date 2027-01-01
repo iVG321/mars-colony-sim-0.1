@@ -17,6 +17,7 @@ public static class Program
     internal static bool Dig, Outpost;
     internal static bool Drive, Workers;
     internal static double DriveCheckSol = double.NaN;
+    internal static string? TracksTo;
     internal static double PaceMs;
     internal static string? SaveTo, SaveMoments;
     internal static ulong? MapSeed;
@@ -68,6 +69,22 @@ public static class Program
                     Console.WriteLine($"{Path.GetFileName(args[i])}: opens at sol {from / h.SolS:0.00}, {(h.Data.OldRooms ? "its old rooms" : "rooms on the 3 m steps")}, plays on; saved and loaded again {(h.StateBytes().AsSpan().SequenceEqual(again.StateBytes()) ? "the same" : "DIFFERENT")}");
                     return 0;
                 }
+                case "--shuttle": // SAVE X,Y OUT: 12 round trips from the pads to spots round there, each on the marks of those before: the marks to a file, metres and planning time
+                {
+                    CultureInfo.CurrentCulture = Inv;
+                    var h = ColonyHost.LoadSave(dataDir, args[++i]); var s = h.Snapshot(); var mid = args[++i].Split(',').Select(x => double.Parse(x, Inv)).ToArray(); string outTo = args[++i];
+                    var spots = Enumerable.Range(0, 12).Select(k => (mid[0] + 14 * Math.Cos(k * 2.4) * (k % 4) / 3, mid[1] + 14 * Math.Sin(k * 2.4) * (k % 4) / 3)).ToList();
+                    foreach (var v in s.Vehicles)   // and a survey from here stays a loop round its hint
+                        if (ColonyHost.Survey(h.Data, h.World, s, v.Id) is { } sv && sv.Cost.Path is { } sp)
+                            Console.WriteLine(string.Format(Inv, "survey by {0}: {1} points, {2} gone by, {3:0} m, {4:0.0} h; planned through {5}", v.Id, sv.Loop.Count, sp.Reached, sp.Length, sp.Duration / 3600, sp.Through));
+                    foreach (bool followed in new[] { false, true })
+                    {
+                        var (legs, marks, ms) = h.Shuttle(s, spots, followed);
+                        File.WriteAllLines(outTo + (followed ? "1" : "0") + ".txt", marks.Select(q => string.Format(Inv, "{0:0.00} {1:0.00} {2:0.00000} {3} {4:0.000}", q.X, q.Y, q.Sol, q.Veh, q.H)));
+                        Console.WriteLine(string.Format(Inv, "{0}: {1:0} m in {2} legs, {3:0.0} h of driving, got there {4}; planning {5:0.0} ms on average, {6:0.0} at most", followed ? "on the tracks" : "without", legs.Sum(p => p.Length), legs.Count, legs.Sum(p => p.Duration) / 3600, legs.Count(p => p.Through), ms.Average(), ms.Max()));
+                    }
+                    return 0;
+                }
                 case "--plates": // SAVE: what every upgrade's plate says at each kind of building in it, in numbers
                 {
                     CultureInfo.CurrentCulture = Inv;
@@ -90,6 +107,7 @@ public static class Program
                 case "--build-run": buildRun = true; break; // the --place sites tick by tick: when each stands, pad waits, plant seats (BuildRun.cs)
                 case "--trace-sites": traceSites = true; break; // every sim hour while a site stands: kit, work, crew, the why
                 case "--needs-at": needsAt.AddRange(args[++i].Split(',').Select(x => double.Parse(x, Inv))); break; // sol[,sol...]: HALE-9's line and what needs you, on the game's own forecast (spine.json forecast)
+                case "--tracks": TracksTo = args[++i]; break; // every wheel mark to this file at the run's end: x y sol vehicle heading
                 case "--save-to": SaveTo = args[++i]; break; // write the colony to this file at the run's end (the game loads it with --saves DIR --load NAME)
                 case "--save-moments": SaveMoments = args[++i]; break; // write the colony to this folder every time its log gets a new line (the photo album is tried out on these: the game's --album-check DIR)
                 case "--pace-ms": PaceMs = double.Parse(args[++i], Inv); break; // after the drive bot sends routes, run 2 h of ticks at this wall pace (100 = 10x) and report the worst tick
@@ -460,6 +478,7 @@ public static class Program
         Console.WriteLine(string.Format(Inv, "ran {0} ticks: {1:0.000} ms/tick for the colony; forecasts and reports took {2:0.0} s", total, simMs / total, forecastMs / 1000));
         Report(host, horizon, whyAll: true);
         var end = host.Snapshot();
+        if (TracksTo != null && host.Snapshot().Tracks is { } tr) File.WriteAllLines(TracksTo, tr.Marks.Select(q => string.Format(Inv, "{0:0.00} {1:0.00} {2:0.00000} {3} {4:0.000}", q.X, q.Y, q.Sol, q.Veh, q.H)));
         if (SaveTo != null) { host.Save(SaveTo); Console.WriteLine($"saved to {SaveTo}"); }
         bool dead = end.Crew.Dead > 0 && wild == null;   // the wild one is meant to get people killed: that it can is no bug
         Console.WriteLine(!dead ? $"DONE: {end.Crew.Dead} deaths, ledgers balanced every tick, no negative stock" : $"FAILED: {end.Crew.Dead} deaths");
