@@ -8,7 +8,12 @@ namespace MarsColony.Sim;
 
 public sealed class SaveException(string message) : Exception(message);
 /// <summary>The colony is from before the rooms' footprints went onto steps of 3 m: load it with data/old_rooms.json over the buildings.</summary>
-public sealed class OldRoomsException : Exception;
+public sealed class OldRoomsException(bool rooms, bool diggers) : Exception
+{
+    public bool Rooms => rooms;
+    /// <summary>It is from before a digger and an ice drill were one kit: data/old_diggers.json too.</summary>
+    public bool Diggers => diggers;
+}
 
 /// <summary>Not part of a save: per-tick scratch, or numbers taken from data (rebuilt from the model on load).</summary>
 [AttributeUsage(AttributeTargets.Field)]
@@ -228,7 +233,7 @@ public sealed partial class Colony
             double iceFromM = saved.TryGetValue(nameof(_iceFromM), out var mf) && mf.Value is (int, byte[] { Length: 8 } mb) ? BitConverter.ToDouble(mb) : 0;
             sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries.Where(e => e.Joined <= landRound).ToList(), hunt, iceFromM);
             int roomRound = saved.TryGetValue(nameof(_roomRound), out var rf) && rf.Value is (int, byte[] { Length: 4 } rb) ? BitConverter.ToInt32(rb) : 0;
-            if (roomRound < 1 && !data.OldRooms) throw new OldRoomsException();
+            if (roomRound < 1 && !data.OldRooms || roomRound < 2 && !data.OldDiggers) throw new OldRoomsException(roomRound < 1, roomRound < 2);
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
             byte[] state = Numbers<byte>(saved, "_lState"); bool[] shut = Numbers<bool>(saved, "_lShut");

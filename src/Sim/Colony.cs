@@ -44,7 +44,7 @@ public sealed partial class Colony
     [SaveMayLack] double _iceFromM;
     /// <summary>The newest round of starting buildings the land was drawn round (PlacedBuilding.Joined). A save from before it: 0.</summary>
     [SaveMayLack] int _landRound;
-    /// <summary>Whose rooms it is built of: 0 those from before their footprints went onto steps of 3 m (data/old_rooms.json), 1 today's.</summary>
+    /// <summary>Whose rooms it is built of: 0 those from before their footprints went onto steps of 3 m (data/old_rooms.json), 1 today's with a digger and an ice drill a kit each (data/old_diggers.json), 2 with one kit for both.</summary>
     [SaveMayLack] int _roomRound;
     ulong _worldSeed;      // the map's seed (World layer), and WorldMap.NaturalStart: the map itself is drawn again from it on load, never saved
     double[] _level;       // per store, J or kg
@@ -126,7 +126,7 @@ public sealed partial class Colony
         sites.Settle(data, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
-        var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed, _iceHunt = hunt, _iceFromM = iceFromM, _roomRound = data.OldRooms ? 0 : 1, _landRound = entries.Select(e => e.Joined).DefaultIfEmpty().Max() };
+        var c = new Colony(new Model(data, sites, entries), sites, entries, startS: (scenario.Underway?.Sol ?? 0) * data.Law("sol_length")) { _worldSeed = worldSeed, _iceHunt = hunt, _iceFromM = iceFromM, _roomRound = data.OldRooms ? 0 : data.OldDiggers ? 1 : 2, _landRound = entries.Select(e => e.Joined).DefaultIfEmpty().Max() };
         Array.Fill(c._genAge, scenario.RunningS);   // a colony that has run a while: its reactors are past their ramp
         if (scenario.PanelDust < 1 && !copied) for (int g = 0; g < c._dust.Length; g++) if (c.M.GDustPerSol[g] > 0 && c.M.GLaw[g] == 0) c._dust[g] = scenario.PanelDust;   // the base stood here before the crew came
         c.InitVehicles(scenario);

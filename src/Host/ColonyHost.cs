@@ -33,7 +33,7 @@ public sealed class ColonyHost
     public static ColonyHost Load(string dataDir, string scenarioPath, int crew = 0, ulong? seed = null, bool techOpen = false)
     {
         var scen = Loader.LoadScenario(scenarioPath);
-        var data = Loader.Load(dataDir, scen.OldRooms);
+        var data = Loader.Load(dataDir, scen.OldRooms, scen.OldDiggers);
         Colony.CheckUpgradeHeat(data);
         if (techOpen) scen.TechOpen = true;   // every tech map node open (a check of something else than the map)
         return new ColonyHost(data, scen, Colony.Create(data, scen, crew, seed), Path.GetFileName(scenarioPath), crew);
@@ -371,17 +371,17 @@ public sealed class ColonyHost
         string scenarioPath = Path.Combine(dataDir, "scenarios", info.Scenario);
         if (!File.Exists(scenarioPath)) throw new InvalidDataException($"Made with a scenario this game does not have ({info.Scenario}).");
         var scen = Loader.LoadScenario(scenarioPath);
-        ColonyHost Read(bool oldRooms)
+        ColonyHost Read(bool oldRooms, bool oldDiggers)
         {
-            var data = Loader.Load(dataDir, oldRooms);
+            var data = Loader.Load(dataDir, oldRooms, oldDiggers);
             Colony.CheckUpgradeHeat(data);
             using var fs = File.OpenRead(savePath);
             return new ColonyHost(data, scen, Colony.Load(data, scen, fs), info.Scenario, info.CrewTarget);
         }
         try
         {
-            try { return Read(false); }
-            catch (OldRoomsException) { return Read(true); }   // its rooms stand as they were built, and new ones go up like them
+            try { return Read(false, false); }
+            catch (OldRoomsException old) { return Read(old.Rooms, old.Diggers); }   // its rooms stand as they were built, and new ones go up like them
         }
         catch (SaveException e) { throw new InvalidDataException(e.Message); }
     }

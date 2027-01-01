@@ -210,12 +210,28 @@ public static class Placement
     /// <summary>The patch (index into ground) of its sits_on kind that a building at (x, y, rot) stands wholly inside, -1 if none.</summary>
     public static int GroundUnder(BuildingDef d, double x, double y, double rot, IReadOnlyList<GroundPatch>? ground)
     {
-        if (d.SitsOn == null || ground == null) return -1;
+        if (d.SitsOn == null) return -1;
+        return Under(d, d.SitsOn, x, y, rot, ground);
+    }
+
+    /// <summary>What goes up when this kind is set down here: a digger on ice somebody has proved takes the drill instead of the bucket (header kit_of).</summary>
+    public static string ToolFor(GameData data, string kind, double x, double y, double rot, IReadOnlyList<GroundPatch>? ground)
+    {
+        if (ground != null && ground.Count > 0)
+            foreach (var d in data.Buildings.Values)
+                if (d.KitOf == kind && d.SitsOn != null && GroundUnder(d, x, y, rot, ground) >= 0) return d.Id;
+        return kind;
+    }
+
+    /// <summary>The patch of this ground kind a building at (x, y, rot) stands wholly inside, -1 if none.</summary>
+    public static int Under(BuildingDef d, string kind, double x, double y, double rot, IReadOnlyList<GroundPatch>? ground)
+    {
+        if (ground == null) return -1;
         var (hx, hy) = Half(d, rot);
         for (int i = 0; i < ground.Count; i++)
         {
             var g = ground[i];
-            if (g.Kind == d.SitsOn && x - hx >= g.X - g.W / 2 - Eps && x + hx <= g.X + g.W / 2 + Eps && y - hy >= g.Y - g.D / 2 - Eps && y + hy <= g.Y + g.D / 2 + Eps)
+            if (g.Kind == kind && x - hx >= g.X - g.W / 2 - Eps && x + hx <= g.X + g.W / 2 + Eps && y - hy >= g.Y - g.D / 2 - Eps && y + hy <= g.Y + g.D / 2 + Eps)
                 return i;
         }
         return -1;

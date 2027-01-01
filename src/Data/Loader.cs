@@ -22,8 +22,9 @@ public static partial class Loader
         throw new DataException($"no data/spine.json above {start}");
     }
 
-    /// <summary>oldRooms: the rooms as they were before their footprints went onto steps of 3 m (old_rooms.json), for a colony from then.</summary>
-    public static GameData Load(string dataDir, bool oldRooms = false)
+    /// <summary>oldRooms: the rooms as they were before their footprints went onto steps of 3 m (old_rooms.json), for a colony from then.
+    /// oldDiggers: a digger and an ice drill are a kit each, and ordinary dirt is as good as black sand (old_diggers.json).</summary>
+    public static GameData Load(string dataDir, bool oldRooms = false, bool oldDiggers = false)
     {
         var laws = LoadValues(Path.Combine(dataDir, "laws.json"));
         var resources = LoadResources(Path.Combine(dataDir, "resources.json"));
@@ -49,12 +50,13 @@ public static partial class Loader
                 }
             }
             if (oldRooms) AsBefore(Path.Combine(dataDir, "old_rooms.json"), raw, docs);
+            if (oldDiggers) AsBefore(Path.Combine(dataDir, "old_diggers.json"), raw, docs);
             for (int i = 0; i < raw.Count; i++)
                 if (raw[i].E.GetProperty("header").TryGetProperty("bend_of", out var of)) raw[i] = (raw[i].Id, raw[i].Family, Bent(raw[i].Id, raw[i].E, raw.FirstOrDefault(r => r.Id == of.GetString()).E, docs));
             foreach (var (id, _, e) in raw)
             {
                 var cost = ParseCost(id, e.GetProperty("header"));
-                if (cost.KitKg <= 0 || e.GetProperty("header").TryGetProperty("bend_of", out _)) continue;   // a bend is made from the straight one's kit
+                if (cost.KitKg <= 0 || e.GetProperty("header").TryGetProperty("bend_of", out _) || e.GetProperty("header").TryGetProperty("kit_of", out var kitOf) && kitOf.ValueKind == JsonValueKind.String) continue;   // a bend is made from the straight one's kit
                 string kit = "kit_" + id;
                 if (resources.ContainsKey(kit)) throw new DataException($"resource '{kit}' clashes with {id}'s kit");
                 resources[kit] = new ResourceDef { Id = kit, Name = cost.EarthPart ?? Str(e.GetProperty("header"), "name") + " kit", Kind = ResourceKind.Mass, IsKit = true };
@@ -118,7 +120,7 @@ public static partial class Loader
             var (lessons, until) = LoadLessons(Path.Combine(dataDir, "lessons.json"), buildings);
             string stepsPath = Path.Combine(dataDir, "steps.json");
             var steps = File.Exists(stepsPath) ? LoadSteps(stepsPath, buildings, earth, tech) : new StepsDef();
-            return new GameData { OldRooms = oldRooms, Carry = CarryDef.Load(Path.Combine(dataDir, "carry.json")), Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
+            return new GameData { OldRooms = oldRooms, OldDiggers = oldDiggers, Carry = CarryDef.Load(Path.Combine(dataDir, "carry.json")), Hale = hale, Steps = steps, Evening = LoadEvening(Path.Combine(dataDir, "evening.json"), resources), Clock = ClockDef.From(LoadValues(Path.Combine(dataDir, "clock.json"))), Upgrades = upgrades, Salvage = SalvageDef.Load(Path.Combine(dataDir, "salvage.json"), buildings, resources), Album = LoadAlbum(Path.Combine(dataDir, "album.json"), buildings, earth), Expeditions = sites, Lessons = lessons, LessonsUntilSol = until, Tech = tech, Spine = spine, Resources = resources, Laws = laws, Crew = crew, People = LoadPeople(Path.Combine(dataDir, "people.json")), Buildings = buildings, Earth = earth, Events = events, Hints = hints, Ground = ground, WorldJson = world, StonesJson = stones,
                 Vehicles = vehicles, VehicleRules = vrules };
         }
         finally { foreach (var d in docs) d.Dispose(); }
@@ -182,7 +184,7 @@ public static partial class Loader
         {
             Vehicles = vehicles,
             Name = Path.GetFileNameWithoutExtension(path),
-            CrewPerSite = (int)Num(r, "crew_per_site", 4), OldRooms = r.TryGetProperty("rooms", out var rooms) && rooms.GetString() == "old",
+            CrewPerSite = (int)Num(r, "crew_per_site", 4), OldRooms = r.TryGetProperty("rooms", out var rooms) && rooms.GetString() == "old", OldDiggers = !(r.TryGetProperty("diggers", out var diggers) && diggers.GetString() == "one_kit"),
             RunningS = Num(r, "running_h", 0) * 3600,
             GoalCounts = r.TryGetProperty("goal_counts", out var gc) ? Numbers(gc) : new Dictionary<string, double>(),
             Found = r.TryGetProperty("found", out var fnd) ? fnd.EnumerateArray().Select(x => x.GetString()!).ToArray() : Array.Empty<string>(),
@@ -439,6 +441,7 @@ public static partial class Loader
             FootprintW = fw, FootprintD = fd,
             Model = h.TryGetProperty("model", out var md) ? md.GetString() ?? "" : "",
             Clearance = ParseClearance(id, h),
+            KitOf = h.TryGetProperty("kit_of", out var ko) ? ko.GetString() : null, Moves = h.TryGetProperty("moves", out var mv) && mv.ValueKind == JsonValueKind.True, RichOn = h.TryGetProperty("rich_on", out var ro) ? ro.GetString() : null,
             Docks = docks, BendOf = h.TryGetProperty("bend_of", out var bo) ? bo.GetString() : null,
             Cost = ParseCost(id, h),
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,

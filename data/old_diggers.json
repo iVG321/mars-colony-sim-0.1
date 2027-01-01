@@ -1,0 +1,5 @@
+{
+  "_about": "The digger and the ice drill as they were before 1 Jan 2027: a kit each, and any dirt as good as black sand. A colony saved before that keeps them (Loader.Load, Colony.RoomRound), and so does a scenario without \"diggers\": \"one_kit\".",
+  "regolith_digger": {"header": {"moves": false, "rich_on": null, "blurb": "Scrapes up loose dirt and pulls it past a magnet. Of 100 kg of dirt 24 kg stick: iron sand, for the smelter. The rest is left as dirt. It throws dust, so it stands 40 m from the rooms."}, "parts": {"converter": {"out": {"iron_sand_kg_h": 4.8, "regolith_kg_h": 15.2}}}},
+  "ice_drill": {"header": {"kit_of": null, "moves": false, "build_cost": {"kit_kg": 300, "crates": 3, "crew_hours": 8, "crew": 2, "power_kw": 0.5}}}
+}

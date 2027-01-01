@@ -702,6 +702,9 @@ internal sealed class Model
                                     split = (tot, plan.World.Scout.Deposits[dep].WaterFraction);
                                 }
                             }
+                            // a digger on black sand: the magnet keeps more of the same dirt
+                            double rich = def.RichOn != null && part.Get("rich_iron_sand_kg_h", 0) is var more2 and > 0 && Placement.Under(def, def.RichOn, pb.X, pb.Y, pb.Rot, plan.Ground) >= 0
+                                ? more2 / 3600 - part.Out.Where(f => f.Resource == "iron_sand").Sum(f => f.PerSecond) : 0;
                             cGround.Add(-1); cGroundRate.Add(0);
                             cPool.Add(def.Special?.Kind == "melt_pool" ? plB.Count - 1 : -1); cKeeps.Add(part.Get("keeps", 0) > 0);
                             cMin.Add(part.Get("min_load", Spine.MinLoadDefault)); cPast.Add(part.Get("past_level", 0) != 0);
@@ -731,6 +734,7 @@ internal sealed class Model
                                 int r = R(f.Resource);
                                 if (ResKind[r] == ResourceKind.Energy) throw new DataException($"{def.Id}: power out of a converter is not in M1");
                                 double rate = f.PerSecond;
+                                if (rich > 0) rate = f.Resource == "regolith" ? rate - rich : rate + rich;
                                 if (split is { } sp) rate = f.Resource == def.SplitWater ? sp.Total * sp.Frac : f.Resource == def.SplitRest ? sp.Total * (1 - sp.Frac) : rate;
                                 outNet.Add(toSite ? SiteNet[s, r] : NetOf(r)); outVent.Add(-1); outRate.Add(rate); if (ResKind[r] != ResourceKind.Data) massOut += rate;
                             }

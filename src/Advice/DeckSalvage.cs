@@ -43,7 +43,7 @@ public static partial class Deck
 
     /// <summary>The key on a building's card: its hover, and whether it can be pressed.</summary>
     public static (string Tip, bool Can) DismantleLever(ColonySnapshot s, BuildingSnap b, GameData? data = null)
-        => DismantleNo(s, b) is { } no ? (no, false) : data != null && data.Buildings[b.Kind].Marked ? ("Clear the spot. What lies on it goes wherever else there is room for it", true) : ("Keep its kit to build it again elsewhere, or strip it for material and spares. You see what comes back before you say yes", true);
+        => DismantleNo(s, b) is { } no ? (no, false) : data != null && data.Buildings[b.Kind].Marked ? ("Clear the spot. What lies on it goes wherever else there is room for it", true) : ((data != null && data.Buildings[b.Kind].Moves ? "Move it to another spot, keep its kit" : "Keep its kit") + " to build it again elsewhere, or strip it for material and spares. You see what comes back before you say yes", true);
 
     static DeckRow BackRow(ColonySnapshot s, GameData data, BuildingSnap b, string res, double kg)
     {
@@ -79,6 +79,8 @@ public static partial class Deck
                 : strip ? new("Strip it", "Cut up for material and spares. The kit is gone for good.", rows, "Strip it", "strip:" + b.Id)
                 : new("Keep the kit", "Back in its crate, to build again somewhere else.", rows, "Pack it up", "keep:" + b.Id);
         }
+        DismantleChoice Move() => new("Move it", "Packed up here, set up again where you say.", new[] { new DeckRow("Work", string.Format(Inv, "{0:0} + {1:0} crew-hours", hours * data.Spine.TeardownShare, hours), Tone.Calm, "Taking it down, and putting it up again"),
+            new DeckRow("Stands still", "about a sol", Tone.Calm, "From the first bolt till it digs again. Far spots get their crates by rover") }, "Pick the new spot", "move:" + b.Id);
         var lead = new List<string>();
         if (b.Indoor) lead.Add(b.Room?.Stage == RoomStage.Closed ? "It is empty and closed up, so the crew can start at once." : "First everyone moves out and its air goes back to the tanks. That takes some hours. Open it up again to call it off.");
         else if (def.Special?.Brings is { } kind && s.Vehicles.FirstOrDefault(x => x.HomePad == b.Id && x.Kind == kind) is { } v)
@@ -93,8 +95,15 @@ public static partial class Deck
         foreach (var x in b.Stores.Where(x => x.Level > 0.5 && data.Resources[x.Resource].Kind == ResourceKind.Mass))
             if (x.Level - RoomFor(s, x.Resource, b).Room is var lost and > 0.5)
             { after = $"It holds {Tidy(x.Level)} of {Why.Res(s.Labels, x.Resource)}, and {Tidy(lost)} of that has nowhere to go.\n" + after; if (tone < Tone.Warning) tone = Tone.Warning; }
-        return new DismantleOffer($"Dismantle {b.Name}?", string.Join(" ", lead), kit ? new[] { Way(false), Way(true) } : new[] { Way(false) }, after, tone);
+        return new DismantleOffer($"Dismantle {b.Name}?", string.Join(" ", lead), kit ? def.Moves ? new[] { Move(), Way(false), Way(true) } : new[] { Way(false), Way(true) } : new[] { Way(false) }, after, tone);
     }
+
+    /// <summary>The kind in the hand when this machine is moved: a drill goes back to being a digger wherever there is no ice.</summary>
+    public static string MovesAs(GameData data, string kind) => data.Buildings[kind].KitOf ?? kind;
+    /// <summary>"digger", "ice drill".</summary>
+    public static string Short(BuildingSnap b) => Low(b.Name).Replace("regolith ", "");
+    /// <summary>What was said when the player moved one.</summary>
+    public static string MoveToast(GameData data, BuildingSnap from, string to) => $"They pack the {Short(from)} up and set it up again" + (to == "ice_drill" && from.Kind != to ? ", with the drill on" : "") + ": about a sol";
 
     /// <summary>The key on a building coming down.</summary>
     public static string KeepTip(GameData data, BuildingSnap b) => data.Buildings[b.Kind].Pressurised

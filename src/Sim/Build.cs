@@ -78,6 +78,7 @@ public sealed partial class Colony
         {
             case PlaceOrder p:
             {
+                p = p with { Kind = Placement.ToolFor(data, p.Kind, p.X, p.Y, Placement.Turn360(p.Rot), KnownGround()) };
                 if (!data.Buildings.TryGetValue(p.Kind, out var def) || def.Menu == null || !def.Buildable) return;
                 double rot = Placement.Turn360(p.Rot);
                 var stand = layout.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot) { Z = e.Z, Field = e.Field.Length > 0 ? e.Field : null }).ToList();

@@ -334,7 +334,7 @@ public sealed partial class Hud : CanvasLayer
                 continue;
             }
             bool needsKit = cost.KitKg > 0;
-            double kg = held.GetValueOrDefault("kit_" + def.Id);
+            double kg = held.GetValueOrDefault(def.KitResource ?? "");
             int lying = needsKit ? (int)Math.Floor(kg / cost.KitKg + 1e-9) : 0, kits = needsKit ? Deck.KitsLeft(s, def)?.Left ?? 0 : 0;   // less those that sites already laid out wait for
             var rows = new List<DeckRow>(5);
             if (needsKit) rows.Add(new DeckRow(cost.EarthPart ?? "Kit from Earth", kits > 0 ? kits < lying ? $"{lying} on the pad, {kits} to spare" : $"{kits} on the pad" : lying > 0 ? $"{lying} on the pad, for sites" : kg > 0 ? $"part of one, {kg:0} of {cost.KitKg:0} kg" : "none here", kits > 0 ? Tone.Good : Tone.Warning));

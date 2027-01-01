@@ -177,6 +177,7 @@ sealed class QuickBot
         if (Way == "ivo")
             foreach (var (kind, sol) in IvoPace)
                 if (_sol >= sol && _host.Snapshot().Buildings.Count(b => b.Kind == kind) < (kind == "battery_bank" ? 2 : 1)) Press("place:" + kind);
+        if (Environment.GetEnvironmentVariable("TWODIRT") != null && _sol >= 0.5 && _sol < 3 && _host.Snapshot().Buildings.Count(b => b.Kind == "regolith_digger") < 2) Press("place:regolith_digger");   // both on dirt first: does the move to the ice work out?
         if (Way == "ivo" && _sol > 4 && _host.Snapshot() is { IceHunt: null } hs && hs.Scout?.Found.FirstOrDefault(f => f.Near && f.ByRadar) is { } ice) Press("auto:core:" + ice.Index.ToString(Inv));
         if (Way is "bad" or "worse" or "dry")   // goes round what it will not build: the next step it does like, two sites at a time
             foreach (var d in _host.Data.Steps.Steps.Where(d => d.Place != null && d.FromSol <= 0 && !Skips("place:" + d.Place)))

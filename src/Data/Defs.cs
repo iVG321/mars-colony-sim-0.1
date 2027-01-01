@@ -240,7 +240,7 @@ public sealed class BuildingDef
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = cost ?? Cost, Menu = Menu, Unlock = Unlock,
         Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, Stacks = Stacks, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
-        NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
+        NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, KitOf = KitOf, Moves = Moves, RichOn = RichOn, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 
     /// <summary>The building as saves made before its later parts know it: without the parts whose "joined" number is over this one, and at the price it had (FORMAT.md, "joined").</summary>
@@ -255,8 +255,14 @@ public sealed class BuildingDef
     public double OutsideM2 => Math.Max(0, Parts.Where(p => p.Type == PartType.Heat).Sum(p => p.Get("wall_m2", 0)) - FootprintW * FootprintD);
     /// <summary>The air it holds (m3), 0 for one without a room.</summary>
     public double AirM3 => Parts.Where(p => p.Type == PartType.AirVolume).Sum(p => p.Get("volume_m3", 0));
+    /// <summary>Header kit_of: it is raised from that kind's kit (an ice drill is a digger with a drill on), or null for its own.</summary>
+    public string? KitOf { get; init; }
+    /// <summary>Header moves: its card offers to pack it up and set it up on another spot.</summary>
+    public bool Moves { get; init; }
+    /// <summary>Header rich_on: the ground kind on which its converter's rich_ rate holds (a digger on black sand).</summary>
+    public string? RichOn { get; init; }
     /// <summary>The resource its kit is, or null if it has no kit.</summary>
-    public string? KitResource => Cost.KitKg > 0 ? "kit_" + (BendOf ?? Id) : null;
+    public string? KitResource => Cost.KitKg > 0 ? "kit_" + (KitOf ?? BendOf ?? Id) : null;
     /// <summary>What Earth sells for it, by name: "Ice drill kit", or its own Earth part ("Solar cell pack").</summary>
     public string KitName => Cost.EarthPart ?? Name + " kit";
     /// <summary>The same where the building is named already: "kit", or "solar cell pack".</summary>
@@ -587,6 +593,8 @@ public sealed class ScenarioDef
     public ScaleDef? Scale { get; init; }
     /// <summary>"rooms": "old": laid out for the rooms as they were before their footprints went onto steps of 3 m (data/old_rooms.json).</summary>
     public bool OldRooms { get; init; }
+    /// <summary>The machines are those from before one kit was both digger and ice drill (data/old_diggers.json): a colony from then, or a start laid out for it.</summary>
+    public bool OldDiggers { get; init; }
     /// <summary>The vehicles at the start (data/vehicles.json kinds), each on its pad.</summary>
     public IReadOnlyList<ScenarioVehicle> Vehicles { get; init; } = Array.Empty<ScenarioVehicle>();
     /// <summary>How long the colony has been running when the game opens (s): every generator standing at the start is this far into its
@@ -615,6 +623,8 @@ public sealed class GameData
     public CarryDef Carry { get; init; } = new();
     /// <summary>The rooms are those from before their footprints went onto steps of 3 m (data/old_rooms.json).</summary>
     public bool OldRooms { get; init; }
+    /// <summary>The machines are those from before one kit was both digger and ice drill (data/old_diggers.json): a colony from then, or a start laid out for it.</summary>
+    public bool OldDiggers { get; init; }
     public required Spine Spine { get; init; }
     public required IReadOnlyDictionary<string, ResourceDef> Resources { get; init; }
     public required IReadOnlyDictionary<string, double> Laws { get; init; }

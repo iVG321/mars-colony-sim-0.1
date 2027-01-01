@@ -2,6 +2,18 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Sols 6 to 20 (1 Jan, evening). New colonies get all of this. Your old saves open and keep the machines they landed with.**
+
+*Two diggers*
+
+- **The landing brings two diggers and no ice drill.** It is one machine: a bucket on dirt, a drill on ice. Set a digger down on proven ice and it stands there as the drill. Both on dirt means no water.
+- **Moving one:** TAKE DOWN on its card, then "Move it", then click the new spot. Packing up, hauling and setting up is about a sol. The crate goes by rover when the spot is far.
+- **Ordinary dirt gives half:** 2.4 kg of iron sand an hour. A smelter eats 4.5, so two diggers a smelter.
+- **HALE-9 warns** when every digger is on dirt, none is left in its crate and the water has about 13 sols to go. Once the ice is proven his step offers "Move a digger there".
+- **The tight start keeps the old rules** (one digger at 4.8). With half the iron it runs out of spare parts around sol 190 and all twelve die, one digger or two. It needs something else to live on first; yours to decide.
+- A colony from before keeps its own ice drill crate and its 4.8 everywhere (`data/old_diggers.json`).
+- Checked: four ways to sol 20, and two more with both diggers on dirt first and one moved later: nobody dead. Normal start to sol 300: nobody dead. The first 25 kg of steel comes on sol 2.8 to 4.9, the drill stands on sol 4.3 to 8.2.
+
 **The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
 
 - **A heat pipe stands from day 1,** from the Kilopower to the base. It warms the main hab and every room joined to it by a hatch or a passage. A room that stands apart stays on its electric heater, and so does one shut off for a hole, with whatever lies behind it.

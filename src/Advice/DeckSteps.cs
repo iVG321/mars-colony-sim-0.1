@@ -57,6 +57,28 @@ public static partial class Deck
         return left.OrderBy(d => DueShip(at.S, d) == null).ToList();
     }
 
+    /// <summary>The digger that could be packed up for the ice: one on plain dirt before one on black sand, the newest first.</summary>
+    static BuildingSnap? MovableDigger(ColonySnapshot s, GameData data)
+        => s.Buildings.Where(b => data.Buildings[b.Kind].Moves && data.Buildings[b.Kind].KitOf == null && DismantleNo(s, b) == null).OrderBy(b => OnRich(s, data, b)).LastOrDefault(b => !OnRich(s, data, b)) ?? s.Buildings.LastOrDefault(b => data.Buildings[b.Kind].Moves && data.Buildings[b.Kind].KitOf == null && DismantleNo(s, b) == null);
+
+    /// <summary>A digger on black sand.</summary>
+    static bool OnRich(ColonySnapshot s, GameData data, BuildingSnap b) => data.Buildings[b.Kind] is { RichOn: { } rich } d && Placement.Under(d, rich, b.X, b.Y, b.RotDeg, s.Ground) >= 0;
+
+    /// <summary>Every digger is on dirt, none is left in its crate, and the water only goes down: said while there is still time to find ice and move one.</summary>
+    static Need? DiggersRow(ColonySnapshot s, GameData data)
+    {
+        if (data.OldDiggers || s.Buildings.FirstOrDefault(b => data.Buildings[b.Kind].Moves) == null || s.Buildings.Any(b => data.Buildings[b.Kind].KitOf != null)) return null;
+        var drill = data.Buildings.Values.FirstOrDefault(d => d.KitOf != null);
+        if (drill == null || KitsWaiting(s, data, Stores(s), drill.Id) > 0 || MovableDigger(s, data) is not { } digs) return null;
+        double kg = s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level), sols = (kg - data.Carry.Out("suit_keep_kg")) / data.Carry.Out("water_fall_kg");
+        if (sols > data.Carry.Out("digger_warn_sols")) return null;
+        bool ice = GroundFor(s, drill.SitsOn);
+        var n = new Need("Every digger is on dirt, none on ice", string.Format(Inv, "{0:0} kg of water, about {1:0} sols at this pace. {2}", kg, Math.Max(0, sols), ice ? "Moving one takes about a sol." : "Finding the ice takes days, moving a digger a sol."), sols < 5 ? Tone.Critical : Tone.Warning, "water", digs.Id);
+        if (ice) return n with { Verb = "Move a digger there", Press = "move:" + digs.Id + ":" + drill.Id };
+        var (_, _, verb, press) = IceWay(s, data);
+        return n with { Verb = press != null ? verb : null, Press = press };
+    }
+
     /// <summary>The crew ship this step's beds are for, once it is near enough to push for them (steps.json due). Null: no hurry, or beds enough.</summary>
     static ShipSnap? DueShip(ColonySnapshot s, StepDef d)
         => d.Due is { } due && s.Earth is { } e && e.Ships.Where(x => x.State != ShipState.Down && x.Seats > 0).MinBy(x => x.LandSol) is { } ship && ship.LandSol - s.Sol <= due.PushSols && e.BunksFree < ship.Seats ? ship : null;
@@ -104,6 +126,8 @@ public static partial class Deck
             else if (d.AfterCore && CorePending(s) != null) yield return Is(GoalStep.Later);
             // two sites at a time, the next step comes when one of them stands: there is always a next thing to choose
             else if (d.Place is { } pk && at.Placed.GetValueOrDefault(pk) < StepNeed(s, d) && (s.Buildings.Count(b => b.Kind == pk && b.Work is { Down: false }) >= data.Steps.RowOf || StepSites(s, data, pk) >= data.Steps.OpenSites)) yield return Is(GoalStep.Later);
+            else if (d.Place is { } tool && data.Buildings[tool].KitOf != null && at.Placed.GetValueOrDefault(tool) < StepNeed(s, d) && at.Kits(tool) == 0 && MovableDigger(s, data) is { } digs)
+                yield return Do("Move a digger there", "move:" + digs.Id + ":" + tool, "Both diggers dig dirt. Pack one up, it takes the drill there. About a sol.");
             else if (d.Place is { } kind)
             {
                 double need = StepNeed(s, d);

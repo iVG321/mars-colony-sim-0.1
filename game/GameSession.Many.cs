@@ -212,7 +212,7 @@ public partial class GameSession
 
     string _kitWords = ""; bool _kitsNone, _noKit;   // the same, by the pointer; and a click here would place nothing for want of a kit
 
-    bool NoKitFor(ColonySnapshot s, BuildingDef def) => KitsNow(s, def) is { Limit: true, Left: 0 };
+    bool NoKitFor(ColonySnapshot s, BuildingDef def) => _moving == null && KitsNow(s, def) is { Limit: true, Left: 0 };
 
     void RowTo(ColonySnapshot s, BuildingDef def, double x, double y)
     {
@@ -258,6 +258,12 @@ public partial class GameSession
     /// <summary>One placed by a click. Shift: the next is in the hand at once, for as long as there are kits.</summary>
     void Placed(ColonySnapshot s, BuildingDef def)
     {
+        if (_moving is { } was)   // packed up over there, and the site here waits for its crate
+        {
+            _live.Order(new DismantleOrder(was, false));
+            if (s.Buildings.FirstOrDefault(b => b.Id == was) is { } from) Said?.Invoke(Deck.MoveToast(_data, from, _ghostKind));
+            StopPlacing(); return;
+        }
         Did(true, def.Name, new[] { new Spot(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot) });
         if (!Input.IsKeyPressed(Key.Shift)) { StopPlacing(); return; }
         if (KitsNow(s, def) is not { Left: 0 } k) return;

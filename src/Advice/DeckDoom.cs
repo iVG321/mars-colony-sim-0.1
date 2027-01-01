@@ -27,7 +27,7 @@ public static partial class Deck
     {
         if (!data.Buildings.TryGetValue(kind, out var d) || d.KitResource is not { } kr || !st.TryGetValue(kr, out var x)) return 0;
         int raising = 0;
-        foreach (var b in s.Buildings) if (b.Kind == kind && b.Work is { Down: false }) raising++;
+        foreach (var b in s.Buildings) if (b.Work is { Down: false } && (b.Kind == kind || data.Buildings.TryGetValue(b.Kind, out var bd) && bd.KitResource == kr)) raising++;
         return Math.Max(0, (int)Math.Floor(x.Level / d.Cost.KitKg + 1e-6) - raising);
     }
 

@@ -422,6 +422,19 @@ public sealed class Door
             case "cancel": Give(new CancelOrder(rest)); return Deck.CancelToast(s, _data, rest);
             case "keep" when p.Length == 3: { if (Deck.StockStep(s, p[1], p[2]) is not { } kg) return "nothing happens"; Give(new KeepOrder(p[2], kg)); return Deck.StockToast(s, p[2], kg); }
             case "keep" or "strip": { if (B(rest) is not { } x) return "gone"; if (Deck.DismantleNo(s, x) is { } no) return no; Give(new DismantleOrder(x.Id, p[0] == "strip")); return Deck.DismantleToast(x, p[0] == "strip"); }
+            case "move":   // the game puts a ghost in the hand; here it goes to the first spot that takes it, or the one given: move:ID[:KIND[:X:Y]]
+            {
+                if (B(p[1]) is not { } x) return "gone";
+                if (Deck.DismantleNo(s, x) is { } no) return no;
+                string kind = p.Length > 2 ? p[2] : Deck.MovesAs(_data, x.Kind);
+                (double X, double Y, double Rot) at;
+                if (p.Length > 4) at = (double.Parse(p[3], Inv), double.Parse(p[4], Inv), 0);
+                else if (Spots.Find(_data, s, kind, _host.World) is { } spot) at = spot;
+                else return "no spot takes it";
+                if (_host.CheckPlace(kind, at.X, at.Y, at.Rot) is { Ok: false } bad) return "red, " + Why.Placement(bad, _data, Deck.HolesNow(s));
+                Give(new PlaceOrder(kind, at.X, at.Y, at.Rot)); Give(new DismantleOrder(x.Id, false));
+                return Deck.MoveToast(_data, x, kind);
+            }
             case "stop" when crew >= 0: if (!s.Colonists[crew].CanStop) return "greyed out: nothing to stop"; Give(new StopOrder(crew)); return Deck.Stopped(new[] { s.Colonists[crew] });
             case "rest" when crew >= 0: return Give(new RestOrder(crew));
             case "home" when crew >= 0: return Card(s, s.Colonists[crew].HomeId);

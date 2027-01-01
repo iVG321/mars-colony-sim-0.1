@@ -1036,7 +1036,13 @@ public partial class GameSession : Node3D
                     if (!lk.ByTier) _hud.Tech.Show(lk.Node);   // a tier opens by itself: nothing to do there
                     _hudDirty = true;
                 }
-                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _cancelling = _goHere = false; _row = null; _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
+                else if (id.StartsWith("move:", StringComparison.Ordinal) && id.Split(':') is { } mv && s.Buildings.FirstOrDefault(x => x.Id == mv[1]) is { } mover)
+                {
+                    CloseAsk();
+                    if (Deck.DismantleNo(s, mover) is { } stays) Said?.Invoke($"{mover.Name}: {stays}");
+                    else { StopPlacing(); _cancelling = _goHere = false; _placing = mv.Length > 2 ? mv[2] : Deck.MovesAs(_data, mover.Kind); _moving = mover.Id; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; ShowWhereItGoes(s); Said?.Invoke($"Where to? Click the new spot, and they pack the {Deck.Short(mover)} up"); }
+                }
+                else if (id.StartsWith("place:", StringComparison.Ordinal)) { _moving = null; _cancelling = _goHere = false; _row = null; _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;
         }
         _hudDirty = true;
@@ -1064,9 +1070,11 @@ public partial class GameSession : Node3D
 
     string Tab => _hud.Tab;
 
+    string? _moving;   // the machine that is packed up when the one in the hand is set down
+
     void StopPlacing()
     {
-        _placing = null; _street = null; _streetPlan = null; _row = null;
+        _placing = null; _moving = null; _street = null; _streetPlan = null; _row = null;
         _ghostPinned = null;
         _ghost.Visible = false;
         _hudDirty = true;
@@ -1113,6 +1121,7 @@ public partial class GameSession : Node3D
         if (!loose && def.Clearance.Row != null
             && (ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, 2.0) ?? (ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World).Ok ? null : ColonyHost.SnapToRow(_data, s, def.Id, x, y, rot, RowReachM))) is { } line) (x, y) = line;
         else if (beside is { } by) (x, y) = (by.X, by.Y);
+        if (Placement.ToolFor(_data, def.Id, x, y, rot, s.Ground) is var tool && tool != def.Id) def = _data.Buildings[tool];   // on ice a digger is a drill
         _ghostRot = rot; _ghostKind = def.Id;
         _placeAt = (x, y);
         _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
@@ -1134,9 +1143,9 @@ public partial class GameSession : Node3D
         }
         // how many are left, by the pointer; with none of its kits a click places nothing, only a drag does, on purpose
         var kits = KitsNow(s, def);
-        (_kitWords, _kitsNone) = kits is { } k ? (k.Words, k.Left == 0) : ("", false);
+        (_kitWords, _kitsNone) = _moving != null ? ("moving it", false) : kits is { } k ? (k.Words, k.Left == 0) : ("", false);
         if (shut != null) (_kitWords, _kitsNone) = (words, true);   // by the pointer: it is on that hatch
-        bool none = !carried && kits is { Limit: true, Left: 0 } && _placeCheck.Ok;
+        bool none = !carried && _moving == null && kits is { Limit: true, Left: 0 } && _placeCheck.Ok;
         _noKit = none;
         if (none) words = $"no {kits!.Value.Word} left: drag to plan {(def.Pressurised ? "one" : "a row")} without";
         if (!carried && Why.FarPlace(def, x, y, _placeCheck, s, _data) is { Length: > 0 } far) words += ". " + far;

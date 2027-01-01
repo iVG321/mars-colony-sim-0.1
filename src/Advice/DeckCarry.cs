@@ -155,6 +155,7 @@ public static partial class Deck
             yield return new Need(string.Format(Inv, "{0} is getting tired: rest {1:0}%", FirstName(soon.Name), soon.Rested * 100), string.Format(Inv, "Works at {0:0}% speed. A day off brings back most of it. If they go on like this they collapse.", soon.WorkSpeed * 100), Tone.Notice, "crew", null) { Verb = "Day off", Press = "dayoff:" + soon.Index.ToString(Inv) };
         foreach (var thing in NewThings(s, data)) yield return thing;
         if (IceRow(s, data) is { } ice) yield return ice;
+        if (DiggersRow(s, data) is { } digs) yield return digs;
         if (DirtRow(s, data) is { } dirt) yield return dirt;
         if (SteelRow(s, data) is { } trade) yield return trade;
         if (GoalRow(s, data) is { } goal) yield return goal;
