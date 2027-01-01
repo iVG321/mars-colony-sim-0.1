@@ -65,8 +65,9 @@ public sealed class IceTags
         foreach (var m in Marks)
         {
             m.Shown = m.Dot = false;
-            if (On(m.At) is not { } foot || !free.Grow(ConsoleLook.IceStemMost).HasPoint(foot)) continue;
-            (m.Foot, m.StemTo, m.Dot, any) = (foot, foot.Y, free.HasPoint(foot) && !corner.HasPoint(foot), true);
+            // only a spot on the map's free ground has a tag: one off the edge or behind the console would stand over ground that is not its own
+            if (On(m.At) is not { } foot || !free.HasPoint(foot) || corner.HasPoint(foot)) continue;
+            (m.Foot, m.StemTo, m.Dot, any) = (foot, foot.Y, true, true);
         }
         if (!any) return;
         _roofs.Clear();
@@ -82,7 +83,7 @@ public sealed class IceTags
         _taken.AddRange(words);
         foreach (var m in Marks)
         {
-            if (!m.Dot && !free.Grow(ConsoleLook.IceStemMost).HasPoint(m.Foot)) continue;
+            if (!m.Dot) continue;   // not in this picture: its place is that of an earlier one (they hung there, the same at every zoom)
             Settle(m);
             if (m.Shown) _taken.Add(m.Box);
         }
