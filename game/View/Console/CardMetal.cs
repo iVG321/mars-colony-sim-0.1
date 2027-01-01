@@ -17,8 +17,9 @@ public sealed partial class CardMetal : Control
 
     public CardMetal()
     {
-        MouseFilter = MouseFilterEnum.Ignore;
-        _over = new Layer(this) { MouseFilter = MouseFilterEnum.Ignore };
+        // a sheet that ends is followed by its mirror image: no seam, however wide or high the plate
+        MouseFilter = MouseFilterEnum.Ignore; TextureRepeat = TextureRepeatEnum.Mirror;
+        _over = new Layer(this) { MouseFilter = MouseFilterEnum.Ignore, TextureRepeat = TextureRepeatEnum.Mirror };
         Resized += Again;
     }
 
@@ -76,7 +77,7 @@ public sealed partial class CardMetal : Control
         {
             DrawColoredPolygon(MetalPaint.Chamfer(b.Grow(1), G.Cut), new Color(0.015f, 0.015f, 0.015f, 0.9f));
             Metal(this, MetalPaint.Chamfer(b, G.Cut), Steel);
-            Metal(this, MetalPaint.Chamfer(b.Grow(-f), G.Inset), Steel.Darkened(0.55f));
+            Calm(MetalPaint.Chamfer(b.Grow(-f), G.Inset));
         }
         foreach (var w in Cells)
         {
@@ -86,6 +87,19 @@ public sealed partial class CardMetal : Control
             DrawRect(w.Grow(1), new Color(0.02f, 0.02f, 0.02f));
             WornMetal.Edge(this, new Vector2(w.Position.X + G.Inset, w.End.Y + 1.5f), new Vector2(w.End.X - G.Inset, w.End.Y + 1.5f), 0.5f);
             if (cell.Size.X > 4 * G.Arm) Notch(cell);
+        }
+    }
+
+    /// <summary>The middle of a blank plate: quiet metal however the building has worn. Dust lies only along its edges, most of it at the foot, and thins out to nothing.</summary>
+    void Calm(Vector2[] pts)
+    {
+        var cut = new Vector2(2100, 30);
+        WornMetal.Fill(this, pts, Steel.Darkened(0.62f), cut, clean: true);
+        if (_dust > 0) WornMetal.Rim(this, pts, Dust.Darkened(0.25f), 0.55f * _dust, 6 + 8 * _dust, 10 + 22 * _dust, cut);
+        for (int i = 0; i < pts.Length; i++)
+        {
+            Vector2 a = pts[i], b = pts[(i + 1) % pts.Length], dir = (b - a).Normalized();
+            DrawLine(a, b, dir.X > 0.1f ? new Color(0, 0, 0, 0.55f) : new Color(1, 0.98f, 0.95f, 0.07f), 1);     // it lies deeper than its frame
         }
     }
 

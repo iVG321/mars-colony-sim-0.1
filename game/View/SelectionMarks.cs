@@ -14,6 +14,7 @@ public sealed partial class SelectionMarks : Node3D
     const float RingY = 0.05f;
     readonly RingSet _picked = new(Accent, 0.95f, through: true), _lit = new(HoverTint, 0.75f);
     readonly MeshInstance3D _band = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+    readonly MeshInstance3D _bandOver = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off }, _alikeOver = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     readonly MeshInstance3D _hoverBand = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly MeshInstance3D _hoverRing = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
     readonly WorldTag _hoverTag = Tag(new Color(0.92f, 0.96f, 1f), 4);
@@ -32,6 +33,10 @@ public sealed partial class SelectionMarks : Node3D
         AddChild(_band);
         _alike.MaterialOverride = _band.MaterialOverride;
         AddChild(_alike);
+        // panels in rows hide half of each other's bands: theirs has a fainter copy over all of it, clear of the storm's haze
+        var see = Flat(Accent, 0.5f);
+        (see.NoDepthTest, see.RenderPriority, see.DisableFog) = (true, 5, true);
+        foreach (var (band, over) in new[] { (_band, _bandOver), (_alike, _alikeOver) }) { over.MaterialOverride = see; band.AddChild(over); }
         _hoverBand.MaterialOverride = Flat(HoverTint, 0.6f);
         AddChild(_hoverBand);
         _hoverRing.Mesh = RingSet.Torus();
@@ -220,12 +225,38 @@ public sealed partial class SelectionMarks : Node3D
         _spots.SetAt(spotsOf, crew);
     }
 
+    /// <summary>A kind's one leaning sheet (Models.SheetOf), or null.</summary>
+    public Func<string, (Vector3 Low, Vector3 High, float Half)?> SheetOf = _ => null;
+    /// <summary>A kind that stands in rows of its own.</summary>
+    public Func<string, bool> InRows = _ => false;
+    readonly Dictionary<string, (Vector3 Low, Vector3 High, float Half)?> _sheets = new();
+
+    /// <summary>Round each of them: on the ground; a standing panel has it on its own leaning edge, for in a tight row a band on the ground seems to hold its neighbour too.</summary>
+    ArrayMesh Bands(IEnumerable<BuildingSnap> all)
+    {
+        const float Off = 0.06f, Wide = 0.30f, Lift = 0.10f;
+        var at = new List<Vector3>();
+        foreach (var b in all)
+        {
+            if (!_sheets.TryGetValue(b.Kind, out var sheet)) _sheets[b.Kind] = sheet = SheetOf(b.Kind);
+            if (b.Work != null || sheet is not { } lean) { OnLand.Frame(at, b.Box.Grow(0.35), 0.45f, 0.1f); continue; }
+            Vector3 up = (lean.High - lean.Low).Normalized(), across = Vector3.Right, off = across.Cross(up).Normalized() * Lift;
+            var world = BuildingLayer.WorldOf(b);
+            float run = lean.Low.DistanceTo(lean.High);
+            Vector3 On(float x, float u) => world * (lean.Low + across * x + up * u + off);
+            void Bar(float x0, float u0, float x1, float u1) { at.Add(On(x0, u0)); at.Add(On(x1, u0)); at.Add(On(x1, u1)); at.Add(On(x0, u0)); at.Add(On(x1, u1)); at.Add(On(x0, u1)); }
+            float x = lean.Half + Off, far = x + Wide, low = -Off, high = run + Off;
+            Bar(-far, low - Wide, far, low); Bar(-far, high, far, high + Wide); Bar(-far, low, -x, high); Bar(x, low, far, high);
+        }
+        return OnLand.Mesh(at);
+    }
+
     /// <summary>A band round a building's footprint (null: none). Rebuilt only when the building or its footprint changes.</summary>
     public void Building(BuildingSnap? b)
     {
         if (b == null) { _band.Visible = false; _bandKey = default; return; }
-        var key = (b.Id, b.Box, OnLand.Now);
-        if (key != _bandKey) { _bandKey = key; _band.Mesh = OnLand.Frame(b.Box.Grow(0.35), 0.45f, 0.1f); }
+        var key = (b.Id + (b.Work != null ? " site" : ""), b.Box, OnLand.Now);
+        if (key != _bandKey) { _bandKey = key; _band.Mesh = Bands(new[] { b }); _bandOver.Visible = InRows(b.Kind); _bandOver.Mesh = _band.Mesh; }
         _band.Visible = true;
     }
 
@@ -238,6 +269,6 @@ public sealed partial class SelectionMarks : Node3D
         if (ReferenceEquals(all, _alikeNow)) return;
         _alikeNow = all;
         _alike.Visible = all is { Count: > 0 };
-        if (_alike.Visible) _alike.Mesh = OnLand.Frames(all!.Select(b => b.Box.Grow(0.35)), 0.45f, 0.1f);
+        if (_alike.Visible) { _alike.Mesh = Bands(all!); _alikeOver.Visible = all!.All(b => InRows(b.Kind)); _alikeOver.Mesh = _alike.Mesh; }
     }
 }

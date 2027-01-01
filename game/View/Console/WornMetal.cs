@@ -123,6 +123,22 @@ public static class WornMetal
         }
     }
 
+    /// <summary>Dust along the inside of an outline: thick at the edge, gone <paramref name="wide"/> further in, <paramref name="foot"/> at its foot, where it gathers. The caller's item mirrors its textures.</summary>
+    public static void Rim(CanvasItem ci, Vector2[] pts, Color tint, float thick, float wide, float foot, Vector2 cutAt)
+    {
+        float left = pts.Min(p => p.X), right = pts.Max(p => p.X), top = pts.Min(p => p.Y), low = pts.Max(p => p.Y);
+        // the same outline, moved in on each side
+        Vector2 In(Vector2 p) => new(Mathf.Lerp(left + wide, right - wide, (p.X - left) / (right - left)), Mathf.Lerp(top + wide, low - foot, (p.Y - top) / (low - top)));
+        Vector2 Uv(Vector2 p) => new((p.X + cutAt.X) / SheetW, (p.Y + cutAt.Y) / SheetH);
+        for (int i = 0; i < pts.Length; i++)
+        {
+            Vector2 a = pts[i], b = pts[(i + 1) % pts.Length], c = In(b), d = In(a);
+            if (a.DistanceTo(b) < 0.5f) continue;
+            Color on = tint with { A = thick }, gone = tint with { A = 0 };
+            ci.DrawPolygon(new[] { a, b, c, d }, new[] { on, on, gone, gone }, new[] { Uv(a), Uv(b), Uv(c), Uv(d) }, DustSheet());
+        }
+    }
+
     /// <summary>A plate of it: worn bright along its upper edges, in shadow along its lower ones.</summary>
     public static void Plate(CanvasItem ci, Vector2[] pts, Color tint, Vector2 cutAt = default, float shine = 1, float worn = 1)
     {

@@ -148,8 +148,8 @@ public static partial class Deck
         return b.WornOut || b.Wear.Any(w => w.Broken) ? 1 : b.Wear.Any(w => w.Worn) ? Math.Max(0.75, s) : s;
     }
 
-    /// <summary>And by its dust: none down to 95%, well covered once the crew want to wipe it.</summary>
-    static double DustOn(BuildingSnap b) => b.Work != null ? 0 : Math.Max(b.Cleaning != null ? 0.6 : 0, Math.Clamp((0.95 - b.Dust) / 0.45, 0, 1));
+    /// <summary>And by its dust: none down to 95%, a little once it wants wiping, as much as there is after that.</summary>
+    static double DustOn(BuildingSnap b) => b.Work != null ? 0 : Math.Max(b.Cleaning != null ? 0.15 : 0, Math.Clamp((0.95 - b.Dust) / 0.45, 0, 1));
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
         => b.Hole is { } hole ? (hole switch { HolePhase.Open => "Hull holed", HolePhase.Shut => "Holed, shut", HolePhase.Curing => "Patch curing", _ => "Filling with air" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)

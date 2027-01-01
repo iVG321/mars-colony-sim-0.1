@@ -427,7 +427,7 @@ public partial class GameSession : Node3D
         _rig.Keep(new Rect2((float)map.X0, (float)-map.Y1, (float)map.WidthM, (float)map.DepthM), MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")));
         _marker = Marker(new Color(1f, 0.85f, 0.3f));
         AddChild(_marker);
-        _marks = new SelectionMarks();
+        _marks = new SelectionMarks { SheetOf = kind => _data.Buildings.TryGetValue(kind, out var def) ? Models.Models.SheetOf(def.Model, (float)def.FootprintW, (float)def.FootprintD) : null, InRows = kind => _data.Buildings.TryGetValue(kind, out var def) && def.Clearance.Row?.Group == "solar" };
         AddChild(_marks);
         var boxLayer = new CanvasLayer { Layer = 5 };
         AddChild(boxLayer);

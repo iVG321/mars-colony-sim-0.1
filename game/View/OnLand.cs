@@ -99,16 +99,22 @@ public static class OnLand
     {
         var at = new List<Vector3>();
         foreach (var box in boxes) Frame(at, box, t, lift);
+        return Mesh(at);
+    }
+
+    /// <summary>These triangles as a mesh.</summary>
+    public static ArrayMesh Mesh(List<Vector3> at)
+    {
         var mesh = new ArrayMesh();
         if (at.Count == 0) return mesh;
         var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = at.ToArray();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = at.ToArray();
+        mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
     }
 
-    static void Frame(List<Vector3> at, TurnedBox box, float t, float lift)
+    public static void Frame(List<Vector3> at, TurnedBox box, float t, float lift)
     {
         Vector3 On(double lx, double ly) { var (px, py) = box.World(lx, ly); return new((float)px, At(px, py) + lift, (float)-py); }
         void Side(double ax, double ay, double bx, double by, double ox, double oy)   // from a to b in the box's frame, t wide toward (ox, oy)

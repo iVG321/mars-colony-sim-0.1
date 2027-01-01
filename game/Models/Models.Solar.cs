@@ -34,6 +34,16 @@ public static partial class Models
         return level;
     }
 
+    /// <summary>The one leaning sheet of a tile or a framed panel, in the building's own place: the middles of its low and its high edge, and half its width. Null: a kind that is not one sheet.</summary>
+    public static (Vector3 Low, Vector3 High, float Half)? SheetOf(string model, float w, float d)
+    {
+        if (model is not ("solar_tile" or "regolith_panel")) return null;
+        const float Edge = 0.3f;
+        var at = Solar(w, d, model == "solar_tile" ? SolarForm.Earth : SolarForm.Regolith).Body(0).GetFaces();
+        float z0 = at.Min(p => p.Z), z1 = at.Max(p => p.Z), half = at.Max(p => Mathf.Abs(p.X));
+        return (new Vector3(0, at.Where(p => p.Z > z1 - Edge).Max(p => p.Y), z1), new Vector3(0, at.Where(p => p.Z < z0 + Edge).Max(p => p.Y), z0), half);
+    }
+
     private static Model SolarModel(float w, float d, SolarForm form = SolarForm.Earth)
     {
         var m = new Model();
