@@ -862,6 +862,12 @@ public partial class GameSession : Node3D
                         _hudDirty = true;
                     }
                 }
+                else if (id.StartsWith("level:", StringComparison.Ordinal))
+                {
+                    // the lever on a building's card: each picked one goes as near to that notch as it may
+                    foreach (var x in PickedBuildings(s)) if (Deck.LeverStep(s, x, _data, id[6..]) is not 0 and var by) _live.Order(new BumpOrder(x.Id, by));
+                    _hudDirty = true;
+                }
                 else if (id.StartsWith("bump:", StringComparison.Ordinal)) { _live.Order(new BumpOrder(id[5..], +1)); _hudDirty = true; }
                 else if (id.StartsWith("dismantle:", StringComparison.Ordinal))
                 {

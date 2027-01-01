@@ -70,4 +70,47 @@ public static class SwitchPaint
         for (int i = 0; i < of; i++) ci.DrawRect(new Rect2(Mathf.Round(Mathf.Lerp(from, to, i / (of - 1f))) - 0.5f, mid - 1, 1, 2), new Color(1, 1, 1, 0.35f));
         Knob(ci, new Rect2(x - knob / 2, r.Position.Y + 1, knob, r.Size.Y - 2), hover, true);
     }
+
+    /// <summary>A gear lever: a slot along the plate, a notch across it and a lamp for each place it can stand, and an amber knob. Where the notch is shut there is a screw.
+    /// The lamps burn up to where it stands. Locked: the knob is steel, with a padlock.</summary>
+    public static void Lever(CanvasItem ci, Rect2 r, IReadOnlyList<bool> open, float at, float hover, bool locked)
+    {
+        r = new Rect2(r.Position.Round(), r.Size.Round());
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(r.Grow(1), 4), Dark);
+        WornMetal.Fill(ci, MetalPaint.Chamfer(r, 3), Plate.Darkened(0.22f), new Vector2(300, 60), clean: true);
+        ci.DrawLine(r.Position + new Vector2(3, 0.5f), new Vector2(r.End.X - 3, r.Position.Y + 0.5f), new Color(1, 1, 1, 0.28f), 1);
+        int n = open.Count;
+        float cell = (r.Size.X - 8) / n, mid = r.Position.Y + 7 + Mathf.Floor((r.Size.Y - 7) / 2), deep = Mathf.Floor((r.Size.Y - 11) / 2);
+        float X(float i) => Mathf.Round(r.Position.X + 4 + cell * (i + 0.5f));
+        ci.DrawRect(new Rect2(X(0) - 4, mid - 2, X(n - 1) - X(0) + 8, 4), Dark);
+        for (int i = 0; i < n; i++)
+        {
+            float x = X(i);
+            bool lit = i <= at + 0.5f;
+            // the lamp over the notch
+            var lamp = new Rect2(x - 4, r.Position.Y + 3, 8, 3);
+            ci.DrawRect(lamp.Grow(1), Dark);
+            if (lit) ci.DrawRect(lamp.Grow(2), MetalPaint.Amber with { A = 0.22f });
+            ci.DrawRect(lamp, lit ? new Color(1, 0.68f, 0.22f) : open[i] || locked ? new Color(0.20f, 0.15f, 0.09f) : new Color(0.09f, 0.085f, 0.08f));
+            if (open[i] || locked) ci.DrawRect(new Rect2(x - 2, mid - deep, 4, 2 * deep), Dark);
+            else
+            {
+                ci.DrawCircle(new Vector2(x, mid), 4.2f, Dark, true, -1, true);
+                ci.DrawCircle(new Vector2(x, mid), 3.2f, Plate.Darkened(0.35f), true, -1, true);
+                ci.DrawLine(new Vector2(x - 2, mid - 2), new Vector2(x + 2, mid + 2), Dark, 1.2f);
+            }
+        }
+        // the knob
+        float kx = X(at), kw = Mathf.Min(13, cell - 3), kh = 2 * deep + 2;
+        var knob = new Rect2(Mathf.Round(kx - kw / 2), mid - deep - 1, kw, kh);
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(new Rect2(knob.Position + new Vector2(1, 2), knob.Size).Grow(1), 4), new Color(0, 0, 0, 0.45f));
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(knob.Grow(1), 4), Dark);
+        var ink = locked ? Cap.Darkened(0.30f) : new Color(0.93f, 0.56f, 0.12f).Lerp(Colors.White, 0.22f * hover);
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(knob, 3), ink.Darkened(0.30f));
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(new Rect2(knob.Position + new Vector2(1, 0), knob.Size - new Vector2(2, 3)), 3), ink);
+        ci.DrawRect(new Rect2(knob.Position + new Vector2(3, 1), new Vector2(knob.Size.X - 6, 1.5f)), new Color(1, 1, 1, 0.55f));
+        if (locked) { MetalPaint.Padlock(ci, knob.GetCenter().Round(), Dark); return; }
+        var c = knob.GetCenter().Round();
+        for (int i = -1; i <= 1; i++) ci.DrawRect(new Rect2(c.X + i * 3 - 0.5f, knob.Position.Y + 4, 1, knob.Size.Y - 9), new Color(0.25f, 0.11f, 0, 0.65f));
+    }
 }

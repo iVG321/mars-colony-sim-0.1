@@ -134,8 +134,9 @@ public static partial class Deck
         else if (cols.Count > 1) { panels.Add(new DeckPanel(new[] { cols[0] })); cols.RemoveAt(0); }
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
         if (condition != null) panels.Add(new DeckPanel(new[] { condition }, 1.45));
-        var notes = new List<string> { marked ? "A spot on the ground" : PriorityWords(s, b) };
-        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(s, b), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes, Scratched = ScratchOf(b), Dusty = DustOn(b), Upgrades = data == null ? null : Tiles(s, f, data, b) };
+        var lever = Lever(s, b, data);
+        var notes = new List<string> { marked ? "A spot on the ground" : lever != null ? "" : PriorityWords(s, b) };
+        return new DeckCard(b.Name, marked ? "A spot on the ground" : PriorityWords(s, b), status, tone, Noted(why), b.Kind, panels.SelectMany(p => p.Columns).ToList()) { Panels = panels, Notes = notes, Lever = lever, Scratched = ScratchOf(b), Dusty = DustOn(b), Upgrades = data == null ? null : Tiles(s, f, data, b) };
     }
 
     /// <summary>The card's frame by what the game knows of its worst part: clean down to 85%, well scratched once the crew want to mend it, all of it when it is broken.</summary>

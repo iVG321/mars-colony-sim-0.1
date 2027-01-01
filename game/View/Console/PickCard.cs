@@ -23,6 +23,7 @@ public sealed partial class PickCard : Control
     readonly Panel[] _panels = new Panel[Most];
     readonly UpgradeBoard _fits = new() { Visible = false };
     readonly Control _fitGlass = new() { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+    readonly PriorityGate _gate = new() { Visible = false };
     DeckCard? _card;
     Texture2D? _thumb, _face;
     string? _thumbPath;
@@ -62,6 +63,8 @@ public sealed partial class PickCard : Control
         AddChild(_fits);
         AddChild(_metal.Over);
         _fits.Pressed += id => KeyPressed?.Invoke(id);
+        AddChild(_gate);
+        _gate.Put += band => KeyPressed?.Invoke("level:" + band);
         Resized += () => { _laid = ""; Lay(); };
     }
 
@@ -101,6 +104,8 @@ public sealed partial class PickCard : Control
         }
         string of = card.Kind + ":" + card.Title;
         for (int i = 0; i < Most; i++) if (i < _shown.Count) _panels[i].Show(_shown[i].Columns, Small, of != _of);
+        _gate.Visible = card.Lever != null;
+        if (card.Lever is { } lever) { _gate.Small = Small; _gate.Narrow = Words.Wide < 160; _gate.Show(lever, of != _of); PlaceGate(); }
         _of = of;
         if (card.Upgrades is { } ups) _fits.Show(ups, tile);
         _metal.Wear(card.Scratched, card.Dusty);
@@ -263,6 +268,14 @@ public sealed partial class PickCard : Control
     float Seated(DeckPanel p) => p.Columns.FirstOrDefault(c => c.Seats != null)?.Seats is not { } s ? 0
         : SeatBoard.Want(s, Panel.Inner(Size.Y - 6)) + 2 * G.Side + p.Columns.Where(c => c.Seats == null).Sum(c => c.Rows.Any(r => r.Keys != null) ? Small ? RowKeys.Width + 16 : 230 : Small ? 150 : 200);
 
+    /// <summary>At the right end of the words, under the priority's name, beside the state.</summary>
+    void PlaceGate()
+    {
+        var (x, room) = Words;
+        _gate.Size = new Vector2(Mathf.Min(_gate.Wide, room), _gate.High);
+        _gate.Position = new Vector2(x + room - _gate.Size.X - 1, 3 + G.Top + G.Title + 5);
+    }
+
     public override void _Draw()
     {
         if (_card is not { } card) return;
@@ -272,8 +285,10 @@ public sealed partial class PickCard : Control
         var (x, room) = Words;
         float y = 3 + G.Top + G.Title, floor = (_keyStrip.Visible ? KeyRow.Position.Y : Size.Y) - 4;
         int fs = Small ? 12 : 14;
-        int size = MetalPaint.FitSize(MetalPaint.Bold, card.Title, Small ? 16 : 19, 13, room);
-        string title = MetalPaint.Fit(MetalPaint.Bold, card.Title, size, room);
+        // a long name leaves the level of its lever its place
+        float named = _gate.Visible && card.Lever != null ? room - MetalPaint.Width(MetalPaint.Bold, _gate.Word, fs - 1) - 10 : room;
+        int size = MetalPaint.FitSize(MetalPaint.Bold, card.Title, Small ? 16 : 19, 13, named);
+        string title = MetalPaint.Fit(MetalPaint.Bold, card.Title, size, named);
         float end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x, y), title, size, MetalPaint.Ink);
         // the notes stand at the right end of the name's line and the state's, where there is room; all of them are in the hover
         var notes = new Queue<string>(card.Notes.Where(n => n.Length > 0));
@@ -290,12 +305,24 @@ public sealed partial class PickCard : Control
                 return;
             }
         }
+        float left = room;
+        if (_gate.Visible && card.Lever is { } lever)
+        {
+            // whose priority it is and the level it stands at, over the lever; a long name leaves room for the level alone
+            string word = _gate.Word;
+            float ww = MetalPaint.Width(MetalPaint.Bold, word, fs - 1), hw = MetalPaint.Width(MetalPaint.Face, lever.Head, fs - 2), right = x + room - 1;
+            if (end + 8 + ww <= right) MetalPaint.Text(this, MetalPaint.Bold, new Vector2(right - ww, y), word, fs - 1, lever.Locked ? MetalPaint.InkDim : MetalPaint.Amber);
+            if (end + 14 + ww + 5 + hw <= right) MetalPaint.Text(this, MetalPaint.Face, new Vector2(right - ww - 5 - hw, y), lever.Head, fs - 2, MetalPaint.InkDim);
+            left = room - _gate.Size.X - 8;
+        }
         Note(end, y);
         y += fs + (Small ? 4 : 6);
         var ink = MetalPaint.ToneInk(card.StatusTone, MetalPaint.InkDim);
         SwitchPaint.Jewel(this, new Vector2(x + 5, Mathf.Round(y - fs * 0.36f)), 4.6f, ink);
-        end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 15, y), MetalPaint.Fit(MetalPaint.Bold, Cap(card.Status), fs, room - 15), fs, card.StatusTone == Tone.Calm ? MetalPaint.Ink : ink.Lightened(0.15f));
+        int sfs = MetalPaint.FitSize(MetalPaint.Bold, Cap(card.Status), fs, 10, left - 15);
+        end = MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + 15, y), MetalPaint.Fit(MetalPaint.Bold, Cap(card.Status), sfs, left - 15), sfs, card.StatusTone == Tone.Calm ? MetalPaint.Ink : ink.Lightened(0.15f));
         Note(end, y);
+        if (_gate.Visible) y = Mathf.Max(y, _gate.Position.Y + _gate.Size.Y - 1);
         // why, as many lines as stand over the keys
         string why = card.Why.StartsWith(card.Status, StringComparison.OrdinalIgnoreCase) ? Cap(card.Why[card.Status.Length..].TrimStart(' ', '.', ':', ',')) : card.Why;
         int most = Math.Min((int)((floor - y) / (fs + 2)), 3);
