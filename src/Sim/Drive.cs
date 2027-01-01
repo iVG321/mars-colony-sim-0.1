@@ -400,6 +400,8 @@ public static class RoutePlanner
         /// <summary>How much more ground a road gives per second and per joule (rules.road_gain; a third of it per stage), what a metre off the
         /// track counts as for a vehicle that keeps to tracks (1: it does not mind), and the stage that counts as one.</summary>
         public double RoadGain, OffTrack = 1; public int TrackStage;
+        /// <summary>How hard it pulls away and brakes (m/s2): full speed in rules.pull_away_s and brake_s with nothing in tow, less by all it tows and carries.</summary>
+        public double Pull, Brake;
         double Gain(int stage) => 1 + RoadGain * stage / 3;
         public double SpeedOn(int stage) => Speed * Gain(stage);
         /// <summary>The planner's price for a metre on ground of this stage, as a share of loose ground's.</summary>
@@ -411,7 +413,7 @@ public static class RoutePlanner
             double slow = rules.Need("gameplay_slowdown");
             Speed = d.Need("speed_m_s") / slow; ReverseSpeed = d.Need("reverse_speed_m_s") / slow;
             R = d.Need("turn_radius_m"); HalfW = d.Need("half_width_m"); LookAhead = d.Need("look_ahead_m");
-            MassKg = d.Need("mass_kg") + extraKg; Crr = d.Need("rolling_resistance"); Eff = d.Need("drive_efficiency"); AuxW = d.Need("aux_kw") * 1000; G = gravity;
+            MassKg = d.Need("mass_kg") + extraKg; double alone = d.Need("mass_kg") / MassKg; Pull = Speed / rules.Need("pull_away_s") * alone; Brake = Speed / rules.Need("brake_s") * alone; Crr = d.Need("rolling_resistance"); Eff = d.Need("drive_efficiency"); AuxW = d.Need("aux_kw") * 1000; G = gravity;
             Step = rules.Need("step_m"); Pursuit = rules.Need("pursuit_m"); Arrive = rules.Need("arrive_m");
             MaxLeg = rules.Need("max_leg_m"); Arcs = Math.Max(3, (int)rules.Need("arc_count")) | 1;
             StuckM = rules.Need("stuck_m"); Replans = (int)rules.Need("stuck_replans");
@@ -520,11 +522,46 @@ public static class RoutePlanner
             for (int k = 0; k < b.X.Count; k++) if (Dist(b.X[k], b.Y[k], s.X, s.Y) is var away && away < near) { near = away; passed[s.Point] = k; }
         }
         int reached = passed.Count(k => k >= 0);
+        var speeds = Pace(car, b);
         return new DrivePath
         {
+            V = speeds,
             X = b.X.ToArray(), Y = b.Y.ToArray(), H = b.H.ToArray(), T = b.T.ToArray(), E = b.E.ToArray(),
             Reached = reached, PassedAt = passed, Through = dock != null ? docks : points.Count == 0 || there, Docks = docks, Length = b.Len,
         };
+    }
+
+    /// <summary>The clock along a planned route, set anew: a rover pulls away, brakes before it stands still, and comes to a stop where it changes between forward and
+    /// back. The time it takes longer costs its lights and radar (aux_kw). Returns its speed at every sample (m/s). Part of the plan, so the sim, a loaded save and the
+    /// picture all have the same rover in the same place.</summary>
+    static double[] Pace(Car car, Builder b)
+    {
+        int n = b.X.Count;
+        var v = new double[n];
+        if (n < 2) return v;
+        var ds = new double[n];
+        for (int k = 1; k < n; k++) ds[k] = Dist(b.X[k], b.Y[k], b.X[k - 1], b.Y[k - 1]);
+        // the most it may do at a sample: the slower of the ground before and after it, nothing at the ends and where it turns back
+        double Top(int k) => ds[k] / Math.Max(1e-9, b.T[k] - b.T[k - 1]);
+        bool was = b.Back(1);
+        for (int k = 1; k < n - 1; k++)
+        {
+            bool back = ds[k + 1] > 1e-6 ? b.Back(k + 1) : was;
+            v[k] = back != was ? 0 : ds[k] <= 1e-6 || ds[k + 1] <= 1e-6 ? Math.Max(ds[k] > 1e-6 ? Top(k) : 0, ds[k + 1] > 1e-6 ? Top(k + 1) : 0) : Math.Min(Top(k), Top(k + 1));
+            was = back;
+        }
+        for (int k = 1; k < n; k++) v[k] = Math.Min(v[k], Math.Sqrt(v[k - 1] * v[k - 1] + 2 * car.Pull * ds[k]));
+        for (int k = n - 1; k > 0; k--) v[k - 1] = Math.Min(v[k - 1], Math.Sqrt(v[k] * v[k] + 2 * car.Brake * ds[k]));
+        double late = 0, before = b.T[0];
+        for (int k = 1; k < n; k++)
+        {
+            double was0 = b.T[k] - before; before = b.T[k];
+            // one step between two stops: it gets as fast as the step lets it, and stands again
+            double s = ds[k], mean = (v[k - 1] + v[k]) / 2, dt = s <= 1e-9 ? was0 : mean > 1e-9 ? s / mean : 2 * s / Math.Sqrt(2 * s * car.Pull * car.Brake / (car.Pull + car.Brake));
+            late += Math.Max(0, dt - was0);
+            b.T[k] = b.T[k - 1] + dt; b.E[k] += late * car.AuxW;
+        }
+        return v;
     }
 
     /// <summary>

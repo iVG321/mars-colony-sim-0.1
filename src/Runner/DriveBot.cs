@@ -86,6 +86,21 @@ public sealed class DriveBot
         var va = a.Snapshot().Vehicles; var vb = b.Snapshot().Vehicles;
         Console.WriteLine(string.Format(Inv, "  DRIVE SAVE CHECK sol {0:0.00}: {1} vehicles moving; loads back equal: {2}; an hour on, still equal: {3}; first vehicle at {4:0.0},{5:0.0} vs {6:0.0},{7:0.0}",
             s.Sol, moving, same0 ? "yes" : "NO", same1 ? "yes" : "NO", va.Count > 0 ? va[0].X : 0, va.Count > 0 ? va[0].Y : 0, vb.Count > 0 ? vb[0].X : 0, vb.Count > 0 ? vb[0].Y : 0));
+        foreach (var v in s.Vehicles)
+            if (v.Path is { Count: > 2 } p)
+            {
+                // the drive a second at a time, as the picture places it: how quick it gets, how long that takes, the hardest jolt
+                double top = 0, jolt = 0, was = 0, full = double.NaN; int stops = 0;
+                for (double t = 1; t <= p.Duration + 1; t++)
+                {
+                    var (q, r) = (p.PoseAt(t - 1), p.PoseAt(t));
+                    double now = Math.Sqrt((r.X - q.X) * (r.X - q.X) + (r.Y - q.Y) * (r.Y - q.Y));
+                    if (now < 0.01 && was >= 0.01) stops++;
+                    (top, jolt, was) = (Math.Max(top, now), Math.Max(jolt, Math.Abs(now - was)), now);
+                }
+                for (double t = 1; t < p.Duration && double.IsNaN(full); t++) { var (q, r) = (p.PoseAt(t - 1), p.PoseAt(t)); if (Math.Sqrt((r.X - q.X) * (r.X - q.X) + (r.Y - q.Y) * (r.Y - q.Y)) > 0.9 * top) full = t; }
+                Console.WriteLine(string.Format(Inv, "  DRIVE PACE {0}: {1:0} m in {2:0} s, top {3:0.000} m/s, {4:0} s till nearly that, stands still {5} times, hardest jolt in a second {6:0.0000} m/s ({7:0}% of its top)", v.Id, p.Length, p.Duration, top, full, stops, jolt, 100 * jolt / top));
+            }
         return same0 && same1;
     }
 }

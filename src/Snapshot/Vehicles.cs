@@ -11,6 +11,8 @@ public sealed class DrivePath
     public required double[] H { get; init; }
     public required double[] T { get; init; }
     public required double[] E { get; init; }
+    /// <summary>How fast it goes at each sample (m/s), so it speeds up and brakes between them too; empty: each step at one speed.</summary>
+    public double[] V { get; init; } = Array.Empty<double>();
     /// <summary>Route points reached along it (a survey route's points), and whether it ends where it was asked to (false: it could not get through).</summary>
     public int Reached { get; init; }
     /// <summary>Per route point: the sample of the path at which it was gone by, -1 if the leg passes it by out of reach.</summary>
@@ -34,7 +36,10 @@ public sealed class DrivePath
         int lo = 0, hi = T.Length - 1;
         while (hi - lo > 1) { int mid = (lo + hi) >> 1; if (T[mid] <= t) lo = mid; else hi = mid; }
         double span = T[hi] - T[lo];
-        return (lo, span > 0 ? (t - T[lo]) / span : 0);
+        double f = span > 0 ? (t - T[lo]) / span : 0;
+        // between two samples it gains or loses speed evenly: the share of the way, not of the time
+        if (V.Length == T.Length && V[lo] + V[hi] > 1e-9) f = (2 * V[lo] * f + (V[hi] - V[lo]) * f * f) / (V[lo] + V[hi]);
+        return (lo, f);
     }
 
     /// <summary>The sample nearest to (x, y), the first of them if it goes by twice.</summary>
