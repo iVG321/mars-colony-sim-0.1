@@ -2148,7 +2148,8 @@ public partial class GameSession : Node3D
             if (first) continue;   // a loaded game: old endings are not news
             bool picked = SelectedCrew(s).Contains(c.Index);
             if (e.Why == OrderEndWhy.Stopped) continue;   // the player stopped it: no news
-            if (e.Why != OrderEndWhy.Done || picked) Said?.Invoke(Deck.OrderEnded(c, e));
+            if (Deck.CheckFound(s, _data, c, e) is { } found) Said?.Invoke(found);
+            else if (e.Why != OrderEndWhy.Done || picked) Said?.Invoke(Deck.OrderEnded(c, e));
         }
     }
     bool _orderEndPrimed;

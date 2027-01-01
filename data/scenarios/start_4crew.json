@@ -3,6 +3,8 @@
 
   "diggers": "one_kit",
   "diggers_note": "Ivo, 2027-01-01: the landing brings two diggers and no ice drill. A digger is a bucket on dirt and a drill on ice, and can be packed up and moved",
+  "reactor_first_start": true,
+  "reactor_first_start_note": "Ivo, 2027-01-01: the reactor's first warm up takes a few sols. Steps in data/buildings/power.json (first_*)",
   "ice_hunt": true,
   "ice_hunt_note": "Ivo, 2026-12-26: the ice patch right by the base felt \"almost too convenient\". A new colony has no patch: its first ice lies hidden 150 to 250 m out (data/world.json deposits.near_*), marked from orbit by circles of which only some are real. A colony saved before that keeps ice-near below. The patch stays in the list for them, and because the land is drawn round it: do not move or delete it",
   "panel_dust": 0.65,

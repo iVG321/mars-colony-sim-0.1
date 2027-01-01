@@ -600,6 +600,8 @@ public sealed class ScenarioDef
     /// <summary>How long the colony has been running when the game opens (s): every generator standing at the start is this far into its
     /// life, so a reactor past its ramp gives full power at the first tick. 0: everything just switched on.</summary>
     public double RunningS { get; init; }
+    /// <summary>"reactor_first_start": true: a reactor comes up over sols the first time, a step after each look at it (data/buildings/power.json first_*).</summary>
+    public bool ReactorFirstStart { get; init; }
     /// <summary>"found" in the scenario: deposit families mapped before sol 0 (the dev looks).</summary>
     public IReadOnlyList<string> Found { get; init; } = Array.Empty<string>();
     /// <summary>"ice_hunt": true: a new colony's first ice lies hidden near the base (data/world.json deposits.near_*) and the sites' own ground patches are not there. Colonies

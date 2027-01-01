@@ -136,6 +136,7 @@ public sealed partial class Colony
         c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
         if (luck.Length > 0) c._tMade = [.. c._tMade, .. luck];
+        if (scenario.ReactorFirstStart && scenario.RunningS <= 0 && !copied) c._tMade = [.. c._tMade, WarmOn];
         c.InitExpeditions();
         c.OpenUnderway(scenario);
         c.TiersOpen();
@@ -523,7 +524,7 @@ public sealed partial class Colony
             double w = m.GLaw[g] switch
             {
                 0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g] * cells,
-                1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], UpS(g), m.GRampS[g]) * _dust[g],
+                1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], RampedS(g), m.GRampS[g]) * _dust[g],
                 _ => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d0.Law("wind_reference_height"), m.GHub[g], d0.Law("wind_roughness_length")),
                         d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]) * LuckWind,
             };
@@ -914,6 +915,7 @@ public sealed partial class Colony
         // the lab's job moves as far as its benches ran (Tech.cs)
         if (m.LabBench.Length > 0) LabApply(dt);
         SelfStep();
+        WarmStep();
         if (_tick % TierLookTicks == 0) TiersOpen();
         CareApply(dt);
         DarkApply(dt);

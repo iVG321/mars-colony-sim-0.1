@@ -420,6 +420,7 @@ public sealed partial class Colony
     /// (kept in _tMade like the cores).</summary>
     void Checked(int b)
     {
+        WarmChecked(b);
         var steps = M.Data.Steps;
         if (!Tk.On || _time / M.SolS > steps.UntilSol) return;
         for (string? k = M.BKind[b]; k != null; k = M.Data.Buildings.TryGetValue(k, out var d) ? d.Upgrades : null)
@@ -429,6 +430,7 @@ public sealed partial class Colony
     /// <summary>What somebody sent to building b looks over there ("the water"); null: it is no stop of a check-up, or was done.</summary>
     string? CheckAt(int b)
     {
+        if (Warms().Count > 0 && WarmOf(b) != null) return "the reactor";
         var steps = M.Data.Steps;
         if (!Tk.On || _time / M.SolS > steps.UntilSol) return null;
         for (string? k = M.BKind[b]; k != null; k = M.Data.Buildings.TryGetValue(k, out var d) ? d.Upgrades : null)

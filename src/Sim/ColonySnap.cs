@@ -171,13 +171,14 @@ public sealed partial class Colony
         }
         var radOf = new RadiatorSnap?[m.BuildingCount];
         var dustOf = Enumerable.Repeat(1.0, m.BuildingCount).ToArray();
-        var cleanJob = new JobSnap?[m.BuildingCount]; var rampH = new double[m.BuildingCount];
+        var cleanJob = new JobSnap?[m.BuildingCount]; var rampH = new double[m.BuildingCount]; Dictionary<int, WarmSnap>? warmOf = null;
         for (int g = 0; g < m.GBuilding.Length; g++)
         {
             int b = m.GBuilding[g];
             if (m.GThermalRatio[g] > 0) radOf[b] = new RadiatorSnap(_genWasteW[g], m.GRadiatorW[g], _genCapped[g])
                 { Panels = m.GPanels[g], PanelsFull = m.PanelsFull(g), RatedW = m.GRatedW[g], AllowedW = Math.Min(m.GRatedW[g], m.GRadiatorW[g] / m.GThermalRatio[g]), PipeM = m.GPipeM[g], PipeLossW = Math.Min(_genWasteW[g], m.GPipeLossW[g]), PipeW = PipedW(g), ToBaseW = PipedW(g) * PipeUsed(m.BSite[b]) };
             if (m.GLaw[g] == 1 && m.BState[b] == LayoutEntry.Standing) rampH[b] = Math.Max(rampH[b], (m.GRampS[g] - UpS(g)) / 3600);
+            if (rampH[b] > 0 || Warms().Count > 0) if (m.GLaw[g] == 1 && m.BState[b] == LayoutEntry.Standing && WarmOf(b) is { } warm) { warmOf ??= new(); warmOf[b] = warm; rampH[b] = Math.Max(rampH[b], warm.FullInH); }
             if (m.GDustPerSol[g] > 0) dustOf[b] = Math.Min(dustOf[b], _dust[g]);
             if (cleanOf[g] >= 0 && JobOpen(cleanOf[g])) cleanJob[b] = JobOf(cleanOf[g]);
         }
@@ -206,7 +207,7 @@ public sealed partial class Colony
                 Care = m.BOperate[b] is var co and >= 0 && LookedAfter(co) && !RunsAlone(co) ? (_oCare[co], SeatShare(co), m.OEmptyRun[co]) : null,
                 Rounds = m.BOperate[b] is var al and >= 0 && RunsAlone(al) ? new RoundsSnap(m.OAlone[al], SeatShare(al), SinceVisitS(al) / 3600, m.OVisitEveryS[al] / 3600, m.OVisitSlowS[al] / 3600, m.OVisitStopS[al] / 3600, PlantHasWork(al)) : null,
                 Wear = (IReadOnlyList<WearSnap>?)wearBy[b] ?? Array.Empty<WearSnap>(),
-                Heat = volOf[b], Radiator = radOf[b], RampLeftH = rampH[b], Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
+                Heat = volOf[b], Radiator = radOf[b], RampLeftH = rampH[b], Warm = warmOf != null && warmOf.TryGetValue(b, out var wu) ? wu : null, Cools = m.IsPanel(b) ? (m.BCools[b] >= 0 ? m.BName[m.BCools[b]] : "") : null, Dust = dustOf[b], Cleaning = cleanJob[b], Labels = m.Labels,
                 UseKind = m.BUse[b] >= 0 ? (PlaceUse)(m.UServes[m.BUse[b]] + 1) : PlaceUse.None, UseSpots = m.BUse[b] >= 0 ? m.USeats[m.BUse[b]] : 0, Using = m.BUse[b] >= 0 ? _uAt[m.BUse[b]] : 0, UseHeld = m.BUse[b] >= 0 ? UseHeld(m.BSite[b], m.UServes[m.BUse[b]]) : PlaceHold.None,
                 Trays = TraysOf(b),
                 ViewOpen = m.BOpen[b],
@@ -254,7 +255,7 @@ public sealed partial class Colony
                 OrderForId = _cOrderFor[i] >= 0 ? m.BId[_cOrderFor[i]] : null,
                 SeatId = PlaceNow(i).Plant, SiteSeatId = PlaceNow(i).Site, PostId = SeatOf(i) < 0 && _cSite[i] < 0 && PostOf(i) is var po and >= 0 ? m.BId[po] : null,
                 Death = _cDiedOf[i] == 0 ? null : new DeathSnap((DeathCause)_cDiedOf[i], _cDiedT[i] / m.SolS, _cDiedAt[i], _cDiedVal[i], _cDiedLine[i]),
-                LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]),
+                LastOrder = _cEndWhy[i] == 0 ? null : new OrderEndSnap((OrderEndWhy)_cEndWhy[i], _cEndName[i], _cEndT[i] / m.SolS, (CrewJob)_cEndJob[i]) { BuildingId = _cEndFor[i] >= 0 && _cEndFor[i] < m.BuildingCount ? m.BId[_cEndFor[i]] : null },
             });
         }
         var d0 = m.Data;

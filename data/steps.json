@@ -25,6 +25,7 @@
   "steps": [
     {"id": "checks", "label": "Check the life support", "do": "check", "why": "Air, water, power. Somebody looks at each.", "stops": [{"kind": "airlock", "what": "the air", "said": "Air checked: {o2} kPa of oxygen."}, {"kind": "base_t1", "what": "the water", "said": "Water checked: {water} kg of it is clean."}, {"kind": "battery_bank", "what": "the battery", "said": "Power checked: the battery is at {battery}%."}]},
     {"id": "clean", "label": "Clean the solar panels", "do": "clean", "why": "Months of dust. Now at {pct}% of their best."},
+    {"id": "reactor", "label": "Check the reactor", "do": "warm", "why": "It has settled at {at}. A look, then {next}."},
     {"id": "digger", "label": "Place the digger", "verb": "Place digger", "place": "regolith_digger", "why": "It runs by itself, day and night. First of all."},
     {"id": "smelter", "label": "Place the smelter", "verb": "Place smelter", "place": "smelter", "why": "Iron sand in, steel out. No hands needed.", "path": "industry"},
     {"id": "survey", "label": "Send the rover to look for ice", "do": "radar", "why": "Water for the suits, the showers and us. It is in the ground, near by."},

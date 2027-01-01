@@ -67,6 +67,8 @@ public static partial class Why
                 return string.Format(Inv, "{0} held at zero: no radiator panel stands by it, {1} carry its {2:0} kW", b.Name, bare.PanelsFull, bare.RatedW / 1000);
             if (b.Radiator is { Capped: true, PanelsFull: > 0 } few)
                 return string.Format(Inv, "{0} held to {1:0} of {2:0} kW: {3} of {4} radiator panels stand", b.Name, few.AllowedW / 1000, few.RatedW / 1000, few.Panels, few.PanelsFull);
+            if (b.Warm is { } up) return up.CheckDue ? string.Format(Inv, "{0} holds at {1:0}%: a check starts the next step", b.Name, up.Share * 100)
+                : up.StepInH > 0 ? string.Format(Inv, "{0} warming up, step {1} of {2}", b.Name, up.Step, up.Steps) : string.Format(Inv, "{0} holds at {1:0}% and settles: next check in {2:0} h", b.Name, up.Share * 100, Math.Ceiling(up.CheckInH));
             if (b.RampLeftH > 0.05) return b.Radiator is { ShedW: < 100 } ? $"{b.Name} cold: they are working on its cooling loop" : string.Format(Inv, "{0} warming up: full power in {1:0} h", b.Name, Math.Ceiling(b.RampLeftH));
             if (b.Radiator is { Capped: true } rad)
                 return string.Format(Inv, "{0} held back: radiator undersized (sheds {1:0.0} kW at most)", b.Name, rad.CapacityW / 1000);

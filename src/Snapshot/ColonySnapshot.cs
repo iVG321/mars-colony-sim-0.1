@@ -135,6 +135,8 @@ public sealed record BuildingSnap(
     public RadiatorSnap? Radiator { get; init; }
     /// <summary>A reactor that comes up from cold: hours to full power, 0 when it is there.</summary>
     public double RampLeftH { get; init; }
+    /// <summary>A reactor's very first start, step by step (Sim/WarmUp.cs). Null: it has had it, or just ramps.</summary>
+    public WarmSnap? Warm { get; init; }
     /// <summary>A radiator panel: the building it sheds heat for ("" when no plant stands in reach); null for anything else.</summary>
     public string? Cools { get; init; }
     /// <summary>A panel: the share of its output dust leaves it (1 clean), and its cleaning job while it wants one.</summary>
@@ -339,7 +341,10 @@ public enum OrderEndWhy : byte { None, Done, Stopped, NoKit, NothingToCarry, Pla
 
 /// <summary>The player's last order to a colonist that has ended: why, the name of the building it was for, when,
 /// and what kind of job it was.</summary>
-public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double Sol, CrewJob Job);
+public sealed record OrderEndSnap(OrderEndWhy Why, string BuildingName, double Sol, CrewJob Job)
+{
+    public string? BuildingId { get; init; }
+}
 
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
 /// <summary>What a colonist died of: the need that ran out, and for air and warmth which side of the line.</summary>
@@ -1119,3 +1124,11 @@ public sealed class ForecastSnapshot
 /// <summary>What a covering of bagged regolith (upgrades.json covers) does for a room: the share of a solar flare that gets in and the cosmic ray dose (mSv a year), as it is and with it on;
 /// the share of the heat through its walls that stays in; how thick it lies (m).</summary>
 public sealed record CoverSnap(double FlareNow, double FlareThen, double DoseNow, double DoseThen, double HeatKept, double ThickM);
+
+/// <summary>How far a reactor's first start has come: the step it is at or on its way to, of how many; its share of full power now; hours till that step is reached, till a look at it
+/// starts the next (0: now; NaN: the last step), till it starts that by itself, and till full power if nobody is late with a look.</summary>
+public sealed record WarmSnap(int Step, int Steps, double Share, double StepInH, double CheckInH, double AloneInH, double FullInH)
+{
+    /// <summary>It has settled and waits for somebody to look at it.</summary>
+    public bool CheckDue => CheckInH <= 0;
+}

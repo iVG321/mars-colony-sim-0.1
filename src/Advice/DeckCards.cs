@@ -140,7 +140,7 @@ public static partial class Deck
 
     static (string, Tone) BuildingState(BuildingSnap b, List<CutSnap> cuts)
         => b.Hole is { } hole ? (hole switch { HolePhase.Open => "Hull holed", HolePhase.Shut => "Holed, shut", HolePhase.Curing => "Patch curing", _ => "Filling with air" }, hole <= HolePhase.Shut ? Tone.Critical : Tone.Notice)
-            : b.WornOut ? ("Broken", Tone.Critical) : b.RampLeftH > 0.05 ? (b.Radiator is { ShedW: < 100 } ? "Cold" : "Warming up", Tone.Notice) : b.Wear.Any(w => w.Broken) ? ("Part broken", Tone.Critical)
+            : b.WornOut ? ("Broken", Tone.Critical) : b.Warm is { } up ? (up.CheckDue ? "Wants a check" : up.StepInH > 0 ? "Warming up" : "Settling", Tone.Notice) : b.RampLeftH > 0.05 ? (b.Radiator is { ShedW: < 100 } ? "Cold" : "Warming up", Tone.Notice) : b.Wear.Any(w => w.Broken) ? ("Part broken", Tone.Critical)
             : b.Room is { Stage: not RoomStage.InUse } room ? (RoomWord(room.Stage), Tone.Notice)
             : b.ShutDown ? ("Shut down", Tone.Notice) : b.Off ? (b.Beds > 0 ? "Off, heat stays on" : "Switched off", Tone.Notice)
             : Why.WarmingUp(b) ? ("Warming up", Tone.Good)
@@ -281,7 +281,13 @@ public static partial class Deck
         if (b.Ground is { } gr)
             rows.Add(new DeckRow(b.Pool != null ? "Ice left" : "Left in the ground", b.Pool != null ? string.Format(Inv, "{0:#,0} t", gr.LeftKg / 1000) : Mass(gr.LeftKg), gr.LeftKg <= 0 ? Tone.Warning : gr.LeftKg < gr.CapKg * 0.2 ? Tone.Notice : Tone.Calm,
                 $"{gr.Name} held {Mass(gr.CapKg)} of {Why.Res(b.Labels, gr.Yield)} at the start; every digger on it shares what is left") { Bar = gr.CapKg > 0 ? Math.Clamp(gr.LeftKg / gr.CapKg, 0, 1) : null });
-        if (b.RampLeftH > 0.05) rows.Add(new DeckRow("Full power", string.Format(Inv, "in {0:0.0} h", b.RampLeftH), Tone.Notice, "It comes up slowly from cold. While somebody works on its cooling loop it gives nothing"));
+        if (b.Warm is { } up)
+        {
+            rows.Add(new DeckRow("First start", up.StepInH > 0 ? string.Format(Inv, "step {0} of {1}, {2:0}%", up.Step, up.Steps, up.Share * 100) : string.Format(Inv, "holds at {0:0}%", up.Share * 100), Tone.Notice, "The very first time it comes up a third at a time, over a few sols, and somebody looks at it before each next step. Every later start takes 6 hours") { Bar = up.Share, Meter = Meter.Progress });
+            if (!double.IsNaN(up.CheckInH)) rows.Add(up.CheckDue ? new DeckRow("Next step", "wants a check", Tone.Warning, string.Format(Inv, "Send somebody with Check. Nobody goes: it takes the step by itself in {0:0} h", up.AloneInH)) : new DeckRow("Next check", string.Format(Inv, "in {0:0} h", Math.Ceiling(up.CheckInH)), Tone.Calm, "The metal has to settle first"));
+            rows.Add(new DeckRow("Full power", string.Format(Inv, "in {0:0} h", Math.Ceiling(up.FullInH)), Tone.Calm, "If nobody is late with a check"));
+        }
+        else if (b.RampLeftH > 0.05) rows.Add(new DeckRow("Full power", string.Format(Inv, "in {0:0.0} h", b.RampLeftH), Tone.Notice, "It comes up slowly from cold. While somebody works on its cooling loop it gives nothing"));
         if (b.Radiator is { } rad)
         {
             if (rad.PipeM > 0)

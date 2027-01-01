@@ -196,6 +196,7 @@ sealed class QuickBot
             }
         var done = new Dictionary<string, int>(StringComparer.Ordinal);
         bool broke = false;
+        if (Environment.GetEnvironmentVariable("WARM") != null && _host.Snapshot() is var ws && ws.Buildings.FirstOrDefault(b => b.Warm != null) is { Warm: { } wu }) Console.WriteLine(string.Format(Inv, "  WARM sol {0:0.00} step {1} share {2:0.00} check in {3:0.0} h battery {4:0.00} coldest room {5:0} C", _sol, wu.Step, wu.Share, wu.CheckInH, ws.BatteryFrac, ws.Volumes.Min(v => v.TempK) - 273.15));   // the reactor's first start
         for (int i = 0; i < MostPresses; i++)
         {
             // its opening: right after the digger it places the first building of its way by itself, and HALE-9's list follows
