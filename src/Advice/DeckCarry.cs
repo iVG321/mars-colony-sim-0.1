@@ -400,11 +400,11 @@ public static partial class Deck
         bool Has(string kind) => s.Buildings.Any(b => b.Kind == kind && b.Work == null);
         var picks = new List<DismantleChoice>();
         double Kg(string r) => s.Stores.Where(x => x.Resource == r).Sum(x => x.Level);
-        // what is in the battery over the last tenth, and how long these kinds could live on it
-        double wh = Math.Max(0, s.BatteryFrac - 0.1) * s.BatteryCapacityJ / 3600;
+        // what is in the battery over the step the choice may draw it down to (the food band's, Sim Colony.cs), and how long these kinds could live on it
+        double least = s.BandFloors[Math.Max(0, Array.IndexOf(s.Bands, "food"))], wh = Math.Max(0, s.BatteryFrac - least) * s.BatteryCapacityJ / 3600;
         double Takes(params string[] kinds) => s.PowerDraws.Where(d => !d.Heating && s.Buildings.Any(b => b.Id == d.BuildingId && kinds.Contains(b.Kind))).Sum(d => d.WantW);
         if (Has("smelter") && Takes("smelter", "regolith_digger") is var hot && Math.Max(hot, 6800) is var eats)
-            picks.Add(Pick("storm:works", "The smelters", string.Format(Inv, "Digger and smelter go on. What is in the battery lasts {0:0.0} hours.", wh / eats), "Keep them running", ("It makes", string.Format(Inv, "about {0:0} kg of steel", wh / eats * 1.5 * Math.Max(1, eats / 6800)), "Then the battery stands at 10%, and stays there"), ("It takes", string.Format(Inv, "{0:0} kW", eats / 1000), "More than anything else we have. They don't wait for the morning either")));
+            picks.Add(Pick("storm:works", "The smelters", string.Format(Inv, "Digger and smelter go on. What is in the battery lasts {0:0.0} hours.", wh / eats), "Keep them running", ("It makes", string.Format(Inv, "about {0:0} kg of steel", wh / eats * 1.5 * Math.Max(1, eats / 6800)), string.Format(Inv, "Then the battery stands at {0:0}%, and stays there", least * 100)), ("It takes", string.Format(Inv, "{0:0} kW", eats / 1000), "More than anything else we have. They don't wait for the morning either")));
         bool both = Has("workshop") && Has("science_lab");   // one choice for the two of them: five fit on the screen, and a seat with nobody at it hardly draws
         if (Has("workshop") && !both)
             picks.Add(Pick("storm:bench", "The workshop", string.Format(Inv, "One bench and the {0:0} kg of steel that lie here. Hands that can't go far have work.", Kg("steel")), "Light the bench", ("It makes", "2 kg of beams an hour", "By day, with somebody at it. A battery wants 10 kg, a panel 4"), ("It takes", "about 2.5 kW by day", "Bench and heat. At night it rests")));
@@ -413,7 +413,7 @@ public static partial class Deck
         if (both) picks.Add(Pick("storm:both", "Bench and lab", "Work indoors for two, while nobody can go far.", "Light both", ("It makes", "beams and a study", "By day, with somebody at each"), ("It takes", "about 5 kW by day", "At night both rest")));
         if (Has("ice_drill")) picks.Add(Pick("storm:water", "The ice drill", "Drill and melter go on. The tanks fill while it is dark.", "Keep it drilling", ("Clean water", string.Format(Inv, "{0:0} kg", s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level)), "Nobody works outside for long in a storm, so the suits use little"), ("It takes", "about 3 kW", "All day and all night")));
         picks.Add(Pick("storm:nothing", "Nothing extra", "Everything waits at its own mark. The battery stays the fullest.", "Save the battery", ("It takes", "nothing", "Life support runs whatever you pick")));
-        return new DismantleOffer("What does the battery pay for?", "Air, water and heat for the main hab run whatever you pick. One more thing can use the battery down to 10%.", picks, "You can change this at any hour of the storm.", Tone.Calm);
+        return new DismantleOffer("What does the battery pay for?", string.Format(Inv, "Air, water and heat for the main hab run whatever you pick. One more thing can use the battery down to {0:0}%.", least * 100), picks, "You can change this at any hour of the storm.", Tone.Calm);
     }
 
     public static string StormToast(string keep) => keep switch { "works" => "The works go on. I will watch the battery. So should you.", "bench" => "One bench, one lamp. Beams for when the sky clears.", "both" => "Bench and lab, both lit. I will watch the battery.", "homes" => "Warm rooms it is. The machines can wait.", "lab" => "The lab has the battery. Read something.", "water" => "The drill goes on. We will be dry last of all.", _ => "Lights low. We sit on the battery." };

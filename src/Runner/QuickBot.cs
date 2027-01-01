@@ -94,6 +94,8 @@ sealed class QuickBot
     int _twoH; readonly HashSet<string> _carried = new();
 
     readonly HashSet<string> _suitSaid = new();
+    double _steelKg, _steelAt;
+    readonly HashSet<string> _darkNow = new(StringComparer.Ordinal);
     readonly HashSet<string> _heardOf = new(StringComparer.Ordinal);
     /// <summary>Every few ticks.</summary>
     public void Tick(ColonySnapshot s)
@@ -199,6 +201,14 @@ sealed class QuickBot
         var done = new Dictionary<string, int>(StringComparer.Ordinal);
         bool broke = false;
         if (Environment.GetEnvironmentVariable("WARM") != null && _host.Snapshot() is var ws && ws.Buildings.FirstOrDefault(b => b.Warm != null) is { Warm: { } wu }) Console.WriteLine(string.Format(Inv, "  WARM sol {0:0.00} step {1} share {2:0.00} check in {3:0.0} h battery {4:0.00} coldest room {5:0} C", _sol, wu.Step, wu.Share, wu.CheckInH, ws.BatteryFrac, ws.Volumes.Min(v => v.TempK) - 273.15));   // the reactor's first start
+        // DARK=1: the battery every time he looks, and every building that lost its power or has it again
+        if (Environment.GetEnvironmentVariable("DARK") != null && _host.Snapshot() is var ds)
+        {
+            _steelKg += ds.Buildings.Sum(b => b.Flows.Where(x => x.Resource == "steel" && x.PerS > 0).Sum(x => x.PerS)) * (_sol - _steelAt) * ds.SolS;
+            _steelAt = _sol;
+            Console.WriteLine(string.Format(Inv, "  BAT sol {0:0.00} {1:0.000} made {2:0}", _sol, ds.BatteryFrac, _steelKg));
+            foreach (var b in ds.Buildings.Where(b => b.Work == null)) if (b.NoPower ? _darkNow.Add(b.Id) : _darkNow.Remove(b.Id)) Console.WriteLine(string.Format(Inv, "  DARK sol {0:0.00} {1} {2}", _sol, b.Id, b.NoPower ? "off" : "on"));
+        }
         // a result of the lab's: read, printed and cleared, as a player would
         while (_host.Snapshot() is var rs && Deck.ResultNow(rs, _host.Data, _heardOf) is { } res)
         {
