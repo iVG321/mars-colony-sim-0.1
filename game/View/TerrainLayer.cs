@@ -64,6 +64,8 @@ public sealed partial class TerrainLayer : Node3D
     readonly ConcurrentQueue<Built> _done = new();
     int _inFlight;
 
+    /// <summary>The ground alone is on this layer too: a stain on it (ScoutLayer) must not darken the soft shadows drawn over it a second time.</summary>
+    public const uint StainLayer = 1 << 9;
     public const string GroundShaderPath = "res://art/shaders/ground.gdshader";
 
     /// <summary>The material the ground draws with (the fog and the ice map set their uniforms on it).</summary>
@@ -415,6 +417,7 @@ public sealed partial class TerrainLayer : Node3D
         if (m.Rock != null) Lay(mesh, m.Rock, _bedMaterial);
         var node = new MeshInstance3D
         {
+            Layers = 1 | StainLayer,
             Mesh = mesh,
             Position = new Vector3(c.I * ViewStyle.TerrainChunkM, 0, c.J * ViewStyle.TerrainChunkM),
             CustomAabb = new Aabb(new Vector3(0, -ViewStyle.TerrainBoxHalfHeightM, 0),

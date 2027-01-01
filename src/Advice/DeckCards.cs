@@ -98,7 +98,7 @@ public static partial class Deck
         }
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
-        if (IceRow(s, b) is { } iceRow) state.Add(iceRow);
+        if (IceRow(s, b) is { } iceRow) state.Insert(0, iceRow);
         if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Uses the battery down to", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
         if (!marked && data != null)
             foreach (var res in b.Parts.SelectMany(p => p.In).Select(i => i.Item1).Distinct())

@@ -325,6 +325,7 @@ public sealed partial class ScoutLayer : Node3D
         var fade = new Gradient { Offsets = [0f, 0.45f, 0.75f, 1f], Colors = [new(1, 1, 1, 0.84f), new(1, 1, 1, 0.76f), new(1, 1, 1, 0.34f), new(1, 1, 1, 0)] };
         _marks.AddChild(new Decal
         {
+            CullMask = TerrainLayer.StainLayer,
             Position = Local(f.X, f.Y, 0), Size = new Vector3((float)f.RadiusM * 2.5f, 40, (float)f.RadiusM * 2.2f), Rotation = new Vector3(0, f.Index * 1.3f, 0),
             TextureAlbedo = new GradientTexture2D { Gradient = fade, Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new(0.5f, 0.5f), FillTo = new(1f, 0.5f) },
             Modulate = new Color(0.055f, 0.045f, 0.045f), UpperFade = 0.01f, LowerFade = 0.01f,

@@ -187,11 +187,14 @@ public static partial class Deck
     {
         if (!StepsOn(s, data) || !data.Steps.Steps.Any(d => d.Do == "research" && s.Sol >= d.FromSol && s.Tech!.Nodes.FirstOrDefault(n => n.Id == d.Node) is { Known: false, Research: LabWhy.Ok })) return null;
         StepDef Of(string id) => data.Steps.Steps.First(d => d.Id == id);
-        if (IceToProve(s) != null)
+        if (!IceKnown(s, data) && IceToProve(s) != null)
             return IceWay(s, data) is { Step: GoalStep.Do, Press: { } go } way ? new Need(Of("holes").Label, way.Why, Tone.Notice, "water", null) { Verb = way.Verb, Press = go } : null;
         if (!IceKnown(s, data)) return null;
         foreach (string id in new[] { "drill", "melter" })
             if (Of(id) is { Place: { } kind } d && s.Buildings.All(b => b.Kind != kind) && KitsWaiting(s, data, Stores(s), kind) > 0) return new Need(d.Label, d.Why, Tone.Notice, "water", null) { Verb = d.Verb, Press = "place:" + kind };
+        // ice stands proved: another spot is only worth a word when this one is salty
+        if (s.Scout?.Found.FirstOrDefault(x => x.Near && !x.ByRadar && x.IceWords.Length > 0 && x.IceX < 0.8) is { } salty && s.Scout.Found.All(x => !x.Near || x.ByRadar || x.IceX < 0.8) && IceToProve(s) != null && IceWay(s, data) is { Step: GoalStep.Do, Press: { } more } there)
+            return new Need("Ice in a second spot", string.Format(Inv, "The drill loses {0:0}% to salt. Ice over there is better three times in four, and the drill can be moved.", (1 - salty.IceX) * 100), Tone.Calm, "water", null) { Verb = there.Verb, Press = more };
         return null;
     }
 

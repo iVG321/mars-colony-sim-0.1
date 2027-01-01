@@ -80,6 +80,12 @@
 - It happens when a rover sets out on a way that crosses, and a loaded game puts the trenches back where the tracks are. When the tracks have faded and you load again, the pipe is whole.
 - Only a picture, old saves too. Seen in your sol 13 save with the scout rover sent across.
 
+*Played by hand, sols 0 to 12*
+
+- By HALE-9's list, through the text door, one building or study at a time. First steel on sol 2 to 3 (46 kg by the evening of sol 3), ice found on sol 3, the core in on sol 6, the drill running on sol 8, water 275 kg at its lowest.
+- The mast went up on sol 4 to 5, the dark patch showed on sol 6, black sand on sol 8. The digger was moved there on sol 10 and dug 4.8 an hour on sol 11.
+- **Found and fixed:** HALE-9 asked for 14 more holes in a second patch of ice while the drill already stood. Now it only speaks of a second spot when the first is salty. The lab said "the lab is on it" when it had refused a job. The stones on the dark patch had black rings, and machines there were darkened with the ground.
+
 **The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
 
 - **A heat pipe stands from day 1,** from the Kilopower to the base. It warms the main hab and every room joined to it by a hatch or a passage. A room that stands apart stays on its electric heater, and so does one shut off for a hole, with whatever lies behind it.
