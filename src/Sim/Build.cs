@@ -264,12 +264,17 @@ public sealed partial class Colony
 
     // ---- the work, each tick -----------------------------------------------------------------------------------------------------
 
+    /// <summary>Who a load was asked for this tick, standing where it lies. Asked again after the solve, the answer could be another: with beams on the pad and in a tray, four loads off the pad left less there
+    /// than in the tray, so the source (Src) was the tray, nobody got theirs, it all went back, and the same next tick: four people stood at the pad for 60 sols and their suits boiled off the base's water (1 Jan).</summary>
+    [NotSaved] bool[] _atLoad = Array.Empty<bool>();
+
     /// <summary>Who is at each work this tick, from the colonists' own state: at the seat, on their way to it, waiting at a material's
     /// source for a load of it, walking to the source for it, and what is already in hands for it.</summary>
     void CountWork()
     {
         var m = M;
         Array.Clear(_wWorkers); Array.Clear(_wSpeed); Array.Clear(_wBuilders); Array.Clear(_mHaulers); Array.Clear(_mWaiting); Array.Clear(_mInflight);
+        if (_atLoad.Length != _alive.Length) _atLoad = new bool[_alive.Length]; else Array.Clear(_atLoad);
         for (int i = 0; i < _alive.Length; i++)
         {
             int f = _cFor[i];
@@ -286,7 +291,7 @@ public sealed partial class Colony
                 int k = _cMat[i];
                 if (k < 0 || m.MWork[k] != w) continue;
                 if (_cCarry[i] > 0) _mInflight[k] += _cCarry[i];
-                else if (AtSource(i, k) && HandsDone(i)) _mWaiting[k]++;
+                else if (AtSource(i, k) && HandsDone(i)) { _mWaiting[k]++; _atLoad[i] = true; }
                 else _mHaulers[k]++;
             }
         }
@@ -389,7 +394,7 @@ public sealed partial class Colony
             {
                 if (!_alive[i] || _cJob[i] != JobHaul || _cCarry[i] > 0) continue;
                 int k = _cMat[i];
-                if (k < 0 || _mWaiting[k] == 0 || !AtSource(i, k) || !HandsDone(i)) continue;
+                if (k < 0 || _mWaiting[k] == 0 || !_atLoad[i] || _cPhase[i] != AtPlace) continue;   // whoever the load was asked for, not whoever stands at the source now: see _atLoad
                 _cCarry[i] = _r.Grant[m.MPickup[k]] / _mWaiting[k];
                 if (_cCarry[i] > 0 && !m.MIsKit[k]) TakeAt(_cAt[i], m.MNet[k], _cCarry[i], FromTrays(k));
                 if (_cCarry[i] > 0) { _cNext[i] = _time; _hdAt[i] = 0; _mTook[k] = _mTook.GetValueOrDefault(k) + _cCarry[i]; } // in their hands at last: off to the site
