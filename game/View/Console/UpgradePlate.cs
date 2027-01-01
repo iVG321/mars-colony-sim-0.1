@@ -49,7 +49,7 @@ public sealed partial class UpgradePlate : Control
     {
         if (_tile is not { } t) return;
         var now = Now;
-        string says = $"{t.Id}|{_x}|{_room}|{t.Note}|{string.Join("/", t.Gives.Concat(t.Costs).Concat(t.Notes))}|{string.Join("/", t.Price.Select(p => p.Amount + p.Here + p.Tip))}|{now?.Verb}{now?.No}{t.Keys.Count}";
+        string says = $"{t.Id}|{_x}|{_room}|{t.Note}|{string.Join("/", t.Effects.Select(e => e.Delta + e.Name + e.Was + e.Is))}|{string.Join("/", t.Notes)}|{t.OffH}|{string.Join("/", t.Price.Select(p => p.Amount + p.Here + p.Tip))}|{now?.Verb}{now?.No}{t.Keys.Count}";
         if (says == _said) return;
         _said = says;
         _lines.Clear(); _tips.Clear();
@@ -63,10 +63,17 @@ public sealed partial class UpgradePlate : Control
         _lines.Add(new Line(MetalPaint.Fit(MetalPaint.Bold, t.Label, 18, words - note - 12), MetalPaint.Bold, 18, MetalPaint.Ink, Side, y));
         _lines.Add(new Line(t.Note, MetalPaint.Face, 12, t.State switch { TileState.Fitted => L.On, TileState.Fitting => L.Fitting, TileState.ComingOut => L.Out, _ => MetalPaint.InkDim }, wide - Side - note, y));
         y += 21;
-        if (t.Next) Put(t.Blurb, 13, MetalPaint.InkDim, 6);
-        foreach (var g in t.Gives) Put(Cap(g), 14, L.On, 4);
-        foreach (var c in t.Costs) Put(Cap(c), 14, L.Cost, 4);
-        if (t.Costs.Count == 0 && !t.Next) Put("No catch, beyond its parts", 13, MetalPaint.InkDim, 4);
+        // a line for each thing it changes: its sign, by how much, of what, and the amount without it and with it
+        _rows.Clear();
+        y -= 9;
+        float deltas = t.Effects.Count == 0 ? 0 : t.Effects.Max(e => MetalPaint.Width(MetalPaint.Bold, e.Delta, 15));
+        foreach (var e in t.Effects)
+        {
+            _rows.Add((new Rect2(Side, y, words, RowHigh), e, deltas));
+            _tips.Add((new Rect2(Side, y, words, RowHigh), e.Tip));
+            y += RowHigh;
+        }
+        y += 15;
         _rule = y - 7;
         y += 4;
         // the price; the key stands beside it where both fit
@@ -86,16 +93,18 @@ public sealed partial class UpgradePlate : Control
                 _tips.Add((new Rect2(x, y - 4, w, pic), tip));
                 x += w + 12;
             }
-            foreach (var p in t.Price) Item(p.Picture, p.Name, p.Amount, p.Here, p.Tip);
-            if (t.Hours > 0) Item("clock", "", $"{t.Hours:0.#} h", true, $"{t.Hours:0.#} hours of work for the crew, without the walks");
+            // who makes what is short stands in the hover of the price
+            string shorts = string.Concat(t.Notes.Select(n => "\n" + n));
+            foreach (var p in t.Price) Item(p.Picture, p.Name, p.Amount, p.Here, p.Here ? p.Tip : p.Tip + shorts);
+            if (t.Hours > 0) Item("people", "", $"{t.Hours:0.#} h", true, $"{t.Hours:0.#} hours of work for the crew, without the walks");
+            if (t.OffH > 0) Item("power", "", $"off {t.OffH:0.#} h", false, $"It stands still for about {t.OffH:0.#} hours while they fit it");
         }
         else _price.Clear();
         bool key = now?.Verb != null, many = t.Keys.Count > 1;
         float verb = key ? Mathf.Max(MetalPaint.Width(MetalPaint.Bold, now!.Verb!.ToUpperInvariant(), 15) + 36, L.KeyWide) : 0;
-        bool beside = key && !many && t.Notes.Count == 0 && now!.No == null && _price.Count > 0 && y < _priceY + 8 && x + verb <= wide - Side;
+        bool beside = key && !many && now!.No == null && _price.Count > 0 && y < _priceY + 8 && x + verb <= wide - Side;
         if (_price.Count > 0) y += beside ? high + 2 : 28 + 14;
         else y += 8;
-        foreach (var n in t.Notes) Put(n, 12, L.Short, 5);
         if (now?.No is { } no) Put(no, 13, MetalPaint.Amber, 6);
         _key.Visible = key; _other.Visible = key && many;
         if (key)
@@ -123,6 +132,8 @@ public sealed partial class UpgradePlate : Control
         QueueRedraw();
     }
     float _rule;
+    const float RowHigh = 23;
+    readonly List<(Rect2 At, EffectRow Row, float Deltas)> _rows = new();
     readonly List<(Rect2 At, string Picture, string Name, string Amount, bool Here)> _price = new();
 
     static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
@@ -143,15 +154,34 @@ public sealed partial class UpgradePlate : Control
         WornMetal.Plate(this, MetalPaint.Chamfer(all, 6), metal, new Vector2(2600, 30), 0.8f);
         SunkDisplay.Glass(this, all.Grow(-Rim));
         foreach (var l in _lines) MetalPaint.Text(this, l.Font, new Vector2(l.X, l.Y), l.Text, l.Px, l.Ink);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            var (at, e, deltas) = _rows[i];
+            var ink = e.Better ? L.On : L.Cost;
+            float line = at.Position.Y + 17, mid = at.GetCenter().Y;
+            if (i > 0) DrawRect(new Rect2(at.Position, new Vector2(at.Size.X, 1)), new Color(1, 1, 1, 0.06f));
+            if (e.Sign.StartsWith("items/", StringComparison.Ordinal)) ItemPics.Draw(this, new Rect2(at.Position.X, mid - 10, 20, 20), e.Sign[6..], e.Name, Colors.White);
+            else Signs.Draw(this, e.Sign, new Vector2(at.Position.X + 2, Mathf.Round(mid - 8)), 16, MetalPaint.InkDim);
+            float x = at.Position.X + 28, w = MetalPaint.Width(MetalPaint.Bold, e.Delta, 15);
+            MetalPaint.Text(this, MetalPaint.Bold, new Vector2(x + deltas - w, line), e.Delta, 15, ink);
+            float end = at.End.X;
+            if (e.Is.Length > 0)
+            {
+                float iw = MetalPaint.Width(MetalPaint.Bold, e.Is, 14), ww = MetalPaint.Width(MetalPaint.Face, e.Was, 14);
+                MetalPaint.Text(this, MetalPaint.Bold, new Vector2(end - iw, line), e.Is, 14, ink);
+                end -= iw + 11;
+                DrawColoredPolygon(new[] { new Vector2(end, mid - 4), new Vector2(end + 6, mid), new Vector2(end, mid + 4) }, MetalPaint.InkDim);
+                end -= 5 + ww;
+                MetalPaint.Text(this, MetalPaint.Face, new Vector2(end, line), e.Was, 14, MetalPaint.InkDim);
+                end -= 8;
+            }
+            float from = x + deltas + 9;
+            MetalPaint.Text(this, MetalPaint.Face, new Vector2(from, line), MetalPaint.Fit(MetalPaint.Face, e.Name, 13, end - from), 13, MetalPaint.Ink);
+        }
         DrawRect(new Rect2(Side, Mathf.Round(_rule), Size.X - 2 * Side, 1), new Color(1, 1, 1, 0.14f));
         foreach (var (at, picture, name, amount, here) in _price)
         {
-            if (picture == "clock")
-            {
-                var c = at.GetCenter();
-                DrawArc(c, 9, 0, Mathf.Tau, 32, MetalPaint.InkDim, 2, true);
-                DrawPolyline(new[] { c + new Vector2(0, -5), c, c + new Vector2(4, 2) }, MetalPaint.InkDim, 1.6f, true);
-            }
+            if (picture is "people" or "power") Signs.Draw(this, picture, at.GetCenter() - new Vector2(10, 10), 20, here ? MetalPaint.InkDim : L.Cost);
             else ItemPics.Draw(this, at, picture, name, Colors.White);
             MetalPaint.Text(this, MetalPaint.Bold, new Vector2(at.End.X + 4, at.GetCenter().Y + 5), amount, 14, here ? MetalPaint.Ink : L.Short);
         }

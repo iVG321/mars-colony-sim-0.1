@@ -70,11 +70,18 @@ public static partial class Deck
     static string StopIn(ColonySnapshot s, GameData data, BuildingSnap b, UpgradeDef u, string words)
     {
         if (!u.Stops || !words.Contains('{')) return words;
+        var (off, ramp, cover, heat, kwh) = StopNow(s, data, b, u);
+        return words.Replace("{off_h}", off.ToString("0", Inv)).Replace("{ramp_h}", ramp.ToString("0", Inv)).Replace("{cover_h}", cover.ToString("0", Inv))
+            .Replace("{kwh}", kwh.ToString("0", Inv)).Replace("{heat}", heat >= 1 ? string.Format(Inv, " ({0:0} of it heat, for the rooms it warms now)", heat) : "").Replace("{has_kwh}", (s.BatteryFrac * s.BatteryCapacityJ / 3.6e6).ToString("0", Inv));
+    }
+
+    /// <summary>The hours it stands still, its climb back, the hours that have to be covered, and the heat and everything (kWh) that is missing in them.</summary>
+    static (double OffH, double RampH, double CoverH, double HeatKwh, double Kwh) StopNow(ColonySnapshot s, GameData data, BuildingSnap b, UpgradeDef u)
+    {
         var cost = u.CostOn(b.Kind);
         double off = Math.Ceiling(cost.CrewHours / Math.Max(1, cost.Crew) * 1.25), ramp = data.Buildings[b.Kind].Parts.Where(p => p.Type == PartType.Generator).Select(p => p.Get("ramp_h", 0)).DefaultIfEmpty(0).Max(), cover = off + ramp / 2;
         double heat = b.Radiator is { PipeM: > 0 } ? s.PipedMeanW / 1000 * cover : 0;   // the rooms it warms go onto their electric heaters meanwhile
-        return words.Replace("{off_h}", off.ToString("0", Inv)).Replace("{ramp_h}", ramp.ToString("0", Inv)).Replace("{cover_h}", cover.ToString("0", Inv))
-            .Replace("{kwh}", ((b.Radiator?.RatedW ?? 0) / 1000 * cover + heat).ToString("0", Inv)).Replace("{heat}", heat >= 1 ? string.Format(Inv, " ({0:0} of it heat, for the rooms it warms now)", heat) : "").Replace("{has_kwh}", (s.BatteryFrac * s.BatteryCapacityJ / 3.6e6).ToString("0", Inv));
+        return (off, ramp, cover, heat, (b.Radiator?.RatedW ?? 0) / 1000 * cover + heat);
     }
 
     static string Pct(double share) => string.Format(Inv, share < 0.1 ? "{0:0.#}%" : "{0:0}%", share * 100);

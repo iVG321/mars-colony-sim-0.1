@@ -68,6 +68,18 @@ public static class Program
                     Console.WriteLine($"{Path.GetFileName(args[i])}: opens at sol {from / h.SolS:0.00}, {(h.Data.OldRooms ? "its old rooms" : "rooms on the 3 m steps")}, plays on; saved and loaded again {(h.StateBytes().AsSpan().SequenceEqual(again.StateBytes()) ? "the same" : "DIFFERENT")}");
                     return 0;
                 }
+                case "--plates": // SAVE: what every upgrade's plate says at each kind of building in it, in numbers
+                {
+                    CultureInfo.CurrentCulture = Inv;
+                    var h = ColonyHost.LoadSave(dataDir, args[++i]); var s = h.Snapshot();
+                    foreach (var b in s.Buildings.Where(x => x.Work == null).GroupBy(x => x.Kind).Select(g => g.First()))
+                        foreach (var t in Deck.Tiles(s, null, h.Data, b)?.Tiles ?? Array.Empty<UpgradeTile>())
+                        {
+                            Console.WriteLine($"{b.Name}: {t.Label} ({t.State}); {string.Join(", ", t.Price.Select(p => p.Amount + " " + p.Name))}, {t.Hours:0.#} h{(t.OffH > 0 ? $", off {t.OffH:0.#} h" : "")}");
+                            foreach (var e in t.Effects) Console.WriteLine($"    {(e.Better ? "+" : "-")} {e.Sign,-18}{e.Delta,14}  {e.Name,-20}{e.Was,8}{(e.Is.Length > 0 ? " > " : "")}{e.Is}");
+                        }
+                    return 0;
+                }
                 case "--rest-run": CultureInfo.CurrentCulture = Inv; RestRun.Run(dataDir, args[(i + 1)..]); return 0;
                 case "--check-build": return BuildChecks.Run(dataDir, scenario);
                 case "--door": doorPort = int.Parse(args[++i], Inv); break; // PORT: the text door, a player who reads and types (Door.cs); --door-load SAVE starts from a save, --door-dir DIR takes its notes
