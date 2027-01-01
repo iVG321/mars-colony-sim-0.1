@@ -43,7 +43,7 @@
 - Four ways to sol 20 on the final build: nobody dead. Lowest battery in the storm 50 to 66%, coldest home 20 degrees, life support never cut. In the dark first the science lab (1.2 to 2.8 sols in all), then the workshop (up to 1.3). 179 to 209 kg of steel by sol 13. The bot brushed the reactor once in the whole storm.
 - Normal start to sol 300: nobody dead, lowest battery in the storm 64%, lowest ever 45% (sol 125).
 - Tight start to sol 300: nobody dead. The battery is empty at times from sol 2.9 and in the storm, life support cut for 1 hour of 96.
-- Four of your saves open, play on, and save and load the same.
+- Three of your saves and one of the bot's open, play on, and save and load the same.
 - A cancelled move at every stage, on a save with the black sand found: nobody there yet, half packed, on the rover, at the new spot, another spot before and during the drive.
 - At 150 to 170 m: builders, later shifts, kit, loads and two repairs all rode and came home together.
 - The plate clean, fully dusty and fully worn, at 1600, 1920 and 2560 wide.
