@@ -234,6 +234,7 @@ public sealed partial class Colony
             int roomRound = saved.TryGetValue(nameof(_roomRound), out var rf) && rf.Value is (int, byte[] { Length: 4 } rb) ? BitConverter.ToInt32(rb) : 0;
             if (roomRound < 1 && !data.OldRooms || roomRound < 2 && !data.OldDiggers) throw new OldRoomsException(roomRound < 1, roomRound < 2);
             sites.Bake(data, BitConverter.ToUInt64(seedBytes), startEntries.Where(e => e.Joined <= landRound).ToList(), hunt, iceFromM, hunt && roomRound >= 2);
+            sites.IceX = IceLuck(data, Strings(saved, nameof(_tMade)));
             string[] kinds = Strings(saved, "_lKind"), ids = Strings(saved, "_lId");
             int[] site = Numbers<int>(saved, "_lSite"); double[] x = Numbers<double>(saved, "_lX"), y = Numbers<double>(saved, "_lY"), rot = Numbers<double>(saved, "_lRot");
             byte[] state = Numbers<byte>(saved, "_lState"); bool[] shut = Numbers<bool>(saved, "_lShut");

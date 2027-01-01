@@ -45,7 +45,7 @@ public static partial class Deck
         : c.OrderAt is { } o && c.Doing == CrewDoing.Walking && Math.Abs(c.X1 - o.X) + Math.Abs(c.Y1 - o.Y) < 1 && c.T1 > s.TimeS ? "there in " + Hours(c.T1 - s.TimeS) : "on the way";
 
     /// <summary>The news when a core is up, when a circle turns out empty, and when somebody comes back without one.</summary>
-    public static string IceProved(FoundDepositSnap f, GameData data) => f.Sand ? "Black sand, heavy with iron. A digger here gives twice as much" : string.Format(Inv, "The ice core is clean: about {0:#,0} t of water, no space worms. {1}", Math.Max(1, f.WaterKg / 1000), IceTaker(f, data) is { } d ? $"The {Low(d.Name)} can go there now" : "").TrimEnd();
+    public static string IceProved(FoundDepositSnap f, GameData data) => f.Sand ? "Black sand, heavy with iron. A digger here gives twice as much" : string.Format(Inv, f.IceWords.Length > 0 ? f.IceWords + " {1}" : "The ice core is clean: about {0:#,0} t of water, no space worms. {1}", Math.Max(1, f.WaterKg / 1000), IceTaker(f, data) is { } d ? $"The {Low(d.Name)} can go there now" : "").TrimEnd();
     public static string IceCoreUp(ColonySnapshot s, GameData data, FoundDepositSnap f) => $"The ice core is up. {(CoreAt(s, data, f) is { Press: not null } ? "It needs a lab before anybody drills" : $"{NameOf(s, f.CoreWho)} takes it to the lab first")}";
     public const string OnlyRock = "Only dark rock. The next dark patch is on the map";
     public const string IceRock = "Nothing but rock there. One spot less to look at";

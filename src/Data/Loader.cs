@@ -291,6 +291,21 @@ public static partial class Loader
                     Num(e, "points", 0), req, hidden)
                 { Sols = Num(e, "sols", 0), ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean(), Core = e.TryGetProperty("core", out var ic) && ic.GetBoolean(), FetchKg = e.TryGetProperty("fetch", out var fe) ? Num(fe, "kg", 0) : 0 });
             }
+        var luck = new Dictionary<string, IReadOnlyList<LuckDef>>(StringComparer.Ordinal);
+        if (r.TryGetProperty("luck", out var lks))
+            foreach (var x in lks.EnumerateObject())
+            {
+                if (x.Name.StartsWith('_')) continue;
+                string Txt(JsonElement e, string k) => e.TryGetProperty(k, out var t) ? t.GetString() ?? "" : "";
+                var outs = x.Value.EnumerateArray().Select(e => new LuckDef(Txt(e, "id"), Num(e, "share", 0), Txt(e, "found"), Txt(e, "note"))
+                {
+                    Again = Txt(e, "again"), IceX = Num(e, "ice_x", 1), LostFrom = Num(e, "lost_from", 0), LostTo = Num(e, "lost_to", Num(e, "lost_from", 0)), DustX = Num(e, "dust_x", 1), WindX = Num(e, "wind_x", 1),
+                    MoreS = Num(e, "more_hours", 0) * 3600, MoreWaterKg = Num(e, "more_water_kg", 0), ThirstOf = Txt(e, "thirst_of"), ThirstX = Num(e, "thirst_x", 1),
+                }).ToList();
+                if (!(x.Name.StartsWith("exp:", StringComparison.Ordinal) ? exps.Any(e => e.Id == x.Name[4..]) : x.Name.StartsWith("node:", StringComparison.Ordinal) && index.ContainsKey(x.Name[5..]))) throw new DataException($"{path}: luck for '{x.Name}', which the lab does not do");
+                if (Math.Abs(outs.Sum(o => o.Share) - 1) > 1e-9) throw new DataException($"{path}: the shares of luck {x.Name} do not add up to 1");
+                luck[x.Name] = outs;
+            }
         var tiers = new List<TierDef>();
         var kindTier = new Dictionary<string, TierDef>(StringComparer.Ordinal);
         var kindNeeds = new Dictionary<string, KindNeedsDef>(StringComparer.Ordinal);
@@ -340,7 +355,7 @@ public static partial class Loader
         return new TechDef
         {
             SelfMost = r.TryGetProperty("self_most", out var sfm) ? (int)sfm.GetProperty("value").GetDouble() : 2,
-            Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps, Tiers = tiers, KindTier = kindTier, KindNeeds = kindNeeds,
+            Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps, Luck = luck, Tiers = tiers, KindTier = kindTier, KindNeeds = kindNeeds,
             MarsMade = new HashSet<string>(List(r, "mars_made"), StringComparer.Ordinal),
             SamplesStart = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "start", 0) : 0,
             SamplesPerRadarFind = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_radar_find", 0) : 0,

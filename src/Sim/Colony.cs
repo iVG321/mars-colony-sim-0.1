@@ -123,6 +123,8 @@ public sealed partial class Colony
         bool hunt = scenario.IceHunt && !copied;
         double iceFromM = hunt ? new MarsColony.World.DataSet("world.json", data.WorldJson).Number("deposits.near_ride_min", "m") : 0;
         sites.Bake(data, worldSeed, entries, hunt, iceFromM, hunt && !data.OldDiggers);
+        var luck = data.OldDiggers || !hunt || scenario.TechOpen ? Array.Empty<string>() : DrawLuck(data, worldSeed, sites);
+        sites.IceX = IceLuck(data, luck);
         sites.Settle(data, entries);
         var problem = Placement.CheckLayout(data, entries.Select(e => new Footprint(e.Id, e.Kind, e.X, e.Y, e.Rot)).ToList(), sites.Ground);
         if (problem != null) throw new DataException($"{scenario.Name}: the starting layout breaks the clearance rule: {problem}");
@@ -133,6 +135,7 @@ public sealed partial class Colony
         for (int k = 0; k < c._depFound.Length; k++) if (scenario.Found.Contains(c.Scout.Deposits[k].Family)) { c._depFound[k] = true; c._depFoundSol[k] = 0; }
         c.DrawTraits(0);   // from the map's seed, set just above
         c.InitTech(scenario.TechOpen);
+        if (luck.Length > 0) c._tMade = [.. c._tMade, .. luck];
         c.InitExpeditions();
         c.OpenUnderway(scenario);
         c.TiersOpen();
@@ -522,7 +525,7 @@ public sealed partial class Colony
                 0 => _solarW * m.GArea[g] * m.GEff[g] * _dust[g] * cells,
                 1 => Fission.ElectricW(m.GRatedW[g], m.GFadePerYear[g], _genAge[g] / m.YearS, m.GLifeYears[g], UpS(g), m.GRampS[g]) * _dust[g],
                 _ => Laws.Wind.RotorW(Laws.Wind.AtHeight(windMast, d0.Law("wind_reference_height"), m.GHub[g], d0.Law("wind_roughness_length")),
-                        d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]),
+                        d0.Law("air_density"), m.GRadius[g], m.GCp[g], m.GCutIn[g], m.GRated[g], m.GCutOut[g]) * LuckWind,
             };
             w *= WearFactor(m.GWear[g]);
             if (m.BOperate[b] is var gs and >= 0) w *= SeatShare(gs); // short of people to run it (Staff.cs)
@@ -924,7 +927,7 @@ public sealed partial class Colony
         ApplyWear(dt);
         if (m.JobCount > 0) ApplyJobs(dt);
         double dustF = StormDustFactor();
-        for (int g = 0; g < m.GBuilding.Length; g++) { if (m.GLaw[g] == 1) { if (dustF > 1 && m.GDustPerSol[g] > 0) _dust[g] *= Math.Pow(_dustStep[g], dustF - 1); } else _dust[g] *= dustF > 1 ? Math.Pow(_dustStep[g], dustF) : _dustStep[g]; _genAge[g] += dt; }
+        for (int g = 0; g < m.GBuilding.Length; g++) { if (m.GLaw[g] == 1) { if (dustF > 1 && m.GDustPerSol[g] > 0) _dust[g] *= Math.Pow(_dustStep[g], dustF - 1); } else _dust[g] *= dustF * LuckDust is var fast && fast > 1 ? Math.Pow(_dustStep[g], fast) : _dustStep[g]; _genAge[g] += dt; }
 
         // Earth: launches, landings (new crew step down here and walk this tick), goals paid (Earth.cs)
         EarthStep(_time + dt);

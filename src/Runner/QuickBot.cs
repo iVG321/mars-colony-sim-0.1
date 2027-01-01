@@ -182,6 +182,9 @@ sealed class QuickBot
             string said = own0.Tech!.Node("digger") is { Known: true } ? Press("place:digger_own") : Press("lab:node:digger");
             Console.WriteLine(string.Format(Inv, "  OWNDIG sol {0:0.00}: {1}", _sol, said.Split('\n')[0]));
         }
+        if (Environment.GetEnvironmentVariable("WANTLAB") is { } want && _host.Snapshot().Tech is { } lab0)   // these jobs first, one after the other, each as soon as the lab takes it
+            foreach (var j in want.Split(','))
+                if ((j.StartsWith("exp:") ? lab0.Experiments.First(x => x.Id == j[4..]).Why : lab0.Node(j[5..])!.Research) == LabWhy.Ok) Console.WriteLine(string.Format(Inv, "  WANTLAB sol {0:0.00}: {1}; {2}", _sol, Press("lab:" + j).Split('\n')[0], string.Join(" / ", lab0.Luck.Select(x => x.Job + (x.Again ? " AGAIN " : " ") + x.Words))));
         if (Environment.GetEnvironmentVariable("TWODIRT") != null && _sol >= 0.5 && _sol < 3 && _host.Snapshot().Buildings.Count(b => b.Kind == "regolith_digger") < 2) Press("place:regolith_digger");   // both on dirt first: does the move to the ice work out?
         if (Way == "ivo" && _sol > 4 && _host.Snapshot() is { IceHunt: null } hs && hs.Scout?.Found.FirstOrDefault(f => f.Near && f.ByRadar) is { } ice) Press("auto:core:" + ice.Index.ToString(Inv));
         if (Way is "bad" or "worse" or "dry")   // goes round what it will not build: the next step it does like, two sites at a time

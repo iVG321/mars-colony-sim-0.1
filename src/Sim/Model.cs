@@ -705,6 +705,8 @@ internal sealed class Model
                             // a digger on black sand: the magnet keeps more of the same dirt
                             double rich = def.RichOn != null && part.Get("rich_iron_sand_kg_h", 0) is var more2 and > 0 && Placement.Under(def, def.RichOn, pb.X, pb.Y, pb.Rot, plan.Ground) >= 0
                                 ? more2 / 3600 - part.Out.Where(f => f.Resource == "iron_sand").Sum(f => f.PerSecond) : 0;
+                            // a drill on ice the lab has tested: more or less of the same dirt is ice it can use
+                            double iceMore = under >= 0 && under < groundN && def.Digs == null && plan.IceX.TryGetValue(plan.GroundOf[under], out double iceX) ? (iceX - 1) * part.Out.Where(f => f.Resource == "ice").Sum(f => f.PerSecond) : 0;
                             cGround.Add(-1); cGroundRate.Add(0);
                             cPool.Add(def.Special?.Kind == "melt_pool" ? plB.Count - 1 : -1); cKeeps.Add(part.Get("keeps", 0) > 0);
                             cMin.Add(part.Get("min_load", Spine.MinLoadDefault)); cPast.Add(part.Get("past_level", 0) != 0);
@@ -730,11 +732,12 @@ internal sealed class Model
                             cOutS.Add(outNet.Count);
                             foreach (var f in outs)
                             {
-                                if (f.Resource == null) { outNet.Add(-1); outVent.Add(Vent(f.Vent!)); outRate.Add(f.PerSecond); massOut += f.PerSecond; continue; }
+                                if (f.Resource == null) { outNet.Add(-1); outVent.Add(Vent(f.Vent!)); double away = f.PerSecond - iceMore; outRate.Add(away); massOut += away; continue; }
                                 int r = R(f.Resource);
                                 if (ResKind[r] == ResourceKind.Energy) throw new DataException($"{def.Id}: power out of a converter is not in M1");
                                 double rate = f.PerSecond;
                                 if (rich > 0) rate = f.Resource == "regolith" ? rate - rich : rate + rich;
+                                if (f.Resource == "ice") rate += iceMore;
                                 if (split is { } sp) rate = f.Resource == def.SplitWater ? sp.Total * sp.Frac : f.Resource == def.SplitRest ? sp.Total * (1 - sp.Frac) : rate;
                                 outNet.Add(toSite ? SiteNet[s, r] : NetOf(r)); outVent.Add(-1); outRate.Add(rate); if (ResKind[r] != ResourceKind.Data) massOut += rate;
                             }

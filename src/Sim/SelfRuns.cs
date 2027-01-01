@@ -1,4 +1,5 @@
 using MarsColony.Data;
+using MarsColony.Plan;
 using MarsColony.Snapshot;
 
 namespace MarsColony.Sim;
@@ -36,6 +37,12 @@ public sealed partial class Colony
             string head = SelfMark + id + ":";
             _tMade = _tMade.Where(x => !x.StartsWith(head, StringComparison.Ordinal)).ToArray();
             if (e == null) continue;
+            if (GoesAgain("exp:" + id))
+            {
+                // the second go is at the bench: it starts by itself when that is free and there is the water for it, else it waits for a press
+                if (StartWhy("exp:" + id, out _) == LabWhy.Ok) LabOrderTaken(new LabOrder("exp:" + id));
+                continue;
+            }
             _xDone = [.. _xDone, e.Id];
             NoteBy(LogKind.Experiment, e.Label, -1);
             ResultDone(e);

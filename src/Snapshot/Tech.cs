@@ -51,6 +51,8 @@ public sealed record ExperimentSnap(string Id, string Label, double LabS, double
     public bool Repeat { get; init; }
     /// <summary>It was done, once at least.</summary>
     public bool Known { get; init; }
+    /// <summary>How long it runs by itself after the bench (sols).</summary>
+    public double Sols { get; init; }
     /// <summary>What somebody has to bring in from outside for it (kg), 0: nothing, or it is here.</summary>
     public double FetchKg { get; init; }
 }
@@ -73,6 +75,9 @@ public sealed record LabJobSnap(string Job, string Label, bool IsNode, double Do
 }
 
 /// <summary>An experiment that runs by itself: its job, how much of its time is over (0 to 1), and the sols left.</summary>
+/// <summary>How a job turned out: what the lab says, the notebook's line, and whether it has to be done again (then Words says what went wrong).</summary>
+public sealed record LuckSnap(string Job, string Words, string Note, bool Again);
+
 public sealed record SelfRunSnap(string Job, string Label, double Share, double LeftSols);
 
 /// <summary>Why the lab's job ran short last tick: it ran, nobody at the bench, the bench short of power, the water held at its floor, somebody still out for the sample.</summary>
@@ -88,6 +93,8 @@ public sealed class TechSnap
     public LabJobSnap? Job { get; init; }
     /// <summary>The experiments that run by themselves now, no hands.</summary>
     public IReadOnlyList<SelfRunSnap> Selfs { get; init; } = Array.Empty<SelfRunSnap>();
+    /// <summary>How the lab's jobs turned out in this colony, as far as it knows.</summary>
+    public IReadOnlyList<LuckSnap> Luck { get; init; } = Array.Empty<LuckSnap>();
     public int Samples { get; init; }
     /// <summary>Samples aboard vehicles, handed in when they are back on a pad.</summary>
     public int SamplesAboard { get; init; }

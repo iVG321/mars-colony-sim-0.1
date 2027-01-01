@@ -27,8 +27,10 @@ public static partial class Deck
     {
         var all = new List<TreeBox>(data.Tech.Tree.Count);
         var done = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var d in data.Tech.Tree)
+        foreach (var plain in data.Tech.Tree)
         {
+            // how it turned out here
+            var d = t.Luck.FirstOrDefault(x => x.Job == plain.Job) is not { } luck ? plain : luck.Again ? plain with { Line = luck.Words } : plain with { Found = luck.Words.Length > 0 ? luck.Words : plain.Found, Note = luck.Note.Length > 0 ? luck.Note : plain.Note };
             bool open = t.AllOpen || d.After.All(done.Contains), near = d.After.Count == 0 || d.After.Any(done.Contains), running = t.Job?.Job == d.Job || t.Selfs.Any(x => x.Job == d.Job);
             TreeLook Look(bool known) => running ? TreeLook.Running : known ? TreeLook.Done : open ? TreeLook.Ready : TreeLook.Dust;
             if (d.Job.StartsWith("node:", StringComparison.Ordinal))
@@ -40,7 +42,7 @@ public static partial class Deck
             else if (t.Experiments.FirstOrDefault(x => x.Id == d.Job[4..]) is { } x)
             {
                 if (x.Known) done.Add(d.Job);
-                all.Add(new TreeBox(d, Look(x.Known), near, x.Why, x.Why == LabWhy.Locked ? Lacking(d) : x.Missing, x.LabS, x.Samples, x.WaterKg, x.Points * t.PointsToMs, x.Repeat, x.FetchKg > 0, Array.Empty<TechKindSnap>()) { Sols = data.Tech.Experiments.First(e => e.Id == x.Id).Sols });
+                all.Add(new TreeBox(d, Look(x.Known), near, x.Why, x.Why == LabWhy.Locked ? Lacking(d) : x.Missing, x.LabS, x.Samples, x.WaterKg, x.Points * t.PointsToMs, x.Repeat, x.FetchKg > 0, Array.Empty<TechKindSnap>()) { Sols = x.Sols });
             }
         }
         // the row behind what can be taken now comes out of the dust too; behind that it stays thick
@@ -98,6 +100,8 @@ public static partial class Deck
     {
         string job = press.Split('@')[0];
         if (!data.Tech.StepOf.TryGetValue(job, out var d)) return "";
+        // the lab did not take it: it says why, not that it is on it
+        if (s.Tech is { Labs: > 0 } t && Tree(t, data).FirstOrDefault(b => b.Job == job) is { } box && box.Why is not (LabWhy.Ok or LabWhy.Running or LabWhy.Sending)) return $"{d.Label}: {LabWhyWords(box.Why, box.Missing, t, data)}";
         return press.Contains('@') && int.TryParse(press.Split('@')[1], out int who) && who < s.Colonists.Count ? $"{FirstName(s.Colonists[who].Name)}: off to scoop up some Mars" : s.Tech is { Labs: 0 } ? $"{d.Label}: once a lab stands" : data.Tech.Experiments.Any(e => "exp:" + e.Id == job && e is { Sols: > 0, LabS: <= 0 }) ? $"{d.Label}: set up. It runs by itself now" : $"{d.Label}: the lab is on it";
     }
 

@@ -186,7 +186,7 @@ public sealed partial class Colony
     // the lab's job
     // =============================================================================================
 
-    ExperimentDef? Exp(string id) => Tk.Experiments.FirstOrDefault(e => e.Id == id);
+    ExperimentDef? Exp(string id) => Tk.Experiments.FirstOrDefault(e => e.Id == id) is { } e ? AsDrawn(e) : null;
 
     /// <summary>The clean water an experiment may not take the tanks under: floor_sols of the living crew's drinking, or what the spine keeps
     /// from research for everybody here if that is more (the wet bench cannot draw under it, so a job started there would only wait).</summary>
@@ -277,7 +277,7 @@ public sealed partial class Colony
     string JobLabel(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.Name ?? Tk.Nodes[k].Label
         : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.Label : job;
 
-    double JobNeedS(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.LabS ?? 0
+    double JobNeedS(string job) => job.StartsWith("node:", StringComparison.Ordinal) && GoneWrong(job) && _luck.TryGetValue(job, out var o) ? o.Def.MoreS : job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.LabS ?? 0
         : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.LabS : 0;
 
     /// <summary>A colony from before the short experiments (1 Jan): what it had found out already counts for the small steps that now come first, and nothing it could build is taken away.</summary>
@@ -389,6 +389,7 @@ public sealed partial class Colony
         double need = JobNeedS(_labJob);
         if (need <= 0 || _labDoneS < need) return;
         string job = _labJob;
+        if (!(job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { Sols: > 0 }) && GoesAgain(job)) { _labDoneS = _labDrawnKg = _labBurnedKg = 0; return; }   // whoever sits there goes on with it
         _labJob = ""; _labDoneS = _labDrawnKg = _labBurnedKg = 0; _labRate = 0;
         if (job.StartsWith("node:", StringComparison.Ordinal)) { _tDone = _tDone.Append(job[5..]).ToArray(); TechFromBefore(false); NoteBy(LogKind.Researched, Tk.Index.TryGetValue(job[5..], out int at) ? Tk.Nodes[at].Label : job[5..], AtBench()); }
         else if (Exp(job[4..]) is { Sols: > 0 } self) SelfStart(self);
@@ -516,7 +517,7 @@ public sealed partial class Colony
                 string job = "node:" + n.Id;
                 var why = n.Research == null ? (n.Future ? LabWhy.Future : LabWhy.NothingToResearch) : StartWhy(job, out _);
                 nodes.Add(new TechNodeSnap(n.Id, n.Label, n.Parents.ToArray(), n.Words, stage, _tLit[i], n.Future,
-                    n.Research?.LabS ?? 0, n.Research?.Samples ?? 0, kinds, why)
+                    n.Research == null ? 0 : JobNeedS(job), n.Research?.Samples ?? 0, kinds, why)
                 { Known = _tRes[i], ResearchName = n.Research?.Name ?? "", ResearchDoes = n.Research?.Does ?? "", DarkParents = n.Kinds.Any(k => Tk.TierOf(k) != null) ? Array.Empty<string>() : n.Parents.Where(p => !_tLit[Tk.Index[p]]).ToArray() });
             }
             locks = new Dictionary<string, KindLockSnap>(StringComparer.Ordinal);
@@ -524,11 +525,12 @@ public sealed partial class Colony
                 if ((def.Menu != null || def.Fit != null) && KindLock(def.Id) is { } lk) locks[def.Id] = lk;
         }
         var exps = new List<ExperimentSnap>(Tk.Experiments.Count);
-        foreach (var e in Tk.Experiments)
+        foreach (var plain in Tk.Experiments)
         {
+            var e = AsDrawn(plain);
             if (e.Hidden) continue;   // old rule: hidden from the lab while its plant is not in the data
             var why = StartWhy("exp:" + e.Id, out var miss);
-            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss) { ResultGb = e.ResultGb, Samples = e.Samples, Repeat = e.Repeat, Known = Known("exp:" + e.Id), FetchKg = e.FetchKg > 0 && FetchAt(e, out _) != FetchIn && !SoilIn ? e.FetchKg : 0 });
+            exps.Add(new ExperimentSnap(e.Id, e.Label, e.LabS, e.WaterKg, e.LostKg, e.Points, why, miss) { ResultGb = e.ResultGb, Samples = e.Samples, Repeat = e.Repeat, Known = Known("exp:" + e.Id), Sols = e.Sols, FetchKg = e.FetchKg > 0 && FetchAt(e, out _) != FetchIn && !SoilIn ? e.FetchKg : 0 });
         }
         LabJobSnap? jobSnap = null;
         if (_labJob.Length > 0)
@@ -541,7 +543,7 @@ public sealed partial class Colony
         int aboard = 0; foreach (int s in _vSamples) aboard += s;
         var snap = new TechSnap
         {
-            Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Selfs = Selfs().Count == 0 ? Array.Empty<SelfRunSnap>() : Selfs().Select(x => Exp(x.Id) is { } e ? new SelfRunSnap("exp:" + e.Id, e.Label, Math.Clamp((_time - x.StartS) / (e.Sols * M.SolS), 0, 1), Math.Max(0, e.Sols - (_time - x.StartS) / M.SolS)) : null).OfType<SelfRunSnap>().ToArray(), Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
+            Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Luck = LuckPicture(), Selfs = Selfs().Count == 0 ? Array.Empty<SelfRunSnap>() : Selfs().Select(x => Exp(x.Id) is { } e ? new SelfRunSnap("exp:" + e.Id, e.Label, Math.Clamp((_time - x.StartS) / (e.Sols * M.SolS), 0, 1), Math.Max(0, e.Sols - (_time - x.StartS) / M.SolS)) : null).OfType<SelfRunSnap>().ToArray(), Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
             Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, AllOpen = _techAll,
             PointsToMs = Tk.PointsToMs, Checked = _tMade.Where(m => m.StartsWith(CheckMark, StringComparison.Ordinal)).Select(m => m[CheckMark.Length..]).ToList(), OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
         };

@@ -20,6 +20,8 @@ internal sealed class SitePlan
     public required GroundPatch[] Ground;
     /// <summary>Per ground patch: the map deposit it lies on, -1 for one the scenario laid out (known from the start).</summary>
     public int[] GroundOf = Array.Empty<int>();
+    /// <summary>Per deposit of ice: what a drill there gets out of the same dirt against ordinary ice (Luck.cs). None: ordinary.</summary>
+    public IReadOnlyDictionary<int, double> IceX = new Dictionary<int, double>();
     /// <summary>The scenario's goal_counts.</summary>
     public IReadOnlyDictionary<string, double> GoalCounts = new Dictionary<string, double>();
     /// <summary>The map (World layer), drawn from the colony's seed round the scenario's sites: set once by <see cref="Bake"/>, never changed.

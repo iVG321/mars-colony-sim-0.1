@@ -52,6 +52,28 @@
 - HALE-9 lists the tests as steps among the others; the bot's four ways each pick their own.
 - Checked: seven runs to sol 20, nobody dead. First 25 kg of steel on sol 2.8 to 5.0, the drill on sol 4.2 to 10.2, water never under 201 kg. One more run built the home-made digger: studied from sol 6, standing by sol 24.
 
+*Bad news from the lab*
+
+- **Six tests can turn out badly,** drawn once when a colony starts, from its map, and kept in its save. Nothing is drawn again and nothing is helped along. Studies never fail.
+
+| Test | How often | What it means | The way out |
+|---|---|---|---|
+| Ice core | 10% nearly pure | the drill needs a tenth of the hours | |
+| | 35% clean | 4% of the ice lost | |
+| | 30% a bit salty | 12% lost | |
+| | 25% salty | a quarter to half lost | it still works; ice in another spot is better 3 times in 4, and the drill can be moved |
+| Martian soil | 30% | the trays need twice the water | |
+| Two panels | 10% | a dusty spot: panels lose 1% a sol, not 0.2 | wiping, and the clean cells |
+| Wind log | 25% | a turbine gives a fifth | panels and batteries |
+| Two trays | 25% yellow | 2 hours and 50 kg of water more, no second week | |
+| First brick | 25% cracks | 3 hours more at the bench | |
+
+- **The dust and the calm are there from the first day;** the test only tells you why.
+- **The ice is drawn for every spot by itself.** The drill's card says what it loses ("Ice here"). A map has one or two spots with ice, so sometimes there is no second one.
+- The lab's words and the notebook's lines change with it. Percentages and words: `luck` in `data/tech.json`.
+- **Only colonies started from now on.** Your saves, and a colony started on today's earlier versions, draw nothing and stay as they are.
+- Checked: over 40,000 maps every share came out within 1 point, and the second spot was better 75% of the time. Seven ordinary runs to sol 20, four with every test at its worst and two at its best: nobody dead.
+
 *Wheels and the heat pipe*
 
 - **Where a rover drives over it, the pipe goes into the ground,** in a filled trench with a collar at each end. Everywhere else it stays as it was.

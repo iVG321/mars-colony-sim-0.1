@@ -173,7 +173,7 @@ public sealed partial class Colony
                 if (p.Type == PartType.Generator && p.Law != "solar")
                     w[def.Id] = w.GetValueOrDefault(def.Id) + (p.Law == "fission" ? p.Get("rated_kw", 0) * 1000 : wind.Average(v =>
                         Laws.Wind.RotorW(Laws.Wind.AtHeight(v, d.Law("wind_reference_height"), p.Need("hub_height_m"), d.Law("wind_roughness_length")),
-                            d.Law("air_density"), p.Need("rotor_radius_m"), p.Need("power_coefficient"), p.Need("cut_in_m_s"), p.Need("rated_m_s"), p.Need("cut_out_m_s"))));
+                            d.Law("air_density"), p.Need("rotor_radius_m"), p.Need("power_coefficient"), p.Need("cut_in_m_s"), p.Need("rated_m_s"), p.Need("cut_out_m_s")) * LuckWind));
         return w;
     }
 }

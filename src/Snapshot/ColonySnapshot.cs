@@ -830,6 +830,9 @@ public sealed record FoundDepositSnap(int Index, string Family, double X, double
     public IReadOnlyList<BoreSnap> Bores { get; init; } = Array.Empty<BoreSnap>();
     /// <summary>Found by a vehicle's ground radar, not surveyed on foot: Confidence sure (rules.radar_confidence), WaterKg a guess.</summary>
     public bool ByRadar { get; init; }
+    /// <summary>Proven ice: what the lab found in it ("": nothing to say), and how much ice a drill there gets against ordinary ice.</summary>
+    public string IceWords { get; init; } = "";
+    public double IceX { get; init; } = 1;
     public double Confidence { get; init; } = 1;
     /// <summary>The first ice, hidden near the base: a core pulled on foot proves it, and a drill can stand there.</summary>
     public bool Near { get; init; }

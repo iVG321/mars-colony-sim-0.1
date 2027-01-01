@@ -98,6 +98,7 @@ public static partial class Deck
         }
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
+        if (IceRow(s, b) is { } iceRow) state.Add(iceRow);
         if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Uses the battery down to", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". Under it, it runs on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
         if (!marked && data != null)
             foreach (var res in b.Parts.SelectMany(p => p.In).Select(i => i.Item1).Distinct())
@@ -246,6 +247,10 @@ public static partial class Deck
         if (pad && rows.Count == 0) rows.Add(new DeckRow("Empty: the next ship fills it", ""));
         return rows;
     }
+
+    /// <summary>A drill's row about its ice: what the lab found in it.</summary>
+    static DeckRow? IceRow(ColonySnapshot s, BuildingSnap b) => b.Kind != "ice_drill" || s.Scout?.Found.FirstOrDefault(f => f.Near && !f.ByRadar && f.IceWords.Length > 0 && b.Box.Holds(f.X, f.Y, 12)) is not { } ice ? null
+        : new DeckRow("Ice here", ice.IceX > 1 ? "nearly pure" : string.Format(Inv, "{0:0}% lost to salt", (1 - ice.IceX) * 100), ice.IceX < 0.8 ? Tone.Notice : Tone.Calm, ice.IceWords);
 
     static List<DeckRow> StateRows(BuildingSnap b, List<CutSnap> cuts)
     {

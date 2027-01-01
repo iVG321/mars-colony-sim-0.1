@@ -1174,6 +1174,23 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
     public bool Core { get; init; }
 }
 
+/// <summary>One way an experiment can turn out (data/tech.json luck): how likely (the shares of a job add up to 1), what the lab says then, and what it does. Ice: a drill gets
+/// IceX times the ice, less a share lost between two bounds. Dust, wind: times the dust on the panels, times a turbine's power. More: it has to be done again, so many bench
+/// seconds and so much water, said in Again. Thirst: another experiment asks for so many times the water.</summary>
+public sealed record LuckDef(string Id, double Share, string Found, string Note)
+{
+    public string Again { get; init; } = "";
+    public double IceX { get; init; } = 1;
+    public double LostFrom { get; init; }
+    public double LostTo { get; init; }
+    public double DustX { get; init; } = 1;
+    public double WindX { get; init; } = 1;
+    public double MoreS { get; init; }
+    public double MoreWaterKg { get; init; }
+    public string ThirstOf { get; init; } = "";
+    public double ThirstX { get; init; } = 1;
+}
+
 /// <summary>A box of the tech tree the player sees (data/tech.json tree): one thing the lab can find out. Job: "node:ID" or "exp:ID". After: the jobs that have to be
 /// done first (until then the lab cannot take it). Col, Row: where it sits, from the left and from the bottom. Line: a plain sentence or two; Found: what is known once it is done; Note: the lab notebook's line about it.</summary>
 public sealed record TechStepDef(string Job, string Label, double Col, double Row, IReadOnlyList<string> After, string Line, string Found, string Note);
@@ -1213,6 +1230,9 @@ public sealed class TechDef
     public double PointsToMs { get; init; }
     /// <summary>How many experiments may run by themselves at a time.</summary>
     public int SelfMost { get; init; } = 2;
+    /// <summary>Per job the ways it can turn out; the job of the ice core's test, which is drawn for every spot of ice.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<LuckDef>> Luck { get; init; } = new Dictionary<string, IReadOnlyList<LuckDef>>();
+    public string CoreJob => Experiments.FirstOrDefault(e => e.Core) is { } e ? "exp:" + e.Id : "";
     /// <summary>The tree the player sees, every box after the ones it follows; and each box by its job.</summary>
     public IReadOnlyList<TechStepDef> Tree { get; init; } = Array.Empty<TechStepDef>();
     public IReadOnlyDictionary<string, TechStepDef> StepOf { get; init; } = new Dictionary<string, TechStepDef>();

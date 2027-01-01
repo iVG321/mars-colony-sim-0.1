@@ -180,7 +180,7 @@ public sealed partial class Colony
         {
             if (!_depFound[k]) continue;
             var d = sc.Deposits[k];
-            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k) });
+            found.Add(new FoundDepositSnap(k, d.Family, d.X, d.Y, d.RadiusM, d.WaterFraction, d.DepthM, d.WaterKg) { RidesBy = HoleRideWord(k, out bool farIce, out var soon), RidesSoon = soon, FarIce = farIce, Near = d.Family == MarsColony.World.Scouting.ShallowIce, Sand = DarkPatch(k), IceWords = IceWords(k), IceX = _sites.IceX.GetValueOrDefault(k, 1) });
         }
         for (int k = 0; k < _depRadar.Length; k++)
         {
