@@ -183,6 +183,8 @@ public sealed class BuildingDef
     public string Unlock { get; init; } = "";
     /// <summary>Header: the one line the build menu shows.</summary>
     public string Blurb { get; init; } = "";
+    /// <summary>Header for_what: what a building on a far deposit is for and what it takes, for that deposit's card while there is no kit for one.</summary>
+    public string ForWhat { get; init; } = "";
     /// <summary>Header waits: what it needs from the rest of the colony before it is any use, for its build menu card. Null: nothing worth a word.</summary>
     public WaitsDef? Waits { get; init; }
     /// <summary>Header marked: a spot the player marks on the ground, not a building raised: it stands at once, costs nothing and is cleared at once.
@@ -239,7 +241,7 @@ public sealed class BuildingDef
     internal BuildingDef WithParts(IReadOnlyList<PartDef> parts, SpecialDef? special, BuildCost? cost = null) => new()
     {
         Id = Id, Family = Family, Name = Name, FootprintW = FootprintW, FootprintD = FootprintD, Model = Model, Clearance = Clearance, Docks = Docks, Cost = cost ?? Cost, Menu = Menu, Unlock = Unlock,
-        Blurb = Blurb, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, Stacks = Stacks, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
+        Blurb = Blurb, ForWhat = ForWhat, Waits = Waits, CardNote = CardNote, Marked = Marked, Pile = Pile, Stacks = Stacks, SitsOn = SitsOn, WorkSide = WorkSide, OwnGrid = OwnGrid, PowerReachM = PowerReachM, Digs = Digs, SplitWater = SplitWater, SplitRest = SplitRest, Parts = parts, Special = special,
         NearKind = NearKind, NearM = NearM, BendOf = BendOf, Bend = Bend, KitOf = KitOf, Moves = Moves, RichOn = RichOn, Upgrades = Upgrades, Slots = Slots, Fit = Fit, Street = Street, Low = Low, IsHome = IsHome, Pressurised = Pressurised,
     };
 

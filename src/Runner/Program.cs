@@ -66,6 +66,7 @@ public static class Program
                     var h = ColonyHost.LoadSave(dataDir, args[++i]); double from = h.TimeS;
                     while (h.TimeS < from + h.SolS / 2) h.Step(1);
                     var again = h.SaveAndReload();
+                    { var fs = h.Snapshot(); foreach (var f in fs.Scout?.Found ?? []) if (Deck.NextOnIce(fs, h.Data, new IceSpot("", f.X, f.Y, f.RadiusM) { Find = f }) is { } go) Console.WriteLine($"  {f.Family}{(f.ByRadar ? " (radar)" : "")}: [{(go.Verb.Length == 0 ? "no button" : go.Verb)}{(go.Press == null && go.Verb.Length > 0 ? ", dead" : "")}] {go.Why}"); }
                     foreach (var g in h.Snapshot().Ground.Where(g => g.Edge != null))   // black sand: its line, and every digger on it or just past it
                         Console.WriteLine(string.Format(Inv, "  {0} {1:0.0},{2:0.0} {3:0} x {4:0} m: {5}", g.Id, g.X, g.Y, g.W, g.D, string.Join(", ", h.Snapshot().Buildings.Where(b => h.Data.Buildings[b.Kind].RichOn == g.Kind).Select(b => $"{b.Id} {(g.Inside(b.X, b.Y) ? "on it" : "off it")}"))));
                     Console.WriteLine($"{Path.GetFileName(args[i])}: opens at sol {from / h.SolS:0.00}, {(h.Data.OldRooms ? "its old rooms" : "rooms on the 3 m steps")}, plays on; saved and loaded again {(h.StateBytes().AsSpan().SequenceEqual(again.StateBytes()) ? "the same" : "DIFFERENT")}");

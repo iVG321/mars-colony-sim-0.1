@@ -112,8 +112,27 @@ public static partial class Deck
         if (taker == null) return null;
         if (f.Sand) return IceDigger(s, data, at) != null ? null : SandMove(s, data, f) is { } dig ? new(dig.Verb, dig.Press, $"One digger here feeds a whole smelter. {dig.Why}") : new("Place a digger", null, NoDigger(s, data));
         string kind = KindWord(data, taker.Id);
+        // no kit for it here: never a button that lays out a site nobody can build (Ivo, 1 Jan 2027, the dig site)
+        if (taker.Cost.KitKg > 0 && KitsWaiting(s, data, Stores(s), taker.Id) <= 0)
+        {
+            if (!f.Near) return IceDigger(s, data, at) != null ? null : new("", null, $"{taker.ForWhat} {KitLacks(s, data, taker)}");
+            if (IceDigger(s, data, at) != null) return null;
+            return MovableDigger(s, data) is { } digs ? new("Move a digger there", "move:" + digs.Id + ":" + taker.Id, "It takes the drill there. Packing it up, hauling and setting up: about a sol") : new("", null, NoDigger(s, data));
+        }
         return s.Tech is { } t && Lock(s, taker.Id) is { } lk ? new($"Place {kind}", "place:" + taker.Id, LockWords(t, lk, data))
             : new(IceDigger(s, data, at) != null ? $"Place another {kind}" : $"Place {kind}", "place:" + taker.Id, $"Pick the exact place for the {kind} on this ice");
+    }
+
+    /// <summary>What is missing for a building on a far deposit, in plain words: its kit, the machine that works up what it digs, and whether Earth sells them.</summary>
+    static string KitLacks(ColonySnapshot s, GameData data, BuildingDef d)
+    {
+        var lacks = new List<BuildingDef> { d };
+        if (d.SplitWater is { } dug && data.Buildings.Values.FirstOrDefault(x => x.Waits is { } w && w.Until.Contains(dug)) is { } oven && !s.Buildings.Any(b => b.Kind == oven.Id) && KitsWaiting(s, data, Stores(s), oven.Id) <= 0) lacks.Add(oven);
+        bool Sold(BuildingDef x) => data.Earth.Catalogue.ContainsKey("kit:" + x.Id) || data.Earth.Depot.Any(l => l.Item == "kit:" + x.Id);
+        string have = "You have no " + string.Join(" and no ", lacks.Select(x => Low(x.Name)));
+        if (lacks.All(x => !Sold(x))) return have + (lacks.Count > 1 ? ", and Earth sells neither yet" : ", and Earth does not sell one yet");
+        if (Lock(s, d.Id) is { } lk && s.Tech is { } t) return $"{have}. {LockWords(t, lk, data)}";
+        return have + (data.Earth.Catalogue.TryGetValue("kit:" + d.Id, out var c) ? string.Format(Inv, ". Earth sends one for ${0:0}M: the Earth tab", c.Price) : ". Earth can drop one: the Earth tab");
     }
 
     /// <summary>The black sand card's button now, for the runner's check.</summary>

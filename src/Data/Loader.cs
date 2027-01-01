@@ -462,7 +462,7 @@ public static partial class Loader
             Cost = ParseCost(id, h),
             Menu = h.TryGetProperty("menu", out var mn) ? mn.GetString() : null,
             Unlock = h.TryGetProperty("unlock", out var ul) ? ul.GetString() ?? "" : "",
-            Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "",
+            Blurb = h.TryGetProperty("blurb", out var bl) ? bl.GetString() ?? "" : "", ForWhat = h.TryGetProperty("for_what", out var fwh) ? fwh.GetString() ?? "" : "",
             Waits = !h.TryGetProperty("waits", out var wt) ? null : new WaitsDef(Str(wt, "say"), wt.GetProperty("until").EnumerateArray().Select(u => u.GetString()!).ToList(), wt.TryGetProperty("works", out var wk) && wk.ValueKind == JsonValueKind.True),
             Marked = h.TryGetProperty("marked", out var mk) && mk.ValueKind == JsonValueKind.True,
             Pile = !h.TryGetProperty("pile", out var pl) ? null : new PileDef(Str(pl, "resource"), pl.GetProperty("at")[0].GetDouble(), pl.GetProperty("at")[1].GetDouble(),

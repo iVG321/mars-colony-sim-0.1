@@ -53,7 +53,7 @@ public static partial class Deck
         string name = KindName(data, lk.Kind);
         if (lk.ByTier) return $"{name}: not yet. {TierWords(lk, data)}";
         if (lk.NeedsResearch && lk.Kit)
-            return $"Earth sends a {name.ToLowerInvariant()} only once {NodeLabel(t, lk.Node)} is researched in the science lab (K)";
+            return $"Earth sends {A(name.ToLowerInvariant())} only once {NodeLabel(t, lk.Node)} is researched in the science lab (K)";
         if (lk.NeedsResearch)
             return $"{name} is built from Mars-made material: research {NodeLabel(t, lk.Node)} in the science lab first (K)";
         var dark = lk.DarkParents.Select(p => t.Node(p)).Where(n => n != null).ToList();
