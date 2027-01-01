@@ -2,6 +2,42 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Slower reactor and new controls (1 Jan, night). Your old saves open and keep their full reactor; the new look and the Check keys are for every colony.**
+
+*The reactor takes three sols*
+
+- **Its very first start comes in thirds:** a third on sol 0, two thirds on sol 1, full about noon on sol 2.
+- **Each next step follows a check.** A step takes 6 hours, then the metal settles for 12, then somebody looks at it. HALE-9 asks for it in the morning; the key is on the reactor's own card too.
+- **Nobody goes:** it takes the step by itself a sol later. A forgotten check costs time, never the power. (Claude's choice: a reactor stuck for good would be a trap.)
+- **A check beats the other steps on HALE-9's list,** even when everybody is busy building: it is a third of the power for an hour of one person. (Claude's choice, found with the bot: before, the second check came half a sol late.)
+- **Every later start takes 6 hours,** as before, after the wings for example.
+- **Only colonies started from now on,** and not the tight start. A second Kilopower in such a colony warms up slowly as well.
+- Numbers: `first_*` in `data/buildings/power.json`; who gets it: `reactor_first_start` in the scenario. The save format is the same.
+- Checked: seven runs to sol 20 (four ways, three other maps), nobody dead. Full power on sol 2 in all of them, the main hab never under 18 °C, the battery never under 65% in those sols. First 25 kg of steel on sol 2.8 to 3.8; 5.9 on the way that builds its smelter last (5.0 before). Your two saves open at 7.0 kW.
+
+*Check, outside HALE-9's card*
+
+- **Check on every building's card:** one person goes, looks and tells you how it is.
+- **Check-up at the bottom right, under Clean panels:** sends people to everything that waits for a look: air, water and battery on the first day, the reactor later. It glows while something waits. With nothing waiting it is the same round again.
+- HALE-9's button, Check and Check-up do the same thing: whoever presses first, the others know.
+- **The Photo key made room for it.** The album is still on F2 and in the Log tab. (Claude's choice: the six places were full.)
+
+*Frames*
+
+- **One heavy frame for the whole card,** after the chunky picture: 5 pixels everywhere, cut corners with a bolted bracket, one small notch a panel, hazard paint in one corner of the picture only, where there are no numbers.
+- **The numbers kept their room:** the metal took it from the margins.
+- **It wears with its building.** Clean steel down to 85% condition, then scratches and rust, well worn once the crew want to mend it. Mars dust on it when the building is dusty. The buildings in the world look as before.
+- People, rovers and ice have the same frame, always clean.
+- Sizes: `card` in `data/console.json`.
+
+*Switches*
+
+- **On and off is a switch** with a lamp: POWER ON, POWER OFF. It shows how it is now; the key X still works. Before, the key said what a press would do.
+- **The night shift is a switch** under the moon.
+- **Washing and meals are sliders** with three stops: click a stop.
+- **The state of a building is a round lamp** in a ring.
+- The stock level kept its minus and plus, with the new metal. It has no highest level a slider could end at.
+
 **Sols 6 to 20 (1 Jan, evening). New colonies get all of this. Your old saves open and keep the machines they landed with.**
 
 *Two diggers*
