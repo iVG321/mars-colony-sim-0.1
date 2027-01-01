@@ -130,6 +130,7 @@ public static partial class Deck
             if (cols.Count > 0) panels.Add(new DeckPanel(cols.ToList(), 1.2));
             cols.Clear();
         }
+        else if (b.Work == null && WindTable(s, b) is { } blows) panels.Add(new DeckPanel(new[] { blows }, 1.3));
         else if (!bank && FlowTable(b) is { } flows) panels.Add(new DeckPanel(new[] { flows }));
         else if (cols.Count > 1) { panels.Add(new DeckPanel(new[] { cols[0] })); cols.RemoveAt(0); }
         if (cols.Count > 0) panels.Add(new DeckPanel(cols, cols.Count > 2 ? 1.9 : 1.45));
@@ -163,6 +164,25 @@ public static partial class Deck
             : cuts.Count > 0 ? (cuts.Any(c => c.GotPerS <= 1e-12) && !Why.Makes(b) ? "Stopped" : "Running short", Tone.Warning)
             : b.NoPower && !Why.Makes(b) ? ("Waiting for power", Tone.Calm)
             : b.Parts.Count > 0 && !Why.Makes(b) && !b.Parts.Any(p => p.Operated && p.Run > 0) ? ("Idle", Tone.Calm) : ("Running", Tone.Good);
+
+    /// <summary>A wind turbine: this minute says little about it. What the wind of the night, the day and a whole sol gives it, in clear air and at a storm's peak (WindSnap, worked out by the sim's own wind). Null: no turbine.</summary>
+    static DeckColumn? WindTable(ColonySnapshot s, BuildingSnap b)
+    {
+        if (!s.WindKinds.TryGetValue(b.Kind, out var w)) return null;
+        bool blows = StormNow(s) is { MoreWind: true, Phase: not StormPhase.Warned };
+        string kW(double x) => x >= 10000 ? string.Format(Inv, "{0:0} kW", x / 1000) : x >= 995 ? string.Format(Inv, "{0:0.0} kW", x / 1000) : string.Format(Inv, "{0:0.00} kW", x / 1000);
+        string kWh(double x) => string.Format(Inv, "{0:#,0} kWh", x / 1000);
+        string At(double h) => string.Format(Inv, "{0:00}:00", (h % 24 + 24) % 24);
+        DeckRow Row(string left, string clear, string storm, string tip) => new(left, storm, Tone.Good, tip) { Mid = clear };
+        double now = b.Flows.Where(x => x.Resource == "power").Sum(x => x.PerS);
+        return new DeckColumn("POWER IT MAKES", new List<DeckRow>
+        {
+            Row("Now", blows ? "" : kW(now), blows ? kW(now) : "", b.Off ? "It is switched off" : "This minute's wind"),
+            Row($"At night, {At(w.PeakHour)}", kW(w.NightW), kW(w.StormNightW), "The wind is strongest then, when the panels make nothing"),
+            Row($"By day, {At(w.PeakHour + 12)}", kW(w.DayW), kW(w.StormDayW), "The wind is weakest then"),
+            Row("In a whole sol", kWh(w.SolWh), kWh(w.StormSolWh), string.Format(Inv, "{0:0.00} kW on average in clear air, {1:0.0} kW at the height of a dust storm", w.SolWh / 1000 / (s.SolS / 3600), w.StormSolWh / 1000 / (s.SolS / 3600))),
+        }) { Mid = "clear air", Note = "dust storm" };
+    }
 
     /// <summary>What goes in and what comes out in a day, a resource a row, power first; what it makes is green. Gas let out to Mars goes in the hover. Null when nothing does.</summary>
     static DeckColumn? FlowTable(BuildingSnap b)

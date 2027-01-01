@@ -72,6 +72,8 @@ public static class Program
                 {
                     CultureInfo.CurrentCulture = Inv;
                     var h = ColonyHost.LoadSave(dataDir, args[++i]); var s = h.Snapshot();
+                    foreach (var (kind, w) in s.WindKinds)
+                        Console.WriteLine(string.Format(Inv, "wind {0}: night {1:0.00} kW, day {2:0.00}, {3:0} kWh a sol; storm {4:0.00}, {5:0.00}, {6:0} kWh", kind, w.NightW / 1000, w.DayW / 1000, w.SolWh / 1000, w.StormNightW / 1000, w.StormDayW / 1000, w.StormSolWh / 1000));
                     foreach (var b in s.Buildings.Where(x => x.Work == null).GroupBy(x => x.Kind).Select(g => g.First()))
                         foreach (var t in Deck.Tiles(s, null, h.Data, b)?.Tiles ?? Array.Empty<UpgradeTile>())
                         {
