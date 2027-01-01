@@ -1166,6 +1166,8 @@ public sealed record ExperimentDef(string Id, string Label, double LabS, double 
     public double ResultGb { get; init; }
     public int Samples { get; init; }
     public bool Repeat { get; init; }
+    /// <summary>After its hours at the bench (if any) it runs by itself this long, no hands (sols); 0: it is done when the bench is.</summary>
+    public double Sols { get; init; }
     /// <summary>What somebody brings in from outside before the bench can start (kg); 0: nothing.</summary>
     public double FetchKg { get; init; }
     /// <summary>The check of the first ice core: it starts by itself when the core is in, and clears the ice for a drill (Sim IceCore.cs).</summary>
@@ -1209,6 +1211,8 @@ public sealed class TechDef
     public int SamplesPerDigTrip { get; init; }
     public double FloorSols { get; init; }
     public double PointsToMs { get; init; }
+    /// <summary>How many experiments may run by themselves at a time.</summary>
+    public int SelfMost { get; init; } = 2;
     /// <summary>The tree the player sees, every box after the ones it follows; and each box by its job.</summary>
     public IReadOnlyList<TechStepDef> Tree { get; init; } = Array.Empty<TechStepDef>();
     public IReadOnlyDictionary<string, TechStepDef> StepOf { get; init; } = new Dictionary<string, TechStepDef>();

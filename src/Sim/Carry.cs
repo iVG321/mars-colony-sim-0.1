@@ -136,7 +136,7 @@ public sealed partial class Colony
         var m = M; int site = m.NetSite[n];
         string id = m.ResId[m.NetRes[n]];
         if (id is "slag" or "regolith" or "iron_sand")
-            foreach (string kind in id == "slag" ? new[] { "slag_heap", "regolith_digger" } : new[] { "regolith_digger" })
+            foreach (string kind in id == "slag" ? new[] { "slag_heap", "regolith_digger", "digger_own" } : new[] { "regolith_digger", "digger_own" })
                 for (int b = 0; b < m.BuildingCount; b++) if (m.BKind[b] == kind && m.BSite[b] == site && m.BState[b] == LayoutEntry.Standing) return b;
         return m.SitePad[site];
     }

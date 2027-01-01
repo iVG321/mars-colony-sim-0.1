@@ -139,6 +139,7 @@ public static partial class Deck
         LabWhy.Running => "running in the lab now",
         LabWhy.Busy => "the lab is busy: one job at a time",
         LabWhy.NoLab => "build a science lab first",
+        LabWhy.Full => $"{data.Tech.SelfMost} run by themselves already: one has to finish first",
         LabWhy.Done => "done",
         LabWhy.Locked when missing.Length == 0 => "something else has to be found out first",
         LabWhy.Locked => $"needs {string.Join(" and ", missing.Select(p => StepLabel(data, p)))} first",

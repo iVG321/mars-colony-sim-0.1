@@ -7,7 +7,7 @@ public enum TechStage : byte { Locked, Open, FromEarth, Researched, MadeOnMars }
 /// <summary>Why a lab job cannot start (Ok: it can). Running: it is the job the lab runs now. NoGain: the node has no kind that waits for it, so
 /// Sending: its last result still waits for the line to Earth
 /// (Comms.cs). Researching a NoGain node would only change its label (refused so it never spends scarce samples).</summary>
-public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain, Sending, Core }
+public enum LabWhy : byte { Ok, Running, Busy, NoLab, Done, Locked, Samples, Missing, Floor, Hidden, NothingToResearch, Future, Unknown, NoGain, Sending, Core, Full }
 
 /// <summary>A building kind on a node: whether one stands, and whether it is built from Mars-made material (so it waits for the research).
 /// KitWaits: its Earth kit waits for the research too.</summary>
@@ -72,6 +72,9 @@ public sealed record LabJobSnap(string Job, string Label, bool IsNode, double Do
     public double LeftS => RatePerS > 1e-9 ? Math.Max(0, NeedS - DoneS) / RatePerS : double.NaN;
 }
 
+/// <summary>An experiment that runs by itself: its job, how much of its time is over (0 to 1), and the sols left.</summary>
+public sealed record SelfRunSnap(string Job, string Label, double Share, double LeftSols);
+
 /// <summary>Why the lab's job ran short last tick: it ran, nobody at the bench, the bench short of power, the water held at its floor, somebody still out for the sample.</summary>
 public enum LabHeld : byte { Ran, NoCrew, Power, Water, Fetch }
 
@@ -83,6 +86,8 @@ public sealed class TechSnap
     public required IReadOnlyDictionary<string, KindLockSnap> Locks { get; init; }
     public required IReadOnlyList<ExperimentSnap> Experiments { get; init; }
     public LabJobSnap? Job { get; init; }
+    /// <summary>The experiments that run by themselves now, no hands.</summary>
+    public IReadOnlyList<SelfRunSnap> Selfs { get; init; } = Array.Empty<SelfRunSnap>();
     public int Samples { get; init; }
     /// <summary>Samples aboard vehicles, handed in when they are back on a pad.</summary>
     public int SamplesAboard { get; init; }

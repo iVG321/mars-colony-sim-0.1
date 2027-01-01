@@ -224,6 +224,7 @@
     "habitat_complex": "beds bunks sleep house home living underground big",
     "passage": "corridor tunnel tube walkway hallway street connect",
     "passage_buried": "corridor tunnel tube walkway hallway street connect underground",
+    "digger_own": "dirt soil digger own home built",
     "regolith_digger": "dirt soil excavator bulldozer mine dig sand",
     "smelter": "iron steel metal furnace ore",
     "steelworks": "iron metal furnace ore mill",

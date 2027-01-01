@@ -910,6 +910,7 @@ public sealed partial class Colony
 
         // the lab's job moves as far as its benches ran (Tech.cs)
         if (m.LabBench.Length > 0) LabApply(dt);
+        SelfStep();
         if (_tick % TierLookTicks == 0) TiersOpen();
         CareApply(dt);
         DarkApply(dt);

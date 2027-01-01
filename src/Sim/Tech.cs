@@ -53,6 +53,7 @@ public sealed partial class Colony
         _techAll = all;
         _samples = Tk.SamplesStart;
         if (all) _tDone = Tk.Nodes.Where(n => n.Research != null).Select(n => n.Id).ToArray();
+        else if (M.Data.OldDiggers) TechFromBefore(true);   // a start on the old rules knows them from the first day, as its saves do
     }
 
     void CopyTech(Colony o)
@@ -219,7 +220,7 @@ public sealed partial class Colony
     }
 
     /// <summary>Whether a node has a kind that waits for its research (Mars-made, or an Earth kit it opens): all its research changes.</summary>
-    bool ResearchGains(TechNodeDef n) { if (n.Id is "steel" or "cells" or "suits") return true; foreach (var kn in Tk.KindNeeds.Values) if (kn.Research == n.Id) return true; foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
+    bool ResearchGains(TechNodeDef n) { if (n.Id is "steel" or "cells" or "suits" || Tk.Tree.Any(x => x.After.Contains("node:" + n.Id))) return true; foreach (var kn in Tk.KindNeeds.Values) if (kn.Research == n.Id) return true; foreach (var kind in n.Kinds) if (Tk.NeedsResearch(M.Data.Buildings[kind])) return true; return false; }
 
     /// <summary>Why a lab job cannot start now, or LabWhy.Ok.</summary>
     LabWhy StartWhy(string job, out string[] missing)
@@ -251,12 +252,13 @@ public sealed partial class Colony
             if (e.Hidden) return LabWhy.Hidden;
             if (_xDone.Contains(e.Id)) return LabWhy.Done;
             if (_rsWhat.Contains(e.Id)) return LabWhy.Sending;   // one of a kind in the queue at a time
-            if (_labJob == job) return LabWhy.Running;
+            if (_labJob == job || Selfs().Exists(x => x.Id == e.Id)) return LabWhy.Running;
             if (early) return LabWhy.Locked;
             missing = e.Requires.Where(q => !RequirementStands(q)).ToArray();
             if (missing.Length > 0) return LabWhy.Missing;
             if (M.LabBench.Length == 0) return LabWhy.NoLab;
-            if (_labJob.Length > 0) return LabWhy.Busy;
+            if (e.Sols > 0 && Selfs().Count + (_labJob.StartsWith("exp:", StringComparison.Ordinal) && Exp(_labJob[4..]) is { Sols: > 0 } ? 1 : 0) >= Tk.SelfMost) return LabWhy.Full;
+            if (_labJob.Length > 0 && e.LabS > 0) return LabWhy.Busy;
             if (e.Core && CoreAsksLab) return LabWhy.Core;   // it starts by itself when the core is in
             if (_samples < e.Samples) return LabWhy.Samples;
             if (e.WaterKg > 0 && CleanWaterKg() - e.WaterKg < LabFloorKg) return LabWhy.Floor;
@@ -277,6 +279,15 @@ public sealed partial class Colony
 
     double JobNeedS(string job) => job.StartsWith("node:", StringComparison.Ordinal) && Tk.Index.TryGetValue(job[5..], out int k) ? Tk.Nodes[k].Research?.LabS ?? 0
         : job.StartsWith("exp:", StringComparison.Ordinal) && Exp(job[4..]) is { } e ? e.LabS : 0;
+
+    /// <summary>A colony from before the short experiments (1 Jan): what it had found out already counts for the small steps that now come first, and nothing it could build is taken away.</summary>
+    void TechFromBefore(bool old)
+    {
+        void Knows(string id) { if (Tk.Index.ContainsKey(id) && Array.IndexOf(_tDone, id) < 0) _tDone = [.. _tDone, id]; }
+        if (Array.IndexOf(_tDone, "steel") >= 0) Knows("heat");
+        if (Array.IndexOf(_tDone, "safe") >= 0 || Array.IndexOf(_tDone, "plastic") >= 0) Knows("bottle");
+        if (old) { Knows("brick"); Knows("glass"); }
+    }
 
     /// <summary>After a load: a job the map no longer has (a box whose research was taken out, 12-23) would hold the lab for good. It is let go, and the lab says so.</summary>
     void FreeGoneJob()
@@ -305,6 +316,7 @@ public sealed partial class Colony
             int need = Tk.Nodes[Tk.Index[o.Job[5..]]].Research!.Samples;
             _samples -= need; _samplesUsed += need;
         }
+        else if (Exp(o.Job[4..]) is { Sols: > 0, LabS: <= 0 } self) { SelfStart(self); SetLabNote($"started:{o.Job}"); return; }   // nobody has to sit by it: the bench stays free
         else if (Exp(o.Job[4..]) is { Samples: > 0 } x) { _samples -= x.Samples; _samplesUsed += x.Samples; }
         _labJob = o.Job; _labDoneS = _labDrawnKg = _labBurnedKg = 0;
         SetLabNote($"started:{o.Job}");
@@ -378,7 +390,8 @@ public sealed partial class Colony
         if (need <= 0 || _labDoneS < need) return;
         string job = _labJob;
         _labJob = ""; _labDoneS = _labDrawnKg = _labBurnedKg = 0; _labRate = 0;
-        if (job.StartsWith("node:", StringComparison.Ordinal)) { _tDone = _tDone.Append(job[5..]).ToArray(); NoteBy(LogKind.Researched, Tk.Index.TryGetValue(job[5..], out int at) ? Tk.Nodes[at].Label : job[5..], AtBench()); }
+        if (job.StartsWith("node:", StringComparison.Ordinal)) { _tDone = _tDone.Append(job[5..]).ToArray(); TechFromBefore(false); NoteBy(LogKind.Researched, Tk.Index.TryGetValue(job[5..], out int at) ? Tk.Nodes[at].Label : job[5..], AtBench()); }
+        else if (Exp(job[4..]) is { Sols: > 0 } self) SelfStart(self);
         else if (Exp(job[4..]) is { } e)
         {
             if (!e.Repeat) _xDone = _xDone.Append(e.Id).ToArray();
@@ -528,7 +541,7 @@ public sealed partial class Colony
         int aboard = 0; foreach (int s in _vSamples) aboard += s;
         var snap = new TechSnap
         {
-            Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
+            Nodes = nodes, Locks = locks, Experiments = exps, Job = jobSnap, Selfs = Selfs().Count == 0 ? Array.Empty<SelfRunSnap>() : Selfs().Select(x => Exp(x.Id) is { } e ? new SelfRunSnap("exp:" + e.Id, e.Label, Math.Clamp((_time - x.StartS) / (e.Sols * M.SolS), 0, 1), Math.Max(0, e.Sols - (_time - x.StartS) / M.SolS)) : null).OfType<SelfRunSnap>().ToArray(), Samples = _samples, SamplesAboard = aboard, SamplesUsed = _samplesUsed, Points = _points,
             Labs = M.LabBench.Length, FloorKg = LabFloorKg, CleanWaterKg = CleanWaterKg(), Note = _labNote, AllOpen = _techAll,
             PointsToMs = Tk.PointsToMs, Checked = _tMade.Where(m => m.StartsWith(CheckMark, StringComparison.Ordinal)).Select(m => m[CheckMark.Length..]).ToList(), OpenTiers = _techSnap != null && key == _techSnapKey ? _techSnap.OpenTiers : new HashSet<string>(Tk.Tiers.Where(TierOpen).Select(t => t.Key), StringComparer.Ordinal),
         };

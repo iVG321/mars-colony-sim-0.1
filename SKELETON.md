@@ -40,6 +40,18 @@
 - HALE-9 lists the mast from sol 5, after the holes in the ice. It is one step among the others.
 - Checked: seven runs to sol 20, nobody dead. The mast stands on sol 5 to 14.
 
+*The research page*
+
+- **The next two rows can be read:** the name, what it opens and what that is good for. Behind that is fog.
+- **Short tests at the bench:** ice core 4 h, where does the heat go 3 h, Martian soil 4 h, a bottle of Mars air 3 h, first brick 3 h.
+- **Some run by themselves for sols, two at most at a time:** two panels (2 sols), listening to the reactor (2), wind log (3), two trays (2 h to set up and 20 kg of water, then 7 sols). Nobody's hands needed, no seat taken.
+- **Martian steel blocks nothing any more** and HALE-9 no longer asks for its 14 hours. The hours of the others are in `data/tech.json`, all between 8 and 18.
+- **These now wait for their test:** the furnace hood for the heat test, the brick press for the first brick, the glass furnace for the glass study.
+- **A digger of our own,** 10 hours after the heat test: 90 kg steel and 40 kg beams, 14 hours to build. It digs dirt or black sand, not ice, and can't be packed up. It is a second machine on purpose, so that it can never stand in for the ice drill.
+- **Your old saves** keep what they could already build: no test takes anything away.
+- HALE-9 lists the tests as steps among the others; the bot's four ways each pick their own.
+- Checked: seven runs to sol 20, nobody dead. First 25 kg of steel on sol 2.8 to 5.0, the drill on sol 4.2 to 10.2, water never under 201 kg. One more run built the home-made digger: studied from sol 6, standing by sol 24.
+
 **The reactor warms the base (1 Jan). Your saves open and get the pipe too.**
 
 - **A heat pipe stands from day 1,** from the Kilopower to the base. It warms the main hab and every room joined to it by a hatch or a passage. A room that stands apart stays on its electric heater, and so does one shut off for a hole, with whatever lies behind it.

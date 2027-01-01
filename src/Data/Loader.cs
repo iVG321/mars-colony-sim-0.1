@@ -289,7 +289,7 @@ public static partial class Loader
                 if (lost > water + 1e-9) throw new DataException($"{path}: experiment {x.Name}: water_lost_kg is more than water_kg");
                 exps.Add(new ExperimentDef(x.Name, e.TryGetProperty("label", out var l) ? l.GetString() ?? x.Name : x.Name, Num(e, "lab_hours", 0) * 3600, water, lost,
                     Num(e, "points", 0), req, hidden)
-                { ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean(), Core = e.TryGetProperty("core", out var ic) && ic.GetBoolean(), FetchKg = e.TryGetProperty("fetch", out var fe) ? Num(fe, "kg", 0) : 0 });
+                { Sols = Num(e, "sols", 0), ResultGb = Num(e, "result_gb", 0), Samples = (int)Num(e, "samples", 0), Repeat = e.TryGetProperty("repeat", out var rp) && rp.GetBoolean(), Core = e.TryGetProperty("core", out var ic) && ic.GetBoolean(), FetchKg = e.TryGetProperty("fetch", out var fe) ? Num(fe, "kg", 0) : 0 });
             }
         var tiers = new List<TierDef>();
         var kindTier = new Dictionary<string, TierDef>(StringComparer.Ordinal);
@@ -339,6 +339,7 @@ public static partial class Loader
         if (!fetches && exps.Any(e => e.FetchKg > 0)) throw new DataException($"{path}: an experiment fetches something, and there is no 'fetch' to say how");
         return new TechDef
         {
+            SelfMost = r.TryGetProperty("self_most", out var sfm) ? (int)sfm.GetProperty("value").GetDouble() : 2,
             Nodes = ordered, Index = index, KindNode = kindNode, Experiments = exps, Tiers = tiers, KindTier = kindTier, KindNeeds = kindNeeds,
             MarsMade = new HashSet<string>(List(r, "mars_made"), StringComparer.Ordinal),
             SamplesStart = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "start", 0) : 0,

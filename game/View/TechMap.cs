@@ -103,11 +103,12 @@ public sealed partial class TechMap : Control
         // opened on nothing in particular: what the lab is at, else what HALE-9 would do, else the first it can take
         if (_picked == null || _tree.All(b => b.Job != _picked)) _picked = t.Job?.Job ?? _picks.FirstOrDefault()?.Job ?? (_tree.FirstOrDefault(b => b.Look == TreeLook.Ready) ?? _tree[0]).Job;
         _win.Note = (t.Samples == 0 ? "No rock samples" : t.Samples == 1 ? "1 rock sample" : $"{t.Samples} rock samples") + (t.SamplesAboard > 0 ? $" (+{t.SamplesAboard} on the rover)" : "");
+        if (t.Selfs.Count > 0) _win.Note += " · By themselves: " + string.Join(", ", t.Selfs.Select(x => $"{x.Label}, {Deck.SelfLeft(x)}"));
         _page.Follow();
         _bench.Show(Deck.Bench(s, data));
         _book.Show(Deck.Notebook(s, data, _tree), _tree.Count);
         string held = t.Job is { } j ? j.Fetch != null || double.IsNaN(j.LeftS) ? Deck.LabHeldWords(s, data, j) : Math.Ceiling(j.LeftS / 900).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
-        string sig = _picked + t.Samples + "+" + t.SamplesAboard + "+" + t.Labs + t.Job?.Job + held + string.Concat(_picks) + string.Concat(_tree.Select(b => (char)('a' + (int)b.Look) + ((int)b.Why).ToString()))
+        string sig = _picked + t.Selfs.Count + t.Samples + "+" + t.SamplesAboard + "+" + t.Labs + t.Job?.Job + held + string.Concat(_picks) + string.Concat(_tree.Select(b => (char)('a' + (int)b.Look) + ((int)b.Why).ToString()))
             + (Box is { Fetches: true, Look: TreeLook.Ready } ? string.Concat(Hands.Select(c => c.Index + Deck.HandWord(c))) : "");
         if (sig == _sig) return;
         _sig = sig;
@@ -168,9 +169,18 @@ public sealed partial class TechMap : Control
             return;
         }
 
-        _side.AddChild(Line(b.Def.Label, MetalPaint.Ink, 24, true));
+        _side.AddChild(Line(b.Def.Label, b.Look == TreeLook.Seen ? MetalPaint.InkDim : MetalPaint.Ink, 24, true));
         _side.AddChild(Line(b.Def.Line, MetalPaint.InkDim));
         _side.AddChild(Gap(6));
+        if (b.Look == TreeLook.Seen)
+        {
+            Gives(b, s, data, "IT OPENS");
+            _side.AddChild(Gap(4));
+            Costs(b, t);
+            _side.AddChild(Gap(6));
+            _side.AddChild(Line(Deck.Stop(Deck.Sentence(Deck.LabWhyWords(LabWhy.Locked, b.Missing.Length > 0 ? b.Missing : b.Def.After.ToArray(), t, data))), MetalPaint.Amber, 15));
+            return;
+        }
 
         if (b.Look == TreeLook.Done)
         {
@@ -184,6 +194,12 @@ public sealed partial class TechMap : Control
 
         if (_picks.FirstOrDefault(p => p.Job == b.Job) is { Why.Length: > 0 } pick) _side.AddChild(Line((t.Job is { } on ? $"HALE-9: after {Deck.StepLabel(data, on.Job)}, this one. " : "HALE-9 would do this next. ") + Deck.Stop(pick.Why), MetalPaint.Teal));
         Gives(b, s, data, "YOU GET");
+        if (b.Look == TreeLook.Running && t.Selfs.Any(x => x.Job == b.Job))
+        {
+            _side.AddChild(Line("It runs by itself. No hands needed, and the bench is free.", MetalPaint.Ink));
+            if (b.Pays > 0) Pays(b);
+            return;
+        }
         if (b.Look == TreeLook.Running)
         {
             var j = t.Job!;
@@ -202,7 +218,8 @@ public sealed partial class TechMap : Control
     void Costs(TreeBox b, TechSnap t)
     {
         if (b.Fetches) _side.AddChild(Line("Someone walks out for a scoop.", MetalPaint.Ink));
-        _side.AddChild(Line(H(b.LabS) + " in the lab.", MetalPaint.Ink));
+        if (b.LabS > 0) _side.AddChild(Line(H(b.LabS) + " in the lab.", MetalPaint.Ink));
+        if (b.Sols > 0) _side.AddChild(Line(string.Format(System.Globalization.CultureInfo.InvariantCulture, b.LabS > 0 ? "Then it runs by itself for {0:0.#} sols. No hands needed." : "It runs by itself for {0:0.#} sols. No hands needed.", b.Sols), MetalPaint.Ink));
         if (b.Samples > 0) _side.AddChild(Line(Rocks(b.Samples) + (t.Samples >= b.Samples ? "." : t.Samples == 0 ? ". You have none." : $". You have {t.Samples}."), t.Samples >= b.Samples ? MetalPaint.Ink : MetalPaint.Amber));
         if (b.WaterKg >= 0.5) _side.AddChild(Line(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0} kg of water.", b.WaterKg), MetalPaint.Ink));
         if (b.Pays > 0) Pays(b);
@@ -218,7 +235,7 @@ public sealed partial class TechMap : Control
         // short of rocks with a rover that can fetch some: that is the key
         if (b.Why == LabWhy.Samples && _picks.FirstOrDefault(p => p.Job == b.Job)?.Press is { } go && go.StartsWith("survey:", StringComparison.Ordinal)) { Key("SEND THE ROVER", go, "It drives a loop past the nearest signs of ore and brings a rock home from each"); return; }
         string? press = Deck.TreePress(s, data, b);
-        Key(word, press, press == null ? "" : b.Fetches ? "The bench starts when the soil is in" : "One job at a time" + (b.Samples > 0 ? ". The rocks are used up" : ""));
+        Key(word, press, press == null ? "" : b.Fetches ? "The bench starts when the soil is in" : b.Sols > 0 && b.LabS <= 0 ? "It does not need the bench" : "One job at a time" + (b.Samples > 0 ? ". The rocks are used up" : ""));
         if (press == null) { _side.AddChild(Line(Deck.Stop(Deck.Sentence(why)), MetalPaint.Amber, 14)); return; }
         if (!b.Fetches) return;
         var hands = Hands.ToList();
@@ -363,7 +380,7 @@ public sealed partial class TechMap : Control
                 }
                 bool can = b.Look == TreeLook.Ready && b.Why == LabWhy.Ok, picked = b.Job == _m._picked;
                 var ink = Ink(b);
-                spot.Key.Show(b.Def.Label, null, null, ink, b.Look == TreeLook.Ready && !can ? MetalPaint.InkDim : ink, "", Deck.TreeWord(b, _m._t!));
+                spot.Key.Show(b.Def.Label, null, null, ink, b.Look == TreeLook.Seen ? MetalPaint.InkFaint : b.Look == TreeLook.Ready && !can ? MetalPaint.InkDim : ink, "", Deck.TreeWord(b, _m._t!));
                 spot.Key.Lit = can || b.Look == TreeLook.Running;
                 spot.Key.Latch(picked, heard);
             }
@@ -373,11 +390,12 @@ public sealed partial class TechMap : Control
             float up = (y0 + y1) / 2 + 0.5f, halfC = Cols / 2 / close, halfR = Rows / 2 / close;
             _want = new Vector4(close > 1.02f ? (x0 + x1) / 2 : (Cols - 1) / 2, close > 1.02f ? Math.Min(up, Math.Max(up - 0.5f, Rows + 0.65f - halfR)) : (Rows + 1) / 2, close, apart);
             if (close > 1.02f) _want.X = Mathf.Clamp(_want.X, -0.6f + halfC, Math.Max(-0.6f + halfC, Cols - 0.4f - halfC));
+            if (close <= 1.02f) _want.Y = Math.Max(_want.Y, y1 + 0.9f - Rows / 2);   // more rows than the page has: the newest stay in the picture
             if (!_placed) { _eye = _want; _placed = true; _wake = true; }
             _over.QueueRedraw(); _under.QueueRedraw();
         }
 
-        static Color Ink(TreeBox b) => b.Look switch { TreeLook.Running => MetalPaint.Amber, TreeLook.Done => Brass, _ => MetalPaint.Teal };
+        static Color Ink(TreeBox b) => b.Look switch { TreeLook.Running => MetalPaint.Amber, TreeLook.Done => Brass, TreeLook.Seen => MetalPaint.InkFaint, _ => MetalPaint.Teal };
 
         public override void _Process(double delta)
         {
@@ -409,7 +427,7 @@ public sealed partial class TechMap : Control
                     k.UnderPx = MetalPaint.FitSize(MetalPaint.Bold, k.Under ?? "", Math.Clamp((int)(px * 0.74f), 11, 16), 9, w - 12);
                     k.Lift = Mathf.Round(h * 0.09f);
                     k.Position = s.At.Position; k.Size = s.At.Size;
-                    k.Modulate = new Color(1, 1, 1, seen);
+                    k.Modulate = new Color(1, 1, 1, seen * (s.Box.Look == TreeLook.Seen ? 0.72f : 1));
                     k.QueueRedraw();
                 }
                 if (n >= Most) continue;
@@ -449,6 +467,8 @@ public sealed partial class TechMap : Control
                     var from = new Vector2(p.At.GetCenter().X, p.At.Position.Y - 5).Round();
                     var to = new Vector2(s.At.GetCenter().X, s.At.End.Y + 5).Round();
                     float turn = Mathf.Round((from.Y + to.Y) / 2);
+                    int apart = (int)Math.Round(s.Box.Def.Row - p.Box.Def.Row);
+                    if (apart > 1) turn = Mathf.Round(from.Y - ((from.Y - to.Y + s.At.Size.Y + 10) / apart - s.At.Size.Y - 10) / 2);   // past a row between: it turns at once, and goes up between the boxes
                     if (s.Key != null)
                     {
                         bool done = s.Box.Look == TreeLook.Done, knows = p.Box.Look == TreeLook.Done;
@@ -491,9 +511,9 @@ public sealed partial class TechMap : Control
                 {
                     var j = _m._t!.Job;
                     ci.DrawRect(bar, new Color(0, 0, 0, 0.6f * a));
-                    ci.DrawRect(bar with { Size = new Vector2(bar.Size.X * (float)(j is { NeedS: > 0 } ? Math.Min(1, j.DoneS / j.NeedS) : 0), high) }, MetalPaint.Amber with { A = a });
+                    ci.DrawRect(bar with { Size = new Vector2(bar.Size.X * (float)(_m._t.Selfs.FirstOrDefault(x => x.Job == s.Box.Job) is { } self ? self.Share : j is { NeedS: > 0 } ? Math.Min(1, j.DoneS / j.NeedS) : 0), high) }, MetalPaint.Amber with { A = a });
                 }
-                else ci.DrawRect(bar, Ink(s.Box) with { A = a * (waits ? 0.30f : 0.95f) });
+                else ci.DrawRect(bar, Ink(s.Box) with { A = a * (waits || s.Box.Look == TreeLook.Seen ? 0.30f : 0.95f) });
                 if (s.Box.Job == _m._picked) ci.DrawPolyline([.. MetalPaint.Chamfer(s.At.Grow(6), 6), MetalPaint.Chamfer(s.At.Grow(6), 6)[0]], new Color(0.95f, 0.95f, 0.93f, 0.85f * a), 1.6f);
             }
             foreach (var p in _m._picks)

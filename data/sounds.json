@@ -99,7 +99,7 @@
     "oxygen_unit": "compressor", "oxygen_plant": "compressor", "oxygen_works": "compressor", "atmosphere_processor": "compressor", "atmosphere_processor_mk2": "compressor", "gas_works": "compressor", "gas_plant": "compressor",
     "amine_scrubber": "fan", "air_plant": "fan", "hamster_wheel": "rotor",
     "grow_module": "grow", "greenhouse": "grow", "composter": "pump", "grow_bay": "grow", "farm_hall": "grow", "algae_tanks": "grow", "protein_plant": "pump", "food_works": "pump",
-    "regolith_digger": "drill", "ice_drill": "drill", "dig_site": "drill",
+    "regolith_digger": "drill", "digger_own": "drill", "ice_drill": "drill", "dig_site": "drill",
     "smelter": "furnace", "steelworks": "furnace", "glass_furnace": "furnace", "brick_press": "furnace", "soil_oven": "furnace",
     "polymer_plant": "compressor", "polymer_works": "compressor",
     "ice_melter": "pump", "ice_well": "pump", "ice_pipeline": "pump", "water_recycler": "pump", "water_works": "pump",

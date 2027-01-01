@@ -3,14 +3,18 @@ using MarsColony.Snapshot;
 
 namespace MarsColony.Advice;
 
-/// <summary>How a box of the tech tree stands. Dust: something has to be found out before it, so it is only a shape out there.</summary>
-public enum TreeLook : byte { Dust, Ready, Running, Done }
+/// <summary>How a box of the tech tree stands. Dust: something has to be found out before it, so it is only a shape out there. Seen (Ivo, 2027-01-01: the next two rows are visible): the row behind what the lab can take now, told by name, what it opens and what for.</summary>
+public enum TreeLook : byte { Dust, Ready, Running, Done, Seen }
 
 /// <summary>A box of the tech tree as the player meets it: the data's words, how it stands, what it costs the lab, why it cannot start now (Why, Missing), and the
 /// buildings its research opens. Near: at least one of the boxes it follows is done, so it is the next thing in the dust.</summary>
 public sealed record TreeBox(TechStepDef Def, TreeLook Look, bool Near, LabWhy Why, string[] Missing, double LabS, int Samples, double WaterKg, double Pays, bool Again, bool Fetches, IReadOnlyList<TechKindSnap> Opens)
 {
     public string Job => Def.Job;
+    /// <summary>It can be read: not a shape in the dust.</summary>
+    public bool Told => Look != TreeLook.Dust;
+    /// <summary>How long it runs by itself after the bench (sols), 0: not at all.</summary>
+    public double Sols { get; init; }
 }
 
 /// <summary>The tech tree: the page that starts with one box and grows (data/tech.json tree; Ivo, 2026-12-26). Read from the snapshot, decides nothing.</summary>
@@ -25,21 +29,27 @@ public static partial class Deck
         var done = new HashSet<string>(StringComparer.Ordinal);
         foreach (var d in data.Tech.Tree)
         {
-            bool open = t.AllOpen || d.After.All(done.Contains), near = d.After.Count == 0 || d.After.Any(done.Contains), running = t.Job?.Job == d.Job;
+            bool open = t.AllOpen || d.After.All(done.Contains), near = d.After.Count == 0 || d.After.Any(done.Contains), running = t.Job?.Job == d.Job || t.Selfs.Any(x => x.Job == d.Job);
             TreeLook Look(bool known) => running ? TreeLook.Running : known ? TreeLook.Done : open ? TreeLook.Ready : TreeLook.Dust;
             if (d.Job.StartsWith("node:", StringComparison.Ordinal))
             {
                 if (t.Node(d.Job[5..]) is not { } n) continue;
                 if (n.Known) done.Add(d.Job);
-                all.Add(new TreeBox(d, Look(n.Known), near, n.Research, Lacking(d), n.ResearchS, n.Samples, 0, 0, false, false, n.Kinds.Where(WaitsForLab).ToList()));
+                all.Add(new TreeBox(d, Look(n.Known), near, n.Research, Lacking(d), n.ResearchS, n.Samples, 0, 0, false, false, Gated(n)));
             }
             else if (t.Experiments.FirstOrDefault(x => x.Id == d.Job[4..]) is { } x)
             {
                 if (x.Known) done.Add(d.Job);
-                all.Add(new TreeBox(d, Look(x.Known), near, x.Why, x.Why == LabWhy.Locked ? Lacking(d) : x.Missing, x.LabS, x.Samples, x.WaterKg, x.Points * t.PointsToMs, x.Repeat, x.FetchKg > 0, Array.Empty<TechKindSnap>()));
+                all.Add(new TreeBox(d, Look(x.Known), near, x.Why, x.Why == LabWhy.Locked ? Lacking(d) : x.Missing, x.LabS, x.Samples, x.WaterKg, x.Points * t.PointsToMs, x.Repeat, x.FetchKg > 0, Array.Empty<TechKindSnap>()) { Sols = data.Tech.Experiments.First(e => e.Id == x.Id).Sols });
             }
         }
+        // the row behind what can be taken now comes out of the dust too; behind that it stays thick
+        var near1 = all.Where(b => b.Look != TreeLook.Dust).Select(b => b.Job).ToHashSet(StringComparer.Ordinal);
+        for (int i = 0; i < all.Count; i++) if (all[i].Look == TreeLook.Dust && all[i].Def.After.All(near1.Contains)) all[i] = all[i] with { Look = TreeLook.Seen, Near = true };
         return all;
+        // what it opens: kinds that wait for the lab by their node, and those that ask for this one by name (tech.json kind_needs)
+        List<TechKindSnap> Gated(TechNodeSnap n) => n.Kinds.Where(WaitsForLab).Concat(data.Tech.KindNeeds.Where(k => k.Value.Research == n.Id && n.Kinds.All(x => x.Kind != k.Key) && data.Buildings[k.Key].Menu != null)
+            .Select(k => new TechKindSnap(k.Key, data.Buildings[k.Key].Name, t.Nodes.Any(o => o.Kinds.Any(x => x.Kind == k.Key && x.Standing)), false, true))).ToList();
         string[] Lacking(TechStepDef d) => d.After.Where(a => !done.Contains(a)).ToArray();
     }
 
@@ -47,7 +57,7 @@ public static partial class Deck
     static TreeBox? Toward(IReadOnlyList<TreeBox> tree, string job)
     {
         if (tree.FirstOrDefault(b => b.Job == job) is not { Look: not TreeLook.Done } box) return null;
-        if (box.Look != TreeLook.Dust) return box;
+        if (box.Look is not (TreeLook.Dust or TreeLook.Seen)) return box;
         foreach (var a in box.Def.After) if (Toward(tree, a) is { } first) return first;
         return null;
     }
@@ -56,11 +66,19 @@ public static partial class Deck
     public static string TreeWord(TreeBox b, TechSnap t) => b.Look switch
     {
         TreeLook.Done => b.Again && b.Why is LabWhy.Ok ? "Done, can go on" : "Done",
+        TreeLook.Seen => "Later",
+        TreeLook.Running when t.Selfs.FirstOrDefault(x => x.Job == b.Job) is { } self => SelfWord(self),
         TreeLook.Running => t.Job is { Fetch: not null } ? "Out for soil" : string.Format(Inv, "In the lab, {0:0}%", t.Job is { NeedS: > 0 } j ? Math.Min(1, j.DoneS / j.NeedS) * 100 : 0),
         TreeLook.Ready when b.Why == LabWhy.Core => "Starts with an ice core",
+        TreeLook.Ready when b.Sols > 0 => b.LabS > 0 ? string.Format(Inv, "{0:0.#} hours, then {1:0.#} sols", b.LabS / 3600, b.Sols) : string.Format(Inv, "{0:0.#} sols by itself", b.Sols),
         TreeLook.Ready => string.Format(Inv, "{0:0.#} hours", b.LabS / 3600) + (b.Samples > 0 ? ", " + Plural(b.Samples, "rock") : ""),
         _ => "",
     };
+
+    public static string SelfLeft(SelfRunSnap x) => x.LeftSols < 0.1 ? "nearly there" : string.Format(Inv, "{0:0.0} sols left", x.LeftSols);
+
+    /// <summary>"By itself, 1.4 sols left".</summary>
+    static string SelfWord(SelfRunSnap x) => x.LeftSols < 0.1 ? "By itself, nearly there" : string.Format(Inv, "By itself, {0:0.0} sols left", x.LeftSols);
 
     /// <summary>The button that starts it, or null when there is nothing to press: somebody by name when it starts outside.</summary>
     public static string? TreePress(ColonySnapshot s, GameData data, TreeBox b)
@@ -80,7 +98,7 @@ public static partial class Deck
     {
         string job = press.Split('@')[0];
         if (!data.Tech.StepOf.TryGetValue(job, out var d)) return "";
-        return press.Contains('@') && int.TryParse(press.Split('@')[1], out int who) && who < s.Colonists.Count ? $"{FirstName(s.Colonists[who].Name)}: off to scoop up some Mars" : s.Tech is { Labs: 0 } ? $"{d.Label}: once a lab stands" : $"{d.Label}: the lab is on it";
+        return press.Contains('@') && int.TryParse(press.Split('@')[1], out int who) && who < s.Colonists.Count ? $"{FirstName(s.Colonists[who].Name)}: off to scoop up some Mars" : s.Tech is { Labs: 0 } ? $"{d.Label}: once a lab stands" : data.Tech.Experiments.Any(e => "exp:" + e.Id == job && e is { Sols: > 0, LabS: <= 0 }) ? $"{d.Label}: set up. It runs by itself now" : $"{d.Label}: the lab is on it";
     }
 
     /// <summary>The ice find somebody was sent to stand on, or null.</summary>

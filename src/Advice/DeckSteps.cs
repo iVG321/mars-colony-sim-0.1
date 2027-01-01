@@ -103,7 +103,7 @@ public static partial class Deck
             "fit" => s.Buildings.Any(b => b.Kind == d.Node && b.Work == null && UpgradeRows(s, data, b).Any(r => r.Def.Id == d.Exp && r.Fitted)),
             "research" => s.Tech!.Nodes.FirstOrDefault(x => x.Id == d.Node) is not { } rn || rn.Known,
             "make" => s.Stocks.Any(x => x.Resource == d.Make && x.EverMade),
-            _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending,
+            _ => s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is not { } x || x.Why is LabWhy.Done or LabWhy.Sending || s.Tech!.Selfs.Any(r => r.Job == "exp:" + x.Id),   // one that runs by itself asks for nothing more
         };
     }
 
@@ -191,7 +191,7 @@ public static partial class Deck
             else if (d.Do == "test" && s.Tech!.Experiments.FirstOrDefault(x => x.Id == d.Exp) is { } x)
             {
                 if (x.Why == LabWhy.Running) yield return Is(GoalStep.Going, s.Buildings.FirstOrDefault(b => data.Buildings.TryGetValue(b.Kind, out var bd) && bd.Parts.Any(p => p.Law == "lab_bench"))?.Id);
-                else yield return x.Why == LabWhy.Ok ? Do(x.FetchKg <= 0 ? data.Steps.Words["soil_verb"] : d.Verb ?? d.Label, "lab:exp:" + x.Id + (x.FetchKg > 0 && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : ""), x.FetchKg <= 0 && data.Tech.Experiments.Any(e => e.Id == x.Id && e.FetchKg > 0) ? data.Steps.Words["soil_here"] : "") : Is(GoalStep.Later);
+                else yield return x.Why == LabWhy.Ok ? Do(x.FetchKg <= 0 && data.Tech.Experiments.Any(e => e.Id == x.Id && e.FetchKg > 0) ? data.Steps.Words["soil_verb"] : d.Verb ?? d.Label, "lab:exp:" + x.Id + (x.FetchKg > 0 && FetchHands(s, data).FirstOrDefault() is { } who ? "@" + who.Index.ToString(Inv) : ""), x.FetchKg <= 0 && data.Tech.Experiments.Any(e => e.Id == x.Id && e.FetchKg > 0) ? data.Steps.Words["soil_here"] : "") : Is(GoalStep.Later);
             }
         }
     }

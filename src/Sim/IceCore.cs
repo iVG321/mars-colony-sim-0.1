@@ -79,7 +79,7 @@ public sealed partial class Colony
         }
         if (!home) return;
         if (CoreCheck is not { } e) { CoresCleared(); return; }
-        if (_labJob == "exp:" + e.Id) CoreSeat();
+        if (_labJob.StartsWith("exp:", StringComparison.Ordinal) && FetchWaits() == null) CoreSeat();   // the core, or the test it has to wait for
         if (M.LabBench.Length == 0 || _labJob == "exp:" + e.Id || _labJob.StartsWith("exp:", StringComparison.Ordinal)) return;
         if (_labJob.Length > 0) _tMade = [.. _tMade, AsideMark + _labDoneS.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ":" + _labJob];
         int used = Math.Min(e.Samples, _samples);
