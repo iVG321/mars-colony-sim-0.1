@@ -514,8 +514,11 @@ public static class RoutePlanner
         }
         var passed = new int[points.Count];
         Array.Fill(passed, -1);
-        if (stops.Count > 0) BackRound(map, car, b, stops[0]);
-        bool there = Line(map, car, b, stops, passed, dock);
+        // from beside its own lane (the cargo pad): the shortest way in with a change of gear or two, not out and round
+        bool hop = points.Count == 0 && reverseFirst <= 0 && dock is { } near0 && Dist(b.Last.X, b.Last.Y, near0.MouthX, near0.MouthY) < 3 * car.R
+            && Search(map, car, b, b.X.Count - 1, near0.MouthX, near0.MouthY, near0.Bay.H, 0, near0);
+        if (!hop && stops.Count > 0) BackRound(map, car, b, stops[0]);
+        bool there = hop || Line(map, car, b, stops, passed, dock);
         bool docks = there && dock != null;
         b = Ease(map, car, b, start);
         if (docks)
@@ -753,7 +756,7 @@ public static class RoutePlanner
     /// </summary>
     public sealed class Tracks
     {
-        const double TrackApartM = 10, TripS = 400 / 88775.0;
+        const double TrackApartM = 16, TripS = 400 / 88775.0;
         public readonly Dictionary<int, (double X, double Y, int N, int Uses, float Last)> Cells = new();
         public Tracks(DriveMap map, TrackMark[] marks)
         {
@@ -782,20 +785,20 @@ public static class RoutePlanner
         public double Cost(int c, double trail) => Cells.TryGetValue(c, out var e) ? Math.Pow(trail, 0.5 + Math.Min(3, e.Uses) / 2.0) : 1;
     }
 
-    static (TrackMark[] Of, DriveMap Map, Tracks Is)? s_tracks;
+    static Tuple<TrackMark[], DriveMap, Tracks>? s_tracks;   // one object: legs are planned on several threads
     /// <summary>The tracks of these marks: kept for the next who asks with the same ones (a route being drawn asks at every move of the mouse).</summary>
     static Tracks TracksOf(DriveMap map, TrackMark[] marks)
     {
-        if (s_tracks is { } s && ReferenceEquals(s.Of, marks) && ReferenceEquals(s.Map, map)) return s.Is;
+        if (s_tracks is { } s && ReferenceEquals(s.Item1, marks) && ReferenceEquals(s.Item2, map)) return s.Item3;
         var made = new Tracks(map, marks);
-        s_tracks = (marks, map, made);
+        s_tracks = Tuple.Create(marks, map, made);
         return made;
     }
 
     /// <summary>The way from a pose to (gx, gy) with the tracks there are to choose from, or null: no tracks, too near, no way, or it uses none of them. Notes the stretch on them (b.Trail).</summary>
     static List<(double X, double Y)>? TrailWay(DriveMap map, Car car, Builder b, Pose at, double gx, double gy, bool lane)
     {
-        if (b.Tracks is not { Cells.Count: > 0 } t || Dist(at.X, at.Y, gx, gy) < 2 * car.R) return null;
+        if (b.Tracks is not { Cells.Count: > 0 } t || Dist(at.X, at.Y, gx, gy) < (lane ? 4 : 2) * car.R) return null;
         var on = new List<(double X, double Y)>();
         var way = map.CorridorAround(at.X, at.Y, gx, gy, NoCells, b.Roads, car, t, on);
         if (way == null || on.Count == 0) return null;
