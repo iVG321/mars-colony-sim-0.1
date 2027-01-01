@@ -143,6 +143,7 @@ public sealed partial class Colony
             _haulLoadedKg += g;
         }
         ClearWaits();
+        CratesOff();
         FieldWants(tEnd);
         TrayWants(tEnd);
         BladeWants(tEnd);

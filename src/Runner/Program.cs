@@ -87,6 +87,7 @@ public static class Program
                     }
                     return 0;
                 }
+                case "--move": { string from = args[++i]; var xy = args[++i].Split(',').Select(x => double.Parse(x, Inv)).ToArray(); return MoveCheck.Run(dataDir, from, xy[0], xy[1], args.Contains("old")); } // SAVE X,Y [old]: MoveCheck.cs
                 case "--plates": // SAVE: what every upgrade's plate says at each kind of building in it, in numbers
                 {
                     CultureInfo.CurrentCulture = Inv;

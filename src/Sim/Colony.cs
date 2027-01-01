@@ -411,7 +411,9 @@ public sealed partial class Colony
             if (o is EvaOrder eva)
                 for (int a = 0; a < m.ABuilding.Length; a++)
                     if (m.BId[m.ABuilding[a]] == eva.AirlockId) _lockQueue[a] += 2;
-            if (o is PlaceOrder or CancelOrder || o is DismantleOrder down && ReadyToDismantle(down)) BuildOrder(o, layout ??= Entries(), ref rooms);
+            if (o is MoveOrder mv) MoveTaken(mv, layout ??= Entries(), ref rooms);
+            if (o is CancelOrder co) CancelTaken(co, layout ??= Entries(), ref rooms);
+            if (o is PlaceOrder || o is DismantleOrder down && ReadyToDismantle(down)) BuildOrder(o, layout ??= Entries(), ref rooms);
             if (o is FitOrder fo) FitOrderTaken(fo, layout ??= Entries());
             if (o is ManifestOrder mo) ManifestLine(mo);
             if (o is DepotOrder dpo) DepotBuy(dpo);
@@ -430,6 +432,7 @@ public sealed partial class Colony
         }
         PrioritiesFromPlan();
         if (layout != null) Relayout(layout, rooms);
+        if (_turned.Count > 0) TurnRovers();
         if (CD.On) CarrySize();   // the trays of the layout as it is now: a fresh copy, or a site just placed, has none yet, and the posts look into them
         SeatsFromPlan();
         PostsFromPlan();

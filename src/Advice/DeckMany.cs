@@ -23,8 +23,13 @@ public static partial class Deck
 
         int Whole(string res, double each)
         {
-            double free = 0;
+            double free = 0, aboard = 0;
             foreach (var st in s.Stores) if (st.Resource == res) free += st.Level;
+            // a kit on a trailer, and one that is being packed up: as good as here
+            foreach (var v in s.Vehicles) if (v.CargoRes == res) aboard += v.CargoKg;
+            foreach (var b in s.Buildings) if (b.Work is { Down: false } w) foreach (var m in w.Materials) if (m.Resource == res) aboard -= m.CarriedKg;
+            free += Math.Max(0, aboard);
+            if (def.KitResource == res) foreach (var b in s.Buildings) if (b.Work is { Down: true, Strip: false, Back: { } back }) free += back.Back.GetValueOrDefault(res);
             foreach (var b in s.Buildings)
                 if (b.Work is { Down: false } w)
                     foreach (var m in w.Materials) if (m.Resource == res && !m.Piped) free -= Math.Max(0, m.NeedKg - m.HaveKg - m.CarriedKg);

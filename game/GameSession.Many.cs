@@ -143,14 +143,16 @@ public partial class GameSession
     {
         if (sites.Count == 0) return;
         foreach (var b in sites) _live.Order(new CancelOrder(b.Id));
-        Did(false, SiteNames(sites), sites.Select(b => new Spot(b.Kind, b.X, b.Y, b.RotDeg)));
+        Did(false, SiteNames(sites), sites.Select(b => new Spot(b.Kind, b.X, b.Y, b.RotDeg) { From = b.Work?.MoveFrom }));
         SoundDesk.Current?.Ui("click");
+        if (sites.Count == 1 && sites[0].Work?.MoveFrom != null) { Said?.Invoke(Deck.MoveOffToast(_live.Latest, sites[0]) + ". Ctrl+Z: it goes on"); _hudDirty = true; return; }
         Said?.Invoke($"{char.ToUpperInvariant(SiteNames(sites)[0])}{SiteNames(sites)[1..]} called off; what was brought goes back to the stores. Ctrl+Z lays {(sites.Count == 1 ? "it" : "them")} out again");
         _hudDirty = true;
     }
 
     // ---- Ctrl+Z: the last placing or cancelling, then the one before it
-    readonly record struct Spot(string Kind, double X, double Y, double Rot);
+    /// <summary>From: the machine packed up for it. Back: where the site of a move was before it went to another spot.</summary>
+    readonly record struct Spot(string Kind, double X, double Y, double Rot) { public string? From { get; init; } public (double X, double Y, double Rot)? Back { get; init; } }
     sealed record Step(bool Placed, string Name, IReadOnlyList<Spot> At, long Orders);
     readonly List<Step> _steps = new();
     const int MostSteps = 30;
@@ -179,11 +181,12 @@ public partial class GameSession
             if (!step.Placed)
             {
                 if (!ColonyHost.CheckPlace(_data, s, p.Kind, p.X, p.Y, p.Rot, _host.World).Ok) continue;
-                _live.Order(new PlaceOrder(p.Kind, p.X, p.Y, p.Rot)); done++;
+                _live.Order(s.Buildings.Any(b => b.Id == p.From && b.Work == null) ? new MoveOrder(p.From!, p.Kind, p.X, p.Y, p.Rot) : new PlaceOrder(p.Kind, p.X, p.Y, p.Rot)); done++;
                 continue;
             }
             if (s.Buildings.FirstOrDefault(b => b.Kind == p.Kind && Math.Abs(b.X - p.X) < 0.01 && Math.Abs(b.Y - p.Y) < 0.01) is not { } b) continue;
-            if (Waits(b)) { _live.Order(new CancelOrder(b.Id)); done++; }
+            if (p.Back is { } back) { if (b.Work is { CanResite: true }) { _live.Order(new MoveOrder(b.Id, p.Kind, back.X, back.Y, back.Rot)); done++; } else stands++; }
+            else if (Waits(b)) { _live.Order(new CancelOrder(b.Id)); done++; }
             else if (b.Work == null && _data.Buildings[b.Kind].Marked) { _live.Order(new DismantleOrder(b.Id, false)); done++; }
             else stands++;
         }
@@ -260,8 +263,13 @@ public partial class GameSession
     {
         if (_moving is { } was)   // packed up over there, and the site here waits for its crate
         {
-            _live.Order(new DismantleOrder(was, false));
-            if (s.Buildings.FirstOrDefault(b => b.Id == was) is { } from) Said?.Invoke(Deck.MoveToast(_data, from, _ghostKind));
+            _live.Order(new MoveOrder(was, _ghostKind, _placeAt.X, _placeAt.Y, _ghostRot));
+            if (s.Buildings.FirstOrDefault(b => b.Id == was) is { } from)
+            {
+                bool again = from.Work is { Down: false };
+                Said?.Invoke(again ? Deck.ResiteToast(from) : Deck.MoveToast(_data, from, _ghostKind));
+                Did(true, again ? "the new spot" : $"Moving the {Deck.Short(from)}", new[] { new Spot(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot) { Back = again ? (from.X, from.Y, from.RotDeg) : null } });
+            }
             StopPlacing(); return;
         }
         Did(true, def.Name, new[] { new Spot(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot) });

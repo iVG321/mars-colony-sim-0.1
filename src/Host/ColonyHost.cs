@@ -62,9 +62,10 @@ public sealed class ColonyHost
     public PlaceCheck CheckPlace(string kind, double x, double y, double rot) => CheckPlace(Data, Snapshot(), kind, x, y, rot, World);
 
     /// <summary>The same check against a snapshot (the view's ghost: it holds a snapshot, not the colony), then the map's word on the ground.</summary>
-    public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null)
+    public static PlaceCheck CheckPlace(GameData data, ColonySnapshot s, string kind, double x, double y, double rot, WorldMap? world = null, string? without = null)
     {
         var stand = Stand(s);
+        if (without != null) stand = stand.Where(f => f.Id != without).ToList();   // a site on its way to another spot leaves its own free
         var c = Placement.Check(data, kind, x, y, rot, stand, s.Ground);
         if (!c.Ok || world == null) return c;
         var found = s.Scout?.Found;

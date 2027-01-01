@@ -17,6 +17,9 @@ public sealed record EvaOrder(string AirlockId) : Order;
 /// <summary>Stake out a site for a building of Kind, centred at (X, Y) metres, turned Rot degrees clockwise. The crew carry its kit from the
 /// cargo pad and build it. Refused (dropped) where the clearance rule says no.</summary>
 public sealed record PlaceOrder(string Kind, double X, double Y, double Rot) : Order;
+/// <summary>Pack up the machine BuildingId and set it up again at (X, Y): a site there, and the old one coming down for its crate. The two know each other (Sim/Move.cs): the site called off
+/// while the old one still stands, and it stays where it was. BuildingId may also be the site of such a move that nobody has begun: the move goes to another spot.</summary>
+public sealed record MoveOrder(string BuildingId, string Kind, double X, double Y, double Rot) : Order;
 /// <summary>Take a site away before it stands: its kit goes back to the pad.</summary>
 public sealed record CancelOrder(string BuildingId) : Order;
 /// <summary>Take a standing building apart (data/salvage.json): Strip cuts the kit up for material and spares, else it goes back in its crate. A room is emptied and closed up first: the order

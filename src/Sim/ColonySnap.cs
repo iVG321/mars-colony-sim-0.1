@@ -392,6 +392,7 @@ public sealed partial class Colony
             _wWorkers[w], m.WSeats[w], haul + (inflight ? CarryingFor(b) : 0), wait, _wBuilders[w], asked, got,
             m.Spine.Bands[_posed ? _p.DBand[td] : m.DBandBase[td]])
         {
+            MoveFrom = m.WDown[w] ? null : MovedFrom(m.BId[b]), MoveTo = m.WDown[w] ? MovedTo(m.BId[b]) : null, CanResite = CanResite(b),
             Place = _workPlace[w], Queue = lined, First = _workFirst[w],
             Materials = mats, Ride = RideNow(b), OnFoot = m.BRide[b] && !m.BField[b] ? WalksFar(b) : (byte)0, Strip = m.BState[b] == LayoutEntry.Stripping, Back = m.WDown[w] && m.BDef[b].Fit == null ? Yield(b, m.BFits[b]) : null,
             DigM3 = m.WDown[w] ? 0 : m.Data.Buildings[m.BKind[b]].Cost.DigM3,

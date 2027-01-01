@@ -105,8 +105,13 @@ public static partial class Deck
     /// <summary>What was said when the player moved one.</summary>
     public static string MoveToast(GameData data, BuildingSnap from, string to) => $"They pack the {Short(from)} up and set it up again" + (to == "ice_drill" && from.Kind != to ? ", with the drill on" : "") + ": about a sol";
 
+    /// <summary>What was said when a move went to another spot, or was called off.</summary>
+    public static string ResiteToast(BuildingSnap site) => $"The {Short(site)} goes there instead";
+    public static string MoveOffToast(ColonySnapshot s, BuildingSnap site) => s.Buildings.FirstOrDefault(b => b.Id == site.Work?.MoveFrom) is { Work.Down: true } old
+        ? $"Move called off: the {Short(old)} stays where it is" : $"Move called off. The {Short(site)} is in its crates, free for another spot";
+
     /// <summary>The key on a building coming down.</summary>
-    public static string KeepTip(GameData data, BuildingSnap b) => data.Buildings[b.Kind].Pressurised
+    public static string KeepTip(GameData data, BuildingSnap b) => b.Work?.MoveTo != null ? "Call the move off: it stays here, and the site at the new spot goes" : data.Buildings[b.Kind].Pressurised
         ? "Call the work off: it stays, and fills with air again before anyone goes in" : "Call the work off: it stays, with what is in it";
 
     /// <summary>What was said when a site, or the work on a building coming down, was called off.</summary>

@@ -434,7 +434,7 @@ public sealed class Door
                 else if (Spots.Find(_data, s, kind, _host.World) is { } spot) at = spot;
                 else return "no spot takes it";
                 if (_host.CheckPlace(kind, at.X, at.Y, at.Rot) is { Ok: false } bad) return "red, " + Why.Placement(bad, _data, Deck.HolesNow(s));
-                Give(new PlaceOrder(kind, at.X, at.Y, at.Rot)); Give(new DismantleOrder(x.Id, false));
+                Give(new MoveOrder(x.Id, kind, at.X, at.Y, at.Rot));
                 return Deck.MoveToast(_data, x, kind);
             }
             case "stop" when crew >= 0: if (!s.Colonists[crew].CanStop) return "greyed out: nothing to stop"; Give(new StopOrder(crew)); return Deck.Stopped(new[] { s.Colonists[crew] });

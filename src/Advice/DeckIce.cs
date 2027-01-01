@@ -110,7 +110,7 @@ public static partial class Deck
             return CoreNo(s, data, f) is { } no ? new(core, null, so + no, auto) : new(core, CorePress(f), $"{so}{(CoreLater(s, data) ?? HoleWay(f, data))}. {RightAuto}", auto);
         }
         if (taker == null) return null;
-        if (f.Sand) return IceDigger(s, data, at) != null ? null : SandMove(s, data, f) is { } dig ? new(dig.Verb, dig.Press, $"One digger here feeds a whole smelter. {dig.Why}") : new("Place a digger", null, "No digger to spare");
+        if (f.Sand) return IceDigger(s, data, at) != null ? null : SandMove(s, data, f) is { } dig ? new(dig.Verb, dig.Press, $"One digger here feeds a whole smelter. {dig.Why}") : new("Place a digger", null, NoDigger(s, data));
         string kind = KindWord(data, taker.Id);
         return s.Tech is { } t && Lock(s, taker.Id) is { } lk ? new($"Place {kind}", "place:" + taker.Id, LockWords(t, lk, data))
             : new(IceDigger(s, data, at) != null ? $"Place another {kind}" : $"Place {kind}", "place:" + taker.Id, $"Pick the exact place for the {kind} on this ice");
@@ -126,7 +126,27 @@ public static partial class Deck
         string at = string.Format(Inv, ":{0:0.0}:{1:0.0}", f.X, f.Y);
         if (data.Buildings.Values.FirstOrDefault(d => d.RichOn != null) is not { } digger) return null;
         if (KitsWaiting(s, data, Stores(s), digger.Id) > 0) return ("Place a digger", "place:" + digger.Id + at, "One still lies in its crate.");
+        // one on its way back into its crate, or in it on a trailer: nobody waits for it, so it can go here
+        string here = "place:" + digger.Id + at;
+        if (s.Buildings.FirstOrDefault(b => Is(b) && b.Work is { Down: true, Strip: false, MoveTo: null }) is { Work: { } down })
+            return ("Place a digger", here, string.Format(Inv, "One is being packed up, {0:0}% done. Its crates go there next.", down.Done * 100));
+        if (KitsLeft(s, digger) is { Left: > 0 } && s.Vehicles.FirstOrDefault(v => v.CargoRes == digger.KitResource) is { } rover)
+            return ("Place a digger", here, $"One lies in its crates on the {Low(rover.Name)}. They go there next.");
+        bool Is(BuildingSnap b) => data.Buildings[b.Kind].KitResource == digger.KitResource;
+        if ((MovableDigger(s, data) is not { } any || OnRich(s, data, any)) && s.Buildings.FirstOrDefault(b => Is(b) && b.Work is { MoveFrom: not null, CanResite: true }) is { } site)
+            return ("Bring it here instead", "resite:" + site.Id + ":" + digger.Id + at, "A digger is on its way to another spot. Its crates are not there yet.");
         return MovableDigger(s, data) is { } b && !OnRich(s, data, b) ? ("Move a digger there", "move:" + b.Id + ":" + digger.Id + at, "Packing it up, hauling and setting up: about a sol.") : null;
+    }
+
+    /// <summary>Why no digger can come: what every one of them is at.</summary>
+    static string NoDigger(ColonySnapshot s, GameData data)
+    {
+        var all = s.Buildings.Where(b => data.Buildings[b.Kind].Moves).ToList();
+        if (all.Count == 0) return "You have no digger";
+        int ice = all.Count(b => b.Work == null && data.Buildings[b.Kind].KitOf != null), sand = all.Count(b => b.Work == null && OnRich(s, data, b)), up = all.Count(b => b.Work is { Down: false }), strip = all.Count(b => b.Work is { Strip: true });
+        var where = new List<string>();
+        if (ice > 0) where.Add($"{ice} on the ice"); if (sand > 0) where.Add($"{sand} on black sand"); if (up > 0) where.Add($"{up} being set up"); if (strip > 0) where.Add($"{strip} being cut up");
+        return "No digger to spare" + (where.Count > 0 ? ": " + string.Join(", ", where) : "");
     }
 
     /// <summary>The dark patch orbit saw, and the black sand in it: mentioned, never on top. After the ice is proved, so the two hunts stay apart.</summary>

@@ -29,6 +29,7 @@ public sealed partial class Hud
             var details = Details(sel, "Every part, flow and store, with the numbers");
             var look = standing && !all ? Deck.CheckLever(s, _data, b) : default;
             var card = look.Tip == null ? new DeckKey?[] { details } : new DeckKey?[] { details, new("check:@" + b.Id, "Check", "", look.Tip, look.Can, look.Due) };
+            if (site && !all && b.Work is { MoveFrom: not null, CanResite: var open }) card = new DeckKey?[] { details, new("resite:" + b.Id, "Another spot", "", open ? "Its crates are not here yet: pick another spot, and the move goes on. What was levelled here is left behind" : "Its crates are here already", open) };
             string many = all ? $"All {sel.Alike}: " : "";
             DeckKey off = Deck.RoomLever(b) is { } room && picked.All(x => Deck.RoomLever(x) != null) ? new("switch", room.Label, "X", all ? $"{many}{(room.Label == "Open up" ? "fill them with air again" : "everyone moves out, as far as there are bunks elsewhere")}" : room.Tip, room.Can || all)
                 : sel.SwitchedOn is { } on ? new("switch", on ? "Power on" : "Power off", "X", many + (on ? "It is on. Press to switch it off: the parts stop asking for anything" : "It is off. Press to switch it back on")) { On = on }

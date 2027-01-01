@@ -1054,6 +1054,13 @@ public partial class GameSession : Node3D
                     if (Deck.DismantleNo(s, mover) is { } stays) Said?.Invoke($"{mover.Name}: {stays}");
                     else { StopPlacing(); _cancelling = _goHere = false; _placing = mv.Length > 2 ? mv[2] : Deck.MovesAs(_data, mover.Kind); _moving = mover.Id; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; ShowWhereItGoes(s); if (mv.Length > 4) LookDown(double.Parse(mv[3], Inv), double.Parse(mv[4], Inv)); Said?.Invoke($"Where to? Click the new spot, and they pack the {Deck.Short(mover)} up"); }
                 }
+                else if (id.StartsWith("resite:", StringComparison.Ordinal) && id.Split(':') is { } rs && s.Buildings.FirstOrDefault(x => x.Id == rs[1]) is { Work: { MoveFrom: not null, CanResite: true } } gone)
+                {
+                    StopPlacing(); _cancelling = _goHere = false;
+                    _placing = rs.Length > 2 ? rs[2] : Deck.MovesAs(_data, gone.Kind); _moving = gone.Id; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0;
+                    if (rs.Length > 4) LookDown(double.Parse(rs[3], Inv), double.Parse(rs[4], Inv));
+                    Said?.Invoke("Where to instead? Click the new spot");
+                }
                 else if (id.StartsWith("place:", StringComparison.Ordinal)) { _moving = null; _cancelling = _goHere = false; _row = null; _placing = _placing == id[6..] ? null : id[6..]; _placeRot = _ghostRot = 0; _turnedByHand = false; _bend = 0; _ghostPinned = null; if (_placing == null) _ghost.Visible = false; ShowWhereItGoes(s); }
                 break;
         }
@@ -1143,7 +1150,7 @@ public partial class GameSession : Node3D
         if (Placement.ToolFor(_data, def.Id, x, y, rot, s.Ground) is var tool && tool != def.Id) def = _data.Buildings[tool];   // on ice a digger is a drill
         _ghostRot = rot; _ghostKind = def.Id;
         _placeAt = (x, y);
-        _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World);
+        _placeCheck = ColonyHost.CheckPlace(_data, s, def.Id, x, y, rot, _host.World, _moving != null && s.Buildings.Any(b => b.Id == _moving && Waits(b)) ? _moving : null);
         var (dirt, poor) = Why.Dirt(def, x, y, rot, s, _data);
         string words = shut is { } grey ? Why.ShutHatch(grey.Why, _data) : carried ? "bring it to a green square and it snaps on"
             : room && _hatches.Count == 0 ? "no free hatch with room beside it: it has to join the base"
@@ -1336,7 +1343,7 @@ public partial class GameSession : Node3D
         var s = _live.Latest; var def = _data.Buildings[_placing];
         if (!planned && NoKitFor(s, def)) { Said?.Invoke($"No {def.KitWord} left for a {def.Name}. Drag to plan {(def.Pressurised ? "one" : "a row")} all the same"); SoundDesk.Current?.Ui("refuse"); return; }
         SoundDesk.Current?.Ui("place");
-        _live.Order(new PlaceOrder(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot));
+        if (_moving == null) _live.Order(new PlaceOrder(_ghostKind, _placeAt.X, _placeAt.Y, _ghostRot));
         Placed(s, def);
     }
 
@@ -1457,7 +1464,7 @@ public partial class GameSession : Node3D
         _siteMarks.Draw(s, _selected != null && _selected.StartsWith("site:", StringComparison.Ordinal) ? _selected[5..] : null);
         PlaceGhost(s);
         Undo(s, ordersIn);
-        if (_ghost.Visible && _placing != null && _street == null && _row == null && _ghostPinned == null && !_frozen && _hud.Visible) _turnHint.Show(_mouse, _hud.StripBottomY, _hud.DeckTopY, _hatch != null, _data.Buildings[_placing].Bend != null, Rows(_data.Buildings[_placing]), _kitWords, _kitsNone);
+        if (_ghost.Visible && _placing != null && _street == null && _row == null && _ghostPinned == null && !_frozen && _hud.Visible) _turnHint.Show(_mouse, _hud.StripBottomY, _hud.DeckTopY, _hatch != null, _data.Buildings[_placing].Bend != null, _moving == null && Rows(_data.Buildings[_placing]), _kitWords, _kitsNone);
         else _turnHint.Visible = false;
         PlaceMarker(s, now);
         FrameTimes.Mark("crates, ships, rovers");
@@ -1941,7 +1948,7 @@ public partial class GameSession : Node3D
             { _street = new() { (s0.X, -s0.Z) }; _streetPlan = null; }
         // a drag with anything else in hand: a row of them. A room or an upgrade has its one spot, so there the drag only means "without a kit"
         if (e is InputEventMouseMotion rm && (rm.ButtonMask & MouseButtonMask.Left) != 0 && _placing != null && _row == null && _street == null && _pressSpot is { } from && _data.Buildings.TryGetValue(_placing, out var rd) && !rd.Street && Rows(rd)
-            && rm.Position.DistanceTo(_pressAt) >= 8 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY) _row = (from, null, (from.X, from.Y));
+            && rm.Position.DistanceTo(_pressAt) >= 8 && _pressAt.Y > _hud.StripBottomY && _pressAt.Y < _hud.DeckTopY && _moving == null) _row = (from, null, (from.X, from.Y));
         if (e is InputEventMouseMotion mm && (mm.ButtonMask & MouseButtonMask.Left) != 0 && _placing == null)
         {
             // a left drag over the world: a box round colonists
