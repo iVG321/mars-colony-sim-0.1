@@ -88,7 +88,7 @@ public static partial class Deck
     {
         bool on = b.NightStaff > 0;
         string tip = "Somebody is up at night, from 18:00 to 10:00, and does the visits. In between they do what else there is. The colony picks who" + (on && b.NightStaffed == 0 ? ". Nobody is free for it now" : "");
-        return new DeckRow("Night shift", "", on && b.NightStaffed == 0 ? Tone.Notice : Tone.Calm, tip) { Keys = new[] { new RowKey("night:" + b.Id, on ? "ON" : "OFF", tip + (on ? "\nClick: no night shift any more" : "\nClick: put one on"), true, on) } };
+        return new DeckRow("Night shift", "", on && b.NightStaffed == 0 ? Tone.Notice : Tone.Calm, tip) { Keys = new[] { new RowKey("night:" + b.Id, on ? "ON" : "OFF", tip + (on ? "\nClick: no night shift any more" : "\nClick: put one on"), true, on) { Switch = true } } };
     }
 
     /// <summary>How a machine that runs alone is doing, short: "Runs alone. Next visit in 3 h".</summary>

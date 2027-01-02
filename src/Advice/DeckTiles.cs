@@ -15,7 +15,11 @@ public sealed record TileKey(string? Verb, string? Press, string? No);
 /// <summary>An upgrade as a picture tile on the building's card, with all its plate says. Picture: game/art/upgrades/ID.png, or items/NAME for one that is a good itself; Next: it is the
 /// building's next tier, and Picture its model's. Done: how far the crew are, 0 to 1. Notes: what the crew lack for it and who makes that. Keys: more than one where a kit can come off several machines.</summary>
 public sealed record UpgradeTile(string Id, string Label, string Picture, bool Next, TileState State, double Done, string Blurb, string Note, IReadOnlyList<string> Gives, IReadOnlyList<string> Costs,
-    IReadOnlyList<TilePrice> Price, double Hours, IReadOnlyList<string> Notes, IReadOnlyList<TileKey> Keys);
+    IReadOnlyList<TilePrice> Price, double Hours, IReadOnlyList<string> Notes, IReadOnlyList<TileKey> Keys)
+{
+    /// <summary>What it changes here, in numbers: all its plate says.</summary>
+    public IReadOnlyList<EffectRow> Effects { get; init; } = Array.Empty<EffectRow>();
+}
 
 /// <summary>All the tiles of a building, the next tier first, and its slots.</summary>
 public sealed record UpgradeTiles(string Building, int Used, int Slots, IReadOnlyList<UpgradeTile> Tiles);
@@ -42,7 +46,7 @@ public static partial class Deck
             bool moves = r.Press?.StartsWith("refit:", StringComparison.Ordinal) == true;
             tiles.Add(new UpgradeTile(u.Id, u.Label, u.FromEarth && cost.Local.Count > 0 ? "items/" + data.Resources[cost.Local.First().Key].Picture : "upgrades/" + u.Id, false, state, job?.Done ?? 0, u.Blurb, note, r.Gives,
                 r.Costs.Count > 0 ? r.Costs : Array.Empty<string>(), r.Fitted || job != null ? Array.Empty<TilePrice>() : Prices(s, data, cost, moves), r.Fitted || job != null ? 0 : cost.CrewHours * (moves ? 1 + data.Spine.TeardownShare : 1),
-                Array.Empty<string>(), of.Select(x => new TileKey(x.Verb, x.Press, x.No)).ToList()));
+                Array.Empty<string>(), of.Select(x => new TileKey(x.Verb, x.Press, x.No)).ToList()) { Effects = Effects(s, data, b, u) });
         }
         return tiles.Count == 0 ? null : new UpgradeTiles(b.Id, Upgrading.SlotsUsed(data, b.Fits), data.Buildings[b.Kind].Slots, tiles);
     }
@@ -63,7 +67,7 @@ public static partial class Deck
         var notes = site != null || locked ? new List<string>() : UpgradeMaterials(s, f, data, to).Where(m => !m.Here).Select(m => m.Words).ToList();
         return new UpgradeTile("next:" + to.Id, to.Name, "thumbs/" + to.Model, true, site != null ? TileState.Fitting : locked ? TileState.Locked : no != null ? TileState.Blocked : TileState.Open, site?.Work!.Done ?? 0, to.Blurb,
             site != null ? string.Format(Inv, "Being built, {0:0}%", Math.Floor(site.Work!.Done * 100)) : "Next tier", gives, Array.Empty<string>(), site != null ? Array.Empty<TilePrice>() : price, site != null ? 0 : to.Cost.CrewHours, notes,
-            new[] { new TileKey("Build it", "upgrade:" + b.Id, no) });
+            new[] { new TileKey("Build it", "upgrade:" + b.Id, no) }) { Effects = NextEffects(data, now, to) };
     }
 
     static List<TilePrice> Prices(ColonySnapshot s, GameData data, BuildCost cost, bool moved)

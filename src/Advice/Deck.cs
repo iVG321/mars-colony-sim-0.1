@@ -57,8 +57,13 @@ public sealed record DeckCard(string Title, string Sub, string Status, Tone Stat
     readonly IReadOnlyList<DeckPanel>? _panels;
     /// <summary>The picture tiles of what can be fitted to it, at the card's right end. Null: nothing can.</summary>
     public UpgradeTiles? Upgrades { get; init; }
+    /// <summary>Its priority lever, at the right of its name and state. Null: it has none.</summary>
+    public PriorityLever? Lever { get; init; }
     /// <summary>Small words at the right of its name and of its state (its place in the queue).</summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+    /// <summary>How scratched and how dusty its frame looks, 0 to 1: a building that wants its parts or a wipe. 0: it is fine.</summary>
+    public double Scratched { get; init; }
+    public double Dusty { get; init; }
 }
 
 /// <summary>
@@ -604,7 +609,7 @@ public static partial class Deck
         var siteCols = new List<DeckColumn> { new(w.Strip ? "STRIPPING" : w.Down ? "TEARDOWN" : "KIT AND WORK", kit), new("CREW", crew) };
         if (SiteSeats(b)) { crew.RemoveAll(r => r.Left.Length == 0); (crew[0], crew[1]) = (crew[1], crew[0]); crew.InsertRange(1, Short(w).Select(x => new DeckRow("Still short", string.Format(Inv, "{0:#,0} kg {1}", x.Kg, x.Word), Tone.Notice, "The work stops there until the stores have it. More people on the site do not help with that"))); siteCols[1] = new("WORK", crew); }
         if (WorkersAt(s, b) is { } who) siteCols.Add(who);
-        return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols);
+        return new DeckCard(b.Name, sub, status, tone, why, b.Kind, siteCols) { Lever = Lever(s, b, data) };
     }
 
     /// <summary>What a site waits for that has to be made here first, who makes it and about how long that takes, in the two lines the card has for it, and the pace as a row. Null: it waits for something else.</summary>

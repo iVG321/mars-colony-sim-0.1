@@ -3,7 +3,8 @@ using MarsColony.Advice;
 namespace MarsColony.View;
 
 /// <summary>One thing to press on the console: its id, its words, its key letter, its hover, whether it works now and whether it is lit.</summary>
-public sealed record DeckKey(string Id, string Label, string Letter, string Tip, bool Enabled = true, bool Lit = false);
+/// <param name="On">It is a switch, and this is how it stands; null: an ordinary key.</param>
+public sealed record DeckKey(string Id, string Label, string Letter, string Tip, bool Enabled = true, bool Lit = false, bool? On = null);
 
 /// <summary>
 /// The bottom strip of the console: one solid machine across the bottom, one height whatever is open (data/console.json). Left: the map and its overlay keys.

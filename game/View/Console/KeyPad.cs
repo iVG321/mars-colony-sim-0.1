@@ -55,9 +55,23 @@ public sealed partial class KeyPad : Control
         k.Letter = key.Letter;
         k.Disabled = !key.Enabled;
         k.Show(word, null, null, MetalPaint.Amber, still ? MetalPaint.InkDim : null, MetalPaint.Tip(key.Tip), under);
+        k.Art = key.On is { } on ? (to, pad, down, ink) => Switch(to, pad, down, key, on) : null;
         k.Lit = key.Lit;
         k.MouseDefaultCursorShape = key.Enabled ? CursorShape.PointingHand : CursorShape.Arrow;
         k.QueueRedraw();
+    }
+
+    /// <summary>The on and off of what is picked: a switch in the rubber, how it stands now under it.</summary>
+    static void Switch(RubberKey k, Rect2 pad, float down, DeckKey key, bool on)
+    {
+        float high = Mathf.Round(Mathf.Clamp(pad.Size.Y * 0.40f, 14, 22)), wide = Mathf.Round(Mathf.Min(pad.Size.X - 24, high * 2.1f)), x = Mathf.Round(pad.GetCenter().X - wide / 2);
+        int px = MetalPaint.FitSize(MetalPaint.Bold, "POWER OFF", k.FontPx, 8, pad.Size.X - 6);
+        float top = Mathf.Round(pad.Position.Y + (pad.Size.Y - high - px - 3) / 2);
+        SwitchPaint.Toggle(k, new Rect2(x, top, wide, high), on, 0, true);
+        string word = key.Label.ToUpperInvariant();
+        MetalPaint.Text(k, MetalPaint.Bold, new Vector2(Mathf.Round(pad.GetCenter().X - MetalPaint.Width(MetalPaint.Bold, word, px) / 2), top + high + px + 2), word, px, on ? MetalPaint.Ink : MetalPaint.InkDim);
+        int small = Math.Max(9, k.FontPx - 2);
+        MetalPaint.Text(k, MetalPaint.Bold, new Vector2(pad.End.X - 4 - MetalPaint.Width(MetalPaint.Bold, key.Letter, small), pad.Position.Y + small + 1), key.Letter, small, MetalPaint.Amber);
     }
 
     /// <summary>About this wide, so that three keys alike fill it.</summary>

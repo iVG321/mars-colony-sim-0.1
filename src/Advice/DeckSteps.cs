@@ -206,12 +206,61 @@ public static partial class Deck
     static List<BuildingSnap> StopsLeft(ColonySnapshot s, GameData data, StepDef d) => d.Stops.Where(x => s.Tech?.Checked.Contains(x.Kind) != true)
         .Select(x => s.Buildings.FirstOrDefault(b => b.Work == null && Counts(data, b.Kind, x.Kind))).OfType<BuildingSnap>().ToList();
 
-    /// <summary>The check-up's button ("check:STEP"): one person to each stop nobody has been sent to, as far as there are free hands.</summary>
+    /// <summary>The stops of every check-up that are still open: what Check-up at the bottom right sends people to. With none left it is the same round again, for who wants to know.</summary>
+    static List<BuildingSnap> CheckRound(ColonySnapshot s, GameData data, out bool due)
+    {
+        var steps = data.Steps.Steps.Where(d => d.Do == "check").ToList();
+        var list = StepsOn(s, data) ? steps.SelectMany(d => StopsLeft(s, data, d)).ToList() : new List<BuildingSnap>();
+        due = list.Count > 0;
+        if (!due) list = steps.SelectMany(d => d.Stops).Select(x => s.Buildings.FirstOrDefault(b => b.Work == null && Counts(data, b.Kind, x.Kind))).OfType<BuildingSnap>().ToList();
+        return list.Distinct().ToList();
+    }
+
+    /// <summary>A check-up's button: "check:STEP" and "check:all" send one person to each stop nobody has been sent to, as far as there are free hands, "check:@BUILDING" one to that building.</summary>
     public static IReadOnlyList<(CrewMemberSnap Who, BuildingSnap At)> CheckTrip(ColonySnapshot s, GameData data, string press)
     {
-        if (OutsideHeld(s) || data.Steps.Steps.FirstOrDefault(d => "check:" + d.Id == press) is not { } step) return Array.Empty<(CrewMemberSnap, BuildingSnap)>();
-        return s.Colonists.Where(AtHand).Zip(StopsLeft(s, data, step).Where(b => !SentTo(s, b))).ToList();
+        bool held = OutsideHeld(s);
+        IEnumerable<BuildingSnap> stops;
+        if (press == "check:all") stops = CheckRound(s, data, out _).Where(b => b.Indoor || !held);
+        else if (press.StartsWith("check:@", StringComparison.Ordinal)) stops = s.Buildings.Where(b => b.Id == press[7..] && b.Work == null && (b.Indoor || !held));
+        else if (!held && data.Steps.Steps.FirstOrDefault(d => "check:" + d.Id == press) is { } step) stops = StopsLeft(s, data, step);
+        else return Array.Empty<(CrewMemberSnap, BuildingSnap)>();
+        return s.Colonists.Where(AtHand).Zip(stops.Where(b => !SentTo(s, b))).ToList();
     }
+
+    /// <summary>The Check key of one building's card: what it says, whether it can be pressed, and whether a check is due (its lamp).</summary>
+    public static (string Tip, bool Can, bool Due) CheckLever(ColonySnapshot s, GameData data, BuildingSnap b)
+    {
+        bool due = StepsOn(s, data) && data.Steps.Steps.Any(d => d.Do == "check" && StopsLeft(s, data, d).Any(x => x.Id == b.Id));
+        if (SentTo(s, b)) return ("Somebody is on the way to it", false, due);
+        if (CheckTrip(s, data, "check:@" + b.Id).Count == 0) return (OutsideHeld(s) && !b.Indoor ? "Nobody goes outside now" : "Nobody is free to go now", false, due);
+        return ((due ? "Nobody has looked at it yet. " : "") + "Somebody goes there and tells you how it is", true, due);
+    }
+
+    /// <summary>Check-up at the bottom right: the same for everything that waits for a look.</summary>
+    public static (string Tip, bool Can, bool Due) CheckAllLever(ColonySnapshot s, GameData data)
+    {
+        var round = CheckRound(s, data, out bool due);
+        string names = string.Join(", ", round.Select(b => Low(b.Name)));
+        int go = CheckTrip(s, data, "check:all").Count;
+        string send = $"Send {(go == 1 ? "1 person" : go + " people")}";
+        return (round.Count == 0 ? "Nothing to look at" : go == 0 ? round.Any(b => SentTo(s, b)) ? "They are on their way" : OutsideHeld(s) && round.All(b => !b.Indoor) ? "Nobody goes outside now" : "Nobody is free to go now"
+            : due ? $"{send} to look at what nobody has checked yet: {names}" : $"Everything was checked. {send} round again: {names}", go > 0, due);
+    }
+
+    /// <summary>What somebody sent to look at a building found there, for the toast; null: their order was something else.</summary>
+    public static string? CheckFound(ColonySnapshot s, GameData data, CrewMemberSnap c, OrderEndSnap e)
+    {
+        if (e is not { Why: OrderEndWhy.Done, Job: CrewJob.Go }) return null;
+        // the one of that name they stand at
+        if (s.Buildings.Where(b => b.Work == null && b.Name == e.BuildingName).MinBy(b => (b.X - c.X1) * (b.X - c.X1) + (b.Y - c.Y1) * (b.Y - c.Y1)) is not { } b) return null;
+        string said = data.Steps.Steps.SelectMany(d => d.Stops).FirstOrDefault(x => Counts(data, b.Kind, x.Kind)).Said is { Length: > 0 } read ? Read(s, read)
+            : Sentence(Why.Line(b, s.Cuts)) + (b.Wear.Count > 0 ? string.Format(Inv, ", condition {0:0}%.", b.Wear.Min(w => w.Condition) * 100) : ".");
+        return $"{FirstName(c.Name)}: {said}";
+    }
+
+    static string Read(ColonySnapshot s, string words) => Said(words, ("o2", s.Air.Count > 0 ? s.Air[0].O2Kpa.ToString("0", Inv) : "0"),
+        ("water", s.Stores.Where(x => x.Resource == "water_clean").Sum(x => x.Level).ToString("#,0", Inv)), ("battery", (s.BatteryFrac * 100).ToString("0", Inv)));
 
     /// <summary>What the player reads after sending them.</summary>
     public static string CheckToast(IReadOnlyList<(CrewMemberSnap Who, BuildingSnap At)> trip)

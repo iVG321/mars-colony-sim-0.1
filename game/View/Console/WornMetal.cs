@@ -8,7 +8,8 @@ namespace MarsColony.View;
 public static class WornMetal
 {
     const int SheetW = 512, SheetH = 96;
-    static readonly Dictionary<int, ImageTexture> _sheets = new();
+    static readonly Dictionary<int, ImageTexture> _sheets = new(), _clean = new();
+    static ImageTexture? _dust;
 
     static float Hash(int x, int y, int seed)
     {
@@ -26,6 +27,38 @@ public static class WornMetal
         float fx = x - ix, fy = y - iy;
         fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
         return Mathf.Lerp(Mathf.Lerp(Hash(ix, iy, seed), Hash(ix + 1, iy, seed), fx), Mathf.Lerp(Hash(ix, iy + 1, seed), Hash(ix + 1, iy + 1, seed), fx), fy);
+    }
+
+    /// <summary>What blew on and stayed: thick and thin in patches, white where it lies, so the caller gives it its colour. One sheet: nobody sees it come back.</summary>
+    static ImageTexture DustSheet()
+    {
+        if (_dust != null) return _dust;
+        var px = new byte[SheetW * SheetH * 4];
+        for (int y = 0; y < SheetH; y++)
+            for (int x = 0; x < SheetW; x++)
+            {
+                float v = 0.55f * Noise(x / 34f, y / 13f, 61) + 0.30f * Noise(x / 7f, y / 5f, 62) + 0.15f * Hash(x, y, 63);
+                int i = (y * SheetW + x) * 4;
+                byte light = (byte)(205 + 50 * Hash(x, y, 64));
+                (px[i], px[i + 1], px[i + 2], px[i + 3]) = (light, light, light, (byte)(255 * Mathf.SmoothStep(0.22f, 0.72f, v)));
+            }
+        return _dust = ImageTexture.CreateFromImage(Image.CreateFromData(SheetW, SheetH, false, Image.Format.Rgba8, px));
+    }
+
+    /// <summary>The same steel before anything happened to it: brushed, a hair of a scratch here and there, no rust.</summary>
+    static ImageTexture CleanSheet(int k)
+    {
+        if (_clean.TryGetValue(k, out var made)) return made;
+        var px = new byte[SheetW * SheetH * 3];
+        for (int y = 0; y < SheetH; y++)
+            for (int x = 0; x < SheetW; x++)
+            {
+                float gx = k * SheetW + x;
+                float s = Mathf.Clamp(0.74f + 0.15f * (Noise(gx / 46, y * 0.9f, 1) - 0.5f) + 0.13f * (Noise(gx / 90, y / 21f, 2) - 0.5f) + 0.05f * (Hash(k * SheetW + x, y, 3) - 0.5f), 0, 1);
+                int i = (y * SheetW + x) * 3;
+                (px[i], px[i + 1], px[i + 2]) = ((byte)(s * 255), (byte)(s * 0.985f * 255), (byte)(s * 0.965f * 255));
+            }
+        return _clean[k] = ImageTexture.CreateFromImage(Image.CreateFromData(SheetW, SheetH, false, Image.Format.Rgb8, px));
     }
 
     static ImageTexture Sheet(int k)
@@ -71,7 +104,7 @@ public static class WornMetal
 
     /// <summary>The metal inside an outline, tinted, lighter at its top than at its bottom. <paramref name="cutAt"/>: from where on the endless
     /// metal it is cut, so two strips above each other do not wear the same marks.</summary>
-    public static void Fill(CanvasItem ci, Vector2[] pts, Color tint, Vector2 cutAt = default)
+    public static void Fill(CanvasItem ci, Vector2[] pts, Color tint, Vector2 cutAt = default, bool clean = false, bool dust = false)
     {
         float left = pts.Min(p => p.X), right = pts.Max(p => p.X), top = pts.Min(p => p.Y), span = Mathf.Max(1, pts.Max(p => p.Y) - top);
         for (int k = Mathf.FloorToInt((left + cutAt.X) / SheetW); k * SheetW - cutAt.X < right; k++)
@@ -86,14 +119,31 @@ public static class WornMetal
                 float down = (piece[i].Y - top) / span;
                 ink[i] = tint.Lightened(0.09f * (1 - down)).Darkened(0.20f * down);
             }
-            ci.DrawPolygon(piece, ink, uv, Sheet(k));
+            ci.DrawPolygon(piece, ink, uv, dust ? DustSheet() : clean ? CleanSheet(k) : Sheet(k));
+        }
+    }
+
+    /// <summary>Dust along the inside of an outline: thick at the edge, gone <paramref name="wide"/> further in, <paramref name="foot"/> at its foot, where it gathers. The caller's item mirrors its textures.</summary>
+    public static void Rim(CanvasItem ci, Vector2[] pts, Color tint, float thick, float wide, float foot, Vector2 cutAt)
+    {
+        float left = pts.Min(p => p.X), right = pts.Max(p => p.X), top = pts.Min(p => p.Y), low = pts.Max(p => p.Y);
+        // the same outline, moved in on each side
+        Vector2 In(Vector2 p) => new(Mathf.Lerp(left + wide, right - wide, (p.X - left) / (right - left)), Mathf.Lerp(top + wide, low - foot, (p.Y - top) / (low - top)));
+        Vector2 Uv(Vector2 p) => new((p.X + cutAt.X) / SheetW, (p.Y + cutAt.Y) / SheetH);
+        for (int i = 0; i < pts.Length; i++)
+        {
+            Vector2 a = pts[i], b = pts[(i + 1) % pts.Length], c = In(b), d = In(a);
+            if (a.DistanceTo(b) < 0.5f) continue;
+            Color on = tint with { A = thick }, gone = tint with { A = 0 };
+            ci.DrawPolygon(new[] { a, b, c, d }, new[] { on, on, gone, gone }, new[] { Uv(a), Uv(b), Uv(c), Uv(d) }, DustSheet());
         }
     }
 
     /// <summary>A plate of it: worn bright along its upper edges, in shadow along its lower ones.</summary>
-    public static void Plate(CanvasItem ci, Vector2[] pts, Color tint, Vector2 cutAt = default, float shine = 1)
+    public static void Plate(CanvasItem ci, Vector2[] pts, Color tint, Vector2 cutAt = default, float shine = 1, float worn = 1)
     {
-        Fill(ci, pts, tint, cutAt);
+        if (worn < 1) Fill(ci, pts, tint, cutAt, clean: true);
+        if (worn > 0) Fill(ci, pts, tint with { A = worn }, cutAt);
         var centre = Vector2.Zero;
         foreach (var p in pts) centre += p;
         centre /= pts.Length;

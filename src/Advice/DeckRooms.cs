@@ -41,19 +41,19 @@ public static partial class Deck
 
     static readonly string[] Washing = { "seldom", "daily", "often" }, Meals = { "small", "full", "big" };
 
-    /// <summary>How generously the colony lives: two rows with keys, on the Colony tab.</summary>
-    static DeckColumn Standards(ColonySnapshot s)
+    /// <summary>How generously the colony lives: two rows with sliders, under the crew on the Colony tab.</summary>
+    static DeckRow[] Standards(ColonySnapshot s)
     {
         DeckRow Row(string name, string what, int level, string[] words, string tip) => new(name, "", Tone.Calm, tip) { Keys = new[]
         {
-            new RowKey($"std:{what}:-1", "−", "Live leaner", level > 0), new RowKey("", words[level], "", true, level != 1), new RowKey($"std:{what}:+1", "+", "Live better", level < 2),
+            new RowKey($"std:{what}:-1", "−", "Live leaner", level > 0), new RowKey("", words[level], "", true, level != 1) { At = level, Stops = words.Select((w, i) => new RowKey($"std:{what}:{i - level}", w, $"{name}: {w}", i != level)).ToArray() }, new RowKey($"std:{what}:+1", "+", "Live better", level < 2),
         } };
         bool wash = s.Buildings.Any(b => b.UseKind == PlaceUse.Wash && b.Work == null);
-        return new DeckColumn("HOW THEY LIVE", new[]
+        return new[]
         {
             Row("Wash", "water", s.WaterStandard, Washing, "How often they take a shower. Less saves water for the recycler to clean; more keeps everyone cleaner and happier." + (wash ? "" : " It needs a wash station: there is none yet")),
             Row("Meals", "food", s.FoodStandard, Meals, "Small meals make the food last a third longer and everyone grumble. Big ones cheer them up and use 15% more. Nobody starves on small meals"),
-        });
+        };
     }
 
     public static string StandardToast(string what, int level) => what == "water"
