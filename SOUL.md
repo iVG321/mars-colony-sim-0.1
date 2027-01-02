@@ -58,8 +58,8 @@ Ivo and Claude are still brainstorming this. **It is not a build order.** Build 
 | Group | Goods |
 |---|---|
 | From Mars | regolith, ice, Mars air |
-| Materials | steel, polymer, bricks, glass* |
-| Made things | beams*, panels*, chips*, spare parts |
+| Materials | steel, polymer, bricks, glass |
+| Made things | beams, panels, chips*, spare parts |
 | Life support, in its own box | O2, N2, CO2, water (clean, dirty), food |
 | Numbers | research*, money (Earth's $) |
 
@@ -69,15 +69,14 @@ What feeds what, as sketched: regolith to steel (through the metal ore in it) an
 
 ### Claude's suggestions, NOT agreed
 
-- The recipes above for glass, beams, panels and chips. Numbers: docs/journal/glass-and-beams.md.
-- Beams and panels replace today's "building parts".
+- The recipe above for chips. (Glass, beams and panels are in the game and have replaced "building parts": docs/journal/glass-and-beams.md.)
 - The rich field is found on the map later, and is regolith with more ore in it.
 - Brine stays a loss, not a good. Slag, scrap, compost and patch kits stay off the main chart.
 - "Research opens what Mars makes, money buys what Earth makes. If nobody has done it on Mars, it needs both."
 - An experiment leans towards research or towards money.
 - Wellbeing is a level you keep up, not something you spend. Only a toilet and sink in the first base.
 - The landing bonus fades over about 30 sols, person by person. Only a few appointed people get the fancy wants.
-- Order: check the sums at 4, 50, 200 and 1,000 people; then research; beams and panels; toilet and needs; rich field, glass and chips; staff and the commander's suite.
+- Order: check the sums at 4, 50, 200 and 1,000 people; then research; toilet and needs; rich field and chips; staff and the commander's suite.
 
 ### Still open
 
