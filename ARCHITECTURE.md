@@ -45,7 +45,7 @@ Converter, Generator, Store, Conduit (the solver's edges: cables, pipes, tubes),
 - The battery is one Store with a reserve floor per band. Emergency packs are not part of it.
 - Old "keep lines" become plain store targets, filled by priority.
 - Rover charging is life support, spares are industry, research is at the bottom.
-- **All spine rules live in `data/spine.json`**: band order, floors, `min_load`, bump size, store targets. The economy view reads the same file. Ivo changes rules while testing by editing numbers. The only hard-coded rule: life support is on top.
+- **All spine rules live in `data/spine.json`**: band order, floors, what the power switch of the base makes of them (`battery.modes`), `min_load`, bump size, store targets. The economy view reads the same file. Ivo changes rules while testing by editing numbers. The only hard-coded rule: life support is on top.
 
 ## 5. State
 
