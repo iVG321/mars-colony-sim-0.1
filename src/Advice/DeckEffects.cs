@@ -26,7 +26,8 @@ public static partial class Deck
         bool on = (u.Global ? s.Upgrades : b.Fits).Contains(u.Id);
         var rest = b.Fits.Concat(s.Upgrades.Where(x => data.Upgrades[x].Fits.Contains(b.Kind))).Where(x => x != u.Id && data.Upgrades.ContainsKey(x)).Distinct().Select(x => data.Upgrades[x]).ToList();
         var without = Upgrading.Apply(data.Buildings[b.Kind], rest);
-        var with = Upgrading.Apply(data.Buildings[b.Kind], rest.Append(u));
+        // one that shares its place (an arm where a robot stands) comes off for it, so this one is never counted on top of that
+        var with = Upgrading.Apply(data.Buildings[b.Kind], rest.Where(x => u.Group == null || x.Group != u.Group).Append(u));
         var rows = new List<EffectRow>();
         // what is measured at the building now is its amount with the upgrade on, or without it
         (double Was, double Is) By(double now, double times) => on ? (now / times, now) : (now, now * times);
