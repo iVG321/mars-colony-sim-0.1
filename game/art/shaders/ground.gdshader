@@ -879,9 +879,28 @@ void fragment() {
         float wisp = noise(sp * vec2(0.05, 0.35) + 9.0);               // ~20 m by 3 m inside them
         float streak = smoothstep(0.4, 0.8, plume) * (0.55 + 0.45 * wisp);
         gust = smoothstep(0.2, 0.8, plume) * smoothstep(0.3, 0.75, wisp);   // what dims a lamp at night: the wisps (yard_light.gdshader has the same)
+        // gusts: broad fronts that run through a little faster than the dust they lift, so it thickens and thins again every quarter of a minute or so
+        float blow = smoothstep(0.30, 0.72, noise(to_wind * (p - storm_blown * 1.3) * vec2(0.0065, 0.0040) + 27.0));
+        streak *= mix(0.80, 1.35, blow);
         float lum = dot(c, vec3(0.3, 0.55, 0.15));
         c = mix(c, mix(vec3(lum), c, 0.6) * 0.9 + storm_dust * 0.08, 0.25 * storm);    // the dust in the air flattens the ground
         c = mix(c, storm_dust * 1.05, streak * storm * 0.45);
+#ifndef FAR
+        // and low over the ground thin snakes of it, a hand or two wide and many metres long: they wind as they run, bend round whatever stands there
+        // (the yard's own soft edge says which way is out) and leave its lee bare. Gone before they are too thin to draw
+        float thin = (1.0 - smoothstep(0.10, 0.26, mpx)) * storm;
+        if (thin > 0.01) {
+            vec2 off = vec2(-wd.y, wd.x) * 2.2 / base_size, up_ = wd * 3.5 / base_size;
+            float left = textureLod(base_map, buv - off, 0.0).b, right = textureLod(base_map, buv + off, 0.0).b, before = textureLod(base_map, buv - up_, 0.0).b;
+            vec2 q = to_wind * (p - storm_blown * 1.7);
+            float side = dot(p, vec2(-wd.y, wd.x));
+            q.y += 2.2 * (noise(vec2(dot(p, wd) * 0.045, side * 0.06) + 5.0) - 0.5) + 0.9 * (noise(vec2(dot(p, wd) * 0.16, side * 0.11) + 51.0) - 0.5) + 2.4 * (right - left);
+            float vein = 1.0 - abs(2.0 * noise(q * vec2(0.040, 0.62) + 63.0) - 1.0), vein2 = 1.0 - abs(2.0 * noise(q * vec2(0.075, 1.35) + 19.0) - 1.0);
+            float snake = smoothstep(0.72, 0.99, vein) + 0.55 * smoothstep(0.74, 0.99, vein2);
+            snake *= smoothstep(0.30, 0.70, noise(q * vec2(0.055, 0.16) + 88.0)) * mix(0.35, 1.0, blow) * (1.0 - 0.75 * smoothstep(0.25, 0.85, max(before, base.b)));
+            c = mix(c, storm_dust * vec3(1.9, 2.9, 4.6), min(snake, 1.0) * thin * 0.70);
+        }
+#endif
         if (far > 0.0) {
             vec2 hp = to_wind * (p - storm_blown * storm_aloft);
             hp.y += 70.0 * noise(hp * vec2(0.0035, 0.006) + 13.0);                                             // they snake

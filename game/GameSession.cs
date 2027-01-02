@@ -68,6 +68,7 @@ public partial class GameSession : Node3D
     readonly PipeLayer _pipes = new();
     readonly PowerLines _power = new();
     YardLights _yard = null!;
+    readonly StormDust _stormDust = new();
     TyreMarks _tyres = null!;
     WearRules _wearRules = null!;
     readonly SiteLayer _siteMarks = new();
@@ -394,6 +395,7 @@ public partial class GameSession : Node3D
         _crew.Prints.Rules(_wearRules);
         _buildings.Rules = _openingRules = new OpeningRules(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")));
         AddChild(_yard = new YardLights(MarsColony.Data.Loader.FindDataDir(ProjectSettings.GlobalizePath("res://")), _data));
+        AddChild(_stormDust);
         AddChild(_siteMarks);
         _ghost = new Ghost();
         AddChild(_ghost);
@@ -1434,6 +1436,7 @@ public partial class GameSession : Node3D
         _buildings.Move(_backdrop ? delta : _frozen ? 0 : delta * Math.Min(pace, 3));
         _locks.Move(now, _clock);
         _yard.Draw(_frozen ? 0 : delta, _world.Lamps);
+        _stormDust.Draw(s, _buildings, _world.Storm, _rig.ViewDistance);
         _crates.Lit(_yard.Burning);
         FrameTimes.Mark("machines moving");
         _buildings.SeamsUnder(_roofs); _buildings.See(); _locks.See();
