@@ -2,6 +2,18 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**The research page in five lanes (2 Jan). Same 40 boxes, needs and hours; your old saves open.**
+
+- **Five lanes:** water, air and gas, metal and building, power and signal, food and people. Each has its colour and the sign the build menu already uses. Nine boxes sit one row lower, and a box never moves: the page no longer zooms.
+- **The plate beside the picture says how a box stands:** the time it takes, percent and a bar while it runs, what it lacks ("need 1" under a rock, water, an ice core), a tick on a darker plate when done. It reads without colour.
+- **The frame says what kind of work it is:** thin for a test of up to 4 hours (flask), chunky for a longer study (book), round corners for what runs by itself (hourglass).
+- **Picking a box lights the way to it.** What is still to do on that way has a frame in its lane's colour. A need in another lane is a small sign under the box; a click on it picks that box.
+- The side panel has the picture, the lane and small displays for time, rocks and water. Frames, keys and glass are the ones from the building cards; the page's own frame wears as the science lab does.
+- **All of it is data:** `lanes` and `tree` in `data/tech.json` (lane, place, colour, picture), sizes in `data/console.json` under `research`. Places and colours are Claude's, after the drawing.
+- **Seven pictures are still to paint.** Until then a line sketch stands there. Save a square PNG as `game/art/research/` plus `bottle`, `binder`, `film`, `panels`, `wind_log`, `trays` or `storms`, and it is used at the next start.
+- *Checked:* picking, starting a job, a shape in the dust and a need sign with real mouse input; sol 1, 8, 11, 18 and 75; a job that finishes while the page is open; 1600 x 900 and 1920 x 1080. Five saves open and save the same, and the four runs to sol 20 came out as before.
+- *Weak spots:* at 1280 x 720 the letters are small. Fifteen boxes use the building's photo on orange ground, which looks different from the painted icons. Water works, Robot haulers and Air plant were only seen as later boxes or shapes in the dust.
+
 **Storm dust, the black sand, moving a digger (night of 1 to 2 Jan). Your old saves open; all of it is for every colony.**
 
 *The reactor in the storm*
