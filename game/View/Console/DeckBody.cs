@@ -292,6 +292,9 @@ public sealed partial class DeckBody : Control
     {
         _columns.Show(cols);
         float high = Size.Y - _columnsBox.Position.Y;
+        // closer lines where a list would scroll otherwise
+        _columns.Dense = false;
+        _columns.Dense = !_columns.Fits(cols, _columnsBox.Size.X, high);
         Ends(_columnsBox, high, _columns.WantFor(cols, _columnsBox.Size.X), _columns.WholeLines(high) + (_columns.BarsUnder(cols) ? 2 : 0), _columns.RowHigh);
         _columnsBox.Fit(w => _columns.WantFor(cols, w));
         if (of != _columnsOf) { _columnsOf = of; _columnsBox.ToTop(); }
@@ -359,6 +362,19 @@ public sealed partial class DeckBody : Control
 public sealed partial class DeckColumns : Control
 {
     public bool Small { get; set; }
+    /// <summary>Closer lines, for a list that would not fit on its glass otherwise.</summary>
+    public bool Dense { get; set; }
+    /// <summary>How high the glass is: a list that would be longer stands in halves sooner. 0: nobody said.</summary>
+    public float FitHigh { get; set; }
+    /// <summary>Every row can be read at that width without scrolling.</summary>
+    public bool Fits(IReadOnlyList<DeckColumn> cols, float width, float high) { FitHigh = high; return WantFor(cols, width) <= high + 0.5f; }
+    /// <summary>And no row breaks in two: every word and its number on one line.</summary>
+    public bool OneLine(IReadOnlyList<DeckColumn> cols, float width)
+    {
+        var strips = Strips(cols, width);
+        var ws = Widths(strips, width);
+        return !strips.Where((st, i) => st.Col.Mid.Length == 0 && !Stands(st.Col, ws[i]) && LinesOf(st, ws[i]) > Math.Max(1, st.To - st.From) + st.Col.Rows.Skip(st.From).Take(st.To - st.From).Count(r => r.Right.Length == 0 && r.Keys == null)).Any();
+    }
     /// <summary>A column of more rows than this may stand in two halves, each at least so wide.</summary>
     public int SplitOver { get; init; } = 6;
     public float SplitWide { get; init; } = 165;
@@ -376,32 +392,62 @@ public sealed partial class DeckColumns : Control
 
     const float Gap = 19;
     /// <summary>From the top to the first row, with the heads in it.</summary>
-    public float HeadH { get; init; } = 17;
+    public float HeadH { get => Dense ? 13 : _headH; init => _headH = value; }
+    readonly float _headH = 17;
     const int MostWrap = 3;
-    int FontSize => Small ? 13 : 14;
-    float Line => Small ? 18 : 20;
+    int FontSize => Small || Dense ? 13 : 14;
+    float Line => Dense ? 17 : Small ? 18 : 20;
 
     public override void _GuiInput(InputEvent e)
     {
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb)
         {
             foreach (var (r, k) in _keys)
-                if (r.HasPoint(mb.Position)) { if (k.Enabled) KeyPressed?.Invoke(k.Id); AcceptEvent(); return; }
+                if (r.HasPoint(mb.Position) && Slides(k) is { } bar) { _slide = bar; _slideTo = StopAt(mb.Position.X); QueueRedraw(); AcceptEvent(); return; }
+                else if (r.HasPoint(mb.Position)) { if (k.Enabled) KeyPressed?.Invoke(k.Id); AcceptEvent(); return; }
             foreach (var (r, id) in _picks)
                 if (r.HasPoint(mb.Position)) { Picked?.Invoke(id); AcceptEvent(); return; }
+        }
+        if (e is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left } && _slide is { } held)
+        {
+            // let go: the stop it stands at now is what is asked for
+            _slide = null;
+            QueueRedraw();
+            AcceptEvent();
+            if (StopsOf(held.Row) is { } stops && _slideTo < stops.Count && stops[_slideTo] is { Enabled: true } to) KeyPressed?.Invoke(to.Id);
+            return;
         }
         if (e is InputEventMouseMotion mm)
         {
             _mouse = mm.Position;
+            if (_slide != null && StopAt(mm.Position.X) is var at && at != _slideTo) { _slideTo = at; QueueRedraw(); }
             if (_keys.Count > 0) QueueRedraw();
             var shape = _picks.Any(p => p.Rect.HasPoint(mm.Position)) || _keys.Any(k => k.Key.Enabled && k.Rect.HasPoint(mm.Position)) ? CursorShape.PointingHand : CursorShape.Arrow;
             if (MouseDefaultCursorShape != shape) MouseDefaultCursorShape = shape;
         }
     }
 
+    /// <summary>The slider under the finger: its row, where it lies and how many stops it has. The knob goes along; what it stands at counts when it is let go.</summary>
+    (string Row, float X, float Wide, int Stops)? _slide;
+    int _slideTo;
+    int StopAt(float x) => _slide is not { } s ? 0 : Mathf.Clamp((int)((x - s.X) / s.Wide * s.Stops), 0, s.Stops - 1);
+    IReadOnlyList<RowKey>? StopsOf(string row) => _cols.SelectMany(c => c.Rows).FirstOrDefault(r => r.Left == row && r.Keys != null)?.Keys!.FirstOrDefault(k => k.Stops != null)?.Stops;
+    (string, float, float, int)? Slides(RowKey k)
+    {
+        foreach (var row in _cols.SelectMany(c => c.Rows))
+            if (row.Keys?.FirstOrDefault(x => x.Stops != null)?.Stops is { } stops && stops.Contains(k))
+            {
+                var own = _keys.Where(h => stops.Contains(h.Key)).Select(h => h.Rect).ToList();
+                return (row.Left, own.Min(r => r.Position.X), own.Max(r => r.End.X) - own.Min(r => r.Position.X), stops.Count);
+            }
+        return null;
+    }
+
     public DeckColumns() { MouseFilter = MouseFilterEnum.Pass; TooltipText = " "; AddChild(_leds); AddChild(_board); _board.Pressed += id => KeyPressed?.Invoke(id); AddChild(_items); _items.Pressed += id => KeyPressed?.Invoke(id); }
 
     readonly SeatBoard _board = new();     // a column of places (DeckColumn.Seats) is keys, not rows
+    /// <summary>How worn the small metal of its keys is (PickCard.cs).</summary>
+    public float Worn { set => _board.Worn = _items.Worn = value; }
     readonly ItemBoard _items = new();     // a column of tiles (DeckColumn.Tiles) stands alone in its panel
     /// <summary>Somebody's picture, for the places they have.</summary>
     public Func<int, Texture2D?>? FaceOf { set => _board.FaceOf = value; }
@@ -457,7 +503,7 @@ public sealed partial class DeckColumns : Control
         float room = w - left - right - 20;
         return left == 0 || room < ConsoleLook.Lamp.BarLeast ? null : (Mathf.Round(left + 10), Mathf.Floor(Mathf.Min(room, WideBars ? room : ConsoleLook.Lamp.BarMost)));
     }
-    const float StandWide = 38;
+    const float StandWide = 38, SplitNarrow = 118;
 
     /// <summary>A row's bar, on the lamps' own layer. Returns its colour.</summary>
     Led.Hue Lamps(DeckColumn col, DeckRow row, Rect2 at, LedKind kind) => _leds.Put(col.Key + row.Left, new Rect2(at.Position + new Vector2(0, _shelfTop), at.Size), kind, row.Bar!.Value, row.Meter, row.Tone, row.Need is { } need && ConsoleLook.LedNeeds.TryGetValue(need, out var lines) ? lines : null);
@@ -490,7 +536,7 @@ public sealed partial class DeckColumns : Control
     int LinesOf(DeckRow row, float w) => w < 40 || row.Mid.Length > 0 ? 1 : row.Keys != null ? NamedAbove(row, w) ? 2 : 1 : Lay(row, w).Count;
 
     /// <summary>A keyed row with a name and no room for it beside its keys: the name takes the line above them.</summary>
-    bool NamedAbove(DeckRow row, float w) => row.Keys != null && row.Left.Length > 0 && w - RowKeys.WidthOf(row.Keys) - 6 < Mathf.Max(40, MetalPaint.Width(MetalPaint.Face, row.Left, FontSize));
+    bool NamedAbove(DeckRow row, float w) => row.Keys != null && row.Left.Length > 0 && w - RowKeys.WidthOf(row.Keys) - (row.Keys.Any(k => k.Stops != null) ? 3 : 6) < Mathf.Max(row.Keys.Any(k => k.Stops != null) ? 0 : 40, MetalPaint.Width(MetalPaint.Face, row.Left, FontSize));
 
     int LinesOf(Strip st, float w)
     {
@@ -512,12 +558,16 @@ public sealed partial class DeckColumns : Control
             rest.Insert(at, list[before]);
             return rest;
         }
-        while (list.Count > 0 && (width - Gap * list.Count) / (list.Count + 1) is var w && w >= (list.Max(x => x.To - x.From) > 12 ? Math.Min(145, SplitWide) : SplitWide))
+        while (list.Count > 0 && (width - Gap * list.Count) / (list.Count + 1) is var w && w >= Math.Min(SplitNarrow, SplitWide))
         {
+            // the longest would run off its glass: in halves as soon as they can be read, before that only where there is good width for them
+            float now = (width - Gap * (list.Count - 1)) / list.Count;
+            bool off = FitHigh > 0 && HeadH + list.Max(x => LinesOf(x, now)) * Line + (BarsUnder(cols) ? 3 : 0) > FitHigh + 0.5f;
+            if (!off && w < (list.Max(x => x.To - x.From) > 12 ? Math.Min(145, SplitWide) : SplitWide)) break;
             int at = 0;
             for (int i = 1; i < list.Count; i++) if (list[i].To - list[i].From > list[at].To - list[at].From) at = i;
             int rows = list[at].To - list[at].From, next = list.Where((_, i) => i != at).Select(x => x.To - x.From).DefaultIfEmpty(0).Max();
-            if (rows <= SplitOver || rows <= next + 2 || list[at].Col.Mid.Length > 0 || Stands(list[at].Col, (width - Gap * (list.Count - 1)) / list.Count)) break;
+            if (rows <= (off ? 2 : SplitOver) || rows <= next + (off ? 1 : 2) || list[at].Col.Mid.Length > 0 || Stands(list[at].Col, (width - Gap * (list.Count - 1)) / list.Count)) break;
             int mid = list[at].From + (rows + 1) / 2;
             var tail = new Strip(list[at].Col, mid, list[at].To, true);
             list[at] = list[at] with { To = mid };
@@ -702,7 +752,7 @@ public sealed partial class DeckColumns : Control
                     if (above && used + 2 > fit) break;   // never keys without their name
                     if (above) { MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, w), size, MetalPaint.InkDim); used++; y += line; }
                     if (!above) MetalPaint.Text(this, MetalPaint.Face, new Vector2(x, y - 4), MetalPaint.Fit(MetalPaint.Face, row.Left, size, left), size, MetalPaint.InkDim);
-                    RowKeys.Draw(this, row.Keys, above ? x + keys : x + w, y - line + 1, line - 1, mouse, _keys);
+                    RowKeys.Draw(this, row.Keys, above ? x + keys : x + w, y - line + 1, line - 1, mouse, _keys, _slide is { } sl && sl.Row == row.Left ? _slideTo : null);
                     if (row.Tip.Length > 0) _tips.Add((new Rect2(x, y - line, w, line), row.Tip));
                     used++;
                     continue;
@@ -751,7 +801,7 @@ public sealed partial class DeckColumns : Control
                 if (row.Bar != null)
                 {
                     float by = y + (lines - 1) * line - 1.5f;
-                    Lamps(col, row, new Rect2(x, by + 1, w, ConsoleLook.Lamp.UnderHigh), LedKind.Under);
+                    Lamps(col, row, new Rect2(x, Dense ? by : by + 1, w, ConsoleLook.Lamp.UnderHigh - (Dense ? 1 : 0)), LedKind.Under);   // closer lines: clear of the words below
                 }
                 var r = new Rect2(x, y - line, w, line * lines);
                 string whole = plain ? row.Left : $"{row.Left}: {row.Right}";

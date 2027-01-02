@@ -64,10 +64,10 @@ public sealed partial class UpgradeBoard : Control
         {
             var t = all.Tiles[i];
             bool lit = t.Id == open;
-            string says = $"{t.Id}|{t.State}|{Lamps(t)}|{lit}|{t.Note}|{t.Keys[0].No}";
+            string says = $"{t.Id}|{t.State}|{Lamps(t)}|{lit}|{t.Note}|{t.Keys[0].No}|{string.Join("/", t.Effects.Select(e => e.Delta + e.Name))}";
             if (says == _said[i]) continue;
             _said[i] = says;
-            _keys[i].TooltipText = MetalPaint.Tip(string.Join("\n", new[] { $"{t.Label}: {char.ToLowerInvariant(t.Note[0]) + t.Note[1..]}", t.Blurb, t.Keys[0].No ?? "" }.Where(x => x.Length > 0)));
+            _keys[i].TooltipText = MetalPaint.Tip(string.Join("\n", new[] { $"{t.Label}: {char.ToLowerInvariant(t.Note[0]) + t.Note[1..]}", t.Effects.Count > 0 ? string.Join("\n", t.Effects.Select(e => $"{e.Delta} {e.Name}".Trim())) : t.Blurb, t.Keys[0].No ?? "" }.Where(x => x.Length > 0)));
             _keys[i].Screen = (on, well, s, h) => Paint(on, well, s, h, t, lit);
         }
         if (slots) QueueRedraw();
@@ -148,13 +148,15 @@ public sealed partial class UpgradeBoard : Control
         tint = tint.Lerp(Colors.White, can ? 0.6f * hover : open ? 0.5f : 0.25f * hover);
         if (t.Next)
         {
-            var pic = new Rect2(well.Position + new Vector2(2, 2), new Vector2(well.Size.Y - 4, well.Size.Y - 4));
+            var pic = new Rect2(well.Position + new Vector2(2, 2), new Vector2(1, 1) * Mathf.Min(well.Size.Y - 4, Mathf.Max(28, well.Size.X - 64)));   // a narrow tile gives the name its room
             UpgradePics.Draw(on, pic, t, tint);
             float x = pic.End.X + 6, wide = well.End.X - x - 5, y = well.Position.Y + 13 + s;
             bool two = well.Size.Y > 50;     // a low tile has room for its name only: the gold edge says the rest
             if (!two) y -= 14;
             else MetalPaint.Text(on, MetalPaint.Caps, new Vector2(x, y), job ? "BUILDING" : "NEXT TIER", MetalPaint.FitSize(MetalPaint.Caps, "NEXT TIER", 10, 8, wide), L.Gold with { A = can ? 1 : 0.75f });
-            foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, t.Label, L.NamePx, wide, 2)) MetalPaint.Text(on, MetalPaint.Bold, new Vector2(x, y += L.NamePx + 1), line, L.NamePx, can ? MetalPaint.Ink : MetalPaint.InkDim);
+            int px = L.NamePx;     // a long name in a narrow tile: smaller letters before a cut word
+            while (px > 9 && MetalPaint.Wrap(MetalPaint.Bold, t.Label, px, wide, 2).LastOrDefault()?.EndsWith('…') == true) px--;
+            foreach (var line in MetalPaint.Wrap(MetalPaint.Bold, t.Label, px, wide, 2)) MetalPaint.Text(on, MetalPaint.Bold, new Vector2(x, y += px + 1), line, px, can ? MetalPaint.Ink : MetalPaint.InkDim);
             Strip(new Rect2(x, well.End.Y - foot, wide, L.LampHigh));
         }
         else
@@ -173,7 +175,7 @@ public sealed partial class UpgradeBoard : Control
                 MetalPaint.Text(on, MetalPaint.Bold, new Vector2(Mathf.Round(band.GetCenter().X - MetalPaint.Width(MetalPaint.Bold, word, px) / 2), band.Position.Y + 9.5f), word, px, down ? L.Out : L.Fitting);
             }
         }
-        if (t.State == TileState.Locked) MetalPaint.Padlock(on, new Vector2((t.Next ? well.Position.X + well.Size.Y : well.End.X) - 9, well.Position.Y + 9), MetalPaint.InkDim);
+        if (t.State == TileState.Locked) MetalPaint.Padlock(on, new Vector2((t.Next ? well.Position.X + Mathf.Min(well.Size.Y, Mathf.Max(32, well.Size.X - 60)) : well.End.X) - 9, well.Position.Y + 9), MetalPaint.InkDim);
         // open: an amber edge; the next tier's is always gold
         var edge = open ? L.Picked : t.Next ? L.Gold with { A = can ? 0.75f : 0.45f } : new Color(1, 1, 1, (can ? 0.20f : 0.12f) + 0.35f * hover);
         if (open) on.DrawRect(well.Grow(1.5f), edge with { A = 0.25f }, false, 1);

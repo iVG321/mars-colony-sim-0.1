@@ -9,6 +9,9 @@ public partial class MetalStrip : Control
     /// <summary>The metal showing round a well, and the rails of a heavy strip.</summary>
     public float Frame { get; set; } = 4;
     public float Rail { get; set; }
+    /// <summary>How worn its metal is: 1 as the console is, 0 fresh from the crate (a card's keys wear as their building does).</summary>
+    public float Worn { get => _worn; set { if (_worn == value) return; _worn = value; QueueRedraw(); } }
+    float _worn = 1;
     public float Cap => Heavy ? 9 : CapLight;
     public const float CapLight = 4;
 
@@ -51,7 +54,7 @@ public partial class MetalStrip : Control
         var all = new Rect2(Vector2.Zero, Size);
         var cutAt = Heavy ? new Vector2(0, 0) : new Vector2(1700, 44);
         float cut = Heavy ? 6 : 5;
-        WornMetal.Plate(this, MetalPaint.Chamfer(all, cut), new Color(0.22f, 0.215f, 0.21f), cutAt, 0.6f);
+        WornMetal.Plate(this, MetalPaint.Chamfer(all, cut), new Color(0.22f, 0.215f, 0.21f), cutAt, 0.6f, _worn);
         if (Heavy) Rails(cutAt);
         // a plate round every well; the metal between two that stand apart is a plate of its own
         float at = Cap, top = Rail, high = Size.Y - 2 * Rail;
@@ -76,7 +79,7 @@ public partial class MetalStrip : Control
     void Cell(Rect2 cell, Rect2 well, Vector2 cutAt)
     {
         DrawRect(cell.Grow(0.5f), new Color(0.02f, 0.02f, 0.02f, 0.85f));
-        WornMetal.Plate(this, MetalPaint.Chamfer(cell, Heavy ? 1 : 3), new Color(0.62f, 0.605f, 0.585f), cutAt, 0.8f);
+        WornMetal.Plate(this, MetalPaint.Chamfer(cell, Heavy ? 1 : 3), new Color(0.62f, 0.605f, 0.585f), cutAt, 0.8f, _worn);
         // the well's lip: dark where the metal turns down into it, bright below where it catches light
         var lip = well.Grow(1);
         DrawRect(lip, new Color(0.03f, 0.03f, 0.03f));

@@ -861,6 +861,12 @@ public partial class GameSession : Node3D
                         _hudDirty = true;
                     }
                 }
+                else if (id.StartsWith("level:", StringComparison.Ordinal))
+                {
+                    // the lever on a building's card: each picked one goes as near to that notch as it may
+                    foreach (var x in PickedBuildings(s)) if (Deck.LeverStep(s, x, _data, id[6..]) is not 0 and var by) _live.Order(new BumpOrder(x.Id, by));
+                    _hudDirty = true;
+                }
                 else if (id.StartsWith("bump:", StringComparison.Ordinal)) { _live.Order(new BumpOrder(id[5..], +1)); _hudDirty = true; }
                 else if (id.StartsWith("dismantle:", StringComparison.Ordinal))
                 {
@@ -2075,7 +2081,8 @@ public partial class GameSession : Node3D
             if (first) continue;   // a loaded game: old endings are not news
             bool picked = SelectedCrew(s).Contains(c.Index);
             if (e.Why == OrderEndWhy.Stopped) continue;   // the player stopped it: no news
-            if (e.Why != OrderEndWhy.Done || picked) Said?.Invoke(Deck.OrderEnded(c, e));
+            if (Deck.CheckFound(s, _data, c, e) is { } found) Said?.Invoke(found);
+            else if (e.Why != OrderEndWhy.Done || picked) Said?.Invoke(Deck.OrderEnded(c, e));
         }
     }
     bool _orderEndPrimed;
