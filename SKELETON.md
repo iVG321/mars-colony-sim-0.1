@@ -2,6 +2,47 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**One power switch instead of the storm card (2 Jan). Your old saves open, in Auto; no new save format.**
+
+- **HALE-9 no longer asks what the storm battery pays for.** The card, its popup and the picks behind it are gone. Whatever older parts of this file say about choosing that is history.
+- **The switch is on the Power tab, for the whole base, all game long:**
+
+| | draws on the battery | down to |
+|---|---|---|
+| Saving | life support, rooms with their heating, growing food | your own steps (33 and 50%) |
+| Auto | everything, each to its own step | 75 / 66 / 50 / 33 / 0, untouched |
+| Push | everything | 10%; under that only life support |
+
+- **Under it stands how long the battery lasts:** "The battery lasts till sol 15, 06:10", or "does not run out through the storm" with its lowest. A flip gets its answer from a short look ahead (5 sols, or to the end of a storm you know of) while the long forecast runs. A storm nobody has told you about is never given away.
+- **HALE-9 states it:** "At this rate we're dark on sol 17". His button only opens the Power tab, and the switch glows while he says it. He says it round a storm, and at any time on Push.
+- **The lever on a card counts in every place.** Move it or the switch and a machine that may draw now is called back to at once; before, it waited half an hour. The card says how far it goes: "One priority up: it runs the battery down to 50%."
+- "Idle hands" still offers the dark workshop or lab, now as one priority up.
+- **All of it is data:** `battery.modes` in `data/spine.json`, beside your numbers. The solver is still the only thing that cuts.
+
+*The storm, played once in each place (industry, same map)*
+
+| | battery lowest | coldest home | without power, of 96 h | steel by sol 20 | hurt |
+|---|---|---|---|---|---|
+| Saving | 80% | 20 °C | smelter 87, lab 68, workshop 38, drill, melter and digger 11 | 327 kg | nobody |
+| Auto | 66% | 20 °C | lab 42, smelter 32, drill 14, melter and digger 12, workshop 0 (the bot moved it up) | 335 kg | nobody |
+| Push | 10% (sol 15, 06:00) | 20 °C | lab 23, workshop 9, drill, melter and digger 5, smelter 2 | 358 kg | nobody |
+
+"Without power" counts any hour one of them got less than half of what it asked for. Life support was never cut. Push from sol 1 to sol 60: nobody hurt, lowest 10%.
+
+- **Push is a real risk, but not by itself:** the reactor carries the air, so nobody is hurt while it runs. With the reactor switched off on the storm's third day, life support goes dark after 5 hours on Push, 12 on Auto and 14 on Saving, and with nobody helping the first die after about two sols. On Push HALE-9 had warned two sols before.
+- **The workshop one priority up, on Auto:** with steel to work on it ran 50 hours in the storm instead of 25, and made 85 kg of beams instead of 33. Where the steel runs out first it gains almost nothing.
+
+*Chosen by Claude*
+
+- In Saving the ice drill and the melter wait too: they make water, they don't grow food. One priority up brings them back.
+- On Push the battery charges first only under 10%, or the machines would wait at your 40%.
+- On Push "dark" means down to 10%: the machines stop there. The rooms go on while the reactor makes enough.
+- In a storm the workshop makes up to 100 kg of beams past its usual level if its lever is up or the switch is on Push.
+
+*Checked:* the switch and the lever with real mouse input at 1920 x 1080, the switch at 1280 x 720 too; HALE-9's button; seven saves open and save the same, yours from sols 1, 8, 11 and 13 and one from the middle of the storm with a choice made; four ways of playing to sol 20, the normal and the tight start to sol 300 on Auto, nobody dead.
+
+*Weak spots:* on Saving and Auto this storm is still soft: 20 °C everywhere. In the first seconds after loading, the line says "Working it out". Frame times were not taken and `tools/gate.ps1` was not run.
+
 **The research page in five lanes (2 Jan). Same 40 boxes, needs and hours; your old saves open.**
 
 - **Five lanes:** water, air and gas, metal and building, power and signal, food and people. Each has its colour and the sign the build menu already uses. Nine boxes sit one row lower, and a box never moves: the page no longer zooms.
@@ -384,7 +425,6 @@ Normal start and its industry way to sol 300: nobody dead. Still open on the tig
 - **A hood, beds or a table say what they wait for** ("Waiting: beams, 3 kg here"). For days it was the same sentence.
 - **No false promise:** the lab no longer offers a hood for the smelter; you can fit it without the lab.
 - **The power tab** no longer says a full battery is being saved.
-- **After you choose what the storm battery pays for,** the card says "Under way", not "To do".
 - **Clearer words** on the rover, stock, ship and store cards ("Slag: 408 kg of Infinity t" is gone), and the Goals tab no longer says "All of them met" too early.
 
 **Before that (31 Dec, a second new game by hand on another map, lab first and as sloppy as I could, sol 0 to 23: no crash, nobody stuck, nobody hurt)**
@@ -551,7 +591,7 @@ Before, the reactor and the turbine carried the base through the storm and nothi
 - **"The workshop" as a choice for the battery** (new). Before, it only came with the smelters, which ate the battery in under an hour while everybody slept. One bench needs about 2.5 kW by day and turns the steel that lies there into beams. The card says how many hours the battery would last with the smelters.
 - **Shut in by the storm** was already in the game, weak and the same for all. Now each person has their own: indoors it grows for three sols, hours outside take it off. So a rested crew that sits inside pays with its mood, and one that goes out pays with rest.
 - **A cold bed is a bad bed.** Under 14 °C a night takes off 40% of what it would. So a storm without warm rooms is paid for in tired people, and those can't go and brush.
-- That is the whole circle: battery, warm rooms, rested people, reactor, battery. The choice "what does the battery pay for" now costs something whatever you pick.
+- That is the whole circle: battery, warm rooms, rested people, reactor, battery. (The choice what the battery pays for is now the power switch.)
 
 What I saw in runs to sol 20:
 
@@ -685,7 +725,7 @@ Each thing waits for one thing:
 - **Sol 5-10:** first panels, holes in the ice, a second battery, a second smelter if you want one.
 - **Sol 9-12:** drill and melter. Water had been falling every sol; now it climbs.
 - **Sol 12-14:** last batteries and panels. HALE-9 asks what the battery should pay for.
-- **Sol 14-18:** the storm, 15% sunlight. He asks again every sol: the works, warm rooms, the lab, the ice drill, or nothing.
+- **Sol 14-18:** the storm, 15% sunlight. The power switch says what may draw on the battery.
 
 ## Good first moves
 
@@ -799,7 +839,7 @@ Not in git, in this checkout:
 
 - Tiredness, suit water and trays live in `src/Sim/Carry.cs`, beside the solver, not in it.
 - What two lab studies do is read by id in code (`node:suits`, `node:cells`).
-- The storm choice, and the sol it was given, is kept as a standing order in the plan.
+- Where the power switch stands is kept as a standing order in the plan. A storm choice in an older save is still there and nothing reads it.
 - The hole count is a text mark in the save (`hole:K:N`).
 - Some kinds and goods are named in code: `regolith_panel`, `beams`, `iron_sand`, `workshop`, `smelter`.
 - Advice hides Earth's shop and the later hints until sol 18 by data, not by a rule of the game.
