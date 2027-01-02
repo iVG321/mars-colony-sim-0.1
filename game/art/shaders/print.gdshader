@@ -11,8 +11,9 @@ uniform vec2 size_m = vec2(0.23, 0.42);
 uniform float deep_m = 0.016;
 uniform float darkest = 0.4;
 uniform float brightest = 1.4;
-uniform float sharp_mpx = 0.02;        // metres a pixel: past this it hands over to the ground's own worn tone
-uniform float gone_mpx = 0.10;
+uniform float sharp_mpx = 0.05;        // metres a pixel: past this it gets fainter with every notch of the wheel, and is gone at the second
+uniform float gone_mpx = 0.40;
+uniform float least_px = 3.0;          // a sole is never drawn narrower than this, only fainter: thinner than that it would flicker
 
 uniform float wear_dust = 0.0;         // the wind's dust now (WornSnap.Dust): it hides a print by COLOR.r, 1 not at all
 
@@ -33,6 +34,7 @@ varying float crisp;                   // 1 just made: sharp and empty; 0 slumpe
 varying vec3 odd;                      // this one's own: how deep, how it leans fore and aft and sideways
 varying vec3 wpos;
 varying vec3 flat_n;
+varying float spread;  // how many times wider than it is it is drawn, far off
 varying vec4 mark;     // rgb how it looks with no sun on it, a how much of the print is here
 
 float hash(vec2 p) {
@@ -52,13 +54,16 @@ float inside(vec2 p) {
     return max(w, 0.24 * step(0.18, p.y) * step(p.y, 0.68)) - abs(p.x);
 }
 // the ground's height in a print, 1 the depth of the sole: its floor with the bars of the tread, and the low rim it pushed up
-float height(vec2 p, vec2 at) {
+float height(vec2 p, vec2 at, float fine) {
+    float soft = -smoothstep(-0.18, 0.12, inside(p)) * (1.0 - 0.35 * (1.0 - crisp));   // from further off: one soft dent
+    if (fine <= 0.0) return soft;
     // the edge crumbles, the older the more; the bars are thin and uneven, some half gone
     float d = inside(p) + (0.05 + 0.05 * (1.0 - crisp)) * (noise(at * 34.0) + 0.6 * noise(at * 83.0) - 0.8), e = mix(0.13, 0.05, crisp), in_ = smoothstep(-e, e, d);
     float bars = 0.42 * smoothstep(0.35, 0.80, abs(fract(p.y * 8.0 + 0.35 * (noise(at * 21.0) - 0.5)) * 2.0 - 1.0)) * smoothstep(0.12, 0.62, noise(at * 15.0 + 9.0)) * crisp;
     float floor_ = (1.0 - bars) * (odd.x + odd.y * (p.y - 0.5) + odd.z * p.x) + 0.16 * (noise(at * 60.0) - 0.5);
     float fill = (1.0 - crisp) * clamp(0.15 + 1.1 * noise(at * 11.0 + 31.0), 0.0, 1.0);   // dust lies in it in drifts
-    return -in_ * floor_ * (1.0 - 0.75 * fill) + 0.22 * crisp * smoothstep(-0.14, -0.04, d) * (1.0 - in_) * noise(at * 28.0 + 3.0) * 1.6;
+    float sharp = -in_ * floor_ * (1.0 - 0.75 * fill) + 0.22 * crisp * smoothstep(-0.14, -0.04, d) * (1.0 - in_) * noise(at * 28.0 + 3.0) * 1.6;
+    return mix(soft, sharp, fine);
 }
 
 void vertex() {
@@ -73,24 +78,31 @@ void vertex() {
         float layer = code.r + mod(code.g, 16.0) * 256.0 - 1.0, px = wear_pixels * 0.25;
         if (layer >= 0.0) bites = mix(1.0, packed_strength, smoothstep(0.40, 0.52, textureLod(wear_far, vec3((fract(t) * px + 4.0) / (px + 8.0), layer), 0.0).r));
     }
+    float px = length((VIEW_MATRIX * vec4(own.x, wpos.y, own.y, 1.0)).xyz) * 2.0 / abs(PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+    spread = max(1.0, least_px * px / size_m.x);
+    VERTEX.xz *= spread;
+    wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     odd = vec3(0.70 + 0.45 * hash(own * 7.0), 0.9 * (hash(own * 7.0 + 3.0) - 0.5), 0.8 * (hash(own * 7.0 + 8.0) - 0.5));
 }
 
 void fragment() {
     vec2 p = vec2(UV.x - 0.5, 1.0 - UV.y);
-    float seen = 1.0 - smoothstep(sharp_mpx, gone_mpx, length(fwidth(wpos.xz)));
+    float mpx = length(fwidth(wpos.xz)), far = clamp(log(mpx / sharp_mpx) / log(gone_mpx / sharp_mpx), 0.0, 1.0);
+    float seen = (1.0 - far) / (spread * spread);   // the same step fainter with every notch
+    // too small to draw, the bars and crumbs would only sparkle: they smooth out into one soft dent
+    float fine = 1.0 - smoothstep(0.045, 0.10, mpx), soft = clamp(1.2 * mpx / (size_m.x * spread), 0.05, 0.30);
     vec2 at = wpos.xz;
-    float d = inside(p), here = smoothstep(-0.20, -0.05, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * bites * (1.0 - wear_dust * (1.0 - COLOR.r)) * seen;
+    float d = inside(p), here = smoothstep(-0.125 - 1.5 * soft, -0.125 + 1.5 * soft, d) * step(0.02, p.y) * step(p.y, 0.99) * COLOR.a * bites * (1.0 - wear_dust * (1.0 - COLOR.r)) * seen;
     if (here < 0.04) discard;
-    const float e = 0.012;
+    float e = mix(0.06, 0.012, fine);
     vec3 rx = (INV_VIEW_MATRIX * vec4(normalize(TANGENT), 0.0)).xyz, ry = (INV_VIEW_MATRIX * vec4(cross(normalize(NORMAL), normalize(TANGENT)), 0.0)).xyz;
     vec2 ex = rx.xz * e * size_m.x, ey = ry.xz * e * size_m.y;   // the same step over the ground
-    vec2 slope = vec2(height(p + vec2(e, 0.0), at + ex) - height(p - vec2(e, 0.0), at - ex), height(p + vec2(0.0, e), at + ey) - height(p - vec2(0.0, e), at - ey)) / (2.0 * e * size_m) * deep_m;
+    vec2 slope = vec2(height(p + vec2(e, 0.0), at + ex, fine) - height(p - vec2(e, 0.0), at - ex, fine), height(p + vec2(0.0, e), at + ey, fine) - height(p - vec2(0.0, e), at - ey, fine)) / (2.0 * e * size_m) * deep_m;
     vec3 n = normalize(NORMAL), across = normalize(TANGENT), along = normalize(cross(n, across));
     // the toe is the plane's -z: seen from above, the way across turned a quarter to the left
     flat_n = n;
     NORMAL = normalize(n - across * slope.x - along * slope.y);
-    mark = vec4(vec3(1.0 + (0.14 + 0.12 * crisp) * min(0.25, height(p, at))), here);
+    mark = vec4(vec3(1.0 + mix(0.22, 0.14 + 0.12 * crisp, fine) * min(0.25, height(p, at, fine))), here);
     ALBEDO = vec3(1.0);
     ROUGHNESS = 1.0;
     SPECULAR = 0.0;

@@ -120,8 +120,9 @@
     "crisp_n": 60,
     "worn_n": 1500,
     "_crisp_n": "This many of the last steps in the colony are crisp; from there to worn_n they slump and fill with dust.",
-    "sharp_mpx": 0.02,
-    "gone_mpx": 0.09,
+    "sharp_mpx": 0.05,
+    "gone_mpx": 0.40,
+    "_gone_mpx": "Metres a pixel: all there up to sharp_mpx (the view some 35 m off), then fainter with every notch of the wheel till it is gone here (some 270 m off), and the worn path under it is what shows.",
     "buried": 0.1,
     "_buried": "Less than this of it to see under a storm's dust, and a save's file no longer keeps it."
   },

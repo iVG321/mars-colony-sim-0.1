@@ -21,7 +21,7 @@ public sealed partial class PrintLayer : Node3D
     float _buried, _hold, _gone, _sol;
     int _look0;
     const float NearM = 200;
-    public const float HideBeyondM = 130;
+    public const float HideBeyondM = 290;
     const float HalfStanceM = 0.12f;
 
     readonly MultiMesh _mm = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = new PlaneMesh { Size = SoleM } };
