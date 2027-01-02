@@ -8,10 +8,11 @@ A Mars colony sim that scales to 1000+ colonists. A clean rebuild of the old gam
 
 - `src/` one C# project per layer (Data, Laws, Plan, Snapshot, Solver, Sim, Forecast, Advice, Host, Runner).
 - `game/` the Godot 4.7.2 Mono project (the View). Textures, shaders and build thumbnails in `game/art/`.
-- `data/` new data: `spine.json` and the building format (`data/FORMAT.md`).
+- `data/` the game's data: rules, buildings, vehicles, words (`data/FORMAT.md`).
+- `tools/` the gate (`gate.ps1`) and dev tools.
 - `art/` concept art and the scripts that made it.
 - `reference/` the old game's data and model code, as a read-only quarry.
-- `docs/background/` why the rebuild: the rot audit and the parts inventory.
+- `docs/` `journal/` how each system was built, `shots/` pictures, `background/` why the rebuild (rot audit, parts inventory).
 
 ## Economy view
 
@@ -50,9 +51,9 @@ colonists on copied sites, to check the tick budget.
 
 - **Esc** in a game (with nothing selected) is the pause menu: Resume, Save, Load, Settings, Quit to menu.
 - **Saves**: three slots and an autosave once a sol, in the game's user folder (`%APPDATA%\Godot\app_userdata\Mars Colony Sim 0.1\saves`).
-  A loaded game starts paused. A save from another save format (one from format 37 opens, with every stock level on auto), or with another building or part layout (kinds, stores, parts), is listed with the reason and cannot be loaded. Changed numbers in `spine.json` or the building files do not stop a load: the save takes the data as it is now.
+  A loaded game starts paused. A save from a format older than 37 (37 and later open; a 37 save gets every stock level on auto), or with another building or part layout (kinds, stores, parts), is listed with the reason and cannot be loaded. Changed numbers in `spine.json` or the building files do not stop a load: the save takes the data as it is now.
 - **Settings** (kept in `settings.cfg` beside the saves): display (fullscreen as it comes, maximized, window; F11 or Alt + Enter flips it for now), window size, UI scale, auto-slow on warnings
-  (a new warning or critical row in Needs you drops 5x and 10x to 1x; on by default), volume (a placeholder: no sounds yet).
+  (a new warning or critical row in Needs you drops 5x and 10x to 1x; on by default), sound volumes.
 
 The screen is one mission control console in worn metal. The top strip shows real amounts, each display one fixed width; hover one for its forecast. Its last display is the weather: the sky (clear, storm, flare, and how long) and the temperature outside.
 Its right corner is HALE-9's: the worst trouble, else the current goal with its pay, else one calm line, with the key that does it; N opens the rest
@@ -101,8 +102,7 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   no line no order reaches Earth. The Sun silences it for two weeks every 26 months.
 - **Power card** (journal `docs/journal/power-card.md`): what went wrong or what tonight brings, who makes and who wants power, and what helps,
   with buttons. HALE-9 offers to close an empty home and says when to open it for a ship.
-- **Power ladder** (journal `docs/journal/power-ladder.md`): the starter Kilopower (8 kW), the tall wind turbine (300 kg of parts cut from
-  Mars steel, about 3 kW at night), the 40 kW surface reactor (researched here, bought from the depot or a launch) and the fission plant
+- **Power ladder** (journal `docs/journal/power-ladder.md`): the starter Kilopower (8 kW), the tall wind turbine (300 kg of Mars-made beams, about 3 kW at night), the 40 kW surface reactor (researched here, bought from the depot or a launch) and the fission plant
   (a core from Earth, Mars-made piping; 63 kW for each Mars-made radiator panel by it, 500 kW with eight).
 - **Heat and wear**: every pressurised room has its own temperature (walls lose heat to the day-night outside air; machines, crew and the
   heater bring it in; a radiator sheds it). Heat to the life support floor (12 °C) is life support, to 20 °C is homes: on a short night the
@@ -122,7 +122,7 @@ Every word on it comes from Advice (`src/Advice/Deck.cs`), every number from a s
   waits on ("off: slag heap full", "waiting: crew", "waiting: steel (steel rack empty)"). The strip's INDUSTRY cell shows the steel being
   made; the spares cell says when spares run out at this rate, or "never out" while the chain keeps up.
   The steelworks is the next step: four smelters' steel with six at work, on 20 kW, so it waits for the 40 kW reactor. It takes no Earth kit:
-  parts, bricks and regolith. Its conveyor tips surplus slag, so slag stops nothing any more. The buffer gas plant does
+  beams, bricks and regolith. Its conveyor tips surplus slag, so slag stops nothing any more. The buffer gas plant does
   the same for air: ten gas works, twelve at work, on whatever power is spare (journal `docs/journal/bigger-plants.md`).
 - **Earth** (`data/earth.json`): Earth is the clock. Goals (build a smelter, make 25 kg of steel, everyone alive at sol 100...) pay
   Mission Support (MS) once each, into an account on the cargo pad: a store like any other, with its own ledger. A launch window sends a
@@ -187,7 +187,3 @@ Beside each save the game keeps how fast the colony was played, `slot2.pace.json
 Saves are generic (ARCHITECTURE.md section 5, `src/Sim/Save.cs`): every field of the colony is written by name unless it is `[NotSaved]`
 (numbers from data, per-tick scratch), with the Plan (bumps, switches, waiting and standing orders) beside it. A new state field needs no
 save code. Change `Colony.SaveFormat` when the layout or the meaning of a saved field changes.
-
-## Roadmap
-
-**Milestone 1:** 4 crew, power, air and water only. Solver, forecast and why card, visible in Godot with the real models. It must be boringly correct and better to play than the old 4-crew start. The old game stays playable until then.
