@@ -2,6 +2,14 @@
 
 18 sols, four people, one storm. A throwaway version, never merged. Start it with `play.bat`. It saves in its own folder ("Mars Colony Sim SKELETON 18c").
 
+**Footprints and storm dust (2 Jan). Only how it looks; saves and rules are untouched.**
+
+- **Footprints stay as you zoom out.** They used to vanish within two notches of the wheel. Now they are all there from close by and get fainter and softer with each notch, over about eight, and the worn path under them is what is left. Far off a print is never drawn thinner than three pixels, only paler, so it does not flicker.
+- **Dust in the storm, slightly more of it.** Thin pale snakes of dust run low over the ground, bend round the buildings and light up when they cross a lamp's light. Gusts come and go. A thin veil blows off the edges of the roofs; it is faint on purpose. The old streaks are still there under it. All of it goes the storm's own way, grows with the storm and stands still on pause.
+- **Left out:** dust off crates and machines. They stand well inside their pads, and the veil hung in the air beside them. Rocks do not bend the snakes, only what you built does.
+- **Cost:** 5.7 to 6.0 ms a frame in his storm scene, on this PC with nothing else running (60 a second needs 16.7). Not timed with a big base.
+- How far the prints reach is `print` in `data/marks.json`.
+
 **One power switch instead of the storm card (2 Jan). Your old saves open, in Auto; no new save format.**
 
 - **HALE-9 no longer asks what the storm battery pays for.** The card, its popup and the picks behind it are gone. Whatever older parts of this file say about choosing that is history.
