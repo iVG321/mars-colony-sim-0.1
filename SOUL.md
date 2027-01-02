@@ -28,6 +28,8 @@
 
 **Reward organic layouts; never forbid grids.** Players are gently dislodged from efficiency: deep enough that it hurts, never a wall. "That's what laws of nature do in real life." (Ivo, 2026-12-09)
 
+**The terrain is in the way, not the game.** Hold every obstacle against it. Bad luck with a survey is good when it "is realistic and feels like the terrain is in the way, not the game." (Ivo, 2026-12-30)
+
 **Never bombard the player.** A resource shows up when you first make or find it.
 
 **Complexity comes from systems interacting,** not from more numbers.
