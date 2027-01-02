@@ -333,6 +333,10 @@ public static partial class Loader
         var samples = r.TryGetProperty("samples", out var sm) ? sm : default;
         var lab = r.TryGetProperty("lab", out var lb) ? lb : default;
         // the tree: each box a job the lab has, after boxes that come before it in the list
+        var lanes = new List<LaneDef>();
+        if (r.TryGetProperty("lanes", out var ln))
+            foreach (var x in ln.EnumerateObject())
+                if (!x.Name.StartsWith('_')) lanes.Add(new LaneDef(x.Name, Str(x.Value, "label"), Str(x.Value, "sign"), Str(x.Value, "colour"), Str(x.Value, "dark"), x.Value.GetProperty("cols")[0].GetInt32(), x.Value.GetProperty("cols")[1].GetInt32()));
         var tree = new List<TechStepDef>();
         var stepOf = new Dictionary<string, TechStepDef>(StringComparer.Ordinal);
         if (r.TryGetProperty("tree", out var tr))
@@ -345,7 +349,11 @@ public static partial class Loader
                 var after = List(x.Value, "after");
                 if (after.FirstOrDefault(a => !stepOf.ContainsKey(a)) is { } odd) throw new DataException($"{path}: tree: {x.Name} comes after '{odd}', which does not stand before it");
                 var pos = x.Value.GetProperty("at");
-                var step = new TechStepDef(x.Name, Str(x.Value, "label"), pos[0].GetDouble(), pos[1].GetDouble(), after, Str(x.Value, "line"), x.Value.TryGetProperty("found", out var fo) ? fo.GetString() ?? "" : "", x.Value.TryGetProperty("note", out var no) ? no.GetString() ?? "" : "");
+                var step = new TechStepDef(x.Name, Str(x.Value, "label"), pos[0].GetDouble(), pos[1].GetDouble(), after, Str(x.Value, "line"), x.Value.TryGetProperty("found", out var fo) ? fo.GetString() ?? "" : "", x.Value.TryGetProperty("note", out var no) ? no.GetString() ?? "" : "")
+                    { Lane = Str(x.Value, "lane"), Picture = Str(x.Value, "picture"), Sketch = x.Value.TryGetProperty("sketch", out var sk) ? sk.GetString() ?? "" : "" };
+                if (lanes.FirstOrDefault(l => l.Id == step.Lane) is not { } lane || step.Col < lane.From || step.Col > lane.To) throw new DataException($"{path}: tree: {x.Name} does not stand in its lane '{step.Lane}'");
+                if (tree.FirstOrDefault(o => o.Col == step.Col && o.Row == step.Row) is { } there) throw new DataException($"{path}: tree: {x.Name} stands on {there.Job}");
+                if (after.FirstOrDefault(a => stepOf[a].Lane == step.Lane && stepOf[a].Row >= step.Row) is { } high) throw new DataException($"{path}: tree: {x.Name} does not stand above '{high}'");
                 tree.Add(step); stepOf[x.Name] = step;
             }
         if (tree.Count > 0 && ordered.FirstOrDefault(n => n.Research != null && !stepOf.ContainsKey("node:" + n.Id)) is { } off) throw new DataException($"{path}: tree: the research of {off.Id} is not on it, so nobody could ever start it");
@@ -364,7 +372,7 @@ public static partial class Loader
             SamplesPerDigTrip = samples.ValueKind == JsonValueKind.Object ? (int)V(samples, "per_dig_trip", 0) : 0,
             FloorSols = lab.ValueKind == JsonValueKind.Object ? V(lab, "floor_sols", 0) : 0,
             PointsToMs = lab.ValueKind == JsonValueKind.Object ? V(lab, "points_to_ms", 0) : 0,
-            Tree = tree, StepOf = stepOf, FetchWalkM = fetches ? V(fetch, "walk_m", 0) : 0, FetchClearM = fetches ? V(fetch, "clear_m", 0) : 0,
+            Lanes = lanes, Tree = tree, StepOf = stepOf, FetchWalkM = fetches ? V(fetch, "walk_m", 0) : 0, FetchClearM = fetches ? V(fetch, "clear_m", 0) : 0,
             FetchHours = fetches && fetch.GetProperty("hours").GetProperty("value") is var fh ? (fh[0].GetDouble(), fh[1].GetDouble()) : (0, 24),
         };
     }

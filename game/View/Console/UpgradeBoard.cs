@@ -203,11 +203,15 @@ public sealed partial class UpgradeBoard : Control
 public static class UpgradePics
 {
     static readonly Dictionary<string, Texture2D?> _pics = new(StringComparer.Ordinal);
-    static Texture2D? Of(string name)
+    /// <summary>A picture by its path under game/art, without .png; null: nobody has painted it yet.</summary>
+    public static Texture2D? Of(string name)
     {
         if (_pics.TryGetValue(name, out var tex)) return tex;
         string path = $"res://art/{name}.png";
-        return _pics[name] = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+        if (ResourceLoader.Exists(path)) return _pics[name] = GD.Load<Texture2D>(path);
+        // just painted and not imported yet: as the file is
+        string file = ProjectSettings.GlobalizePath(path);
+        return _pics[name] = name.Length > 0 && System.IO.File.Exists(file) && Image.LoadFromFile(file) is { } raw && raw.GenerateMipmaps() == Error.Ok ? ImageTexture.CreateFromImage(raw) : null;
     }
 
     public static void Draw(CanvasItem on, Rect2 at, UpgradeTile t, Color tint)

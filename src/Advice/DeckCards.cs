@@ -141,7 +141,7 @@ public static partial class Deck
     }
 
     /// <summary>The card's frame by what the game knows of its worst part: clean down to 85%, well scratched once the crew want to mend it, all of it when it is broken.</summary>
-    static double ScratchOf(BuildingSnap b)
+    public static double ScratchOf(BuildingSnap b)
     {
         if (b.Work != null || b.Wear.Count == 0) return 0;
         double s = Math.Clamp((0.85 - b.Wear.Min(w => w.Condition)) / 0.5, 0, 1);

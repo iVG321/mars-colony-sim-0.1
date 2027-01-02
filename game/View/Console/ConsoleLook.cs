@@ -85,6 +85,11 @@ public static class ConsoleLook
     static float CardF(string key) => CardData.GetProperty(key).GetSingle();
     /// <summary>The grid of the card: every panel keeps to it, so their edges line up.</summary>
     public static readonly CardLook Card = new(CardF("side"), CardF("top"), CardF("foot"), CardF("title"), CardF("first"), CardF("head"), CardF("last_wide"), CardF("last_wide_small"), CardF("last_most"), CardF("lone_most"), CardF("frame"), CardF("out"), CardF("cut"), CardF("inset"), CardF("arm"), CardF("notch"), CardF("hazard"));
+    static readonly JsonElement ResearchData = Root.GetProperty("research");
+    static float ResearchF(string key) => ResearchData.GetProperty(key).GetSingle();
+    static Vector2 ResearchV(string key) => new(ResearchData.GetProperty(key)[0].GetSingle(), ResearchData.GetProperty(key)[1].GetSingle());
+    public static readonly ResearchLook Research = new(ResearchV("page"), ResearchV("tile"), ResearchF("picture"), ResearchF("plate"), ResearchF("name"), ResearchF("word"), ResearchF("head"), ResearchF("need"), ResearchF("gap"), ResearchF("line"),
+        ResearchData.GetProperty("frame").GetProperty("quick").GetSingle(), ResearchData.GetProperty("frame").GetProperty("long").GetSingle(), ResearchData.GetProperty("frame").GetProperty("self").GetSingle(), ResearchF("quick_h"));
     static readonly JsonElement SeatData = Root.GetProperty("seats");
     static float SeatF(string key) => SeatData.GetProperty(key).GetSingle();
     static Color SeatInk(string key) => new(SeatData.GetProperty("inks").GetProperty(key).GetString()!);
@@ -122,6 +127,9 @@ public static class ConsoleLook
     public static readonly IReadOnlyDictionary<string, string> Everyday = Root.GetProperty("search").EnumerateObject().Where(p => p.Name[0] != '_')
         .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal);
 }
+
+/// <summary>The research page's measures (data/console.json "research").</summary>
+public sealed record ResearchLook(Vector2 Page, Vector2 Tile, float Picture, float Plate, float Name, float Word, float Head, float Need, float Gap, float Line, float Quick, float Long, float Self, float QuickH);
 
 /// <summary>The grid of the card (data/console.json "card").</summary>
 public sealed record CardLook(float Side, float Top, float Foot, float Title, float First, float Head, float LastWide, float LastWideSmall, float LastMost, float LoneMost,

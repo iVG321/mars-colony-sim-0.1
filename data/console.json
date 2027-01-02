@@ -143,6 +143,12 @@
     "_bulb": "An old bulb: real seconds to warm up and to cool down, and how far a cool one's colour goes over to the ember's."
   },
 
+  "research": {
+    "_about": "The research page (TechMap.Page.cs), measured on a page of this size in the interface's own pixels; on another it grows or shrinks as a whole. tile: a box with its frame; picture: the square at its left; plate: how wide the state beside it is; name, word: letters of its name and of its state; head: a lane's name at the top; need: the small sign under a box whose need is in another lane; gap: between two lanes; frame: how thick, quick for a test of up to quick_h hours, long for a longer study, self (round corners) for one that runs by itself",
+    "page": [1112, 743], "tile": [90, 82], "picture": 42, "plate": 34, "name": 13, "word": 13, "head": 27, "need": 16, "gap": 12, "line": 3,
+    "frame": { "quick": 3, "long": 7, "self": 5 }, "quick_h": 4
+  },
+
   "card": {
     "_about": "The grid every panel of a picked thing's card stands on (PickCard.cs, ItemBoard.cs, SeatBoard.cs), in the interface's own pixels. side: from the glass to what is in it, left and right the same; top, foot: the same above and below; title: the line every panel's title stands on; first: where the first row of keys and pictures begins; head: between the picture, the words and the panels; last_wide, last_wide_small: the least a column of the last panel is read at; last_most: the most it takes, the console's own metal shows beside it then; lone_most: the most a column of a card's only panel takes, metal beside it too.",
     "side": 7, "top": 3, "foot": 3, "title": 12, "first": 18, "head": 10, "last_wide": 138, "last_wide_small": 124, "last_most": 232, "lone_most": 330,

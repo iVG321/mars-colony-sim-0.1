@@ -34,9 +34,8 @@ public sealed partial class TechMap
         {
             if (_now is not { } b) return;
             var all = new Rect2(Vector2.Zero, Size);
-            MetalPaint.Plate(this, MetalPaint.Chamfer(all, 6), new Color(0.62f, 0.60f, 0.57f), 1.6f);
-            SunkDisplay.Glass(this, all.Grow(-6));
-            float edge = 12, pic = Size.Y - 2 * edge;
+            SunkDisplay.Glass(this, all);
+            float edge = 9, pic = Size.Y - 2 * edge;
             var well = new Rect2(edge, edge, pic, pic);
             DrawRect(well, new Color(0, 0, 0, 0.5f));
             if (_face != null) DrawTextureRect(_face, well, false);

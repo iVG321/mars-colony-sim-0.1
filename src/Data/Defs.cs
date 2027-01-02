@@ -1213,8 +1213,16 @@ public sealed record LuckDef(string Id, double Share, string Found, string Note)
 }
 
 /// <summary>A box of the tech tree the player sees (data/tech.json tree): one thing the lab can find out. Job: "node:ID" or "exp:ID". After: the jobs that have to be
-/// done first (until then the lab cannot take it). Col, Row: where it sits, from the left and from the bottom. Line: a plain sentence or two; Found: what is known once it is done; Note: the lab notebook's line about it.</summary>
-public sealed record TechStepDef(string Job, string Label, double Col, double Row, IReadOnlyList<string> After, string Line, string Found, string Note);
+/// done first (until then the lab cannot take it). Lane: its subject (LaneDef). Col, Row: where it sits, from the left over the whole page and from the bottom. Picture: a file under game/art; Sketch: the sign that stands there while there is no such file. Line: a plain sentence or two; Found: what is known once it is done; Note: the lab notebook's line about it.</summary>
+public sealed record TechStepDef(string Job, string Label, double Col, double Row, IReadOnlyList<string> After, string Line, string Found, string Note)
+{
+    public string Lane { get; init; } = "";
+    public string Picture { get; init; } = "";
+    public string Sketch { get; init; } = "";
+}
+
+/// <summary>A lane of the research page (data/tech.json lanes): a subject with its sign, its colour and the darker one (hex), and its columns, both ends counted.</summary>
+public sealed record LaneDef(string Id, string Label, string Sign, string Colour, string Dark, int From, int To);
 
 /// <summary>One tier of a group of the build menu (data/tech.json tiers): its kinds, and what opens it. The first tier of a group has no rule and is always open.
 /// From: one of these has to stand (Ran: and have run); Made: of each entry ("parts|spares": either) something has been made here; BySol: open from then on whatever stands.</summary>
@@ -1256,6 +1264,7 @@ public sealed class TechDef
     public string CoreJob => Experiments.FirstOrDefault(e => e.Core) is { } e ? "exp:" + e.Id : "";
     /// <summary>The tree the player sees, every box after the ones it follows; and each box by its job.</summary>
     public IReadOnlyList<TechStepDef> Tree { get; init; } = Array.Empty<TechStepDef>();
+    public IReadOnlyList<LaneDef> Lanes { get; init; } = Array.Empty<LaneDef>();
     public IReadOnlyDictionary<string, TechStepDef> StepOf { get; init; } = new Dictionary<string, TechStepDef>();
     /// <summary>An experiment that starts outside: how far from the lab they scoop, how far from every wall, and between which hours they set out.</summary>
     public double FetchWalkM { get; init; }

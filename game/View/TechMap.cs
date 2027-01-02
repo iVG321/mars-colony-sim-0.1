@@ -22,6 +22,7 @@ public sealed partial class TechMap : Control
 
     readonly ConsoleWindow _win = new("TECH MAP", closes: true, padding: 12);
     readonly Control _body = new() { MouseFilter = MouseFilterEnum.Ignore };
+    readonly CardMetal _pageMetal = new(), _benchMetal = new();     // the cards' own frames, as worn as the lab is
     readonly Page _page;
     readonly BenchPane _bench;
     readonly NotebookPane _book;
@@ -35,6 +36,7 @@ public sealed partial class TechMap : Control
     IReadOnlyList<TreeBox> _tree = Array.Empty<TreeBox>();
     IReadOnlyList<TechPick> _picks = Array.Empty<TechPick>();
     string? _picked;
+    static readonly ResearchLook L = ConsoleLook.Research;
     string _sig = "";
 
     public bool Open => Visible;
@@ -55,9 +57,9 @@ public sealed partial class TechMap : Control
         _win.CloseWanted += () => CloseWanted?.Invoke();
         _win.CloseTip = "Close (K or Esc)";
         _win.Put(_body);
-        _body.AddChild(_page);
+        _body.AddChild(_pageMetal); _body.AddChild(_page); _body.AddChild(_pageMetal.Over);
         _body.AddChild(_scroll);
-        _body.AddChild(_bench);
+        _body.AddChild(_benchMetal); _body.AddChild(_bench); _body.AddChild(_benchMetal.Over);
         _body.AddChild(_book);
         _side.AddThemeConstantOverride("separation", 6);
         var clear = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };   // the scroll bar keeps off the words
@@ -73,13 +75,22 @@ public sealed partial class TechMap : Control
     {
         float high = _body.Size.Y, x = _body.Size.X - SideW;
         if (high < 100) return;
-        _page.Position = Vector2.Zero; _page.Size = new Vector2(x - SideGap, high);
+        Framed(_pageMetal, _page, new Rect2(0, 0, x - SideGap, high));
         // from the foot up: the notebook, the bench, and the picked box has the rest. A box with much to say pushes the notebook down a little
         float bench = high > 700 ? 108 : 92, need = _side.GetCombinedMinimumSize().Y + 8;
         float book = Mathf.Round(Mathf.Clamp(high - bench - 24 - need, high * 0.19f, high * 0.33f));
         _book.Position = new Vector2(x, high - book); _book.Size = new Vector2(SideW, book);
-        _bench.Position = new Vector2(x, high - book - 12 - bench); _bench.Size = new Vector2(SideW, bench);
+        Framed(_benchMetal, _bench, new Rect2(x, high - book - 12 - bench, SideW, bench));
         _scroll.Position = new Vector2(x, 0); _scroll.Size = new Vector2(SideW, high - book - bench - 24);
+    }
+
+    /// <summary>A panel in the heavy frame every card has.</summary>
+    static void Framed(CardMetal metal, Control panel, Rect2 at)
+    {
+        float rim = ConsoleLook.Card.Frame - ConsoleLook.Card.Out;
+        (metal.Position, metal.Size) = (metal.Over.Position, metal.Over.Size) = (at.Position, at.Size);
+        metal.Holes(default, [new Rect2(rim, rim, at.Size.X - 2 * rim, at.Size.Y - 2 * rim)]);
+        (panel.Position, panel.Size) = (at.Position + new Vector2(rim, rim), at.Size - 2 * new Vector2(rim, rim));
     }
 
     /// <summary>Open it, on a box if one is named: a job ("exp:E-1"), or a node's id.</summary>
@@ -104,6 +115,8 @@ public sealed partial class TechMap : Control
         if (_picked == null || _tree.All(b => b.Job != _picked)) _picked = t.Job?.Job ?? _picks.FirstOrDefault()?.Job ?? (_tree.FirstOrDefault(b => b.Look == TreeLook.Ready) ?? _tree[0]).Job;
         _win.Note = (t.Samples == 0 ? "No rock samples" : t.Samples == 1 ? "1 rock sample" : $"{t.Samples} rock samples") + (t.SamplesAboard > 0 ? $" (+{t.SamplesAboard} on the rover)" : "");
         if (t.Selfs.Count > 0) _win.Note += " · By themselves: " + string.Join(", ", t.Selfs.Select(x => $"{x.Label}, {Deck.SelfLeft(x)}"));
+        double worn = s.Buildings.FirstOrDefault(b => b.Kind == "science_lab" && b.Work == null) is { } lab ? Deck.ScratchOf(lab) : 0;
+        _pageMetal.Wear(worn, 0); _benchMetal.Wear(worn, 0);
         _page.Follow();
         _bench.Show(Deck.Bench(s, data));
         _book.Show(Deck.Notebook(s, data, _tree), _tree.Count);
@@ -169,7 +182,7 @@ public sealed partial class TechMap : Control
             return;
         }
 
-        _side.AddChild(Line(b.Def.Label, b.Look == TreeLook.Seen ? MetalPaint.InkDim : MetalPaint.Ink, 24, true));
+        _side.AddChild(new BoxHead(b, data.Tech.Lanes.First(l => l.Id == b.Def.Lane)));
         _side.AddChild(Line(b.Def.Line, MetalPaint.InkDim));
         _side.AddChild(Gap(6));
         if (b.Look == TreeLook.Seen)
@@ -223,11 +236,15 @@ public sealed partial class TechMap : Control
 
     void Costs(TreeBox b, TechSnap t)
     {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         if (b.Fetches) _side.AddChild(Line("Someone walks out for a scoop.", MetalPaint.Ink));
-        if (b.LabS > 0) _side.AddChild(Line(H(b.LabS) + " in the lab.", MetalPaint.Ink));
-        if (b.Sols > 0) _side.AddChild(Line(string.Format(System.Globalization.CultureInfo.InvariantCulture, b.LabS > 0 ? "Then it runs by itself for {0:0.#} sols. No hands needed." : "It runs by itself for {0:0.#} sols. No hands needed.", b.Sols), MetalPaint.Ink));
-        if (b.Samples > 0) _side.AddChild(Line(Rocks(b.Samples) + (t.Samples >= b.Samples ? "." : t.Samples == 0 ? ". You have none." : $". You have {t.Samples}."), t.Samples >= b.Samples ? MetalPaint.Ink : MetalPaint.Amber));
-        if (b.WaterKg >= 0.5) _side.AddChild(Line(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0} kg of water.", b.WaterKg), MetalPaint.Ink));
+        var row = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("h_separation", 6); row.AddThemeConstantOverride("v_separation", 6);
+        if (b.LabS > 0) row.AddChild(new Chip(b.LabS <= L.QuickH * 3600 ? "research" : "book", null, H(b.LabS) + " in the lab", MetalPaint.Ink));
+        if (b.Sols > 0) row.AddChild(new Chip("hourglass", null, string.Format(inv, b.LabS > 0 ? "then {0:0.#} sols by itself" : "{0:0.#} sols by itself, no hands needed", b.Sols), MetalPaint.Ink));
+        if (b.Samples > 0) row.AddChild(new Chip(null, "items/rock_samples", Rocks(b.Samples) + (t.Samples >= b.Samples ? "" : t.Samples == 0 ? ", you have none" : $", you have {t.Samples}"), t.Samples >= b.Samples ? MetalPaint.Ink : MetalPaint.Amber));
+        if (b.WaterKg >= 0.5) row.AddChild(new Chip(null, "items/water_clean", string.Format(inv, "{0:0} kg of water", b.WaterKg), MetalPaint.Ink));
+        _side.AddChild(row);
         if (b.Pays > 0) Pays(b);
     }
 
@@ -297,7 +314,7 @@ public sealed partial class TechMap : Control
     static void Bezel(CanvasItem ci, Rect2 well)
     {
         ci.DrawColoredPolygon(MetalPaint.Chamfer(new Rect2(well.Position + new Vector2(-6, -3), well.Size + new Vector2(12, 12)), 7), new Color(0, 0, 0, 0.45f));
-        MetalPaint.Plate(ci, MetalPaint.Chamfer(well.Grow(5), 5), new Color(0.62f, 0.60f, 0.57f), 1.6f);
+        WornMetal.Plate(ci, MetalPaint.Chamfer(well.Grow(5), 5), new Color(0.62f, 0.605f, 0.585f), new Vector2(1300, 10), 0.9f, 0.5f);
     }
 
     /// <summary>One rubber key in a plate of its own, as wide as what holds it.</summary>
@@ -318,219 +335,6 @@ public sealed partial class TechMap : Control
             var well = new Rect2(Key.Position, Key.Size);
             Bezel(this, well);
             if (Key.Glow > 0.01f) RubberPaint.Spill(this, well, Key.GlowInk with { A = Math.Min(1, Key.Glow) * 0.45f });
-        }
-    }
-
-    // ---- the page
-
-    /// <summary>The dust, the holes in it, the keys and the lines. It is laid out in columns and rows (data/tech.json tree "at"); how many of them it shows follows
-    /// from what is known: close in on the first box, the whole tree in the end.</summary>
-    sealed partial class Page : Control
-    {
-        const float Cols = 8, Rows = 6, CloseUp = 1.6f, MoveS = 0.45f, OpenS = 1.5f;
-        const int Most = 48;   // as in the shader
-
-        /// <summary>A box as it stands on the page. Open: how far the dust has cleared round it, 0 to 1.</summary>
-        sealed class Spot { public TreeBox Box = null!; public RubberKey? Key; public float Open; public Rect2 At; }
-
-        readonly TechMap _m;
-        readonly ColorRect _dust;
-        readonly ShaderMaterial _storm;
-        readonly Layer _under, _light, _over;
-        readonly Control _keys = new() { MouseFilter = MouseFilterEnum.Ignore };
-        readonly Dictionary<string, Spot> _spots = new(StringComparer.Ordinal);
-        readonly Vector4[] _box = new Vector4[Most];
-        readonly Vector3[] _look = new Vector3[Most];
-        Vector4 _eye, _want;    // column, row, how close, and how wide a key is, in columns: few of them may be big
-        bool _placed, _wake = true;
-
-        public Page(TechMap m)
-        {
-            _m = m;
-            MouseFilter = MouseFilterEnum.Stop; ClipContents = true;
-            _storm = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/dust_map.gdshader") };
-            _dust = new ColorRect { Material = _storm, MouseFilter = MouseFilterEnum.Ignore };
-            _under = new Layer(DrawUnder); _light = new Layer(DrawLight) { Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add } }; _over = new Layer(DrawOver);
-            foreach (var c in new Control[] { _dust, _under, _light, _keys, _over }) AddChild(c);
-            Resized += () => { foreach (var c in new Control[] { _dust, _under, _light, _keys, _over }) c.Size = Size; _wake = true; };
-        }
-
-        sealed partial class Layer : Control
-        {
-            readonly Action<CanvasItem> _draw;
-            public Layer(Action<CanvasItem> draw) { _draw = draw; MouseFilter = MouseFilterEnum.Ignore; }
-            public override void _Draw() => _draw(this);
-        }
-
-        /// <summary>The tree as it is now: new boxes get their key, and the page heads for where all of them fit.</summary>
-        public void Follow(bool heard = false)
-        {
-            float x0 = 99, x1 = -99, y0 = 99, y1 = -99, apart = 1.6f;
-            foreach (var b in _m._tree)
-            {
-                if (!_spots.TryGetValue(b.Job, out var spot)) _spots[b.Job] = spot = new Spot();
-                spot.Box = b;
-                if (b.Look == TreeLook.Dust) { spot.Open = 0; if (spot.Key is { } gone) { spot.Key = null; gone.QueueFree(); _wake = true; } continue; }
-                float c = (float)b.Def.Col, r = (float)b.Def.Row;
-                foreach (var o in _m._tree) if (o != b && o.Look != TreeLook.Dust && o.Def.Row == b.Def.Row) apart = Math.Min(apart, (float)Math.Abs(o.Def.Col - b.Def.Col));
-                (x0, x1, y0, y1) = (Math.Min(x0, c), Math.Max(x1, c), Math.Min(y0, r), Math.Max(y1, r));
-                if (spot.Key == null)
-                {
-                    string job = b.Job;
-                    spot.Key = new RubberKey();
-                    spot.Key.Pressed += () => _m.Pick(job);
-                    spot.Key.GlowChanged += _light.QueueRedraw;
-                    _keys.AddChild(spot.Key);
-                    if (!_placed) spot.Open = 1;   // the page is opened for the first time: what is known is known
-                    _wake = true;
-                }
-                bool can = b.Look == TreeLook.Ready && b.Why == LabWhy.Ok, picked = b.Job == _m._picked;
-                var ink = Ink(b);
-                spot.Key.Show(b.Def.Label, null, null, ink, b.Look == TreeLook.Seen ? MetalPaint.InkFaint : b.Look == TreeLook.Ready && !can ? MetalPaint.InkDim : ink, "", Deck.TreeWord(b, _m._t!));
-                spot.Key.Lit = can || b.Look == TreeLook.Running;
-                spot.Key.Latch(picked, heard);
-            }
-            if (x1 < x0) return;
-            float close = Mathf.Clamp(Math.Min(Cols / (x1 - x0 + 1.7f), Rows / (y1 - y0 + 1.9f)), 1, CloseUp);
-            // the way on is up: some of the dust above what is known stays in the picture, and the page never leaves the tree at its full size
-            float up = (y0 + y1) / 2 + 0.5f, halfC = Cols / 2 / close, halfR = Rows / 2 / close;
-            _want = new Vector4(close > 1.02f ? (x0 + x1) / 2 : (Cols - 1) / 2, close > 1.02f ? Math.Min(up, Math.Max(up - 0.5f, Rows + 0.65f - halfR)) : (Rows + 1) / 2, close, apart);
-            if (close > 1.02f) _want.X = Mathf.Clamp(_want.X, -0.6f + halfC, Math.Max(-0.6f + halfC, Cols - 0.4f - halfC));
-            if (close <= 1.02f) _want.Y = Math.Max(_want.Y, y1 + 0.9f - Rows / 2);   // more rows than the page has: the newest stay in the picture
-            if (!_placed) { _eye = _want; _placed = true; _wake = true; }
-            _over.QueueRedraw(); _under.QueueRedraw();
-        }
-
-        static Color Ink(TreeBox b) => b.Look switch { TreeLook.Running => MetalPaint.Amber, TreeLook.Done => Brass, TreeLook.Seen => MetalPaint.InkFaint, _ => MetalPaint.Teal };
-
-        public override void _Process(double delta)
-        {
-            if (!IsVisibleInTree() || !_placed || Size.X < 10) return;
-            float dt = Mathf.Min((float)delta, 0.05f);
-            bool moving = _wake;
-            if ((_want - _eye).Length() > 0.002f) { _eye = _eye.Lerp(_want, 1 - Mathf.Exp(-dt / MoveS)); moving = true; }
-            foreach (var s in _spots.Values) if (s.Key != null && s.Open < 1) { s.Open = Math.Min(1, s.Open + dt / OpenS); moving = true; }
-            if (!moving) return;
-            _wake = false;
-            Lay();
-        }
-
-        void Lay()
-        {
-            float cw = Size.X / Cols * _eye.Z, ch = Size.Y / Rows * _eye.Z;
-            float w = Math.Min(Math.Min(250, cw * 0.88f * _eye.W), Math.Max(50, ch * 0.56f) / 0.36f), h = Math.Clamp(w * 0.36f, 50, Math.Max(50, ch * 0.56f)), dustW = Math.Min(w, cw * 0.88f);
-            int n = 0;
-            foreach (var s in _spots.Values)
-            {
-                var mid = new Vector2(Size.X / 2 + ((float)s.Box.Def.Col - _eye.X) * cw, Size.Y / 2 - ((float)s.Box.Def.Row - _eye.Y) * ch);
-                var big = new Vector2(s.Key != null ? w : dustW, h);
-                s.At = new Rect2((mid - big / 2).Round(), big.Round());
-                float seen = Mathf.SmoothStep(0.25f, 0.85f, s.Open);
-                if (s.Key is { } k)
-                {
-                    int px = Math.Clamp((int)(w * 0.098f), 13, 23);
-                    k.FontPx = MetalPaint.FitSize(MetalPaint.Bold, s.Box.Def.Label, px, 11, w - 12);
-                    k.UnderPx = MetalPaint.FitSize(MetalPaint.Bold, k.Under ?? "", Math.Clamp((int)(px * 0.74f), 11, 16), 9, w - 12);
-                    k.Lift = Mathf.Round(h * 0.09f);
-                    k.Position = s.At.Position; k.Size = s.At.Size;
-                    k.Modulate = new Color(1, 1, 1, seen * (s.Box.Look == TreeLook.Seen ? 0.72f : 1));
-                    k.QueueRedraw();
-                }
-                if (n >= Most) continue;
-                _box[n] = new Vector4(mid.X, mid.Y, (s.Key != null ? w : dustW) / 2, h / 2);
-                float shape = s.Box.Near ? 1 : 0.7f;
-                _look[n++] = new Vector3(s.Key != null ? s.Open : 0, s.Key != null ? shape * (1 - Mathf.SmoothStep(0, 0.6f, s.Open)) : shape, s.Box.Near ? 0 : 1);
-            }
-            _storm.SetShaderParameter("page", Size);
-            _storm.SetShaderParameter("drift", new Vector2(_eye.X * cw, -_eye.Y * ch) / _eye.Z);
-            _storm.SetShaderParameter("boxes", n);
-            _storm.SetShaderParameter("box", _box);
-            _storm.SetShaderParameter("look", _look);
-            _under.QueueRedraw(); _light.QueueRedraw(); _over.QueueRedraw();
-        }
-
-        Spot? Hit(Vector2 p)
-        {
-            foreach (var s in _spots.Values) if (s.Key == null && s.At.Grow(4).HasPoint(p)) return s;
-            return null;
-        }
-
-        public override void _GuiInput(InputEvent e)
-        {
-            if (e is InputEventMouseMotion mm) MouseDefaultCursorShape = Hit(mm.Position) != null ? CursorShape.PointingHand : CursorShape.Arrow;
-            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb && Hit(mb.Position) is { } s) { _m.Pick(s.Box.Job); AcceptEvent(); }
-        }
-
-        /// <summary>The lines, from a box's top to the foot of what follows it, and the plates the keys sit in.</summary>
-        void DrawUnder(CanvasItem ci)
-        {
-            foreach (var s in _spots.Values)
-            {
-                if (s.Key == null) { if (s.Box.Job == _m._picked) ci.DrawRect(s.At.Grow(3), new Color(1, 1, 1, 0.16f), false, 1.5f); }
-                foreach (var a in s.Box.Def.After)
-                {
-                    if (!_spots.TryGetValue(a, out var p) || p.Key == null) continue;
-                    var from = new Vector2(p.At.GetCenter().X, p.At.Position.Y - 5).Round();
-                    var to = new Vector2(s.At.GetCenter().X, s.At.End.Y + 5).Round();
-                    float turn = Mathf.Round((from.Y + to.Y) / 2);
-                    int apart = (int)Math.Round(s.Box.Def.Row - p.Box.Def.Row);
-                    if (apart > 1) turn = Mathf.Round(from.Y - ((from.Y - to.Y + s.At.Size.Y + 10) / apart - s.At.Size.Y - 10) / 2);   // past a row between: it turns at once, and goes up between the boxes
-                    if (s.Key != null)
-                    {
-                        bool done = s.Box.Look == TreeLook.Done, knows = p.Box.Look == TreeLook.Done;
-                        var ink = (!knows ? MetalPaint.InkFaint : done ? Brass.Darkened(0.25f) : s.Box.Look == TreeLook.Running ? MetalPaint.Amber : MetalPaint.Teal) with { A = (done ? 0.75f : 0.8f) * Mathf.SmoothStep(0.2f, 0.7f, s.Open) };
-                        ci.DrawPolyline([from, new Vector2(from.X, turn), new Vector2(to.X, turn), to], ink, 2);
-                    }
-                    else if (p.Box.Look == TreeLook.Done || p.Open >= 1)
-                    {
-                        // into the dust, and gone
-                        var ink = (p.Box.Look == TreeLook.Done ? Brass : MetalPaint.InkDim) with { A = 0.45f };
-                        ci.DrawPolylineColors([from, new Vector2(from.X, Mathf.Lerp(from.Y, turn, 0.9f))], [ink, ink with { A = 0 }], 2);
-                    }
-                }
-            }
-            foreach (var s in _spots.Values)
-                if (s.Key is { } k && k.Modulate.A > 0.05f && s.At.Size.X > 0)
-                {
-                    ci.DrawSetTransform(Vector2.Zero);
-                    if (k.Modulate.A >= 0.99f) Bezel(ci, s.At);
-                    else ci.DrawColoredPolygon(MetalPaint.Chamfer(s.At.Grow(5), 5), new Color(0.24f, 0.235f, 0.23f, k.Modulate.A));
-                }
-        }
-
-        void DrawLight(CanvasItem ci)
-        {
-            foreach (var s in _spots.Values)
-                if (s.Key is { Glow: > 0.01f } k) RubberPaint.Spill(ci, s.At.Grow(3), k.GlowInk with { A = Math.Min(1, k.Glow) * k.Modulate.A * 0.55f });
-        }
-
-        /// <summary>The bar at a key's foot, the frame of the picked one, and HALE-9's plate.</summary>
-        void DrawOver(CanvasItem ci)
-        {
-            foreach (var s in _spots.Values)
-            {
-                if (s.Key is not { } k) continue;
-                float a = k.Modulate.A, high = Math.Clamp(Mathf.Round(s.At.Size.Y * 0.07f), 3, 6);
-                bool running = s.Box.Look == TreeLook.Running, waits = s.Box.Look == TreeLook.Ready && s.Box.Why != LabWhy.Ok;
-                var bar = new Rect2(s.At.Position.X + 8, s.At.End.Y - high - 6, s.At.Size.X - 16, high);
-                if (running)
-                {
-                    var j = _m._t!.Job;
-                    ci.DrawRect(bar, new Color(0, 0, 0, 0.6f * a));
-                    ci.DrawRect(bar with { Size = new Vector2(bar.Size.X * (float)(_m._t.Selfs.FirstOrDefault(x => x.Job == s.Box.Job) is { } self ? self.Share : j is { NeedS: > 0 } ? Math.Min(1, j.DoneS / j.NeedS) : 0), high) }, MetalPaint.Amber with { A = a });
-                }
-                else ci.DrawRect(bar, Ink(s.Box) with { A = a * (waits || s.Box.Look == TreeLook.Seen ? 0.30f : 0.95f) });
-                if (s.Box.Job == _m._picked) ci.DrawPolyline([.. MetalPaint.Chamfer(s.At.Grow(6), 6), MetalPaint.Chamfer(s.At.Grow(6), 6)[0]], new Color(0.95f, 0.95f, 0.93f, 0.85f * a), 1.6f);
-            }
-            foreach (var p in _m._picks)
-                if (_spots.TryGetValue(p.Job, out var s) && s.Key is { Modulate.A: > 0.9f })
-                {
-                    string says = _m._t!.Job != null ? "NEXT" : "HALE-9";   // with the lab at work his mark is for after it
-                    float w = MetalPaint.Width(MetalPaint.Caps, says, 11) + 12;
-                    var plate = new Rect2(s.At.End.X - w - 6, s.At.Position.Y - 14, w, 16);
-                    ci.DrawRect(plate, MetalPaint.Teal);
-                    MetalPaint.Text(ci, MetalPaint.Caps, new Vector2(plate.Position.X + 6, plate.End.Y - 4), says, 11, MetalPaint.SteelDark);
-                }
         }
     }
 }
