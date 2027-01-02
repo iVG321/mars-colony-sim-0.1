@@ -51,7 +51,8 @@ public static class Program
                 case "--crew": crew = int.Parse(args[++i], Inv); break;
                 case "--seed": { string v = args[++i]; MapSeed = v == "random" ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : ulong.Parse(v, Inv); break; }
                 case "--bench": benchTicks = int.Parse(args[++i], Inv); break;
-                case "--storm-keep": QuickBot.Keep = args[++i]; break; // skeleton 18: what the battery pays for in the storm
+                case "--power": QuickBot.PowerMode = args[++i]; break; // where the bot turns the power switch as soon as a storm is warned (spine battery.modes): saving, auto or push; "push@15" turns it on sol 15
+                case "--lift": QuickBot.LiftKind = args[++i]; break; // the bot moves the first building of this kind one priority up before the storm
                 case "--way": QuickBot.Way = args[++i]; break; // skeleton: industry, people or lab: what the bot picks when HALE-9 asks
                 case "--trays": QuickBot.Skel = true; break; // skeleton: twice a sol, what lies in every tray, who carries, hours outside
                 case "--every": printEvery = int.Parse(args[++i], Inv); break;

@@ -47,7 +47,7 @@ public sealed partial class Colony
         var m = M;
         var at = Enumerable.Repeat(-1, m.BuildingCount).ToArray();
         for (int d = 0; d < m.DemandCount; d++)
-            if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && !SpareLamps(d) && m.DBandBase[d] > at[m.DOwner[d]]) at[m.DOwner[d]] = m.DBandBase[d];
+            if (m.DBandBase[d] != 0 && m.DKind[d] != 2 && !SpareLamps(d) && BandIn(m.DOwner[d], m.DBandBase[d]) is var band && band > at[m.DOwner[d]]) at[m.DOwner[d]] = band;
         return at;
     }
 
@@ -333,10 +333,10 @@ public sealed partial class Colony
         var (homeNightW, nightWallW, nightMadeW, nightH, pipedW) = HomeNights();
         return new ColonySnapshot
         {
-            Way = m.Way, IceHunt = Plan.IceHunt, IceAim = Plan.IceAim, SandHunt = Plan.SandHunt, StormKeep = Plan.StormKeep, StormKeptSol = Plan.StormKeptSol,
+            Way = m.Way, IceHunt = Plan.IceHunt, IceAim = Plan.IceAim, SandHunt = Plan.SandHunt, PowerMode = Mode.Id, BandCharges = Mode.ChargeFirst,
             Upgrades = m.UpgradesAll, Covers = m.Covers, HomeNightW = homeNightW, NightH = nightH, NightWallW = nightWallW, PipedMeanW = pipedW, NightMadeW = nightMadeW, PowerDraws = PowerDraws(), PowerCutSince = CutSinceSol(),
             Stocks = StockSnapshot(), Log = LogSnapshot(), LastStorm = StormReportSnapshot(), WindKinds = WindKinds(), WaterStandard = Plan.StandardOf("water"), FoodStandard = Plan.StandardOf("food"), TimeS = _time, Sol = _time / m.SolS, SolS = m.SolS, LocalHour = LocalHour, DoseLimitMsv = m.DoseLimitMsv,
-            Bands = m.Spine.Bands, BandNames = m.Spine.BandNames, BandFloors = m.Spine.ReserveFloor,
+            Bands = m.Spine.Bands, BandNames = m.Spine.BandNames, BandFloors = Mode.Floor,
             Buildings = buildings, Ground = KnownGround(), OldPads = _oldPads.Length == 0 ? Array.Empty<LevelPad>() : _oldPads.Chunk(5).Select(p => new LevelPad(p[0], p[1], p[2], p[3], p[4])).ToArray(), Scout = WithRides(ScoutPicture()), Vehicles = VehicleSnaps(), Sites = ExpeditionSnaps(), Roads = Roads(), Feet = Feet(), Worn = WornPicture(), Tracks = TracksPicture(), Cuts = cuts, Stores = stores, Air = air,
             Crew = new CrewSnap(alive, _dead, minO2, minW, minF, minS, alive > 0 ? sumS / alive : 0) { MinWarm = minWarm, Mood = _moodMean, Feeling = WordOf(_moodMean), LowMoods = _moodLow, MoodCause = (MoodTerm)_moodCause, MoodCauseN = _moodCauseN, BadDays = _badDays, BirthHold = BirthHeldBy(out string birthWhy), BirthWhy = birthWhy, Children = Enumerable.Range(0, _alive.Length).Count(i => _alive[i] && Child(i)),
                 BabyBunksShort = Math.Max(0, _siteAlive[0] + DueWithin(0, m.Data.People.Num("birth_bunk_hold_sols") * m.SolS) - BunksOn(0)) },

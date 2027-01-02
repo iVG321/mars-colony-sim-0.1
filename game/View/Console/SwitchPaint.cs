@@ -71,6 +71,37 @@ public static class SwitchPaint
         Knob(ci, new Rect2(x - knob / 2, r.Position.Y + 1, knob, r.Size.Y - 2), hover, true);
     }
 
+    /// <summary>The big switch: a lamp window with its word over each place, and one wide metal cap in the slot under them, below the window that burns. at: where the cap is, between two places while it moves.</summary>
+    public static void Big(CanvasItem ci, Rect2 r, IReadOnlyList<(string Word, Color Ink)> places, float at, int hover, int font, float glow)
+    {
+        r = new Rect2(r.Position.Round(), r.Size.Round());
+        if (glow > 0) for (int i = 1; i <= 4; i++) ci.DrawColoredPolygon(MetalPaint.Chamfer(r.Grow(1 + i * 1.5f), 5 + i), MetalPaint.Amber with { A = 0.16f * glow });
+        ci.DrawColoredPolygon(MetalPaint.Chamfer(r.Grow(1), 5), glow > 0 ? Dark.Lerp(MetalPaint.Amber, 0.8f * glow) : Dark);
+        WornMetal.Fill(ci, MetalPaint.Chamfer(r, 4), Plate.Darkened(0.12f), new Vector2(360, 90), clean: true);
+        ci.DrawLine(r.Position + new Vector2(4, 0.5f), new Vector2(r.End.X - 4, r.Position.Y + 0.5f), new Color(1, 1, 1, 0.3f), 1);
+        int n = places.Count;
+        const float pad = 6;
+        float cell = Mathf.Floor((r.Size.X - 2 * pad) / n), high = Mathf.Floor((r.Size.Y - 2 * pad - 4) * 0.56f);
+        for (int i = 0; i < n; i++)
+        {
+            var w = new Rect2(r.Position.X + pad + i * cell + 2, r.Position.Y + pad, cell - 4, high);
+            float on = Mathf.Clamp(1 - Mathf.Abs(at - i), 0, 1);
+            var ink = places[i].Ink;
+            ci.DrawRect(w.Grow(1.5f), Dark);
+            if (on > 0) ci.DrawRect(w.Grow(4), ink with { A = 0.22f * on });
+            ci.DrawRect(w, new Color(0.10f, 0.09f, 0.08f).Lerp(ink, on));
+            if (on > 0) ci.DrawRect(w.Grow(-2.5f), ink.Lerp(Colors.White, 0.16f) with { A = on });
+            var word = MetalPaint.Ink with { A = hover == i ? 0.95f : 0.62f };
+            MetalPaint.Text(ci, MetalPaint.Bold, new Vector2(Mathf.Round(w.GetCenter().X - MetalPaint.Bold.GetStringSize(places[i].Word, HorizontalAlignment.Left, -1, font).X / 2), Mathf.Round(w.GetCenter().Y + font * 0.36f)), places[i].Word, font, word.Lerp(new Color(0.07f, 0.05f, 0.03f), on));
+        }
+        // the slot and the cap in it
+        float top = r.Position.Y + pad + high + 5, deep = r.End.Y - pad - top;
+        var slot = new Rect2(r.Position.X + pad, top, cell * n, deep);
+        ci.DrawRect(slot, Dark);
+        for (int i = 0; i < n; i++) ci.DrawRect(new Rect2(Mathf.Round(slot.Position.X + (i + 0.5f) * cell) - 0.5f, Mathf.Round(slot.GetCenter().Y) - 2, 1, 4), new Color(1, 1, 1, 0.28f));
+        Knob(ci, new Rect2(slot.Position.X + at * cell + 2, top + 1, cell - 4, deep - 2), hover == Mathf.RoundToInt(at) ? 1 : 0, true);
+    }
+
     /// <summary>A gear lever: a slot along the plate, a notch across it and a lamp for each place it can stand, and an amber knob. Where the notch is shut there is a screw.
     /// The lamps burn up to where it stands. Locked: the knob is steel, with a padlock.</summary>
     public static void Lever(CanvasItem ci, Rect2 r, IReadOnlyList<bool> open, float at, float hover, bool locked)

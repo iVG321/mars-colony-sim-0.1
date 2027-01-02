@@ -56,6 +56,20 @@ public sealed partial class Colony
             }
     }
 
+    /// <summary>The player moved a lever or the power switch: a machine that may draw on the battery where it stands now is called back to at once, not after the half hour that is there for power that comes and goes.</summary>
+    public void PowerTurned()
+    {
+        var m = M;
+        for (int o = 0; o < _oNoPower.Length && o < m.OBuilding.Length; o++)
+        {
+            int b = m.OBuilding[o], n = m.SiteNet[m.BSite[b], m.ResPower];
+            if (!NoPower(o) || n < 0 || m.OConvStart[o] >= m.OConvEnd[o] || BandIn(b, m.ConvBand[m.OConvStart[o]]) is var own && own < 1) continue;
+            double floor = Mode.Floor[Math.Clamp(own + Plan.BumpOf(m.BId[b]), 1, m.Bands - 1)];
+            double level = 0; for (int i = 0; i < m.StoreCount; i++) if (m.SNet[i] == n) level += _level[i];   // the net's own sum is the last tick's, and a game just loaded has had none
+            if (floor < 1 && level > (floor + m.Spine.ResumeOver) * m.NetCap[n]) { _oDark[o] = 0; _oNoPower[o] = false; }
+        }
+    }
+
     /// <summary>Seat o's machine runs, or with people at it would: the battery is over its step (well over it once it has gone without), or what is being made leaves enough
     /// for one of its machines after everything that goes before. Null: power is not what it waits for.</summary>
     bool? HasPower(int o, int band)
@@ -75,7 +89,7 @@ public sealed partial class Colony
         }
         if (net < 0 || m.NetOwner[net] >= 0) return null;
         if (asks) return false;
-        double step = m.Spine.ReserveFloor[band];
+        double step = Mode.Floor[band];
         double over = NoPower(o) && step > 0 ? Math.Min(1, step + m.Spine.ResumeOver) : BatteryFloor(net, band);
         if (_p.StoreCap[net] > 0 && _netLevel[net] > over * _p.StoreCap[net]) return true;
         ref double used = ref _bandUse[m.NetSite[net] * m.Bands + band];

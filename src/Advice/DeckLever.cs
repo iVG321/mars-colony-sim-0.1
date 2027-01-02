@@ -31,7 +31,7 @@ public static partial class Deck
             bool open = k >= high && k <= low;
             string means = (extras ? "its lamps and other extras; its life support stays on top. " : "") + (b.Work != null ? "power, materials and people go to it " : "power and people go to it ")
                 + (k == 1 ? $"right after what is {Name(0)}" : $"after what is {Name(k - 1)}") + (k < last ? $", before what is {Name(k + 1)}" : ", last of all")
-                + (b.OwnGrid ? "" : s.BandFloors[k] > 0 ? string.Format(Inv, ". It runs the battery down to {0:0}%, then it stops", s.BandFloors[k] * 100) : ". It runs the battery down to nothing");
+                + (b.OwnGrid ? "" : s.BandFloors[k] >= 1 ? ". It uses no battery while the power switch stands on Saving" : s.BandFloors[k] > 0 ? string.Format(Inv, ". It runs the battery down to {0:0}%, then it stops", s.BandFloors[k] * 100) : ". It runs the battery down to nothing");
             string tip = open ? $"{Name(k)}: {means}." + (k == at ? " It stands here now" : " Click or drag to put it here") + " (PgUp, PgDn)"
                 : $"{Name(k)}: shut. " + (k < high && high == 1 ? NoBandUp(s, b) : $"It is {Name(own)} by itself, and a building moves {(most == 1 ? "one step" : $"{most} steps")} at most");
             notches.Add(new LeverNotch(s.Bands[k], Name(k), open, tip));

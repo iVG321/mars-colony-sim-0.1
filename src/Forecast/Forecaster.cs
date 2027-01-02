@@ -78,9 +78,16 @@ public static class Forecaster
         return () => RunCopy(copy, horizonSols, co2DangerKpa);
     }
 
+    /// <summary>The colony as it is, a few sols ahead and no more: the quick answer to a flip of the power switch.</summary>
+    public static Func<ForecastSnapshot> PrepareLook(Colony colony, double horizonSols, double co2DangerKpa)
+    {
+        var copy = colony.CloneAhead();
+        return () => RunCopy(copy, horizonSols, co2DangerKpa);
+    }
+
     static ForecastSnapshot RunCopy(Colony copy, double horizonSols, double co2DangerKpa)
     {
-        double nearSols = copy.NearNightsSols;
+        double nearSols = copy.NearNightsSols; string mode = copy.PowerModeId;
         double start = copy.TimeS, sol = copy.SolS, startHour = copy.LocalHour;
         var bandNames = copy.BandNames;
         var floorAt = new double?[bandNames.Count];
@@ -100,6 +107,7 @@ public static class Forecaster
         var stockOutAt = new double?[stocks.Count];
         double? spares = null; double sparesEnd = p0.SparesKg;
         double coldS = 0;
+        var lows = new List<(double, double)> { (0, p0.MinBatteryFrac) };   // each new lowest of the battery, for "lowest 62% tonight" within any stretch of the run
         double minBat = p0.MinBatteryFrac, minK = p0.MinHomeK, maxK = p0.MaxHomeK;
         int broken0 = p0.Broken;
         var brokenAtStart = p0.Broken > 0 ? new HashSet<(string, string)>(copy.BrokenNow().Select(x => (x.Part, x.BuildingId))) : new HashSet<(string, string)>();
@@ -139,6 +147,7 @@ public static class Forecaster
             if (water == null && p.MinCleanWaterKg <= copy.CrewDaysKg("water_kg_d", outDays)) water = sols;
             if (food == null && p.MinFoodKg <= copy.CrewDaysKg("food_kg_d", outDays)) food = sols;
             if (battery == null && p.MinBatteryFrac <= 1e-9) battery = sols;
+            if (p.MinBatteryFrac < lows[^1].Item2 - 1e-4) { if (lows.Count > 1 && sols - lows[^1].Item1 < 0.021) lows[^1] = (sols, p.MinBatteryFrac); else lows.Add((sols, p.MinBatteryFrac)); }
             minBat = Math.Min(minBat, p.MinBatteryFrac);
             if (sols <= 1 + 1e-9) { copy.Tally(made, used, ref breathed); tallied = sols; }
             sparesUsed += copy.SparesFetchedKg;
@@ -154,7 +163,7 @@ public static class Forecaster
             if ((p.FloorBands & darkMask) != 0 || p.MinBatteryFrac <= 1e-9) shortNight[solAt] = true;
             if ((p.FloorBands & ~floorSeen) != 0)
                 for (int b = 0; b < floorAt.Length; b++)
-                    if ((p.FloorBands & (1 << b)) != 0 && (floorSeen & (1 << b)) == 0)
+                    if ((p.FloorBands & (1 << b)) != 0 && (floorSeen & (1 << b)) == 0 && copy.MayDraw(b))   // a band the power switch gives no battery at all runs into nothing
                     {
                         floorSeen |= 1 << b; floorAt[b] = sols; floorCut[b] = copy.FloorCutIds(b);
                     }
@@ -229,7 +238,7 @@ public static class Forecaster
         var pEnd = copy.Probe();
         return new ForecastSnapshot
         {
-            Night = night.Picture(),
+            PowerMode = mode, LowestBy = lows, Night = night.Picture(),
             StormSeen = stormSeen, StormMinBatteryFrac = stMinBat, StormMinBatterySols = stMinBatAt, StormMinO2Kpa = stMinO2, StormMaxCo2Kpa = stMaxCo2,
             StormMinHomeK = stMinK, StormDeaths = stDead, StormLackJ = fedS > 0 ? Math.Max(0, fedJ / fedS * shortS - shortJ) : 0,   // not what they ask: a cold heater asks for all it can take, every tick
             StormFloorBands = Enumerable.Range(0, bandNames.Count).Where(b => (stFloor & (1 << b)) != 0).Select(b => bandNames[b]).ToList(),

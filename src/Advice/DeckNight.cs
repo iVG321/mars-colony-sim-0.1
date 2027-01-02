@@ -5,7 +5,7 @@ namespace MarsColony.Advice;
 
 /// <summary>The Power card: what went wrong in one line, who makes and who wants how much side by side, and what helps, with buttons. The columns by
 /// priority stand under it (Bands).</summary>
-public sealed record PowerCard(string Line, Tone Tone, IReadOnlyList<DeckColumn> Sides, IReadOnlyList<Need> Helps, IReadOnlyList<DeckColumn> Bands);
+public sealed record PowerCard(string Line, Tone Tone, IReadOnlyList<DeckColumn> Sides, IReadOnlyList<Need> Helps, IReadOnlyList<DeckColumn> Bands, PowerSwitch Switch);
 
 /// <summary>
 /// What happened to the power, read off the last tick while somebody goes without, else off the forecast's next night (Forecaster). It decides nothing:
@@ -31,6 +31,8 @@ public static partial class Deck
     public static PowerCard PowerNow(ColonySnapshot s, ForecastSnapshot? f, GameData data)
     {
         var w = data.Hints.PowerCardWords;
+        var all = f;
+        f = AsSwitched(s, f);   // right after the switch was turned the long forecast is still the old place's
         bool now = ShortNow(s, data) || f?.Night == null;
         var night = now ? null : f!.Night!;
         var draws = night?.Draws ?? s.PowerDraws;
@@ -41,7 +43,7 @@ public static partial class Deck
             new DeckColumn(Said(w["made"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(makes))), Makers(s, f, data, night)) { Key = "made" },
             new DeckColumn(Said(w["used"], ("when", now ? "NOW" : w["tonight"]), ("kw", Kw0(wants))), Users(s, data, draws, now)) { Key = "used" },
         };
-        return new PowerCard(line, tone, sides, Helps(s, f, data, now), Power(s, f, data));
+        return new PowerCard(line, tone, sides, Helps(s, f, data, now), Power(s, f, data), Switch(s, all, data));
     }
 
     static string Kw0(double w) => (w / 1000).ToString("0.0", Inv);
@@ -102,7 +104,7 @@ public static partial class Deck
         var rows = groups.OrderByDescending(g => g.Want).ThenByDescending(g => g.N).Take(data.Hints.PowerCardRows)
             .Select(g => new DeckRow(New(g, fresh, w) + g.Name, g.Want > 1 ? Kw0(g.Want) : w["sun"], Tone.Calm, NewTip(g, fresh, w), g.Pick)).ToList();
         if (s.BatteryCapacityJ > 0)
-            rows.Add(new DeckRow(w["floor"], string.Format(Inv, "{0:0} of {1:0} kWh", s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, s.BatteryCapacityJ / 3.6e6), s.BatteryFrac <= data.Spine.ReserveFloor[data.Spine.BandIndex("homes")] + 1e-3 ? Tone.Warning : Tone.Calm,
+            rows.Add(new DeckRow(w["floor"], string.Format(Inv, "{0:0} of {1:0} kWh", s.BatteryFrac * s.BatteryCapacityJ / 3.6e6, s.BatteryCapacityJ / 3.6e6), s.BatteryFrac <= s.BandFloors[HomesAt(s)] + 1e-3 ? Tone.Warning : Tone.Calm,
                 "Everything stored, in every building with a battery") { Bar = s.BatteryFrac, Meter = Meter.Level });
         return rows;
     }
@@ -240,7 +242,7 @@ public static partial class Deck
         var w = data.Hints.PowerCardWords;
         double wants = NightDrawW(s, data, night, kind);
         if (wants < data.Hints.PowerCardLeastW * 2) return "";
-        double lack = night.WantW - night.MadeW + wants, capJ = s.BatteryCapacityJ, keep = data.Spine.ReserveFloor[data.Spine.BandIndex("homes")];
+        double lack = night.WantW - night.MadeW + wants, capJ = s.BatteryCapacityJ, keep = s.BandFloors[HomesAt(s)];
         foreach (var b in s.Buildings)
         {
             if (b.Work is not { Down: false } || b.OwnGrid || !data.Buildings.TryGetValue(b.Kind, out var on)) continue;

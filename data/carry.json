@@ -59,13 +59,6 @@
   "shop_from_sol": 18,
   "goal": { "kind": "regolith_panel", "good": "beams", "maker": "workshop", "count": 16 },
   "storm": {
-    "note": "What the battery pays for in a storm: these kinds draw it down to the food band's floor (spine.json reserve_floor), everything else that is not life support waits at its own floor",
-    "more_kg": 100, "more_note": "While the battery pays for the workshop its bench goes on this far past the usual level of beams, so the hands indoors have work",
-    "works": ["smelter", "regolith_digger", "workshop"],
-    "homes": ["crew_quarters", "wash_station"],
-    "bench": ["workshop"],
-    "lab": ["science_lab"],
-    "both": ["workshop", "science_lab"],
-    "water": ["ice_drill", "ice_melter"]
+    "more_kg": 100, "more_note": "In a storm the workshop goes on this far past the usual level of beams when the player wants it lit: its priority is up, or the power switch stands on Push. So the hands indoors have work"
   }
 }

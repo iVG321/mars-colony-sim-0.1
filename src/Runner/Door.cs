@@ -273,7 +273,7 @@ public sealed class Door
             case "crew": foreach (var c in s.Colonists) o.AppendLine($"crew:{c.Index} {c.Name}: {Deck.StatusIn(s, c)}; {Deck.MoodLine(s, c)}"); break;
             case "jobs": foreach (var c in s.Colonists) o.AppendLine($"crew:{c.Index} {c.Name}: {string.Join(", ", WorkKind.Names.Select((w, i) => $"{w} {Deck.Level(i < c.Priorities.Count ? c.Priorities[i] : 2)} [prio:{c.Index}:{i}:+1] [prio:{c.Index}:{i}:-1]"))}"); break;
             case "workers": o.AppendLine(Deck.HandsLine(s).Text); foreach (var r in Deck.WorkRows(s, _data)) o.AppendLine($"{r.Id} {r.Name}: {r.Here}, {r.State}{T(r.Tone)}{string.Concat(r.Keys.Select(Key))}"); break;
-            case "power": { var c = Deck.PowerNow(s, f, _data); o.AppendLine(c.Line + T(c.Tone)); foreach (var x in c.Sides.Concat(c.Bands)) Column(o, x); foreach (var n in c.Helps) NeedText(o, n, "  "); break; }
+            case "power": { var c = Deck.PowerNow(s, f, _data); o.AppendLine(c.Line + T(c.Tone)); o.AppendLine($"switch {string.Join(" / ", c.Switch.Stops.Select((x, i) => i == c.Switch.At ? "[" + x.Name.ToUpperInvariant() + "]" : x.Name))}: {c.Switch.Line}. {c.Switch.More}{T(c.Switch.Tone)}{(c.Switch.Lit ? " (lit)" : "")}"); foreach (var x in c.Sides.Concat(c.Bands)) Column(o, x); foreach (var n in c.Helps) NeedText(o, n, "  "); break; }
             case "goals": foreach (var x in Deck.Goals(s, _data, Speak(s).Goals, _voice!.Card.GoalId)) Column(o, x); break;
             case "log": foreach (var x in Deck.Log(s)) Column(o, x with { Rows = x.Rows.Take(25).ToList() }); break;
             case "earth":
@@ -407,6 +407,7 @@ public sealed class Door
         {
             case "up" when b != null: Give(new BumpOrder(b.Id, -1)); return Card(_host.Snapshot(), b.Id).Split('\n').FirstOrDefault(x => x.Contains("riority", StringComparison.Ordinal)) ?? "ok";
             case "down" when b != null: Give(new BumpOrder(b.Id, +1)); return Card(_host.Snapshot(), b.Id).Split('\n').FirstOrDefault(x => x.Contains("riority", StringComparison.Ordinal)) ?? "ok";
+            case "lift": Give(new BumpOrder(rest, -1)); return $"{B(rest)?.Name}: one priority up";
             case "bump": return Give(new BumpOrder(rest, +1));
             case "first" when p.Length == 1 && b?.Work != null: { bool on = !Deck.FirstKey(new[] { b }).On; Give(new BuildFirstOrder(b.Id, on)); return Deck.FirstToast(new[] { b }, on); }
             case "first" when p.Length > 1: { if (Deck.FirstStep(s, rest) is not { } on) return "nothing happens"; Give(new MakeFirstOrder(rest, on)); return Deck.FirstToast(s, rest, on); }
@@ -454,7 +455,7 @@ public sealed class Door
             case "upgrade": { if (B(rest) is not { } x || Deck.Upgrade(s, _data, x) is not { } up) return "nothing to upgrade"; if (up.No != null) return up.No; Give(new PlaceOrder(up.To.Id, x.X, x.Y, x.RotDeg)); return $"{up.To.Name} laid out over the {x.Name}: {up.Cost}"; }
             case "fit" or "unfit": { if (B(p[1]) is not { } x || Deck.UpgradeRows(s, _data, x).FirstOrDefault(r => r.Def.Id == p[2]) is not { } row) return "nothing to fit"; if (row.No == null) Give(new FitOrder(p[1], p[2], p[0] == "fit")); return row.No ?? $"{row.Def.Label} for the {x.Name}: the crew carry over {row.Takes}"; }
             case "refit": { if (B(p[1]) is not { } to || B(p[3]) is not { } from || Deck.UpgradeRows(s, _data, to).FirstOrDefault(r => r.Press == id) is not { } row) return "nothing to move"; if (row.No == null) Give(new FitOrder(p[3], p[2], false), new FitOrder(p[1], p[2], true)); return row.No ?? Deck.RefitToast(row.Def, to, from); }
-            case "storm": if (rest.Length == 0) return string.Join("\n", Deck.StormOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb}")); Give(new StormOrder(rest, s.Sol)); return Deck.StormToast(rest);
+            case "power": if (!_data.Spine.Modes.Any(m => m.Id == rest)) return "no such place on the switch"; Give(new PowerModeOrder(rest)); return Deck.SwitchToast(rest);
             case "hands":
                 if (rest.Length == 0 || rest == "hands") return string.Join("\n", Deck.HandsOffer(s, _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb} " + string.Join("; ", w.Rows.Select(r => $"{r.Left}: {r.Right}"))));
                 if (rest == "storm") return string.Join("\n", Deck.StormReadyOffer(s, Forecast(), _data).Choices.Select(w => $"[{w.Press}] {w.Head}: {w.Blurb} " + string.Join("; ", w.Rows.Select(r => $"{r.Left}: {r.Right}"))));

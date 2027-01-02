@@ -14,6 +14,8 @@ internal sealed class Model
 {
     public readonly GameData Data;
     public readonly Spine Spine;
+    int? _industryBand;
+    public int IndustryBand => _industryBand ??= Array.IndexOf(Spine.Bands, "industry");
     public readonly int Bands;
     public readonly double Dt, SolS, DayS, YearS;
 

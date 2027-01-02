@@ -1225,8 +1225,20 @@ public static partial class Loader
         if (r.GetProperty("battery").TryGetProperty("charge_first", out var chf))
             foreach (var bandId in chf.GetProperty("bands").EnumerateArray().Select(x => x.GetString()!))
                 chargeFirst[Array.IndexOf(bands, bandId) is > 0 and var chb ? chb : throw new DataException($"spine.json battery.charge_first: '{bandId}' is no band under the top one")] = Math.Clamp(chf.GetProperty("under").GetDouble(), 0, 1);
+        var md = r.GetProperty("battery").GetProperty("modes");
+        foreach (var x in md.GetProperty("list").EnumerateArray())
+            if (x.TryGetProperty("floor", out var xf))
+                foreach (var of in xf.EnumerateObject()) if (Array.IndexOf(bands, of.Name) < 1) throw new DataException($"spine.json battery.modes: '{of.Name}' is no band under the top one");
+        var modes = md.GetProperty("list").EnumerateArray().Select(x => new PowerMode(Str(x, "id"), Str(x, "name"),
+            bands.Select((b, i) => x.TryGetProperty("floor", out var xf) && xf.TryGetProperty(b, out var v) ? Math.Clamp(v.GetDouble(), 0, 1) : floors[i]).ToArray(),
+            chargeFirst.Select(c => c > 0 && x.TryGetProperty("charge_under", out var cu) ? Math.Clamp(cu.GetDouble(), 0, 1) : c).ToArray(),
+            x.TryGetProperty("waits", out var xw) ? xw.EnumerateArray().Select(k => k.GetString()!).ToArray() : Array.Empty<string>(),
+            x.TryGetProperty("more", out var xm) && xm.ValueKind == JsonValueKind.True)).ToArray();
+        int firstMode = Array.FindIndex(modes, x => x.Id == Str(md, "first"));
+        if (firstMode < 0) throw new DataException("spine.json battery.modes.first: no such mode");
         return new Spine
         {
+            Modes = modes, FirstMode = firstMode, ModeLookSols = Num(md, "look_sols", 5),
             Heat = new HeatRules { LifeSupportFloorK = V(heat, "life_support_floor_k"), ComfortFloorK = V(heat, "comfort_floor_k"), CoolAboveK = V(heat, "cool_above_k"), CatchUpS = V(heat, "comfort_catch_up_min") * 60,
                 EmptyNightK = V(heat, "empty_night_k"), EmptyNightHeaterShare = V(heat, "empty_night_heater_share"), EmptyNightReadyK = V(heat, "empty_night_ready_k"), EmptyNightCatchUpH = V(heat, "empty_night_catch_up_h"), OffFloorK = V(heat, "off_floor_k") },
             Work = new WorkRules(V(wk, "curve"), V(wk, "care_shift_h"), V(wk, "care_fade_sols"), V(wk, "care_call"), V(wk, "care_stay")),

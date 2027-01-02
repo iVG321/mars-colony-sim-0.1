@@ -891,7 +891,8 @@ public sealed class ColonySnapshot
     public (int Deposit, bool Keep)? SandHunt { get; init; }
     /// <summary>The standing word that goes for this spot.</summary>
     public (int Deposit, bool Keep)? HuntFor(FoundDepositSnap f) => f.Sand ? SandHunt : IceHunt;
-    public string StormKeep { get; init; } = ""; public double StormKeptSol { get; init; }
+    /// <summary>Where the power switch stands (spine.json battery.modes ids).</summary>
+    public string PowerMode { get; init; } = "";
     /// <summary>The items with a stock level (spine.json store_targets keep), one level each for the whole colony.</summary>
     public IReadOnlyList<StockSnap> Stocks { get; init; } = Array.Empty<StockSnap>();
     /// <summary>What happened to this colony, oldest first.</summary>
@@ -913,9 +914,11 @@ public sealed class ColonySnapshot
     public required double Sol { get; init; }
     public required double LocalHour { get; init; }
     public required string[] Bands { get; init; }
-    /// <summary>What the player reads for each band ("Critical" to "Low"), and the share of the battery it leaves alone; both by its place in <see cref="Bands"/>.</summary>
+    /// <summary>What the player reads for each band ("Critical" to "Low"), and the share of the battery it leaves alone where the power switch stands; both by its place in <see cref="Bands"/>.</summary>
     public required string[] BandNames { get; init; }
     public required double[] BandFloors { get; init; }
+    /// <summary>Per band, under what share the battery charges before it gets any of what is being made (0: never).</summary>
+    public required double[] BandCharges { get; init; }
     public required IReadOnlyList<BuildingSnap> Buildings { get; init; }
     /// <summary>The map's ground patches (icy fields) in world metres: drawn under the buildings, and the ground the placement rule reads.</summary>
     /// <summary>Ground levelled for buildings since taken down: it stays level.</summary>
@@ -1022,6 +1025,12 @@ public sealed record NightSnap(double FromSols, double ToSols, double WantW, dou
 /// <summary>Clocks from running the same solver ahead on a copy. Null = not within the horizon.</summary>
 public sealed class ForecastSnapshot
 {
+    /// <summary>Where the power switch stood in the run.</summary>
+    public string PowerMode { get; init; } = "";
+    /// <summary>A short run from after this one began, with the switch where it was put since: the quick answer to a flip. Null: none.</summary>
+    public ForecastSnapshot? Look { get; private set; }
+    /// <summary>When the battery is at its lowest within the first sols, and how low, by sol ahead (each the lowest so far).</summary>
+    public IReadOnlyList<(double Sols, double Frac)> LowestBy { get; init; } = Array.Empty<(double, double)>();
     /// <summary>The first night of the run, or null where none came.</summary>
     public NightSnap? Night { get; init; }
     /// <summary>Through a dust storm ahead (the copy's sky dark): whether it ran into one, and its worst: the battery's lowest share and when
@@ -1127,6 +1136,13 @@ public sealed class ForecastSnapshot
     /// <summary>The lowest and highest home temperature ahead (K).</summary>
     public double MinHomeK { get; init; } = double.NaN;
     public double MaxHomeK { get; init; } = double.NaN;
+
+    public ForecastSnapshot WithLook(ForecastSnapshot? look)
+    {
+        var c = (ForecastSnapshot)MemberwiseClone();
+        c.Look = look;
+        return c;
+    }
 
     public ForecastSnapshot WithSeats(int seats, bool ok, string why)
     {

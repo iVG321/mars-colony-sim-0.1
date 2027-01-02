@@ -158,7 +158,7 @@ public static partial class Deck
         bool trouble = loud || stormOn || g.Any(n => n.Tone >= Tone.Warning);
         if (doom == null && head.Press == null && !g.Any(n => n.Press != null && n.Verb != null) && trouble)
         {
-            var offer = s.Sol < data.Carry.ShopFromSol ? new Offer(null, null, stormOn ? "you choose what it pays for" : "framed solar panels carry the nights") : PowerOffer(s, data, Stores(s));   // skeleton 18: the way out is the opening's own goal
+            var offer = s.Sol < data.Carry.ShopFromSol ? new Offer(null, null, stormOn ? "the switch on the Power tab says what it pays for" : "framed solar panels carry the nights") : PowerOffer(s, data, Stores(s));   // skeleton 18: the way out is the opening's own goal
             // the way out first: the card has room for two or three lines, and why it is dark is the lesser half
             head = head with { Detail = offer.Words.Length > 0 ? Cap(offer.Words) + ". " + Cap(head.Detail) : head.Detail, Press = offer.Press, Verb = offer.Verb };
         }

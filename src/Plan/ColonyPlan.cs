@@ -57,8 +57,8 @@ public sealed record DayOffOrder(int Colonist, bool On) : Order;
 public sealed record IceHuntOrder(int Deposit, bool Keep, bool On) : Order { public bool Sand { get; init; } }
 /// <summary>Skeleton 18b: the next holes in the ice of Deposit go round this spot.</summary>
 public sealed record IceAimOrder(int Deposit, double X, double Y) : Order { public bool Sand { get; init; } }
-/// <summary>SKELETON 18: what the battery pays for in a storm (data/carry.json storm: workshop, homes, lab; "nothing": it is saved).</summary>
-public sealed record StormOrder(string Keep, double Sol = 0) : Order;
+/// <summary>The power switch of the whole base (data/spine.json battery.modes): saving, auto or push.</summary>
+public sealed record PowerModeOrder(string Mode) : Order;
 /// <summary>Call the panel cleaning off: whoever is at it stops, and nobody takes it up by themselves till they have slept.</summary>
 public sealed record StopCleaningOrder : Order;
 // AtS on the four crew orders above: the sim time on the colonist's walk the player saw them at when they gave it (the view's clock for them).
@@ -188,7 +188,7 @@ public sealed class ColonyPlan
             if (sw.On ? _off.Remove(sw.BuildingId) : _off.Add(sw.BuildingId)) Version++;
             return;
         }
-        if (order is StormOrder storm) { _standing.RemoveAll(s => s.Order == StormWord); _standing.Add(new Standing(StormWord, storm.Keep, storm.Sol, double.PositiveInfinity)); Version++; return; }
+        if (order is PowerModeOrder pm) { if (pm.Mode == PowerMode) return; _standing.RemoveAll(s => s.Order is PowerWord or StormWord); _standing.Add(new Standing(PowerWord, pm.Mode, 0, double.PositiveInfinity)); Version++; return; }
         if (order is IceHuntOrder ih)
         {
             string word = ih.Sand ? SandWord : HuntWord;
@@ -321,7 +321,8 @@ public sealed class ColonyPlan
     public bool KeepsSurveying(string vehicleId) => _standing.Exists(s => s.Order == SurveyWord && s.Target == vehicleId);
 
     // the sites to build first are standing orders that are never due, the last given on top: no part of the save's own, so older saves load and older games read these
-    const string StormWord = "storm_keep", HuntWord = "ice_hunt", AimWord = "ice_aim", SandWord = "sand_hunt", SandAimWord = "sand_aim";
+    // StormWord: what the storm's battery paid for, in saves from before the power switch. Nothing reads it any more
+    const string PowerWord = "power_mode", StormWord = "storm_keep", HuntWord = "ice_hunt", AimWord = "ice_aim", SandWord = "sand_hunt", SandAimWord = "sand_aim";
     /// <summary>The standing word to drill holes in the ice, null: none.</summary>
     public (int Deposit, bool Keep)? IceHunt => Hunt(HuntWord);
     public (int Deposit, bool Keep)? SandHunt => Hunt(SandWord);
@@ -330,9 +331,8 @@ public sealed class ColonyPlan
     public (int Deposit, double X, double Y)? SandAim => Aim(SandAimWord);
     (int Deposit, double X, double Y)? Aim(string word) => _standing.FirstOrDefault(s => s.Order == word)?.Target.Split(';') is { Length: 3 } a
         ? (int.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture), double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)) : null;
-    /// <summary>The sol of the last answer: the question comes again every sol of the storm.</summary>
-    public double StormKeptSol => _standing.FirstOrDefault(s => s.Order == StormWord)?.EverySols ?? 0;
-    public string StormKeep => _standing.FirstOrDefault(s => s.Order == StormWord)?.Target ?? "";
+    /// <summary>Where the power switch stands; "" until somebody turns it (an older save too): the first place (spine battery.modes.first).</summary>
+    public string PowerMode => _standing.FirstOrDefault(s => s.Order == PowerWord)?.Target ?? "";
     const string FirstWord = "first";
     /// <summary>The sites the player wants built first, the one that goes first of all on top.</summary>
     public IEnumerable<string> BuildFirst => _standing.Where(s => s.Order == FirstWord).Select(s => s.Target).Reverse();

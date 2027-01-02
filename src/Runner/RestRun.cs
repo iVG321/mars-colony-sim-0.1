@@ -69,10 +69,10 @@ static class RestRun
             var w = System.Diagnostics.Stopwatch.StartNew(); for (int k = 0; k < 500; k++) hit += MarsColony.Advice.Deck.WorstOff(MarsColony.Advice.Deck.Souls(s, gd, at)) is null ? 0 : 1;
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0} people: {1:0.000} ms a look ({2})", s.Colonists.Count, w.Elapsed.TotalMilliseconds / 500, hit)); return;
         }
-        if (args[0] == "heat")   // FILE SOLS [KEEP]: what warming the rooms takes out of the battery: electric heat by night and in all, the battery's lowest, steel made, the bands left without power, the coldest room; played on by itself, KEEP what the storm battery pays for
+        if (args[0] == "heat")   // FILE SOLS [MODE]: what warming the rooms takes out of the battery: electric heat by night and in all, the battery's lowest, steel made, the bands left without power, the coldest room; played on by itself, MODE where the power switch stands
         {
             var h = ColonyHost.LoadSave(data, args[1]); double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS, night = 0, all = 0, pipe = 0, low = 1, steel = 0, cold = 999, lowStorm = 1, stormNight = 0; int day = (int)(h.TimeS / h.SolS);
-            if (args.Length > 3) { h.Order(new StormOrder(args[3], h.TimeS / h.SolS)); h.ApplyOrders(); }
+            if (args.Length > 3) { h.Order(new PowerModeOrder(args[3])); h.ApplyOrders(); }
             var gone = new Dictionary<string, double>(); double kwh = h.TickS / 3.6e6, hr = h.TickS / 3600;
             while (h.TimeS < till)
             {
@@ -87,9 +87,42 @@ static class RestRun
             }
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "storm: battery lowest {0:0}%, electric heat in its nights {1:0.0} kWh", lowStorm * 100, stormNight)); var end = h.Snapshot(); foreach (var b in end.Buildings.Where(b => b.Kind is "smelter" or "regolith_digger")) Console.WriteLine("at the end: " + MarsColony.Advice.Why.Line(b, end.Cuts.Where(c => c.BuildingId == b.Id).ToList())); return;
         }
-        if (args[0] == "cold")   // FILE KEEP [DIR]: the reactor switched off at 22:00 of the storm's second night, and left off: the heaters, the battery, the coldest room with people in it, and what HALE-9 says
+        if (args[0] == "lift")   // FILE KIND: one priority up, and minute by minute when it counts as having power and when somebody is called to it
         {
-            var h = ColonyHost.LoadSave(data, args[1]); h.Order(new StormOrder(args[2], h.TimeS / h.SolS)); h.ApplyOrders(); var s = h.Snapshot(); int dark = 0; bool was = false;
+            var h = ColonyHost.LoadSave(data, args[1]); var id = h.Snapshot().Buildings.First(b => b.Kind == args[2]).Id; h.Order(new BumpOrder(id, -1)); h.ApplyOrders(); string lastOf = "";
+            for (int k = 0; k < 120; k++)
+            {
+                var s = h.Snapshot(); var b = s.Buildings.First(x => x.Id == id); string now = string.Format(CultureInfo.InvariantCulture, "no power {0}, battery {1:0}%, {2}", b.NoPower, s.BatteryFrac * 100, MarsColony.Advice.Deck.Building(s, b, h.Data).Why);
+                if (now != lastOf) Console.WriteLine($"  +{k} ticks: {now}"); lastOf = now; h.Step(1);
+            }
+            return;
+        }
+        if (args[0] == "modes")   // FILE SOLS [OFF@H]: the same colony through the storm in each place of the power switch, and on Auto and Push with the workshop one priority up; nobody presses anything else. OFF@H: the reactor breaks off H hours in
+        {
+            foreach (string way in args.Length > 3 ? new[] { "saving", "auto", "push" } : new[] { "saving", "auto", "push", "auto+workshop", "saving+workshop", "push+workshop" })
+            {
+                var h = ColonyHost.LoadSave(data, args[1]); h.Order(new PowerModeOrder(way.Split('+')[0]));
+                if (way.Contains('+') && h.Snapshot().Buildings.FirstOrDefault(b => b.Kind == way.Split('+')[1]) is { } up) h.Order(new BumpOrder(up.Id, -1));
+                h.ApplyOrders(); Console.WriteLine($"== {way}"); var look = new StormCheck(); var told = new HashSet<string>(StringComparer.Ordinal); double till = h.TimeS + double.Parse(args[2], CultureInfo.InvariantCulture) * h.SolS, off = args.Length > 3 ? h.TimeS + double.Parse(args[3], CultureInfo.InvariantCulture) * 3600 : double.PositiveInfinity, off0 = off;
+                if (h.Snapshot().Buildings.FirstOrDefault(b => b.Kind == "workshop") is { } w) Console.WriteLine("  its card: " + string.Join(" | ", MarsColony.Advice.Deck.Building(h.Snapshot(), w, h.Data).Columns.SelectMany(c => c.Rows).Where(r => r.Left == "Battery floor").Select(r => r.Right + ": " + r.Tip)));
+                while (h.TimeS < till)
+                {
+                    for (double to = h.TimeS + 3600; h.TimeS < to;) h.Step(1);
+                    if (h.TimeS >= off) { off = double.PositiveInfinity; h.Order(new SwitchOrder(h.Snapshot().Buildings.First(b => b.Kind == "kilopower").Id, false)); h.ApplyOrders(); }
+                    look.Sample(h.Snapshot(), h.TimeS >= till);
+                    if (args.Length <= 3) continue;
+                    // what he says, hour by hour, and what the loss of the reactor comes to: hours after it
+                    var now = h.Snapshot(); var hale = MarsColony.Advice.Deck.Speak(now, h.Forecast(5), h.Data, everyGoal: true); double since = (h.TimeS - off0) / 3600;
+                    void Once(string what, bool on) { if (on && told.Add(what)) Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "  {0:+0;-0} h: {1}; battery {2:0}%, alive {3}", since, what, now.BatteryFrac * 100, now.Colonists.Count(q => q.Alive))); }
+                    foreach (var row in hale.Needs.Where(x => x.Tone >= MarsColony.Advice.Tone.Warning)) Once($"HALE-9 [{row.Tone}] {System.Text.RegularExpressions.Regex.Replace(row.Title, "[0-9]+", "N")}", true);
+                    Once("life support is cut", now.Cuts.Any(q => q.Band == now.Bands[0] && q.Resource == "power")); Once("somebody is cold (warmth under half)", now.Colonists.Any(q => q.Alive && q.Warm < 0.5)); Once("the first death", now.Crew.Dead > 0);
+                }
+            }
+            return;
+        }
+        if (args[0] == "cold")   // FILE MODE [DIR]: the reactor switched off at 22:00 of the storm's second night, and left off: the heaters, the battery, the coldest room with people in it, and what HALE-9 says
+        {
+            var h = ColonyHost.LoadSave(data, args[1]); h.Order(new PowerModeOrder(args[2])); h.ApplyOrders(); var s = h.Snapshot(); int dark = 0; bool was = false;
             while (true) { h.Step(1); s = h.Snapshot(); bool now = s.LocalHour >= 22 && s.Storms.Any(x => x.Phase is StormPhase.Rising or StormPhase.Peak); if (now && !was && ++dark == 2) break; was = now; }
             if (args.Length > 3) h.Save(Path.Combine(args[3], "night.mcsave"));
             string id = s.Buildings.First(b => b.Kind == "kilopower").Id; h.Order(new SwitchOrder(id, false)); h.ApplyOrders(); double t0 = h.TimeS; bool kept = false;

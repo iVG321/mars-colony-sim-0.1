@@ -17,7 +17,7 @@ public static partial class Deck
         string mark = b.Bump < 0 ? " ▴" : b.Bump > 0 ? " ▾" : "";
         if (b.Band == s.Bands[0] && band != b.Band) return $"Priority: {Why.Band(s, b.Band)}, its extras {Why.Band(s, band)}{mark}";   // a hab: its life support never moves
         return $"Priority: {Why.Band(s, band)}{mark}"
-            + (band == s.Bands[0] ? ", always first" : step && StepAt(s, b) is > 0 and var floor ? string.Format(Inv, ", uses the battery down to {0:0}%", floor * 100) : "");
+            + (band == s.Bands[0] ? ", always first" : step && StepAt(s, b) is > 0 and var floor ? floor >= 1 ? ", uses no battery" : string.Format(Inv, ", uses the battery down to {0:0}%", floor * 100) : "");
     }
 
     /// <summary>The share of the battery it leaves alone, by its priority; 0 when it leaves nothing: life support, or a field building with a battery of its own.</summary>
@@ -26,7 +26,7 @@ public static partial class Deck
 
     /// <summary>And under what share of the battery that goes into the battery first; "" for a building it never waits for.</summary>
     static string ChargeWords(ColonySnapshot s, BuildingSnap b, GameData? data)
-        => data != null && data.Spine.ChargeFirst[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Work?.Band ?? b.Band))] is > 0 and var under
+        => data != null && s.BandCharges[Math.Max(0, Array.IndexOf(s.Bands, b.BumpedBand ?? b.Work?.Band ?? b.Band))] is > 0 and var under
             ? string.Format(Inv, ". Under {0:0}% the battery charges first", under * 100) : "";
 
     /// <summary>A flow as a player reads it: "3.2 kW", or what a day of it comes to: "12 kg".</summary>
@@ -99,7 +99,7 @@ public static partial class Deck
         var state = RoomRows(s, b, data);
         state.AddRange(StateRows(b, cuts));
         if (IceRow(s, b) is { } iceRow) state.Insert(0, iceRow);
-        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Battery floor", string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + ". It uses the battery down to here. Under it, it runs on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
+        if (StepAt(s, b) is > 0 and var step && !marked && b.Parts.Count > 0) state.Insert(0, new DeckRow("Battery floor", step >= 1 ? "uses none" : string.Format(Inv, "{0:0}%", step * 100), Tone.Calm, PriorityWords(s, b) + (step >= 1 ? ". The power switch stands on Saving: it runs" : ". It uses the battery down to here. Under it, it runs") + " on what the sun, the wind and the reactors have over" + ChargeWords(s, b, data)));
         if (!marked && data != null)
             foreach (var res in b.Parts.SelectMany(p => p.In).Select(i => i.Item1).Distinct())
                 if (Why.KeptForCrew(s, b, res, data) is > 0 and var stay)

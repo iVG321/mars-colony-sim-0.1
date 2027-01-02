@@ -315,7 +315,7 @@ public static partial class Deck
         if (costed && w < HomesReplacedW(s, data, kind)) return false;   // it pays for itself: the homes it empties can be shut down
         if (NightsShort(f, data)) return true;
         if (s.NightH <= 0 || !costed) return false;
-        double floor = data.Spine.ReserveFloor[data.Spine.BandIndex("homes")];
+        double floor = s.BandFloors[HomesAt(s)];
         double spareW = Math.Max(0, f.NearMinBatteryFrac - floor) * s.BatteryCapacityJ / (s.NightH * 3600);
         return w > spareW + f.NearLowBandsW;
     }

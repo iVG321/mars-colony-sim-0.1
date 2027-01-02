@@ -334,7 +334,7 @@ public static partial class Deck
         if (co2 is { } hi && hi > co2Danger) needs.Add(new Need(string.Format(Inv, "Cabin CO₂ {0:0.0} kPa", hi), string.Format(Inv, "over the danger line ({0:0} kPa)", co2Danger), Tone.Critical, "co2", null));
         needs.AddRange(TroubleNeeds(s, data));
         PoolNeeds(s, needs);
-        needs.AddRange(CarryNeeds(s, data));
+        needs.AddRange(CarryNeeds(s, f, data));
         // every room past an alarm line, each by its own temperature (a few by name, the rest counted)
         double coldHarm = data.Crew.Need("cold_harm_k"), hotHarm = data.Crew.Need("hot_harm_k"), coldAlarm = data.Crew.Need("cold_alarm_k"), hotAlarm = data.Crew.Need("hot_alarm_k");
         int tempRows = 0, tempMore = 0, unpowered = 0, unpoweredMore = 0;
@@ -472,7 +472,7 @@ public static partial class Deck
                     : Show(so.Sols) ? new Need($"{what} in {Sols(so.Sols)}", string.Format(Inv, "sol {0}{1}", SolDay(s, f.StartSol + so.Sols), so.Then.Length > 0 ? ": " + so.Then : ""), Clock(so.Sols), so.Cell, null) { Left = so.Sols } : null;
                 if (row != null) needs.Add(so.Resource == "n2_bottled" ? GasOffer(s, data, Stores(s), 1).On(row) : row);
             }
-            if (f.TempSols is { } ts && Show(ts) && !ColdUnsaid(s, f.TempWhat, ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm {(ts < 0.05 ? "now" : "in " + Sols(ts))}", ColdWhy(s, data, f.TempWhat, ts), Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null, Key = "harm", Verb = BatteryHelps(s, f, data, f.TempWhat, ts) ? "What helps?" : WarmHelps(s, f.TempWhat, ts) ? "Warm the rooms" : null, Press = BatteryHelps(s, f, data, f.TempWhat, ts) ? "hands:storm" : WarmHelps(s, f.TempWhat, ts) ? "storm:homes" : null });
+            if (f.TempSols is { } ts && Show(ts) && !ColdUnsaid(s, f.TempWhat, ts)) needs.Add(new Need($"{(f.TempWhat?.Contains("cold") == true ? "Cold" : "Heat")} harm {(ts < 0.05 ? "now" : "in " + Sols(ts))}", ColdWhy(s, data, f.TempWhat, ts), Clock(ts), "temp", null) { Of = f.TempWhat?.Contains("cold") == true && unpowered > 0 ? "power" : null, Key = "harm", Verb = BatteryHelps(s, f, data, f.TempWhat, ts) ? "What helps?" : WarmHelps(s, data, f.TempWhat, ts) ? "Show me the switch" : null, Press = BatteryHelps(s, f, data, f.TempWhat, ts) ? "hands:storm" : WarmHelps(s, data, f.TempWhat, ts) ? "tab:power" : null });
             if (f.BreakSols is { } bk && Near(bk, data))
             {
                 // "CO2 scrubber rack breaks in 26.0 sols: no spares -> CO2 over the danger line sol 41"

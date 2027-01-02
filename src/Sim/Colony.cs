@@ -87,7 +87,6 @@ public sealed partial class Colony
     double[] _genWBy;      // per generator: W last tick
     double[] _levelBefore; // per store: level before the last apply
     double _solarW, _genW, _loadW;
-    [NotSaved] bool _stormBands;
     bool _posed;                    // the question and answer above are real (a step or a preview has run)
 
     // ---- scratch (rebuilt each tick, not state)
@@ -462,23 +461,21 @@ public sealed partial class Colony
     {
         var m = M;
         double dt = m.Dt;
-        bool stormy = _insolation < 0.97;
-        if (Plan.Version != _bumpVersion || stormy != _stormBands)
+        if (Plan.Version != _bumpVersion)
         {
-            _bumpVersion = Plan.Version; _stormBands = stormy;
-            string keep = stormy ? Plan.StormKeep : ""; int kept = Array.IndexOf(m.Spine.Bands, "food");   // skeleton 18: what the battery pays for in a storm draws it down to the food band's floor
+            _bumpVersion = Plan.Version;
             for (int b = 0; b < m.BuildingCount; b++) _bOff[b] = Plan.IsOff(m.BId[b]) || StoredAt(b) is var k and >= 0 && !_moOpen[k];
             int top = m.Bands - 1;
             for (int d = 0; d < m.DemandCount; d++)
             {
-                int b = m.DBandBase[d];
+                int b = BandIn(m.DOwner[d], m.DBandBase[d]);
                 // life support is locked on top: nothing bumps into it or out of it
-                _dBand[d] = b == 0 ? 0 : keep.Length > 0 && CD.KeptIn(keep, m.BKind[m.DOwner[d]]) ? kept : Math.Clamp(b + Plan.BumpOf(m.BId[m.DOwner[d]]), 1, top);
+                _dBand[d] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.DOwner[d]]), 1, top);
             }
             for (int c = 0; c < m.ConvCount; c++)
             {
-                int b = m.ConvBand[c];
-                _cBand[c] = b == 0 ? 0 : keep.Length > 0 && CD.KeptIn(keep, m.BKind[m.CBuilding[c]]) ? kept : Math.Clamp(b + Plan.BumpOf(m.BId[m.CBuilding[c]]), 1, top);
+                int b = BandIn(m.CBuilding[c], m.ConvBand[c]);
+                _cBand[c] = b == 0 ? 0 : Math.Clamp(b + Plan.BumpOf(m.BId[m.CBuilding[c]]), 1, top);
             }
         }
 

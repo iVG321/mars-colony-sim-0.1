@@ -392,6 +392,12 @@ public sealed class Spine
     public double AloneFloor { get; init; }
     /// <summary>Per band: under this share of its capacity the battery charges before the band gets any of what is being made (spine battery.charge_first; 0: never).</summary>
     public required double[] ChargeFirst { get; init; }
+    /// <summary>The places of the power switch (spine battery.modes), from left to right; the one it stands in until somebody turns it; and how far the quick look ahead goes (sols).</summary>
+    public required IReadOnlyList<PowerMode> Modes { get; init; }
+    public required int FirstMode { get; init; }
+    public double ModeLookSols { get; init; }
+    /// <summary>A mode by its id; the first one for a word nobody knows.</summary>
+    public PowerMode Mode(string id) => Modes.FirstOrDefault(m => m.Id == id) ?? Modes[FirstMode];
     /// <summary>A machine that went dark at its step starts again once there is power for this share of what it wants (battery.start_share).</summary>
     public double StartShare { get; init; }
     /// <summary>A machine so long without power is left by its open places' people, and they come back once it could have run so long (battery.dark_leave_h, dark_back_h; s).</summary>
@@ -1290,3 +1296,6 @@ public sealed class TechDef
     /// <summary>The kind waits for its node's research before it can be placed.</summary>
     public bool NeedsResearch(BuildingDef def) => MadeOnMars(def) || KitNeedsResearch(def);
 }
+
+/// <summary>One place of the power switch: per band how far the battery may be drawn down and under what share it charges first; the kinds that stand with industry in it; whether the workshop goes on through a storm.</summary>
+public sealed record PowerMode(string Id, string Name, double[] Floor, double[] ChargeFirst, IReadOnlyList<string> Waits, bool More);

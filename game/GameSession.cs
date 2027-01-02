@@ -921,12 +921,14 @@ public partial class GameSession : Node3D
                     if (them.Count > 0) Said?.Invoke(them.Count == 1 ? Deck.DayOffToast(s.Colonists[them[0]]) : $"{them.Count} people have the day off. No alarms before breakfast");
                     _hudDirty = true;
                 }
-                else if (id.StartsWith("storm:", StringComparison.Ordinal))
+                else if (id.StartsWith("power:", StringComparison.Ordinal))   // the power switch of the whole base
                 {
-                    CloseAsk();
-                    if (id.Length == 6) _hud.Dismantle.Show(Deck.StormOffer(s, _data));
-                    else { _live.Order(new StormOrder(id[6..], _live.Latest.Sol)); Said?.Invoke(Deck.StormToast(id[6..])); }
+                    if (id[6..] != s.PowerMode) { _live.Order(new PowerModeOrder(id[6..])); Said?.Invoke(Deck.SwitchToast(id[6..])); }
                     _hudDirty = true;
+                }
+                else if (id.StartsWith("lift:", StringComparison.Ordinal) && s.Buildings.FirstOrDefault(x => x.Id == id[5..]) is { } lifted)
+                {
+                    _live.Order(new BumpOrder(lifted.Id, -1)); Said?.Invoke($"{lifted.Name}: one priority up"); _hudDirty = true;
                 }
                 else if (id.StartsWith("hands:", StringComparison.Ordinal))   // idle hands: a card of orders that are all somewhere else too
                 {

@@ -87,7 +87,7 @@ public static partial class Deck
     /// <summary>Why a job is paused, in a few words.</summary>
     static string LabHeldShort(ColonySnapshot s, GameData data, LabJobSnap j) => j.Held switch
     {
-        LabHeld.NoCrew => s.Tech is { Labs: 0 } ? "there is no lab" : s.StormKeep is not ("" or "lab" or "both") && StormNow(s) is { } st && s.Sol >= st.StartSol ? "the battery goes elsewhere in this storm" : MostAsleep(s) ? "the crew are asleep" : "nobody at the bench",
+        LabHeld.NoCrew => s.Tech is { Labs: 0 } ? "there is no lab" : s.Buildings.Any(b => b.Kind == "science_lab" && b.Work == null && b.NoPower) ? "the battery is kept for what matters more" : MostAsleep(s) ? "the crew are asleep" : "nobody at the bench",
         LabHeld.Power => "not enough power",
         LabHeld.Water => "clean water is low",
         LabHeld.Fetch => FetchShort(s, j),

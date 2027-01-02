@@ -26,10 +26,21 @@ public sealed partial class Colony
         _cutLast = Enumerable.Repeat(_time, M.Bands).ToArray();
     }
 
+    /// <summary>Where the power switch of the base stands (spine battery.modes): how far each band may draw the battery down. The solver cuts by it, nothing else does.</summary>
+    PowerMode Mode { get { if (_mode == null || _modeVersion != Plan.Version) { _mode = M.Spine.Mode(Plan.PowerMode); _modeVersion = Plan.Version; } return _mode; } }
+    [NotSaved] PowerMode? _mode;
+    [NotSaved] int _modeVersion = -1;
+    public string PowerModeId => Mode.Id;
+    /// <summary>The switch lets band b draw on the battery at all.</summary>
+    public bool MayDraw(int b) => Mode.Floor[b] < 1;
+
+    /// <summary>A building's own band b where the switch stands now: some kinds stand with industry in one of its places.</summary>
+    int BandIn(int building, int b) => b > 0 && b < M.IndustryBand && Mode.Waits.Contains(M.BKind[building]) ? M.IndustryBand : b;
+
     /// <summary>The share of a battery band b may not draw it under now: its step, and a little over it while it rests there, so a machine does not blink at the step.</summary>
     double BatteryFloor(int n, int b)
     {
-        double floor = M.Spine.ReserveFloor[b];
+        double floor = Mode.Floor[b];
         if (M.NetOwner[n] >= 0) return Math.Min(floor, M.Spine.AloneFloor);
         return floor > 0 && Resting(b) ? Math.Min(1, floor + M.Spine.ResumeOver) : floor;
     }
@@ -44,7 +55,7 @@ public sealed partial class Colony
 
     double ChargesTo(int n, int b)
     {
-        double under = M.Spine.ChargeFirst[b];
+        double under = Mode.ChargeFirst[b];
         return under <= 0 ? 0 : M.NetOwner[n] >= 0 ? Math.Min(under, M.Spine.AloneFloor) : Resting(b) ? Math.Min(1, under + M.Spine.ResumeOver) : under;
     }
 
@@ -88,7 +99,7 @@ public sealed partial class Colony
         back = charges = double.NaN;
         int n = c.Reason == CutReason.InputShort && c.LimitNet >= 0 ? c.LimitNet : c.Net;
         if (M.NetRes[n] != M.ResPower || M.NetOwner[n] >= 0 || (c.Reason == CutReason.BatteryFloor ? c.Reason : c.Cause) != CutReason.BatteryFloor) return double.NaN;
-        double step = M.Spine.ReserveFloor[c.Band];
+        double step = Mode.Floor[c.Band];
         if (_p.Free[n] > 0 && ChargesFirst(n, c.Band) > 0) charges = ChargesTo(n, c.Band);
         if (_p.StoreCap[n] > 0 && _p.StoreLevel[n] >= step * _p.StoreCap[n]) back = Math.Min(1, step + M.Spine.ResumeOver);
         return step;

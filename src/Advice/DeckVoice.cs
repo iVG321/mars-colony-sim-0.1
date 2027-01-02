@@ -77,7 +77,7 @@ public static partial class Deck
         if (needs.FirstOrDefault(n => n.Goal != null && (n.Press != null || sky == null) || Pressable(n)) is { } row)
         {
             if (row.Goal is { } g && board.Now is { } now && now.Goal.Id == g.Id) return Rest(GoalCard(s, data, now, row, after, StepAside(s, data, board, now)));
-            return Rest(new OneCard(CardKind.Todo, row.Tone, row.Tone == Tone.Calm && row.Press == "storm:" ? w["going"] : w["notice"], row.Title)
+            return Rest(new OneCard(CardKind.Todo, row.Tone, w["notice"], row.Title)
             {
                 Why = Brief(row.Detail), Verb = row.Verb, Press = row.Press, BuildingId = row.BuildingId, Who = row.Who, From = row,
                 After = sky != null ? after : board.Now is { } cur ? Said(w["goal_is"], ("goal", cur.Goal.Label)) : "", GoalId = board.Now?.Goal.Id,

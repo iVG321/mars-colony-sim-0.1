@@ -50,11 +50,11 @@ sealed class QuickBot
     {
         if (s.LocalHour is < 8 or > 20) return;
         foreach (var c in s.Colonists) if (c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None) { if (double.IsNaN(c.OffTillS)) _idleH += dtH; else _offH += dtH; } else if (c.Doing is not (CrewDoing.Sleeping or CrewDoing.Eating)) _workH += dtH;
-        if (s.StormKeep.Length > 0 && s.Sol >= 14 && s.Sol < 19 && (int)(s.Sol * 12) != _half2)
+        if (s.Sol >= 14 && s.Sol < 19 && (int)(s.Sol * 12) != _half2)
         {
             _half2 = (int)(s.Sol * 12);
             string Room(string k) => s.Buildings.FirstOrDefault(b => b.Kind == k && b.Work == null) is { } b ? $"{k.Split('_')[0]} {(s.Volumes.FirstOrDefault(v => v.BuildingId == b.Id)?.TempK ?? 0) - 273.15:0.0}C {string.Join("/", b.Parts.Where(q => q.Held != HeldWhy.None).Select(q => q.Name + ":" + q.Held))}" : k + " -";
-            Console.WriteLine(string.Format(Inv, "  ROOM {0:0.00} {1:00}h keep {2} bat {3:0}% idle {4} | {5} | {6}", s.Sol, s.LocalHour, s.StormKeep, s.BatteryFrac * 100, s.Colonists.Count(c => c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None), Room("workshop"), Room("science_lab")));
+            Console.WriteLine(string.Format(Inv, "  ROOM {0:0.00} {1:00}h switch {2} bat {3:0}% idle {4} | {5} | {6}", s.Sol, s.LocalHour, s.PowerMode, s.BatteryFrac * 100, s.Colonists.Count(c => c.Doing is CrewDoing.Indoors or CrewDoing.Resting && c.Job == CrewJob.None), Room("workshop"), Room("science_lab")));
         }
         void W(string k, double n) { if (n > 0) _waits[k] = _waits.GetValueOrDefault(k) + n * dtH; }
         W("hands", s.Colonists.Count(c => c.Hands != 0));
@@ -67,7 +67,7 @@ sealed class QuickBot
         W("ice", s.Scout is { } sc && sc.Found.Any(f => f.Near && f.ByRadar && f.Holes < f.HolesWanted) && s.Colonists.All(c => !c.ToSpot) ? 1 : 0);
         W("dust", s.CleaningsOpen); W("repair", s.RepairsOpen);
         W("tired", s.Colonists.Count(c => c.OutsidePay > 0.5));
-    } public static string Way = "industry", Keep = "works"; int _half = -1, _half2 = -1; double _offH;
+    } public static string Way = "industry", PowerMode = "", LiftKind = ""; int _half = -1, _half2 = -1; double _offH;
     readonly HashSet<string> _stood = new(StringComparer.Ordinal);
     Task<ForecastSnapshot>? _ahead;
     double _checkAt, _wildAt, _saveAt, _lastHour = double.NaN;
@@ -229,24 +229,37 @@ sealed class QuickBot
             _host.Order(new HeardOrder(res.Key));
             Console.WriteLine(string.Format(Inv, "  RESULT sol {0:0.00} {1}{2} | {3} | {4} | {5} | {6} [{7}]", _sol, res.Bad ? "! " : "", res.Title, res.Found, res.Cost, res.Way, res.Verb, res.Press));
         }
+        Turn();
         for (int i = 0; i < MostPresses; i++)
         {
             // its opening: right after the digger it places the first building of its way by itself, and HALE-9's list follows
             if (FirstOf is { } own && _host.Snapshot().Buildings is var stand && stand.Any(b => b.Kind == "regolith_digger") && stand.All(b => b.Kind != own) && done.TryAdd("own", 1))
                 Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: its own first: {1}", _sol, Press("place:" + own).Split('\n')[0]));
-            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !Skips(p) && !(n.Title.StartsWith("Goal: beams", StringComparison.Ordinal) && p != "place:regolith_panel")   && !(p == "storm:" && n.Title.StartsWith("In the storm", StringComparison.Ordinal)) && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
+            var row = Deck.Flat(_door.Rows()).FirstOrDefault(n => n.Press is { } p && !p.StartsWith("push:", StringComparison.Ordinal) && done.GetValueOrDefault(p) < (p.StartsWith("place:", StringComparison.Ordinal) ? MostOfOne : 1) && !Skips(p) && !(n.Title.StartsWith("Goal: beams", StringComparison.Ordinal) && p != "place:regolith_panel")  && p != "tab:power" && !(broke && p.StartsWith("depot:", StringComparison.Ordinal)));
             if (row?.Press is not { } press) return;
             done[press] = done.GetValueOrDefault(press) + 1;
             var before = _host.Snapshot();
-            string said = Press(press == "storm:" ? "storm:" + (_handsKeep != null && before.BatteryFrac > 0.2 ? _handsKeep : before.BatteryFrac < 0.3 && Way is not ("bad" or "worse") ? "nothing" : Keep) : press == "hands:" ? (Way is "bad" or "worse" or "ivo" ? "hands:" : Deck.HandsOffer(before, _host.Data).Choices.Select(x => x.Press).FirstOrDefault(x => !x.StartsWith("hands:brush", StringComparison.Ordinal)) ?? "hands:") : press == "hands:storm" ? StormPick(before) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
-            if (press == "hands:") _handsKeep = before.StormKeep != _host.Snapshot().StormKeep ? _host.Snapshot().StormKeep : _handsKeep;   // it stays with what it lit for them
+            string said = Press(press == "hands:" ? (Way is "bad" or "worse" or "ivo" ? "hands:" : Deck.HandsOffer(before, _host.Data).Choices.Select(x => x.Press).FirstOrDefault(x => !x.StartsWith("hands:brush", StringComparison.Ordinal)) ?? "hands:") : press == "hands:storm" ? StormPick(before) : press == "robots:" && Deck.RobotOffer(before, _host.Data) is { Choices: { Count: > 0 } who } ? who[0].Press : press);
             if (press.StartsWith("place:", StringComparison.Ordinal) && _host.Snapshot().Buildings.Count <= before.Buildings.Count) done[press] = MostOfOne;
             if (press.StartsWith("depot:", StringComparison.Ordinal) && _host.Snapshot().Earth?.MsHeld >= before.Earth?.MsHeld) broke = true;   // too dear: it saves up for it and buys nothing below it
             Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} -> {2}: {3}", before.Sol, row.Title, row.Verb, said.Split('\n')[0]));
         }
     }
 
-    string? _handsKeep; static readonly bool _noBrush = Environment.GetEnvironmentVariable("NOBRUSH") != null;   // NOBRUSH=1: a player who never sends anybody to the reactor
+    static readonly bool _noBrush = Environment.GetEnvironmentVariable("NOBRUSH") != null;   // NOBRUSH=1: a player who never sends anybody to the reactor
+
+    /// <summary>--power MODE[@SOL]: the power switch, turned once a storm is warned or on that sol; --lift KIND[@SOL]: that building one priority up, the same.</summary>
+    void Turn()
+    {
+        var s = _host.Snapshot();
+        bool Due(string word, out string what)
+        {
+            what = word.Split('@')[0];
+            return what.Length > 0 && (word.Contains('@', StringComparison.Ordinal) ? s.Sol >= double.Parse(word.Split('@')[1], Inv) : s.Storms.Any(x => x.Phase != StormPhase.Clearing && s.Sol >= x.StartSol - 0.5));
+        }
+        if (Due(PowerMode, out var mode)) { Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: the power switch to {1}", s.Sol, mode)); _host.Order(new PowerModeOrder(mode)); PowerMode = ""; }
+        if (Due(LiftKind, out var kind) && s.Buildings.FirstOrDefault(b => b.Kind == kind && b.Work == null) is { } up) { Console.WriteLine(string.Format(Inv, "  bot sol {0:0.00}: {1} one priority up", s.Sol, up.Id)); _host.Order(new BumpOrder(up.Id, -1)); LiftKind = ""; }
+    }
 
     /// <summary>What it takes of the ways to get ready for the storm: people first and Ivo's way pile up dirt while there is some, the others take a battery first.</summary>
     string StormPick(ColonySnapshot s)

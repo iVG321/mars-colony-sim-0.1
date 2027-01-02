@@ -76,14 +76,15 @@ public static partial class Deck
         for (int i = 0; i < s.Bands.Length; i++)
         {
             string band = s.Bands[i];
-            double floor = i < data.Spine.ReserveFloor.Length ? data.Spine.ReserveFloor[i] : 0;
+            double floor = s.BandFloors[i];
             var rows = new List<DeckRow>();
             if (i == 0 && StormPowerRow(s, f) is { } stormRow) rows.Add(stormRow);
             // how much of the battery it leaves alone, and when that will next leave it dark
-            rows.Add(floor > 0 ? new DeckRow("Stops with the battery at", string.Format(Inv, "{0:0}%", floor * 100), s.BatteryFrac <= floor + 1e-3 ? BandTone(band) : Tone.Calm,
+            rows.Add(floor >= 1 ? new DeckRow("Uses no battery", "", Tone.Calm, "The power switch stands on Saving: these run while the sun, the wind and the reactors have some over")
+                : floor > 0 ? new DeckRow("Stops with the battery at", string.Format(Inv, "{0:0}%", floor * 100), s.BatteryFrac <= floor + 1e-3 ? BandTone(band) : Tone.Calm,
                     string.Format(Inv, "Under this they run on what the sun, the wind and the reactors have over: the last {0:0} kWh are kept for what matters more. The battery holds {1:0}% now", floor * capKwh, s.BatteryFrac * 100))
                 : new DeckRow("Uses the battery to the end", "", Tone.Calm, "Nothing is kept back from it"));
-            if (i < data.Spine.ChargeFirst.Length && data.Spine.ChargeFirst[i] is > 0 and var under)
+            if (s.BandCharges[i] is > 0 and var under && floor < 1)
                 rows.Add(new DeckRow("Battery charges first", string.Format(Inv, "under {0:0}%", under * 100), s.BatteryFrac < under ? BandTone(band) : Tone.Calm,
                     string.Format(Inv, "Under {0:0}% what the sun, the wind and the reactors have over goes into the battery first. These get what it can't take", under * 100)));
             var hit = f?.FloorHits.FirstOrDefault(x => x.Band == band);

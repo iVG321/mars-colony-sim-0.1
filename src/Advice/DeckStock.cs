@@ -123,7 +123,14 @@ public static partial class Deck
     }
 
     /// <summary>A plant of several recipes in one short line: the rest stands on its tiles. Null: it has fewer.</summary>
-    static string? PlantBrief(ColonySnapshot s, BuildingSnap b, DeckColumn? made)
+    static string? PlantBrief(ColonySnapshot s, BuildingSnap b, DeckColumn? made) => PlantLine(s, b, made) is { } line ? line.Contains("battery", StringComparison.Ordinal) ? line : line + DrawsTo(s, b) : null;
+
+    /// <summary>How far down it may draw the battery, where that is the player's doing or what it waits for: " One priority up: it runs the battery down to 50%."</summary>
+    static string DrawsTo(ColonySnapshot s, BuildingSnap b)
+        => StepAt(s, b) is not (> 0 and var floor) || b.Bump == 0 && !b.NoPower ? "" : floor >= 1 ? " On Saving it uses no battery."
+            : (b.Bump < 0 ? " One priority up: it" : b.Bump > 0 ? " One priority down: it" : " It") + string.Format(Inv, " runs the battery down to {0:0}%.", floor * 100);
+
+    static string? PlantLine(ColonySnapshot s, BuildingSnap b, DeckColumn? made)
     {
         if (made?.Tiles is not { Count: > 1 } tiles || tiles.Select(t => t.Key.Split(':')[1]).Distinct().Count() < 2) return null;
         var on = tiles.Where(t => t.Tone == Tone.Good).Select(t => Low(t.Name)).ToList();

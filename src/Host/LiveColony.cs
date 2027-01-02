@@ -146,10 +146,11 @@ public sealed class LiveColony : IDisposable
             last = now;
             double night = NightNow(owed, Speed), speed = Speed * night;
             Volatile.Write(ref _night, night);
-            bool changed = false;
-            while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; _ordersApplied++; }
+            bool changed = false, flipped = false;
+            while (_orders.TryDequeue(out var o)) { _host.Order(o); changed = true; forecastWanted = true; flipped |= o is PowerModeOrder; _ordersApplied++; }
             // taken at the moment the view shows now: a colonist's walk is cut where they are drawn and their new one starts there, this frame
             if (changed) _host.ApplyOrders(TimeNowS);
+            if (flipped) LookAhead();
             TakeSaves();
             TakeWhatIfs();
 
@@ -188,7 +189,7 @@ public sealed class LiveColony : IDisposable
                 Task.Run(() =>
                 {
                     var f0 = Stopwatch.GetTimestamp();
-                    try { _forecast = job(); }
+                    try { var f = job(); lock (_lookLock) _forecast = _look is { } l && l.PowerMode != f.PowerMode && l.StartSol >= f.StartSol ? f.WithLook(l) : f; }
                     finally { ForecastSeconds = (Stopwatch.GetTimestamp() - f0) / (double)Stopwatch.Frequency; _forecastBusy = false; }
                 });
             }
@@ -197,6 +198,28 @@ public sealed class LiveColony : IDisposable
             double waitMs = speed > 0 ? Math.Max(0, (1 - owed) / (speed * TicksPerSecondAt1x) * 1000) : 15;
             _wake.WaitOne((int)Math.Clamp(waitMs, 1, 15));
         }
+    }
+
+    readonly object _lookLock = new();
+    ForecastSnapshot? _look;
+    int _lookNr;
+
+    /// <summary>Somebody turned the power switch: a short run at once, hung on the long forecast till that has been run again. Only the last flip's counts.</summary>
+    void LookAhead()
+    {
+        var job = _host.PrepareLook();
+        int nr = Interlocked.Increment(ref _lookNr);
+        Task.Run(() =>
+        {
+            var look = job();
+            lock (_lookLock)
+            {
+                if (nr != Volatile.Read(ref _lookNr)) return;
+                _look = look;
+                if (_forecast is not { } f) _forecast = look;   // just loaded: better a few sols than nothing, till the long one is there
+                else if (f.PowerMode != look.PowerMode) _forecast = f.WithLook(look);
+            }
+        });
     }
 
     /// <summary>The forecast with these buildings switched off (a what-if): the copy is taken between two ticks, run on a pool thread.</summary>

@@ -48,6 +48,7 @@ public sealed class ColonyHost
     {
         if (order is BumpOrder b && (order = b with { Delta = _colony.BumpStep(b.BuildingId, b.Delta) }) is BumpOrder { Delta: 0 }) return;
         _colony.Plan.Give(order);
+        if (order is BumpOrder or PowerModeOrder) _colony.PowerTurned();
     }
 
     /// <summary>Applies the orders given so far without stepping (paused: a placed site shows at once; the run is the same as taking them next tick).
@@ -303,6 +304,14 @@ public sealed class ColonyHost
     /// The confirm before taking down or switching off a power source quotes it.</summary>
     public Func<ForecastSnapshot> PrepareWithout(IReadOnlyList<string> buildingIds)
         => Forecaster.PrepareWithout(_colony, buildingIds, Data.Spine.ConfirmCheckSols, Data.Crew.Need("co2_danger_kpa"));
+
+    /// <summary>A few sols ahead and no more (spine battery.modes look_sols), through a storm the crew know of: what a flip of the power switch comes to, while the long forecast still runs.</summary>
+    public Func<ForecastSnapshot> PrepareLook()
+    {
+        double sols = Data.Spine.ModeLookSols;
+        if (Snapshot().Storms.FirstOrDefault(x => x.Phase is StormPhase.Warned or StormPhase.Rising or StormPhase.Peak or StormPhase.Clearing) is { } st) sols = Math.Max(sols, st.EndSol + 1 - _colony.TimeS / _colony.SolS);
+        return Forecaster.PrepareLook(_colony, sols, Data.Crew.Need("co2_danger_kpa"));
+    }
 
     public long Tick => _colony.Tick;
     public double TimeS => _colony.TimeS;

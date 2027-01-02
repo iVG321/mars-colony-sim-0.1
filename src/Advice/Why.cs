@@ -602,6 +602,7 @@ public static partial class Why
             string first = string.Format(Inv, "the battery charges first, to {0:0}%", c.ChargesTo * 100);
             return RestShare(b, new[] { c }) is >= 0.005 and var some ? string.Format(Inv, "slow, {0:0}%: {1}", some * 100, first) : "resting: " + first;
         }
+        if (c.StepAt >= 1) return RestShare(b, new[] { c }) is >= 0.005 and var sun ? string.Format(Inv, "slow, {0:0}%: the power switch is on Saving", sun * 100) : "resting: the power switch is on Saving";
         bool back = !double.IsNaN(c.BackAt);   // the battery is over the step again, but not far enough yet
         string pct = string.Format(Inv, "{0:0}%", (back ? c.BackAt : c.StepAt) * 100);
         return RestShare(b, new[] { c }) is >= 0.005 and var share ? string.Format(Inv, "slow, {0:0}%: saving the battery ({1})", share * 100, back ? "until it is at " + pct : "under " + pct)

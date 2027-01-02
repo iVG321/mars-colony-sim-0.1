@@ -133,8 +133,9 @@ public sealed partial class Colony
         return Math.Min(double.IsNaN(set) ? m.Stocks.Rule[q].For(_siteAlive[site]) + StormMore(q) : set, m.NetCap[m.Stocks.Net[q, site]]);
     }
 
-    /// <summary>The player lights the workshop through the storm: it goes on past its usual level, or its full rack leaves everybody standing about in the light they chose (SKELETON 18f).</summary>
-    double StormMore(int q) => CD.Goal is { } g && _insolation < 0.97 && M.ResId[M.Stocks.Res[q]] == g.Good && CD.Storm.TryGetValue(Plan.StormKeep, out var lit) && lit.Contains(g.Maker) ? CD.StormMoreKg : 0;
+    /// <summary>The player wants the workshop lit through the storm (its lever is up, or the power switch is on Push): it goes on past its usual level, or its full rack leaves everybody standing about in the light they chose (SKELETON 18f).</summary>
+    double StormMore(int q) => CD.Goal is { } g && _insolation < 0.97 && M.ResId[M.Stocks.Res[q]] == g.Good && (Mode.More || WantedUp(g.Maker)) ? CD.StormMoreKg : 0;
+    bool WantedUp(string kind) { for (int b = 0; b < M.BuildingCount; b++) if (M.BKind[b] == kind && Plan.BumpOf(M.BId[b]) < 0) return true; return false; }
 
     /// <summary>The pose phase, before the converters say what they want: what each level asks for now.</summary>
     void PoseStocks()
